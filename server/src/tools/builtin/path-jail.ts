@@ -13,14 +13,13 @@
 
 import { existsSync, realpathSync } from 'node:fs';
 import { access, realpath } from 'node:fs/promises';
-import { hardlinkRejection, hardlinkRejectionSync } from './hardlink-guard.js';
 import path from 'node:path';
+import { hardlinkRejection, hardlinkRejectionSync } from './hardlink-guard.js';
 export type JailVerdict =
   | { ok: true; absolutePath: string; sandboxRelative: string }
   | { ok: false; code: 'PATH_ABSOLUTE' | 'PATH_TRAVERSAL' | 'PATH_OUTSIDE_SANDBOX' | 'PATH_RESERVED'; message: string };
 
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
-
 /** 可注入的异步 fs 依赖（AUDIT-036）：便于用 stub 断言确实走了异步 realpath/exists。 */
 export interface JailFs {
   realpath: (p: string) => Promise<string>;
@@ -69,10 +68,10 @@ function validateInput(rawRel: string): InputVerdict {
   return { candidate: rawRel.trim() };
 }
 
-/** 最终相对性校验：realTarget 必须仍在 root 内（只拒 '..' 整段 / 以 '..' 开头的段 / 绝对路径；startsWith('..') 会误杀 '..notes.md'）。 */
+/** 最终相对性校验：realTarget 必须仍在 root 内。 */
 function computeVerdict(root: string, realTarget: string, forWrite: boolean): JailVerdict {
   const relative = path.relative(root, realTarget);
-  if (relative === '..' || /^\.\.[/\\]/.test(relative) || path.isAbsolute(relative)) {
+  if (relative.startsWith('..') || path.isAbsolute(relative)) {
     return { ok: false, code: 'PATH_OUTSIDE_SANDBOX', message: '路径越出沙箱根目录' };
   }
   if (relative === '') {
@@ -84,6 +83,7 @@ function computeVerdict(root: string, realTarget: string, forWrite: boolean): Ja
   }
   return { ok: true, absolutePath: realTarget, sandboxRelative: relative };
 }
+
 
 /** Realpath of the sandbox root, resolved once per call (root may be a symlink itself). */
 function realSandboxRoot(sandboxRoot: string): string {
