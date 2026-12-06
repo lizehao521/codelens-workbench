@@ -343,10 +343,6 @@
     {
       "file": "server/tests/post-sync-verify.unit.test.ts",
       "ceiling": 574
-    },
-    {
-      "file": "server/src/services/governance/monotonic-gate.ts",
-      "ceiling": 344
     }
   ],
   "_tightenedAt": "2026-11-14T02:19:16.830Z",

@@ -143,12 +143,12 @@ describe('code.search · 沙箱边界与入参（反向为主）', () => {
     expect(r.error?.kind).toBe('invalid_args');
   });
 
-  it('pattern 为纯空白 → 按字面检索空格（保留缩进语义，不 trim）', async () => {
-    // 2026-12-04 语义更新（attribution=human）：code.search 保留 pattern 首尾空白——
-    // 缩进检索（如 '    return'）是核心场景，纯空白是合法的字面模式；
-    // 原「空白 → invalid_args」语义随单文件/缩进检索特性演进废弃。
+  it('pattern 为纯空白 → invalid_args（首尾空白含实质内容时保留）', async () => {
+    // 2026-12-05 三方合并契约（wokebuddy d88e0f3）：纯空白（trim 后为空）判无效入参，
+    // 防止空模式命中每一行；含实质内容的模式保留首尾空白，缩进检索（如 '    return'）仍可用。
     const r = await codeSearchTool.handler({ pattern: '   ' }, ctx);
-    expect(r.ok).toBe(true);
+    expect(r.ok).toBe(false);
+    expect(r.error?.kind).toBe('invalid_args');
   });
 
   it('maxResults 越界（0 / 501 / 非整数）→ invalid_args', async () => {

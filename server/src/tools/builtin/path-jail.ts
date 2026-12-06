@@ -68,10 +68,10 @@ function validateInput(rawRel: string): InputVerdict {
   return { candidate: rawRel.trim() };
 }
 
-/** 最终相对性校验：realTarget 必须仍在 root 内。 */
+/** 最终相对性校验：realTarget 必须仍在 root 内（只拒 '..' 整段 / 以 '..' 开头的段 / 绝对路径；startsWith('..') 会误杀 '..notes.md'）。 */
 function computeVerdict(root: string, realTarget: string, forWrite: boolean): JailVerdict {
   const relative = path.relative(root, realTarget);
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+  if (relative === '..' || /^\.\.[/\\]/.test(relative) || path.isAbsolute(relative)) {
     return { ok: false, code: 'PATH_OUTSIDE_SANDBOX', message: '路径越出沙箱根目录' };
   }
   if (relative === '') {

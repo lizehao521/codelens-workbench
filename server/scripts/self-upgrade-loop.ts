@@ -37,7 +37,7 @@ import { parseResult, proposeStatusLine } from './lib/propose-result.js';
 import { filterServableRotation, readToolCallEvidence } from './lib/dispatch-fidelity.mjs';
 import { DISPATCH_HEADROOM_MS, dispatchTimeoutMs, timeoutMarker } from './lib/dispatch-timeout.mjs';
 import { readSseDump, waitForSseDump } from './lib/dispatch-evidence.mjs';
-import { pickFenceEvidence } from './lib/fence-diag.mjs'; import { resolveModel } from './lib/resolve-model.js'; import { getNextKey } from './lib/api-key-pool.js';
+import { pickFenceEvidence } from './lib/fence-diag.mjs'; import { loadPriorDiagnosis } from './lib/prior-diagnosis.js'; export { loadPriorDiagnosis }; import { resolveModel } from './lib/resolve-model.js'; import { getNextKey } from './lib/api-key-pool.js';
 
 const SERVER = process.cwd();
 
