@@ -16,6 +16,7 @@ import { ReviewService } from './review.service.js';
 import { AnnotateService } from './annotate.service.js';
 import { MergeService } from './merge.service.js';
 import { AdversaryService } from './adversary.service.js';
+import { resolveChallengerCreds } from './challenger-creds.js';
 import { setReviewService } from '../../tools/builtin/code-review.tool.js';
 import { setAnnotateService } from '../../tools/builtin/code-annotate.tool.js';
 import { setMergeService } from '../../tools/builtin/code-merge.tool.js';
@@ -37,7 +38,7 @@ export function assembleCodeReview(deps: CodeReviewAssemblyDeps): void {
     apiKey: deps.serverApiKey,
     model: deps.deepAssessorModel || 'openai-compatible',
   };
-  const adversary = new AdversaryService(config, deps.adapter, creds, { concurrentSupported: true });
+  const adversary = new AdversaryService(config, deps.adapter, creds, { concurrentSupported: true, challengerCreds: resolveChallengerCreds(process.env, creds) });
   setReviewService(new ReviewService(repo, config, adversary));
   setAnnotateService(new AnnotateService(repo, config, deps.adapter, creds, adversary));
   setMergeService(new MergeService(repo, config, deps.checkpointService));

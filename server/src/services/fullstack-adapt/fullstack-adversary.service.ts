@@ -109,21 +109,21 @@ export function computeCoverage(
 }
 
 export class FullstackAdversaryService {
-  private readonly degraded: boolean;
+  private readonly degraded: boolean; private readonly challengerCreds: LlmCreds;
 
   constructor(
     private readonly config: AdaptConfig,
     private readonly adapter: OpenAICompatibleAdapter,
     private readonly creds: LlmCreds,
-    opts: { readonly concurrentSupported?: boolean } = {},
+    opts: { readonly concurrentSupported?: boolean; readonly challengerCreds?: LlmCreds } = {},
   ) {
-    this.degraded = !(opts.concurrentSupported === true);
+    this.degraded = !(opts.concurrentSupported === true); this.challengerCreds = opts.challengerCreds ?? creds;
   }
 
   /** 单次 chat() 调用，返回 content。每次调用 = 独立会话实例。 */
-  private async callChat(messages: UpstreamMessage[], signal: AbortSignal): Promise<string> {
+  private async callChat(messages: UpstreamMessage[], signal: AbortSignal, creds: LlmCreds = this.creds): Promise<string> {
     const r = await this.adapter.chat(
-      { baseUrl: this.creds.baseUrl, apiKey: this.creds.apiKey, model: this.creds.model, messages, temperature: 0, maxTokens: 2048, stream: false },
+      { baseUrl: creds.baseUrl, apiKey: creds.apiKey, model: creds.model, messages, temperature: 0, maxTokens: 2048, stream: false },
       CAPS,
       signal,
     );
@@ -132,7 +132,7 @@ export class FullstackAdversaryService {
 
   /** 解析对抗设计员产出的争议焦点清单。 */
   private async parseDisputes(messages: UpstreamMessage[], signal: AbortSignal): Promise<Dispute[]> {
-    const c = await this.callChat(messages, signal);
+    const c = await this.callChat(messages, signal, this.challengerCreds);
     return parseJson<{ disputes?: Dispute[] }>(c)?.disputes ?? [];
   }
 
@@ -261,7 +261,7 @@ export class FullstackAdversaryService {
     };
     challenger.push({
       role: 'user',
-      content: `## 主设计员适配方案\n${JSON.stringify(plan)}\n\n请提出争议焦点，输出 JSON。`,
+      content: `## 工程源码文件\n\n${st}\n\n## 主设计员适配方案\n${JSON.stringify(plan)}\n\n请对照源码提出争议焦点，输出 JSON。`,
     });
     const loop = await this.runLoop(
       primary,
@@ -304,7 +304,7 @@ export class FullstackAdversaryService {
     };
     challenger.push({
       role: 'user',
-      content: `## 主设计员页面设计稿\n${JSON.stringify(design)}\n\n请提出争议焦点，输出 JSON。`,
+      content: `## 工程源码文件\n\n${st}\n\n## 主设计员页面设计稿\n${JSON.stringify(design)}\n\n请对照源码提出争议焦点，输出 JSON。`,
     });
     const loop = await this.runLoop(
       primary,

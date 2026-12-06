@@ -84,7 +84,7 @@ import { VerifyService } from './services/post-sync-verify/verify.service.js';
 import { VerifyRepository } from './services/post-sync-verify/report.repository.js';
 import { loadVerifyConfig } from './services/post-sync-verify/config.js';
 import { setPostSyncVerifyService } from './tools/builtin/post-sync-verify.tool.js';
-import { assembleCodeReview } from './services/code-review/assembly.js';
+import { assembleCodeReview } from './services/code-review/assembly.js'; import { resolveChallengerCreds } from './services/code-review/challenger-creds.js';
 
 export interface Runtime {
   db: Db;
@@ -201,7 +201,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     adaptConfig,
     adapter,
     { baseUrl: config.deepAssessorBaseUrl || 'https://api.openai.com', apiKey: config.serverApiKey, model: config.deepAssessorModel || 'openai-compatible' },
-    { concurrentSupported: true },
+    { concurrentSupported: true, challengerCreds: resolveChallengerCreds(process.env, { baseUrl: config.deepAssessorBaseUrl || 'https://api.openai.com', apiKey: config.serverApiKey, model: config.deepAssessorModel || 'openai-compatible' }) },
   );
   const adaptService = new AdaptService(adaptRepository, adaptConfig, fullstackAdversary);
   const pageDesignService = new PageDesignService(adaptRepository, adaptConfig, fullstackAdversary);
