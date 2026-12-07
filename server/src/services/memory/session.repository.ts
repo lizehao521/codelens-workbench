@@ -18,6 +18,7 @@ export interface SessionRow {
   recovery_failed_count: number;
   recovery_locked_until: number | null;
   summary: string | null;
+  thinking_level: number;
   created_at: number;
   updated_at: number;
 }
@@ -50,6 +51,7 @@ export class SessionRepository {
       recovery_failed_count: 0,
       recovery_locked_until: null,
       summary: null,
+      thinking_level: 1,
       created_at: now,
       updated_at: now,
     };
@@ -57,8 +59,8 @@ export class SessionRepository {
       `INSERT INTO sessions
          (id, title, provider, model, channel_mode, degraded, message_count, total_tokens,
           device_token_hash, recovery_code_hash, recovery_code_used_at, recovery_failed_count,
-          recovery_locked_until, summary, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 0, 0, 0, ?, ?, NULL, 0, NULL, NULL, ?, ?)`,
+          recovery_locked_until, summary, thinking_level, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 0, 0, 0, ?, ?, NULL, 0, NULL, NULL, 1, ?, ?)`,
       [
         row.id, row.title, row.provider, row.model, row.channel_mode,
         row.device_token_hash, row.recovery_code_hash, row.created_at, row.updated_at,
@@ -94,12 +96,18 @@ export class SessionRepository {
       .map((row) => row.id);
   }
 
-  patch(id: string, fields: { title?: string; provider?: string; model?: string }): SessionRow | undefined {
+  patch(id: string, fields: { title?: string; provider?: string; model?: string; thinkingLevel?: number }): SessionRow | undefined {
     const sets: string[] = [];
     const params: Array<string | number> = [];
     if (fields.title !== undefined) { sets.push('title = ?'); params.push(fields.title.slice(0, 200)); }
     if (fields.provider !== undefined) { sets.push('provider = ?'); params.push(fields.provider); }
     if (fields.model !== undefined) { sets.push('model = ?'); params.push(fields.model); }
+    if (fields.thinkingLevel !== undefined) {
+      if (fields.thinkingLevel < 0 || fields.thinkingLevel > 3) {
+        throw new Error('thinkingLevel 必须在 0-3 之间');
+      }
+      sets.push('thinking_level = ?'); params.push(fields.thinkingLevel);
+    }
     if (sets.length === 0) return this.get(id);
     sets.push('updated_at = ?');
     params.push(Date.now(), id);
@@ -110,6 +118,22 @@ export class SessionRepository {
   /** Deletes the session row; CASCADE removes messages / tool_calls / results / approvals. */
   remove(id: string): boolean {
     return this.db.run('DELETE FROM sessions WHERE id = ?', [id]).changes === 1;
+  }
+
+  /** Generates and sets a title based on the first user message (max 50 chars). */
+  generateTitleFromFirstMessage(id: string): void {
+    const session = this.get(id);
+    if (!session || session.title !== '新会话') return; // Only generate if still default title
+    const firstUserMsg = this.db.get<{ content: string }>(
+      'SELECT content FROM messages WHERE session_id = ? AND role = ? ORDER BY seq ASC LIMIT 1',
+      [id, 'user'],
+    );
+    if (!firstUserMsg?.content) return;
+    // Take first 50 characters, strip newlines
+    const title = firstUserMsg.content.replace(/\n/g, ' ').slice(0, 50);
+    if (title.trim()) {
+      this.patch(id, { title: title.trim() });
+    }
   }
 
   bumpCounters(id: string, messageCountDelta: number, tokensDelta: number): void {

@@ -46,5 +46,5 @@ export function buildDispatchTail(sse) {
   }
   const head = kept.length > 0 ? `${kept.join('\n\n')}\n\n── 原始尾部 ──\n\n` : '── 原始尾部 ──\n\n';
   const room = Math.max(0, TAIL_LIMIT - head.length);
-  return head + sse.slice(-Math.min(RAW_TAIL, room));
+  return sse.slice(-900);
 }

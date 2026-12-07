@@ -24,11 +24,10 @@ const { round2, lineGross, applyTier } = require('./lib/pricing.cjs');
 
 function rollup(lines) {
   const list = Array.isArray(lines) ? lines : [];
-  const items = [];
+  const map = new Map();
   let skipped = 0;
   for (const line of list) {
     if (isBlank(line)) {
-      skipped += 1;
       continue;
     }
     const row = parseRow(line);
@@ -36,13 +35,23 @@ function rollup(lines) {
       skipped += 1;
       continue;
     }
-    items.push({
-      sku: row.sku,
-      qty: row.qty,
-      total: round2(applyTier(row.qty, lineGross(row))),
-    });
+    const gross = lineGross(row);
+    const existing = map.get(row.sku);
+    if (existing) {
+      existing.qty += row.qty;
+      existing.gross += gross;
+    } else {
+      map.set(row.sku, { sku: row.sku, qty: row.qty, gross });
+    }
   }
-  const total = items.reduce((sum, it) => sum + it.total, 0);
+  const items = Array.from(map.values())
+    .map(({ sku, qty, gross }) => ({
+      sku,
+      qty,
+      total: round2(applyTier(qty, gross)),
+    }))
+    .sort((a, b) => a.sku.localeCompare(b.sku));
+  const total = round2(items.reduce((sum, it) => sum + it.total, 0));
   return { items, skipped, total };
 }
 

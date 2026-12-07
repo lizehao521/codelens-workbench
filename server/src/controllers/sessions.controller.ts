@@ -33,6 +33,7 @@ function publicSession(row: SessionRow) {
     degraded: row.degraded === 1,
     messageCount: row.message_count,
     totalTokens: row.total_tokens,
+    thinkingLevel: row.thinking_level,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

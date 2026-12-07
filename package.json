@@ -27,6 +27,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "p-limit": "^7.3.3",
     "typescript": "^7.0.2"
   }
 }

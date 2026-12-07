@@ -24,9 +24,12 @@ export function pickFenceEvidence(fenceOut) {
     if (!/^(FAIL|WARN)\s/.test(line) && !/^REGRESSION_VERDICT=/.test(line.trim())) continue;
     picked.push(line.trim());
     // 紧随其后的缩进行属于这条结论；遇到顶格行（下一条结论 / PASS）就停。
-    while (i + 1 < lines.length && picked.length < MAX_LINES && /^\s+\S/.test(lines[i + 1])) {
+    while (i + 1 < lines.length && /^\s+/.test(lines[i + 1])) {
       i += 1;
-      picked.push(lines[i].trim());
+      const evidence = lines[i].trim();
+      if (evidence && picked.length < MAX_LINES) {
+        picked.push(evidence);
+      }
     }
   }
   return picked;

@@ -84,6 +84,8 @@ const BASE_ENV_SCHEMA = {
   AGENT_CONVERGENCE_ROUNDS: z.coerce.number().int().min(0).max(20).default(3),
   /** MCP servers JSON override (desktop packaging writes it under userData). */
   MCP_CONFIG_PATH: z.string().default(''),
+  /** MCP 心跳间隔（ms）；0/负 = 默认 30000；下限 5000，上限 300000。 */
+  MCP_HEARTBEAT_INTERVAL_MS: z.coerce.number().int().min(0).default(30000),
   // ── Rate limiting (P1-5: limiter implemented but never mounted) ──
   /** /api 全局限速：每 IP 每分钟请求数；0 = 不限。 */
   API_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(0).default(300),
@@ -169,6 +171,8 @@ const BASE_ENV_SCHEMA = {
   POLICY_INJECT_MAX_LESSONS: z.coerce.number().int().min(0).default(8),
   /** 每轮注入文本的字符上限（含序号前缀）；0 = 不限。 */
   POLICY_INJECT_MAX_CHARS: z.coerce.number().int().min(0).default(480),
+  /** 思考档位：0=直觉(单次生成)/1=推理(显式CoT)/2=深度(多轮自问自答)/3=专家(外部工具验证+多视角)。默认 1。 */
+  THINKING_LEVEL: z.coerce.number().int().min(0).max(3).default(1),
 } as const;
 
 /** 导出以供测试钉住默认值（C3：默认值也是判据，必须可被打红）。 */
@@ -201,6 +205,8 @@ export interface AppConfig extends FullstackAdaptConfig, PostSyncVerifyConfig {
   approvalSecret: string;
   /** MCP servers JSON path override (empty = <server root>/config/mcp-servers.json). */
   mcpConfigPath: string;
+  /** MCP 心跳间隔（ms）。 */
+  mcpHeartbeatIntervalMs: number;
   maxConcurrentAgents: number;
   /** 单任务工具调用总次数上限。 */
   agentMaxToolCalls: number;
@@ -280,6 +286,8 @@ export interface AppConfig extends FullstackAdaptConfig, PostSyncVerifyConfig {
   execToolTimeoutMs: number;
   /** sys.exec 允许的最大超时（ms）。 */
   execToolMaxTimeoutMs: number;
+  /** 思考档位：0=直觉/1=推理/2=深度/3=专家。默认 1。 */
+  thinkingLevel: number;
 }
 
 function parseAllowedOrigins(raw: string): string[] {
@@ -388,6 +396,7 @@ function buildConfig(source: NodeJS.ProcessEnv): AppConfig {
     sandboxRoot: env.SANDBOX_ROOT ? path.resolve(env.SANDBOX_ROOT) : defaultSandboxRoot(packageRoot, env.NODE_ENV),
     approvalSecret: env.AGENT_APPROVAL_SECRET.trim(),
     mcpConfigPath: env.MCP_CONFIG_PATH ? path.resolve(env.MCP_CONFIG_PATH) : '',
+    mcpHeartbeatIntervalMs: Math.min(300_000, Math.max(5_000, positiveOr(env.MCP_HEARTBEAT_INTERVAL_MS, 30_000))),
     maxConcurrentAgents: env.AGENT_MAX_CONCURRENT,
     agentMaxToolCalls: env.AGENT_MAX_TOOL_CALLS,
     agentTaskBudgetMs: env.AGENT_TASK_BUDGET_MS,
@@ -431,6 +440,8 @@ function buildConfig(source: NodeJS.ProcessEnv): AppConfig {
     execToolAllowlist: parseAllowlist(env.EXEC_TOOL_ALLOWLIST),
     execToolTimeoutMs: positiveOr(env.EXEC_TOOL_TIMEOUT_MS, 60000),
     execToolMaxTimeoutMs: positiveOr(env.EXEC_TOOL_MAX_TIMEOUT_MS, 300000),
+    /** 思考档位：0=直觉/1=推理/2=深度/3=专家。默认 1。 */
+    thinkingLevel: env.THINKING_LEVEL,
     // ── fullstack-adapt 段（展开合并 FULLSTACK_ADAPT_SCHEMA，file-size 棘轮净增压在 config.ts 侧）──
     fullstackAdaptDimensions: mapFullstackAdaptConfig(env).fullstackAdaptDimensions,
     fullstackAdaptAdversaryRounds: mapFullstackAdaptConfig(env).fullstackAdaptAdversaryRounds,

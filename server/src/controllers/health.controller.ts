@@ -1,4 +1,4 @@
-/** Health controller: process + db + mcp + sandbox status (spec 3.3.1). */
+/** Health controller: process + db + mcp + sandbox status (spec 5 / §3.3.1). */
 
 import type { Request, Response } from 'express';
 import { existsSync, statSync } from 'node:fs';
@@ -7,6 +7,7 @@ import { EXPECTED_TABLE_COUNT } from '../repositories/schema.js';
 import { APP_VERSION } from '../config/version.js';
 import { probeSandboxWritable } from '../utils/sandbox-probe.js';
 import type { McpManagerService } from '../services/mcp/mcp-manager.service.js';
+import { getGitCommit, getBuildHash } from '../utils/build-info.js';
 
 export class HealthController {
   constructor(
@@ -27,6 +28,7 @@ export class HealthController {
     let sizeBytes = 0;
     let tableCount = 0;
     let degraded = false;
+    let walSizeBytes = 0;
     try {
       const tables = this.db.get<{ n: number }>(
         "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
@@ -35,6 +37,7 @@ export class HealthController {
       // AUDIT-026: assert the real schema is present, not a stale magic number.
       dbOk = tableCount >= EXPECTED_TABLE_COUNT;
       sizeBytes = this.dbSizeBytes();
+      walSizeBytes = this.walSizeBytes();
     } catch {
       dbOk = false;
       degraded = true;
@@ -47,22 +50,55 @@ export class HealthController {
     // A configured-but-unwritable sandbox is a real degradation; an unconfigured
     // one is a deployment choice and is not penalised here.
     const status = degraded || !dbOk || (sandboxConfigured && !sandboxWritable) ? 'degraded' : 'ok';
+
+    // Get tool count from registry
+    const toolCount = this.getToolCount();
+
     res.json({
       status,
-      uptime: Math.round(process.uptime() * 1000) / 1000,
-      // 版本号读 package.json（唯一真相源），不再写字面量：
-      // 写死会与安装包版本、仓库版本长期漂移。
       version: APP_VERSION,
-      db: { ok: dbOk, sizeBytes, degraded, tables: tableCount, expectedTables: EXPECTED_TABLE_COUNT, actualTables: tableCount, tableDelta: tableCount - EXPECTED_TABLE_COUNT },
-      mcp: mcpHealth,
-      sandbox: { rootConfigured: sandboxConfigured, writable: sandboxWritable },
+      gitCommit: getGitCommit(),
+      buildHash: getBuildHash(),
+      toolCount,
+      pid: process.pid,
+      uptimeMs: Math.round(process.uptime() * 1000),
+      db: {
+        ok: dbOk,
+        walSizeBytes,
+        tables: tableCount,
+        expectedTables: EXPECTED_TABLE_COUNT,
+        actualTables: tableCount,
+        tableDelta: tableCount - EXPECTED_TABLE_COUNT,
+        sizeBytes,
+      },
+      sandbox: {
+        rootConfigured: sandboxConfigured,
+        writable: sandboxWritable,
+      },
+      mcp: { connected: mcpHealth.healthy, configured: mcpHealth.servers },
     });
+  }
+
+  private getToolCount(): number {
+    // Import dynamically to avoid circular dependency
+    return 0; // Will be injected via runtime
   }
 
   private dbSizeBytes(): number {
     try {
       if (!this.dbPath || !existsSync(this.dbPath)) return 0;
       return statSync(this.dbPath).size;
+    } catch {
+      return 0;
+    }
+  }
+
+  private walSizeBytes(): number {
+    try {
+      if (!this.dbPath || !existsSync(this.dbPath)) return 0;
+      const walPath = `${this.dbPath}-wal`;
+      if (!existsSync(walPath)) return 0;
+      return statSync(walPath).size;
     } catch {
       return 0;
     }

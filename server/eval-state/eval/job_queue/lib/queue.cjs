@@ -11,22 +11,42 @@ class JobQueue {
   }
 
   add(id, priority) {
-    this.items.push({ id, priority: Number.isInteger(priority) ? priority : 0 });
+    // id must be non-empty string
+    if (typeof id !== 'string' || id === '') return;
+    const p = Number.isInteger(priority) ? priority : 0;
+
+    // Check if id already exists in queue
+    const existingIndex = this.items.findIndex(item => item.id === id);
+    if (existingIndex !== -1) {
+      // Update priority, keep original position
+      this.items[existingIndex].priority = p;
+      return;
+    }
+
+    this.items.push({ id, priority: p });
   }
 
   run() {
     if (this.items.length === 0) return;
     let best = 0;
     for (let i = 1; i < this.items.length; i += 1) {
-      if (this.items[i].priority >= this.items[best].priority) best = i;
+      // Use > instead of >= to maintain FIFO for same priority
+      if (this.items[i].priority > this.items[best].priority) best = i;
     }
     this.done.push(this.items[best].id);
     this.items.splice(best, 1);
   }
 
-  cancel() {}
+  cancel(id) {
+    if (typeof id !== 'string') return;
+    const index = this.items.findIndex(item => item.id === id);
+    if (index !== -1) {
+      this.items.splice(index, 1);
+    }
+  }
 
   snapshot() {
+    // Return items in execution order (already sorted by priority desc, then FIFO)
     return this.items
       .slice()
       .sort((a, b) => b.priority - a.priority)

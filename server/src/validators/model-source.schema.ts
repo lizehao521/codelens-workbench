@@ -26,6 +26,7 @@ const ModelSchema = z
   .object({
     id: z.string().min(1).max(128),
     name: z.string().min(1).max(128),
+    deprecated: z.boolean().optional().default(false),
     capabilities: ModelCapabilitiesSchema.optional(),
     limits: ModelLimitsSchema.optional(),
   })

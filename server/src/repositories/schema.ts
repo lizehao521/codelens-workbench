@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   recovery_failed_count  INTEGER NOT NULL DEFAULT 0,
   recovery_locked_until  INTEGER,
   summary                TEXT,
+  thinking_level         INTEGER NOT NULL DEFAULT 1
+                                CHECK (thinking_level IN (0, 1, 2, 3)),
   created_at             INTEGER NOT NULL,
   updated_at             INTEGER NOT NULL
 );
@@ -137,7 +139,7 @@ CREATE TABLE IF NOT EXISTS provider_capabilities (
   supports_function_calling    INTEGER,
   probe_status                 TEXT    NOT NULL DEFAULT 'unknown'
                                        CHECK (probe_status IN ('unknown', 'supported',
-                                                               'unsupported', 'failed')),
+                                                               'unsupported', 'failed', 'deprecated')),
   context_window               INTEGER,
   lightweight_model            TEXT,
   tool_choice_values_json      TEXT,
@@ -305,6 +307,28 @@ CREATE TABLE IF NOT EXISTS policy_rsi_runs (
 CREATE INDEX IF NOT EXISTS idx_policy_rsi_runs_session ON policy_rsi_runs(session_id, created_at DESC); CREATE INDEX IF NOT EXISTS idx_policy_rsi_runs_judge ON policy_rsi_runs(judge_run_id); -- E14：verdictForRun 热路径
 CREATE INDEX IF NOT EXISTS idx_policy_rsi_runs_generation ON policy_rsi_runs(session_id, generation DESC);
 CREATE INDEX IF NOT EXISTS idx_policy_rsi_runs_judge ON policy_rsi_runs(judge_run_id);
+
+-- ── 上下文锚点（Context Anchors）────────────────────────────────────────────
+-- 语义锚点：从代码结构/文档标题/显式标记中提取，用于 RAG 检索增强。
+-- source_type: 'code' | 'doc' | 'explicit' | 'tool_result'
+-- slug: 唯一标识符，如 'func:handleStream' | 'heading:Getting Started' | 'anchor:my-slug'
+CREATE TABLE IF NOT EXISTS anchors (
+  id               TEXT    PRIMARY KEY,
+  session_id       TEXT    NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  source_type      TEXT    NOT NULL CHECK (source_type IN ('code', 'doc', 'explicit', 'tool_result')),
+  slug             TEXT    NOT NULL,
+  title            TEXT    NOT NULL,
+  content          TEXT    NOT NULL,
+  file_path        TEXT,
+  line_start       INTEGER,
+  line_end         INTEGER,
+  metadata_json    TEXT    NOT NULL DEFAULT '{}',
+  created_at       INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_anchors_session ON anchors(session_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_anchors_slug ON anchors(session_id, slug);
+CREATE INDEX IF NOT EXISTS idx_anchors_source_type ON anchors(session_id, source_type);
 
 -- ── 可观测面：工作区快照 / 运行轨迹 / 技能库 ──────────────────────────────
 -- 三张表对应「能力洞察」观测层的三个支柱：可回滚（checkpoint）、可回放（trace）、
@@ -662,6 +686,75 @@ export function applyMigrations(db: MigrationDb): number[] {
       [Date.now()],
     );
     applied.push(13);
+  }
+
+  // ── 015：provider_capabilities.probe_status 新增 'deprecated' 值 ────────────
+  // SQLite 不支持 ALTER TABLE 修改 CHECK 约束，需重建表。
+  const v15 = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM schema_migrations WHERE version = 15');
+  if ((v15?.n ?? 0) === 0) {
+    db.exec(`
+      CREATE TABLE provider_capabilities_new (
+        provider                     TEXT    NOT NULL,
+        model                        TEXT    NOT NULL,
+        supports_function_calling    INTEGER,
+        probe_status                 TEXT    NOT NULL DEFAULT 'unknown'
+                                         CHECK (probe_status IN ('unknown', 'supported',
+                                                                 'unsupported', 'failed', 'deprecated')),
+        context_window               INTEGER,
+        lightweight_model            TEXT,
+        tool_choice_values_json      TEXT,
+        retain_reasoning_content     INTEGER NOT NULL DEFAULT 0,
+        require_tool_stream_flag     INTEGER NOT NULL DEFAULT 0,
+        explicit_parallel_tool_calls INTEGER NOT NULL DEFAULT 0,
+        probed_at                    INTEGER,
+        notes                        TEXT,
+        PRIMARY KEY (provider, model)
+      );
+      INSERT INTO provider_capabilities_new
+        SELECT provider, model, supports_function_calling, probe_status,
+               context_window, lightweight_model, tool_choice_values_json,
+               retain_reasoning_content, require_tool_stream_flag,
+               explicit_parallel_tool_calls, probed_at, notes
+        FROM provider_capabilities;
+      DROP TABLE provider_capabilities;
+      ALTER TABLE provider_capabilities_new RENAME TO provider_capabilities;
+      CREATE INDEX IF NOT EXISTS idx_capabilities_probed ON provider_capabilities(probed_at DESC);
+    `);
+    db.run(
+      `INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (15, '015-provider-capabilities-deprecated', ?)`,
+      [Date.now()],
+    );
+    applied.push(15);
+  }
+
+  // ── 016：上下文锚点表（anchors）—— RAG 检索增强的语义锚点 ───────────────
+  // 新表已由 SCHEMA_SQL 的 CREATE TABLE IF NOT EXISTS 幂等建出；这里显式做版本记账，
+  // 旧库升上来后不会漏。
+  const v16 = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM schema_migrations WHERE version = 16');
+  if ((v16?.n ?? 0) === 0) {
+    db.exec('CREATE INDEX IF NOT EXISTS idx_anchors_session ON anchors(session_id, created_at DESC)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_anchors_slug ON anchors(session_id, slug)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_anchors_source_type ON anchors(session_id, source_type)');
+    db.run(
+      `INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (16, '016-context-anchors', ?)`,
+      [Date.now()],
+    );
+    applied.push(16);
+  }
+
+  // ── 017：sessions.thinking_level —— 思考档位（0=直觉/1=推理/2=深度/3=专家）──────
+  // 旧库的 sessions 表没有 thinking_level 列，CREATE IF NOT EXISTS 不会补列，必须显式 ADD。
+  const sessionColumns = db.all<{ name: string }>('PRAGMA table_info(sessions)');
+  if (sessionColumns.length > 0 && !sessionColumns.some((c) => c.name === 'thinking_level')) {
+    db.exec('ALTER TABLE sessions ADD COLUMN thinking_level INTEGER NOT NULL DEFAULT 1 CHECK (thinking_level IN (0, 1, 2, 3))');
+  }
+  const v17 = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM schema_migrations WHERE version = 17');
+  if ((v17?.n ?? 0) === 0) {
+    db.run(
+      `INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (17, '017-session-thinking-level', ?)`,
+      [Date.now()],
+    );
+    applied.push(17);
   }
 
   return applied;

@@ -14,8 +14,19 @@
 function parseKV(input) {
   const out = {};
   for (const part of String(input).split(';')) {
-    const [k, v] = part.split('=');
-    out[k] = v;
+    const trimmed = part.trim();
+    if (!trimmed) continue; // 规范 1：跳过空段
+
+    const eqIndex = trimmed.indexOf('=');
+    if (eqIndex === -1) {
+      // 规范 3：没有 "=" 的段，键存在、值为空串
+      out[trimmed] = '';
+    } else {
+      // 规范 2、4：键值都要 trim，只在第一个 "=" 处切分
+      const k = trimmed.slice(0, eqIndex).trim();
+      const v = trimmed.slice(eqIndex + 1).trim();
+      out[k] = v; // 规范 5：后出现的覆盖先出现的
+    }
   }
   return out;
 }

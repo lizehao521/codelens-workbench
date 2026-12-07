@@ -46,6 +46,8 @@ export interface ChatParams {
    * 与「首个内容块」区分：有些模型会先回 200 再长时间不吐 token。
    */
   onResponseStart?: () => void;
+  /** 思考档位：0=直觉(单次生成)/1=推理(显式CoT)/2=深度(多轮自问自答)/3=专家(外部工具验证+多视角)。默认 1。 */
+  thinkingLevel?: 0 | 1 | 2 | 3;
 }
 
 export interface ChatResult {
@@ -415,11 +417,31 @@ function foldSystemRole(messages: UpstreamMessage[]): UpstreamMessage[] {
 export function buildChatBody(params: ChatParams, caps?: ProviderCapabilities): Record<string, unknown> {
   const messages =
     caps?.supportsSystemRole === false ? foldSystemRole(params.messages) : params.messages;
+
+  // Map thinkingLevel to reasoning_effort for providers that support it (OpenAI, Anthropic, etc.)
+  // Level 0: intuition (no reasoning_effort, single pass)
+  // Level 1: reasoning (low reasoning_effort)
+  // Level 2: deep (medium reasoning_effort)
+  // Level 3: expert (high reasoning_effort)
+  const reasoningEffortMap: Record<number, 'low' | 'medium' | 'high'> = {
+    0: 'low', // Will be omitted for level 0
+    1: 'low',
+    2: 'medium',
+    3: 'high',
+  };
+
   const body: Record<string, unknown> = {
     model: params.model,
     messages,
     temperature: params.temperature,
-    max_tokens: params.maxTokens, stream: params.stream, ...(process.env.AGENT_REASONING_EFFORT ? { reasoning_effort: process.env.AGENT_REASONING_EFFORT } : {}),
+    max_tokens: params.maxTokens,
+    stream: params.stream,
+    // Use request-level thinkingLevel > env AGENT_REASONING_EFFORT
+    ...(params.thinkingLevel !== undefined && params.thinkingLevel > 0
+      ? { reasoning_effort: reasoningEffortMap[params.thinkingLevel] }
+      : process.env.AGENT_REASONING_EFFORT
+        ? { reasoning_effort: process.env.AGENT_REASONING_EFFORT }
+        : {}),
   };
   if (params.stream) {
     body.stream_options = { include_usage: true };

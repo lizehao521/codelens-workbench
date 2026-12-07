@@ -14,10 +14,18 @@ class Ledger {
     this.applied = [];
     this.rejected = [];
     this.days = new Map();
+    this.processedTxns = new Set(); // 记录所有已处理的流水号（含被拒）
+    this.settledDates = new Set();  // 记录已结息的日期
   }
 
   reject(txn, reason) {
     this.rejected.push({ txn: typeof txn === 'string' ? txn : '', reason });
+  }
+
+  // 供外部校验失败时调用：消耗流水号并记录拒绝原因
+  consumeTxn(txn, reason) {
+    this.processedTxns.add(txn);
+    this.reject(txn, reason);
   }
 
   balanceOf(account) {
@@ -38,10 +46,11 @@ class Ledger {
   }
 
   deposit(op) {
-    if (this.applied.indexOf(op.txn) !== -1) {
+    if (this.processedTxns.has(op.txn)) {
       this.reject(op.txn, '重复流水号');
       return;
     }
+    this.processedTxns.add(op.txn);
     this.add(op.account, op.amount);
     const entry = this.day(op.date);
     entry.net += op.amount;
@@ -50,10 +59,11 @@ class Ledger {
   }
 
   withdraw(op) {
-    if (this.applied.indexOf(op.txn) !== -1) {
+    if (this.processedTxns.has(op.txn)) {
       this.reject(op.txn, '重复流水号');
       return;
     }
+    this.processedTxns.add(op.txn);
     if (this.balanceOf(op.account) < op.amount) {
       this.reject(op.txn, '余额不足');
       return;
@@ -66,8 +76,13 @@ class Ledger {
   }
 
   transfer(op) {
-    if (this.applied.indexOf(op.txn) !== -1) {
+    if (this.processedTxns.has(op.txn)) {
       this.reject(op.txn, '重复流水号');
+      return;
+    }
+    this.processedTxns.add(op.txn);
+    if (op.from === op.to) {
+      this.reject(op.txn, '转出转入相同');
       return;
     }
     if (this.balanceOf(op.from) < op.amount) {
@@ -77,20 +92,34 @@ class Ledger {
     this.add(op.from, -op.amount);
     this.add(op.to, op.amount);
     const entry = this.day(op.date);
-    entry.net -= op.amount;
+    // 转账双边抵销，净额为 0
+    entry.net += 0;
     entry.count += 1;
     this.applied.push(op.txn);
   }
 
   settle(op) {
-    if (typeof op.rateBps !== 'number' || op.rateBps < 0) {
+    // 日期校验
+    if (typeof op.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(op.date)) {
+      this.reject('', '日期非法');
+      return;
+    }
+    // 重复结息日期
+    if (this.settledDates.has(op.date)) {
+      this.reject('', '重复结息');
+      return;
+    }
+    // rateBps 必须是 0..10000 的整数
+    if (typeof op.rateBps !== 'number' || !Number.isInteger(op.rateBps) || op.rateBps < 0 || op.rateBps > 10000) {
       this.reject('', '利率非法');
       return;
     }
+    this.settledDates.add(op.date);
+
     for (const account of this.balances.keys()) {
       const balance = this.balanceOf(account);
       if (balance <= 0) continue;
-      const interest = Math.round((balance * op.rateBps) / 10000);
+      const interest = Math.floor((balance * op.rateBps) / 10000);
       if (interest <= 0) continue;
       this.add(account, interest);
       const entry = this.day(op.date);
@@ -102,11 +131,13 @@ class Ledger {
   report() {
     const balances = {};
     for (const [account, amount] of this.balances) balances[account] = amount;
+    // days 按日期升序
+    const days = [...this.days.values()].sort((a, b) => a.date.localeCompare(b.date));
     return {
       balances,
       applied: this.applied.slice(),
       rejected: this.rejected.slice(),
-      days: [...this.days.values()],
+      days,
     };
   }
 }

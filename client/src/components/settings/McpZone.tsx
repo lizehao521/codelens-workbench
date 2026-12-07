@@ -2,8 +2,8 @@
 // AC-12：未连接的 server 其工具不进入下发清单（模型不可见）—— 由服务端注册表保证
 
 import { useCallback, useEffect, useState } from 'react';
-import { Loader, Plug, PlugZap, Plus, Trash2 } from 'lucide-react';
-import type { McpServer, McpServerStatus } from '../../types';
+import { Loader, Plug, PlugZap, Plus, Trash2, ChevronDown, ChevronUp, AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
+import type { McpServer, McpServerStatus, McpToolCacheEntry, McpCapabilities } from '../../types';
 import {
   connectMcpServer,
   createMcpServer,
@@ -31,12 +31,69 @@ interface DraftServer {
 
 const EMPTY_DRAFT: DraftServer = { name: '', command: '', args: '', env: '' };
 
+function formatTimeAgo(ts: number | null | undefined): string {
+  if (!ts) return '—';
+  const diff = Date.now() - ts;
+  if (diff < 1000) return '刚刚';
+  if (diff < 60_000) return `${Math.floor(diff / 1000)}s 前`;
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m 前`;
+  return `${Math.floor(diff / 3_600_000)}h 前`;
+}
+
+function renderCapabilityBadge(cap: McpCapabilities) {
+  return (
+    <span className="flex items-center gap-1 text-xs text-text-tertiary">
+      {cap.tools && <span className="flex items-center gap-0.5"><CheckCircle size={10} className="text-success" />工具</span>}
+      {cap.resources && <span className="flex items-center gap-0.5"><CheckCircle size={10} className="text-success" />资源</span>}
+      {cap.prompts && <span className="flex items-center gap-0.5"><CheckCircle size={10} className="text-success" />提示</span>}
+      {!cap.tools && !cap.resources && !cap.prompts && <span className="text-text-tertiary">无</span>}
+    </span>
+  );
+}
+
+function renderToolSchemaPreview(tool: McpToolCacheEntry) {
+  const props = tool.inputSchema && typeof tool.inputSchema === 'object' && 'properties' in tool.inputSchema
+    ? (tool.inputSchema as Record<string, unknown>).properties as Record<string, unknown>
+    : null;
+  const required = tool.inputSchema && typeof tool.inputSchema === 'object' && 'required' in tool.inputSchema
+    ? (tool.inputSchema as Record<string, unknown>).required as string[]
+    : [];
+
+  if (!props || Object.keys(props).length === 0) return null;
+
+  return (
+    <details className="group">
+      <summary className="flex items-center gap-1 cursor-pointer text-xs text-text-secondary hover:text-text-primary">
+        <span>参数 Schema</span>
+        <ChevronDown size={10} className="transition-transform duration-150 group-open:rotate-180" />
+      </summary>
+      <div className="mt-1 ml-4 space-y-0.5 font-mono text-[11px] text-text-tertiary border-l border-border-subtle pl-2">
+        {Object.entries(props).map(([key, schema]) => {
+          const s = schema as Record<string, unknown>;
+          const isRequired = required.includes(key);
+          const type = s.type as string | undefined;
+          const desc = s.description as string | undefined;
+          return (
+            <div key={key} className="flex items-start gap-1">
+              <span className="shrink-0 text-accent">{key}</span>
+              <span className="text-text-tertiary">{isRequired ? ' (必填)' : ' (可选)'}</span>
+              {type && <span className="text-text-secondary">: {type}</span>}
+              {desc && <span className="text-text-tertiary"> — {desc}</span>}
+            </div>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
 export function McpZone() {
   const [servers, setServers] = useState<McpServer[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<DraftServer | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const pushToast = useUiStore((s) => s.pushToast);
 
   const load = useCallback(async (): Promise<void> => {
@@ -93,7 +150,10 @@ export function McpZone() {
   const handleConnect = async (id: string): Promise<void> => {
     setBusyId(id);
     try {
-      await connectMcpServer(id);
+      const result = await connectMcpServer(id);
+      if (result.conflicts && result.conflicts.length > 0) {
+        pushToast({ message: `连接成功但存在工具冲突：${result.conflicts.join('；')}`, variant: 'error' });
+      }
       await load();
     } catch (err) {
       pushToast({ message: err instanceof Error ? err.message : '连接失败', variant: 'error' });
@@ -148,12 +208,22 @@ export function McpZone() {
         {servers.map((server) => {
           const meta = STATUS_META[server.status] ?? { label: server.status, className: 'text-text-tertiary' };
           const busy = busyId === server.id;
+          const isExpanded = expandedId === server.id;
+
           return (
             <li key={server.id} className="rounded-md border border-border-subtle bg-bg-primary p-2.5">
               <div className="flex items-center gap-2">
                 <Plug size={14} className="shrink-0 text-text-secondary" />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">{server.name}</span>
-                <span className={cn('shrink-0 text-xs', meta.className)}>{meta.label}</span>
+                <span className={cn('shrink-0 text-xs', meta.className)}>
+                  {meta.label}
+                  {server.reconnectAttempts && server.reconnectAttempts > 0 && (
+                    <span className="ml-1.5 flex items-center gap-0.5 text-warning">
+                      <RefreshCw size={10} className="animate-spin" />
+                      重试 {server.reconnectAttempts}/5
+                    </span>
+                  )}
+                </span>
                 {server.status === 'connected' ? (
                   <button
                     type="button"
@@ -176,6 +246,15 @@ export function McpZone() {
                 <button
                   type="button"
                   disabled={busy}
+                  onClick={() => setExpandedId(isExpanded ? null : server.id)}
+                  className="shrink-0 rounded p-1 text-text-tertiary transition-colors duration-150 hover:bg-accent-subtle hover:text-accent disabled:opacity-50"
+                  aria-label={isExpanded ? '收起详情' : '展开详情'}
+                >
+                  {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
                   onClick={() => void handleDelete(server.id)}
                   aria-label={`删除 ${server.name}`}
                   className="shrink-0 rounded p-1 text-text-tertiary transition-colors duration-150 hover:bg-danger-subtle hover:text-danger disabled:opacity-50"
@@ -186,16 +265,67 @@ export function McpZone() {
               <p className="mt-1 truncate font-mono text-xs text-text-tertiary" title={`${server.command} ${server.args.join(' ')}`}>
                 {server.command} {server.args.join(' ')}
               </p>
-              {server.status === 'connected' && server.tools.length > 0 && (
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {server.tools.map((tool) => (
-                    <span key={tool} className="rounded bg-bg-inset px-1.5 py-0.5 font-mono text-xs text-text-secondary">
-                      {tool}
+
+              {/* Capabilities & Heartbeat */}
+              {server.status === 'connected' && (
+                <div className="mt-1.5 flex flex-wrap gap-2 text-xs text-text-tertiary">
+                  <span className="flex items-center gap-1">
+                    <span className="text-text-secondary">能力：</span>
+                    {renderCapabilityBadge(server.capabilities ?? { tools: false, resources: false, prompts: false })}
+                  </span>
+                  {server.lastHeartbeat && (
+                    <span className="flex items-center gap-1">
+                      <span className="text-text-secondary">心跳：</span>
+                      <span className="text-success">{formatTimeAgo(server.lastHeartbeat)}</span>
                     </span>
-                  ))}
+                  )}
                 </div>
               )}
-              {server.lastError && <p className="mt-1 text-xs text-danger">{server.lastError}</p>}
+
+              {/* Tools list */}
+              {server.status === 'connected' && server.tools.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {server.tools.map((toolName) => {
+                    const toolCache = server.toolCache?.find((t) => t.name === toolName);
+                    const canonicalName = `mcp.${server.id}.${toolName}`;
+                    return (
+                      <div key={toolName} className="rounded bg-bg-inset px-1.5 py-0.5 font-mono text-xs text-text-secondary">
+                        <span className="flex items-center gap-1">
+                          <span className="text-text-primary">{canonicalName}</span>
+                          {toolCache?.annotations?.readOnlyHint && <span className="text-success" title="只读">📖</span>}
+                          {toolCache?.annotations?.destructiveHint && <span className="text-danger" title="破坏性">⚠️</span>}
+                          {toolCache?.annotations?.idempotentHint && <span className="text-accent" title="幂等">🔁</span>}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Expanded tool details with schema preview */}
+              {isExpanded && server.toolCache && server.toolCache.length > 0 && (
+                <div className="mt-2 space-y-2 border-t border-border-subtle pt-2">
+                  <p className="text-xs font-medium text-text-secondary">工具详情（含 inputSchema 预览）</p>
+                  <div className="space-y-1.5">
+                    {server.toolCache.map((tool) => (
+                      <div key={tool.name} className="rounded bg-bg-secondary p-2 text-xs">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-mono text-text-primary">{tool.name}</span>
+                          <span className="flex items-center gap-0.5 text-[10px]">
+                            {tool.annotations?.readOnlyHint && <span className="px-1 py-0.5 rounded bg-success-subtle text-success">只读</span>}
+                            {tool.annotations?.destructiveHint && <span className="px-1 py-0.5 rounded bg-danger-subtle text-danger">破坏性</span>}
+                            {tool.annotations?.idempotentHint && <span className="px-1 py-0.5 rounded bg-accent-subtle text-accent">幂等</span>}
+                          </span>
+                        </div>
+                        {tool.description && <p className="text-text-tertiary mb-1">{tool.description}</p>}
+                        {renderToolSchemaPreview(tool)}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {server.lastError && <p className="mt-1 text-xs text-danger flex items-center gap-1"><AlertTriangle size={10} />{server.lastError}</p>}
             </li>
           );
         })}

@@ -161,3 +161,6 @@ codelens-upstream-latest.tar.gz
 /dispatch-*.tmp.cjs
 /approve-*.tmp.cjs
 /*-prompt.txt
+
+# 局部测试/CI 聚合产物（可重跑）
+junit-report/

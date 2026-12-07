@@ -110,6 +110,33 @@ export function firstSyntaxError(src: string, filePath: string): SyntaxIssue | n
 /** fs_write 的写操作集合：会改动磁盘，受写闸约束；读操作（fs_read/fs_list 等）不在此列，一律放行。 */
 export const FS_WRITE_OPERATIONS = new Set(['create', 'overwrite', 'append', 'replace', 'purge', 'delete', 'rename']);
 
+/**
+ * 写范围锁（scope lock）：目标相对路径必须落在声明的前缀内，否则拒绝。
+ *
+ * 为什么引入：RSI 自进化在「修 file-size-ratchet 基线」时误改了 fence-diag /
+ * coverage-floor 两个无关文件——写闸只防「异常收尾残片」，不防「任务范围偏移」。
+ * 本函数把「范围」变成写闸的第三层：与 occupancy / finishReason 并列。
+ *
+ * 纯函数、无 IO。未声明 allowedPrefixes（空/缺省）时默认放行 —— 自由对话、
+ * 老调用方行为不变；只有显式 declare 了范围的 run 才受约束。
+ * 前缀比较统一成正斜杠 + 去尾斜杠，路径要么精确相等、要么是「前缀 + /」的子路径，
+ * 避免 `/src/utils` 误匹配 `/src/utilss`。
+ */
+export function writeScopeFor(relPath: string, allowedPrefixes?: readonly string[] | null): WriteGateVerdict {
+  if (!allowedPrefixes || allowedPrefixes.length === 0) return { allowed: true };
+  const norm = relPath.replace(/\\/g, '/');
+  const inScope = allowedPrefixes.some((prefix) => {
+    const np = prefix.replace(/\\/g, '/').replace(/\/+$/, '');
+    if (!np) return false;
+    return norm === np || norm.startsWith(`${np}/`);
+  });
+  if (inScope) return { allowed: true };
+  return {
+    allowed: false,
+    reason: `NOT_RUN：写入路径 ${relPath} 不在本次任务声明的写范围内（允许前缀：${allowedPrefixes.join(', ')}）。若要写该路径，请先扩展写范围声明，而不是绕过`,
+  };
+}
+
 export interface GateWriteCallInput {
   /** 当前上下文占用率（estimatedTokens / contextWindow，已 clamp）；缺失/非法时按 0 处理（默认放行）。 */
   occupancy?: number | null;

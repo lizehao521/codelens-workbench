@@ -20,9 +20,10 @@ export const PatchSessionSchema = z
     title: z.string().trim().min(1).max(200).optional(),
     provider: z.string().min(1).max(64).optional(),
     model: z.string().min(1).max(128).optional(),
+    thinkingLevel: z.number().int().min(0).max(3).optional(),
   })
-  .refine((value) => value.title !== undefined || value.provider !== undefined || value.model !== undefined, {
-    message: '至少提供一个字段：title / provider / model',
+  .refine((value) => value.title !== undefined || value.provider !== undefined || value.model !== undefined || value.thinkingLevel !== undefined, {
+    message: '至少提供一个字段：title / provider / model / thinkingLevel',
   });
 
 export const SessionListQuerySchema = z.object({

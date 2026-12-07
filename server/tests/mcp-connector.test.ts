@@ -426,4 +426,49 @@ describe('mcp-connector', () => {
     expect(captured.body?.server?.id).toBe('e2e_fake');
     expect(captured.body?.server).not.toHaveProperty('env');
   });
+
+  it('工具名冲突检测：MCP 工具与内置工具同名时拒绝连接', () => {
+    // 注册一个内置工具
+    registry.register(builtinStub());
+    // 由于 MCP 工具规范名总是带有 "mcp." 前缀（如 mcp.calc.evaluate），
+    // 且线上名也带有 "mcp_" 前缀（如 mcp_calc_evaluate），
+    // 正常情况下不会与内置工具（如 calc.evaluate / calc_evaluate）冲突。
+    // 此处直接测试冲突检测逻辑：手动注册一个会冲突的工具名来验证检测生效。
+    registry.register({
+      ...builtinStub(),
+      name: 'mcp.calc.evaluate', // 模拟冲突：同名规范名
+      wireName: 'mcp_calc_evaluate',
+    });
+    const conflict = registry.checkMcpToolConflict('calc', 'evaluate');
+    expect(conflict).toBe('mcp.calc.evaluate');
+
+    // Test wire name conflict too
+    registry.register({
+      ...builtinStub(),
+      name: 'mcp.fs.read',
+      wireName: 'fs_read', // 冲突：与内置 fs.read 的线上名 fs_read 相同
+    });
+    const wireConflict = registry.checkMcpToolConflict('fs', 'read');
+    expect(wireConflict).toBe('mcp.fs.read'); // 返回冲突工具的规范名
+  });
+
+  it('工具名冲突检测：批量检测多个冲突', () => {
+    registry.register(builtinStub());
+    // 手动注册会冲突的工具
+    registry.register({
+      ...builtinStub(),
+      name: 'mcp.test.evaluate',
+      wireName: 'calc_evaluate', // 冲突
+    });
+    registry.register({
+      ...builtinStub(),
+      name: 'mcp.test.read',
+      wireName: 'fs_read', // 冲突
+    });
+    const conflicts = registry.checkMcpServerConflicts('test', ['evaluate', 'read', 'unknown_tool']);
+    expect(conflicts.length).toBe(2);
+    expect(conflicts.some((c) => c.includes('evaluate'))).toBe(true);
+    expect(conflicts.some((c) => c.includes('read'))).toBe(true);
+    expect(conflicts.some((c) => c.includes('unknown_tool'))).toBe(false);
+  });
 });

@@ -14,10 +14,42 @@
  */
 function parseQuery(input) {
   const out = {};
-  for (const part of String(input).split('&')) {
-    const [k, v] = part.split('=');
-    out[k] = v;
+  let str = String(input);
+
+  // 1) 剥离开头的 "?"
+  if (str.startsWith('?')) {
+    str = str.slice(1);
   }
+
+  // 2) 以 "&" 分段，空段跳过
+  for (const part of str.split('&')) {
+    if (part === '') continue;
+
+    // 3) 只在第一个 "=" 处切分
+    const eqIndex = part.indexOf('=');
+    let k, v;
+    if (eqIndex === -1) {
+      // 没有 "=" 的段视为「键存在、值为空串」
+      k = part;
+      v = '';
+    } else {
+      k = part.slice(0, eqIndex);
+      v = part.slice(eqIndex + 1);
+    }
+
+    // 4) "+" 视为空格，然后 decodeURIComponent
+    const decode = (s) => {
+      try {
+        return decodeURIComponent(s.replace(/\+/g, ' '));
+      } catch {
+        // 解码失败时保留原样
+        return s.replace(/\+/g, ' ');
+      }
+    };
+
+    out[decode(k)] = decode(v);
+  }
+
   return out;
 }
 

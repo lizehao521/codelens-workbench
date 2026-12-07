@@ -114,6 +114,8 @@ export interface ProviderModel {
   capabilities?: { function_calling?: boolean; context_window?: number };
   /** 上游同步下发的模型级调用限制（覆盖 provider 默认）。 */
   limits?: Partial<ModelLimits>;
+  /** 是否已废弃（EOL）。废弃模型在列表中标记但不移除，保留历史记录关联。 */
+  deprecated?: boolean;
 }
 
 export interface ProviderInfo {
@@ -141,4 +143,4 @@ export interface ProviderCapabilities {
   supportsSystemRole?: boolean;
 }
 
-export type ProbeStatus = 'unknown' | 'supported' | 'unsupported' | 'failed';
+export type ProbeStatus = 'unknown' | 'supported' | 'unsupported' | 'failed' | 'deprecated';

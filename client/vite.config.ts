@@ -121,7 +121,18 @@ function relayLocalPlugin(env: Record<string, string>): Plugin {
 // - test: vitest + jsdom（storage / result-parser 单测依赖 localStorage）
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const buildHash = (() => {
+    try {
+      const { execSync } = require('child_process');
+      return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+    } catch {
+      return 'unknown';
+    }
+  })();
   return {
+    define: {
+      __BUILD_HASH__: JSON.stringify(buildHash),
+    },
     plugins: [react(), tailwindcss(), relayLocalPlugin(env)],
     server: {
       // 显式绑定 127.0.0.1：Vite 默认只绑 ::1（IPv6），会让 127.0.0.1:5173 拒绝连接（ECONNREFUSED）。

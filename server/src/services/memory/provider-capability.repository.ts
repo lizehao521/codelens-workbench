@@ -2,7 +2,7 @@
 
 import type { Db } from '../../repositories/db.js';
 
-export type ProbeStatus = 'unknown' | 'supported' | 'unsupported' | 'failed';
+export type ProbeStatus = 'unknown' | 'supported' | 'unsupported' | 'failed' | 'deprecated';
 
 export interface ProviderCapabilityRow {
   provider: string;

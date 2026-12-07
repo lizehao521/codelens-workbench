@@ -57,7 +57,8 @@ export class ProvidersController {
           name: model.name,
           capabilities: caps,
           limits,
-          probeStatus: row?.probe_status ?? 'unknown',
+          probeStatus: model.deprecated === true ? 'deprecated' : (row?.probe_status ?? 'unknown'),
+          deprecated: model.deprecated === true,
         };
       });
       return { ...provider, models };

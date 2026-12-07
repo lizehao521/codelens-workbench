@@ -4,6 +4,7 @@
  * (routes → controllers → services); app.ts stays assembly-only.
  */
 
+import fs from "fs";
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { createDb, type Db } from './repositories/db.js';
@@ -15,6 +16,8 @@ import { ToolCallRepository } from './services/memory/tool-call.repository.js';
 import { ToolResultRepository } from './services/memory/tool-result.repository.js';
 import { ApprovalRepository } from './services/memory/approval.repository.js';
 import { ProviderCapabilityRepository } from './services/memory/provider-capability.repository.js';
+import { AnchorRepository } from './services/memory/anchor.repository.js';
+import { AnchorService, DefaultAnchorExtractor } from './services/memory/anchor.service.js';
 import { ProviderModelRepository, ModelSyncLogRepository } from './repositories/provider-model.repository.js';
 import { ModelSyncService, type ValidateUrl } from './services/model-sync/model-sync.service.js';
 import { ToolRegistry } from './services/tools/registry.service.js';
@@ -31,6 +34,7 @@ import { RsiApplyController } from './controllers/rsi-apply.controller.js';
 import { RsiVerifyController } from './controllers/rsi-verify.controller.js';
 import { RsiProposalsController } from './controllers/rsi-proposals.controller.js';
 import { RsiReflectionController } from './controllers/rsi-reflection.controller.js';
+import { AnchorController } from './controllers/anchor.controller.js';
 import { ApprovalService } from './services/agent/approval.service.js';
 import { FallbackBudgetService } from './services/agent/fallback-budget.service.js';
 import { TrialHealthService } from './services/agent/trial-health.service.js';
@@ -109,6 +113,7 @@ export interface Runtime {
   rsiVerifyController: RsiVerifyController;
   rsiProposalsController: RsiProposalsController;
   rsiReflectionController: RsiReflectionController;
+  anchorController: AnchorController;
   judge: JudgeService;
   policy: UpdateService;
   rsi?: RsiBridgeService;
@@ -172,6 +177,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   const capabilities = new ProviderCapabilityRepository(db);
   const providerModels = new ProviderModelRepository(db);
   const modelSyncLog = new ModelSyncLogRepository(db);
+  const anchors = new AnchorRepository(db);
 
   const registry = new ToolRegistry();
   registry.registerAll(BUILTIN_TOOLS);
@@ -194,6 +200,9 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     maxFiles: config.checkpointMaxFiles,
     maxBytes: config.checkpointMaxBytes,
   });
+  // Anchor service: extraction, storage, and retrieval of context anchors.
+  const anchorExtractor = new DefaultAnchorExtractor();
+  const anchorService = new AnchorService(db);
   // ── fullstack-adapt 服务装配（在 CheckpointService 之后追加，依赖 checkpointService 供回滚）──
   const adaptConfig = loadAdaptConfig(process.env);
   const adaptRepository = new AdaptRepository(db);
@@ -412,6 +421,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   const rsiVerifyController = new RsiVerifyController(db);
   const rsiProposalsController = new RsiProposalsController(db);
   const rsiReflectionController = new RsiReflectionController(db);
+  const anchorController = new AnchorController(anchorService);
 
   // ── 可观测面（只读）─────────────────────────────────────────────────────────
   // 三者都不在执行路径上：轨迹 / 技能库是数据面，能力目录是状态面。
@@ -488,6 +498,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     rsiVerifyController,
     rsiProposalsController,
     rsiReflectionController,
+    anchorController,
     judge,
     policy,
     rsi,

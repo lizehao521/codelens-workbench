@@ -77,6 +77,8 @@ export interface ExecutorDeps {
    * 缺失时 ctx 不带 planWrite，写闸跳过计划准入，行为与改造前一致。
    */
   planWriteProvider?: (sessionId: string) => import('../plan/plan-write-context.js').PlanWriteContext | undefined;
+  /** 写范围锁（scope lock）：本次 run 声明允许写的沙箱内相对路径前缀。缺失 = 不限制。 */
+  writeScope?: { allow: string[] };
 }
 /** What the loop feeds back to the LLM as the `role: tool` message content. */
 export interface ExecutionOutcome {
@@ -567,6 +569,7 @@ export class ToolExecutor {
         this.deps.sse.emit('tool_progress', { callId: toolCall.call_id, stage, message, at: Date.now() });
       },
       planWrite: this.deps.planWriteProvider?.(toolCall.session_id),
+      writeScope: this.deps.writeScope,
     };
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {

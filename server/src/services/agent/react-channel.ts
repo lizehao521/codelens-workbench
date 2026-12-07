@@ -30,6 +30,8 @@ export interface ReactTurnContext {
   onResponseStart?: () => void;
   /** B-07：上游首个内容块到达时回调一次（用于测首 token 延迟 + 阶段归因）。 */
   onFirstToken?: (kind: 'reasoning' | 'content') => void;
+  /** 思考档位：0=直觉/1=推理/2=深度/3=专家。 */
+  thinkingLevel?: 0 | 1 | 2 | 3;
 }
 
 /** Renders the tool catalogue for the ReAct system prompt. */
@@ -114,6 +116,7 @@ export async function runReactTurn(ctx: ReactTurnContext): Promise<TurnIR> {
       maxTokens: ctx.maxTokens,
       stream: true,
       onResponseStart: ctx.onResponseStart,
+      thinkingLevel: ctx.thinkingLevel,
     },
     ctx.providerId,
     ctx.capabilities,

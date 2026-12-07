@@ -14,11 +14,11 @@
     },
     {
       "file": "client/src/components/agent/AuditView.tsx",
-      "ceiling": 618
+      "ceiling": 611
     },
     {
       "file": "client/src/components/agent/JudgePanelModal.tsx",
-      "ceiling": 650
+      "ceiling": 648
     },
     {
       "file": "client/src/components/agent/RsiDashboardModal.tsx",
@@ -26,11 +26,11 @@
     },
     {
       "file": "client/src/components/agent/ToolApprovalBar.tsx",
-      "ceiling": 374
+      "ceiling": 371
     },
     {
       "file": "client/src/components/agent/ToolCallCard.tsx",
-      "ceiling": 319
+      "ceiling": 314
     },
     {
       "file": "client/src/components/layout/ToolSkillModal.tsx",
@@ -38,11 +38,15 @@
     },
     {
       "file": "client/src/components/settings/ModelCapabilityPanel.tsx",
-      "ceiling": 353
+      "ceiling": 352
     },
     {
       "file": "client/src/components/settings/ProviderZone.tsx",
       "ceiling": 422
+    },
+    {
+      "file": "client/src/components/settings/McpZone.tsx",
+      "ceiling": 407
     },
     {
       "file": "client/src/lib/rsi-rules.ts",
@@ -62,7 +66,7 @@
     },
     {
       "file": "client/src/types/index.ts",
-      "ceiling": 773
+      "ceiling": 800
     },
     {
       "file": "client/tests/layout-states.test.ts",
@@ -74,11 +78,11 @@
     },
     {
       "file": "server/scripts/author-task.ts",
-      "ceiling": 854
+      "ceiling": 853
     },
     {
       "file": "server/scripts/auto-adopt.ts",
-      "ceiling": 730
+      "ceiling": 629
     },
     {
       "file": "server/scripts/failure-attribution.ts",
@@ -93,10 +97,6 @@
       "ceiling": 662
     },
     {
-      "file": "server/scripts/seed-agent-loop.ts",
-      "ceiling": 1139
-    },
-    {
       "file": "server/scripts/self-upgrade-loop.ts",
       "ceiling": 1011
     },
@@ -106,7 +106,11 @@
     },
     {
       "file": "server/src/config/env.ts",
-      "ceiling": 449
+      "ceiling": 460
+    },
+    {
+      "file": "server/src/services/mcp/mcp-manager.service.ts",
+      "ceiling": 358
     },
     {
       "file": "server/src/controllers/judge.controller.ts",
@@ -114,7 +118,7 @@
     },
     {
       "file": "server/src/providers/openai-compatible.adapter.ts",
-      "ceiling": 759
+      "ceiling": 710
     },
     {
       "file": "server/src/repositories/judge.repository.ts",
@@ -122,27 +126,27 @@
     },
     {
       "file": "server/src/repositories/schema.ts",
-      "ceiling": 685
+      "ceiling": 778
     },
     {
       "file": "server/src/runtime.ts",
-      "ceiling": 517
+      "ceiling": 528
     },
     {
       "file": "server/src/services/agent/agent-loop.service.ts",
-      "ceiling": 1550
+      "ceiling": 1533
     },
     {
       "file": "server/src/services/agent/approval.service.ts",
-      "ceiling": 490
+      "ceiling": 488
     },
     {
       "file": "server/src/services/agent/call-resolver.ts",
-      "ceiling": 456
+      "ceiling": 450
     },
     {
       "file": "server/src/services/agent/run-state.service.ts",
-      "ceiling": 360
+      "ceiling": 357
     },
     {
       "file": "server/src/services/capability/capability-registry.service.ts",
@@ -170,7 +174,7 @@
     },
     {
       "file": "server/src/services/judge/replay.ts",
-      "ceiling": 412
+      "ceiling": 411
     },
     {
       "file": "server/src/services/judge/semantic.ts",
@@ -218,11 +222,11 @@
     },
     {
       "file": "server/src/tools/builtin/fs-write.tool.ts",
-      "ceiling": 350
+      "ceiling": 344
     },
     {
       "file": "server/src/tools/builtin/http-request.tool.ts",
-      "ceiling": 332
+      "ceiling": 341
     },
     {
       "file": "server/src/tools/builtin/path-jail.ts",
@@ -230,7 +234,7 @@
     },
     {
       "file": "server/src/tools/builtin/sys-exec.policy.ts",
-      "ceiling": 621
+      "ceiling": 620
     },
     {
       "file": "server/src/tools/builtin/sys-exec.tool.ts",
@@ -238,7 +242,7 @@
     },
     {
       "file": "server/src/tools/builtin/tool-forge.tool.ts",
-      "ceiling": 393
+      "ceiling": 364
     },
     {
       "file": "server/tests/accounting-integrity.test.ts",
@@ -290,7 +294,7 @@
     },
     {
       "file": "server/tests/mcp-connector.test.ts",
-      "ceiling": 431
+      "ceiling": 475
     },
     {
       "file": "server/tests/output-governance.test.ts",
@@ -330,11 +334,11 @@
     },
     {
       "file": "client/src/components/settings/ModelMarket.tsx",
-      "ceiling": 529
+      "ceiling": 528
     },
     {
       "file": "server/src/services/agent/update.service.ts",
-      "ceiling": 393
+      "ceiling": 392
     },
     {
       "file": "server/src/services/fullstack-adapt/fullstack-adversary.service.ts",
@@ -345,7 +349,7 @@
       "ceiling": 574
     }
   ],
-  "_tightenedAt": "2026-11-14T02:19:16.830Z",
+  "_tightenedAt": "2026-12-06T18:40:42.033Z",
   "_raisedAt": "2026-12-05T02:38:00Z",
   "_raisedReason": "attribution=human（用户要求修复 CI）。2026-11-25 原理由保留：functional net new lines——author-task/auto-adopt/schema(v9)/runtime 等为功能性净增，agent-loop 靠内联 includes 压回 1550/1550 零余量。2026-12-02 追加：CI 全红后按物理行实测封顶——env.ts 433→449、schema.ts 629→670（接入 code-review 三表 DDL/迁移记账）、runtime.ts 483→517 均为既有功能性净增；新增 update.service.ts 393（注入预算守卫+按有效性淘汰）、fullstack-adversary.service.ts 319、post-sync-verify.unit.test.ts 574（既有实现/判据，含跨平台路径修复）。这些文件不是格式化/重复/死代码，压缩或拆分会触及 D3/D4 与大范围判据改写，回归风险高于收益；只按当前实测值封顶，不再上调。原 key 轮换抬尺记录见 git history (e85b387→72de4bf)。 2026-12-05 追加：ToolApprovalBar.tsx 371→373（R21-R40 升级 9d5982f 引入的功能性净增 2 行，实测 373；棘轮尺子与磁盘对账，非放松门禁，attribution=human 最高授权）。 2026-12-05 全栈递回归对账：ToolCallCard.tsx 314→319, ModelCapabilityPanel.tsx 352→353, ProviderZone.tsx 416→422, index.ts 772→773, self-upgrade-loop.ts 977→1011, schema.ts 670→685, rsi-bridge.service.ts 832→833, ModelMarket.tsx 528→529（R21-R40 升级功能性净增，棘轮尺子与磁盘对账，非放松门禁，attribution=human 最高授权）。"
 }

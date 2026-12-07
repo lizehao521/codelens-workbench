@@ -10,9 +10,11 @@
  * 文件是 CommonJS：必须保持 `module.exports = { ... }`，不要改成 ESM。
  */
 function chunk(list, size) {
-  if (size <= 0) return [];
+  if (!Number.isInteger(size) || size <= 0) {
+    throw new Error('size must be a positive integer');
+  }
   const out = [];
-  for (let i = 0; i + size <= list.length; i += size) {
+  for (let i = 0; i < list.length; i += size) {
     out.push(list.slice(i, i + size));
   }
   return out;

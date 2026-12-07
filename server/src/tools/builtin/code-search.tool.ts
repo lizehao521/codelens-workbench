@@ -2,8 +2,9 @@
 
 import type { ToolDefinition } from '../../types/tool.js';
 import path from 'node:path';
+import pLimit from 'p-limit';
 import { resolveInSandboxAsync } from './path-jail.js';
-import { walkFiles, MAX_FILE_SIZE } from './sandbox-walk.js';
+import { walkFiles, DEFAULT_MAX_DEPTH, DEFAULT_MAX_FILE_SIZE, wasDepthTruncated, resetDepthTruncation } from './sandbox-walk.js';
 import { globToRegExp } from './glob.js';
 
 export const codeSearchTool: ToolDefinition = {
@@ -22,6 +23,9 @@ export const codeSearchTool: ToolDefinition = {
       regex: { type: 'boolean', description: '是否按正则解释 pattern，默认 false' },
       glob: { type: 'string', description: '文件名 glob 过滤（basename），如 *.ts', maxLength: 200 },
       maxResults: { type: 'number', description: '返回上限，默认 50，最大 500', minimum: 1, maximum: 500 },
+      maxFileSize: { type: 'number', description: '单文件最大字节数，默认 10MB（10485760），可配置', minimum: 1, maximum: 104857600 },
+      maxDepth: { type: 'number', description: '最大遍历深度，默认 20，0 表示仅当前目录', minimum: 0, maximum: 64 },
+      followSymlinks: { type: 'boolean', description: '是否跟随符号链接（默认 false，防逃逸）' },
     },
     required: ['pattern'],
     additionalProperties: false,
@@ -59,6 +63,26 @@ export const codeSearchTool: ToolDefinition = {
         error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: 'maxResults 必须是 1-500 的整数', retryable: false },
       };
     }
+
+    const maxFileSize = args.maxFileSize === undefined ? DEFAULT_MAX_FILE_SIZE : Number(args.maxFileSize);
+    if (!Number.isInteger(maxFileSize) || maxFileSize < 1 || maxFileSize > 104857600) {
+      return {
+        ok: false,
+        summary: 'maxFileSize 必须是 1-104857600 的整数',
+        error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: 'maxFileSize 必须是 1-104857600 的整数', retryable: false },
+      };
+    }
+
+    const maxDepth = args.maxDepth === undefined ? DEFAULT_MAX_DEPTH : Number(args.maxDepth);
+    if (!Number.isInteger(maxDepth) || maxDepth < 0 || maxDepth > 64) {
+      return {
+        ok: false,
+        summary: 'maxDepth 必须是 0-64 的整数',
+        error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: 'maxDepth 必须是 0-64 的整数', retryable: false },
+      };
+    }
+
+    const followSymlinks = args.followSymlinks === true;
 
     let searchRegex: RegExp;
     try {
@@ -123,6 +147,7 @@ export const codeSearchTool: ToolDefinition = {
     }
 
     const hits: Array<{ file: string; line: number; text: string }> = [];
+    const skipped: Array<{ file: string; reason: 'binary' | 'size_exceeded'; size: number }> = [];
     let total = 0;
     let filesScanned = 0;
 
@@ -142,59 +167,98 @@ export const codeSearchTool: ToolDefinition = {
       }
     };
 
+    // 并发控制：使用 p-limit，并发数 ≤ AGENT_MAX_CONCURRENT（默认 3）
+    const limit = pLimit(Number(process.env.AGENT_MAX_CONCURRENT ?? 3));
+
     // path 可以直接指向一个文件：只检索该文件，不再要求它必须是目录。
     if (stats.isFile()) {
       filesScanned++;
       try {
-        if (stats.size <= MAX_FILE_SIZE) {
+        if (stats.size <= maxFileSize) {
           const buffer = await readFile(jail.absolutePath);
           if (!buffer.includes(0x00)) {
-            scanContent(jail.sandboxRelative, buffer.toString('utf8'));
+            // Check high-bit ratio for binary detection
+            const sample = buffer.subarray(0, Math.min(512, buffer.length));
+            let highBitCount = 0;
+            for (const byte of sample) {
+              if (byte >= 0x80) highBitCount++;
+            }
+            if (highBitCount / sample.length <= 0.3) {
+              scanContent(jail.sandboxRelative, buffer.toString('utf8'));
+            } else {
+              skipped.push({ file: jail.sandboxRelative, reason: 'binary', size: stats.size });
+            }
+          } else {
+            skipped.push({ file: jail.sandboxRelative, reason: 'binary', size: stats.size });
           }
+        } else {
+          skipped.push({ file: jail.sandboxRelative, reason: 'size_exceeded', size: stats.size });
         }
       } catch {
         // Skip unreadable files
       }
     } else {
-      for await (const file of walkFiles(jail.absolutePath, ctx.sandboxRoot, { glob: globRegex })) {
+      resetDepthTruncation();
+      const walker = walkFiles(jail.absolutePath, ctx.sandboxRoot, {
+        glob: globRegex,
+        maxDepth,
+        maxFileSize,
+        followSymlinks,
+        skipBinaryAndLarge: true,
+      });
+
+      // Use p-limit for concurrent file reading
+      const filePromises: Array<Promise<void>> = [];
+      for await (const walkResult of walker) {
         filesScanned++;
-        const absoluteFile = path.join(ctx.sandboxRoot, file);
+        const absoluteFile = path.join(ctx.sandboxRoot, walkResult.file);
 
-        // Check file size first (fast stat)
-        let fileStats;
-        try {
-          fileStats = await stat(absoluteFile);
-        } catch {
-          continue; // Skip unreadable files
-        }
-        if (fileStats.size > MAX_FILE_SIZE) {
-          continue; // Skip files larger than 1 MiB
+        if (walkResult.skipped) {
+          skipped.push({ file: walkResult.file, reason: walkResult.skipReason!, size: walkResult.size! });
+          continue;
         }
 
-        // Read file content and check for binary (null byte)
-        let content: string;
-        try {
-          const buffer = await readFile(absoluteFile);
-          if (buffer.includes(0x00)) {
-            continue; // Skip binary files
+        // Limit concurrent file reads
+        const promise = limit(async () => {
+          try {
+            const buffer = await readFile(absoluteFile);
+            if (!buffer.includes(0x00)) {
+              const sample = buffer.subarray(0, Math.min(512, buffer.length));
+              let highBitCount = 0;
+              for (const byte of sample) {
+                if (byte >= 0x80) highBitCount++;
+              }
+              if (highBitCount / sample.length <= 0.3) {
+                scanContent(walkResult.file, buffer.toString('utf8'));
+              } else {
+                skipped.push({ file: walkResult.file, reason: 'binary', size: buffer.length });
+              }
+            } else {
+              skipped.push({ file: walkResult.file, reason: 'binary', size: buffer.length });
+            }
+          } catch {
+            // Skip unreadable files
           }
-          content = buffer.toString('utf8');
-        } catch {
-          continue; // Skip unreadable files
-        }
-
-        scanContent(file, content);
+        });
+        filePromises.push(promise);
       }
+
+      // Wait for all file reads to complete
+      await Promise.all(filePromises);
     }
+
+    const depthTruncated = wasDepthTruncated();
 
     return {
       ok: true,
-      summary: `code.search 命中 ${total} 处${hits.length < total ? `，返回前 ${hits.length} 处` : ''}`,
+      summary: `code.search 命中 ${total} 处${hits.length < total ? `，返回前 ${hits.length} 处` : ''}${skipped.length > 0 ? `，跳过 ${skipped.length} 个文件` : ''}`,
       data: {
         hits,
         total,
         truncated: hits.length < total,
         filesScanned,
+        skipped: skipped.length > 0 ? skipped : undefined,
+        depthTruncated,
       },
     };
   },

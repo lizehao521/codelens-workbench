@@ -280,6 +280,9 @@ export async function validateTarget(
     }
     addresses.push(record.address);
   }
+  // Prefer IPv4 addresses (family 4) to avoid IPv6 EINVAL issues in restricted environments.
+  // This sorts IPv4 addresses before IPv6 while preserving relative order within each family.
+  addresses.sort((a, b) => (net.isIP(a) === 4 ? -1 : 1) - (net.isIP(b) === 4 ? -1 : 1));
   return { ...base, addresses };
 }
 

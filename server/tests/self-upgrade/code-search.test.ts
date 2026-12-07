@@ -62,8 +62,8 @@ beforeAll(async () => {
   await write('coverage/lcov.ts', 'alpha inside coverage\n');
   await write('.git/config', 'alpha inside git\n');
   await write('blob.bin', Buffer.concat([Buffer.from([0x00, 0x01]), Buffer.from('alpha binary\n')]));
-  // 超过单文件 1 MiB 上限：内容里有 alpha，但必须被跳过（读放大防护）。
-  await write('big/huge.ts', Buffer.concat([Buffer.alloc(1048577, 0x78), Buffer.from('\nalpha tail\n')]));
+  // 超过单文件 10 MiB 上限（新默认值）：内容里有 alpha，但必须被跳过（读放大防护）。
+  await write('big/huge.ts', Buffer.concat([Buffer.alloc(11 * 1024 * 1024, 0x78), Buffer.from('\nalpha tail\n')]));
   await fs.mkdir(path.join(sandboxRoot, 'empty'), { recursive: true });
 
   // 沙箱外的诱饵：软链指过去，跟随了就等于越权读。

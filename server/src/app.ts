@@ -12,6 +12,7 @@ import cors from 'cors';
 import compression from 'compression';
 import { config } from './config/env.js';
 import { createApiRouter } from './routes/index.js';
+import healthRouter from './routes/health.js';
 import { requestLogger } from './middlewares/request-log.js';
 import { errorHandler, payloadTooLargeHandler, JSON_BODY_LIMIT } from './middlewares/error-handler.js';
 import { notFoundHandler } from './middlewares/not-found.js';
@@ -21,6 +22,26 @@ import { createRuntime, type Runtime } from './runtime.js';
 import { migrateSchedulerConfig } from './config/scheduler-config.js';
 import { AppError, ErrorCode } from './utils/errors.js';
 import { createPlanController } from './plan-wiring.js';
+
+/** Global safety net: prevent uncaught exceptions / unhandled rejections from crashing the process.
+ * These are last-resort handlers; proper error handling should happen at the tool/middleware level. */
+let globalErrorHandlersInstalled = false;
+function installGlobalErrorHandlers(): void {
+  if (globalErrorHandlersInstalled) return;
+  globalErrorHandlersInstalled = true;
+  process.on('uncaughtException', (err: Error) => {
+    // eslint-disable-next-line no-console
+    console.error('[FATAL] Uncaught exception:', err);
+    // Do NOT exit — let the process stay alive for ongoing requests.
+    // The error will be logged; the specific request that triggered it (if any)
+    // should have its own error handling to respond to the client.
+  });
+  process.on('unhandledRejection', (reason: unknown) => {
+    // eslint-disable-next-line no-console
+    console.error('[FATAL] Unhandled rejection:', reason);
+    // Do NOT exit — same rationale as above.
+  });
+}
 
 export interface AppOptions {
   runtime?: Runtime;
@@ -45,6 +66,7 @@ const CSP_DIRECTIVES: Record<string, string[]> = {
 };
 
 export function createApp(options: AppOptions = {}): Express {
+  installGlobalErrorHandlers();
   const app = express();
   const runtime = options.runtime ?? createRuntime();
 
@@ -85,6 +107,9 @@ export function createApp(options: AppOptions = {}): Express {
     app.use('/api/v1/sessions/recover', rateLimit(config.recoveryRateLimitPerMin, 'recovery'));
   }
 
+  // Health endpoint (no rate limiting, mounted before /api router)
+  app.use(healthRouter);
+
   app.use(
     '/api',
     createApiRouter({
@@ -94,7 +119,6 @@ export function createApp(options: AppOptions = {}): Express {
       tools: runtime.toolsController,
       mcp: runtime.mcpController,
       providers: runtime.providersController,
-      health: runtime.healthController,
       sandboxPermissions: runtime.sandboxPermissionsController,
       judge: runtime.judgeController,
       policy: runtime.policyController,
@@ -111,6 +135,7 @@ export function createApp(options: AppOptions = {}): Express {
       runs: runtime.runsController,
       plans: createPlanController(runtime.db),
       plugins: runtime.pluginsController,
+      anchors: runtime.anchorController,
       db: runtime.db,
     }),
   );

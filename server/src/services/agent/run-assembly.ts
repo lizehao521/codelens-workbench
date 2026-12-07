@@ -75,6 +75,7 @@ export function prepareRun(
       sandboxRoot: deps.sandboxRoot,
       allowedDirs,
       planWriteProvider: (sid) => buildPlanWriteContext(deps.db, sid),
+      writeScope: p.req.writeScope,
     },
     {
       budget: p.budget,

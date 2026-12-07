@@ -40,6 +40,8 @@ export interface ToolExecutionContext {
   finishReason?: string | null;
   /** 计划准入上下文（方向一残留②）：本会话活跃条目派生。缺失时写闸跳过计划准入（向后兼容）。 */
   planWrite?: { items: readonly { id: string; status: string }[]; activeItemId: string };
+  /** 写范围锁（scope lock）：本次 run 声明允许写的沙箱内相对路径前缀。缺失/空 = 不限制（自由对话）。 */
+  writeScope?: { allow: readonly string[] };
 }
 
 export interface ToolEnableContext {

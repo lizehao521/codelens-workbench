@@ -21,6 +21,10 @@ export class McpController {
 
   private view(config: { id: string; name: string; command: string; args: string[]; cwd?: string; enabled: boolean }) {
     const status = this.manager.statusOf(config.id);
+    const capabilities = this.manager.capabilitiesOf(config.id);
+    const toolCache = this.manager.toolCacheOf(config.id);
+    const lastHeartbeat = this.manager.lastHeartbeat(config.id);
+    const reconnectAttempts = this.manager.reconnectAttempts(config.id);
     return {
       id: config.id,
       name: config.name,
@@ -30,6 +34,10 @@ export class McpController {
       enabled: config.enabled,
       status,
       tools: this.manager.toolsOf(config.id),
+      capabilities,
+      toolCache,
+      lastHeartbeat,
+      reconnectAttempts,
       lastError: null,
       connectedAt: status === 'connected' ? Date.now() : null,
     };

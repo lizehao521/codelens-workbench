@@ -78,8 +78,8 @@ const PROVIDERS: ProviderInfo[] = [
     baseUrl: 'https://integrate.api.nvidia.com/v1',
     models: [
       { id: 'nvidia/nemotron-3-ultra-550b-a55b', name: 'NVIDIA Nemotron-3-Ultra-550B（已授权）' },
-      { id: 'nvidia/llama-3.1-nemotron-70b-instruct', name: 'NVIDIA Llama-3.1-Nemotron-70B-Instruct' },
-      { id: 'nvidia/llama-3.1-nemotron-51b-instruct', name: 'NVIDIA Llama-3.1-Nemotron-51B-Instruct' },
+      { id: 'nvidia/llama-3.1-nemotron-70b-instruct', name: 'NVIDIA Llama-3.1-Nemotron-70B-Instruct', deprecated: true },
+      { id: 'nvidia/llama-3.1-nemotron-51b-instruct', name: 'NVIDIA Llama-3.1-Nemotron-51B-Instruct', deprecated: true },
       { id: 'deepseek-ai/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash（NVIDIA 托管）' },
       { id: 'moonshotai/kimi-k2.6', name: 'Kimi K2.6（NVIDIA 托管）' },
       { id: 'mistralai/mistral-large', name: 'Mistral Large（NVIDIA 托管）' },

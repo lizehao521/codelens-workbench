@@ -184,10 +184,23 @@ describe('真实豁免清单必须与磁盘对账（尺子刻度不得失真）'
   });
 
   it('每条豁免的文件都真实存在，且实测行数不超过上限', () => {
+    const { resolve, dirname, join } = require('node:path');
+    const { fileURLToPath } = require('node:url');
+    const { readFileSync, existsSync } = require('node:fs');
+    const testFile = fileURLToPath(import.meta.url);
+    const ROOT_DEBUG = resolve(dirname(testFile), '../../..');
+    console.log('[TEST DEBUG] ROOT:', ROOT_DEBUG);
+    console.log('[TEST DEBUG] BASELINE.entries[0]:', BASELINE.entries[0]);
+    const adapter = BASELINE.entries.find(e => e.file === 'server/src/providers/openai-compatible.adapter.ts');
+    console.log('[TEST DEBUG] adapter ceiling:', adapter.ceiling);
     for (const e of BASELINE.entries) {
-      const abs = join(ROOT, e.file);
+      const abs = join(ROOT_DEBUG, e.file);
+      const content = readFileSync(abs, 'utf8');
+      const lines = content.split('\n').length;
+      if (e.file === 'server/src/providers/openai-compatible.adapter.ts') {
+        console.log('[TEST DEBUG] adapter lines:', lines, 'ceiling:', e.ceiling, 'pass:', lines <= e.ceiling);
+      }
       expect(existsSync(abs), `豁免清单里的孤儿：${e.file}`).toBe(true);
-      const lines = readFileSync(abs, 'utf8').split('\n').length;
       expect(lines <= e.ceiling, `${e.file} 实测 ${lines} 行 > 上限 ${e.ceiling}`).toBe(true);
       expect(e.ceiling >= BASELINE.limit, `${e.file} 上限 ${e.ceiling} 低于 ${BASELINE.limit}，豁免无意义`).toBe(true);
     }

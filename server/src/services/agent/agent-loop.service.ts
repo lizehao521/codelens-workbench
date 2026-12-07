@@ -92,6 +92,10 @@ export interface AgentRunRequest {
   maxTokens: number;
   resumeFromCallId?: string;
   overrideArguments?: Record<string, unknown>;
+  /** 思考档位：0=直觉/1=推理/2=深度/3=专家。优先级：请求级 > 会话级 > 全局默认(THINKING_LEVEL)。 */
+  thinkingLevel?: 0 | 1 | 2 | 3;
+  /** 写范围锁（scope lock）：本次 run 允许写的沙箱内相对路径前缀。缺省 = 不限制。 */
+  writeScope?: { allow: string[] };
 }
 
 export interface AgentLoopDeps {
@@ -489,6 +493,17 @@ export class AgentLoopService {
   /** 主循环：终止判定、压缩、单轮执行与最终答案分发。 */
   private async runLoop(p: RunLoopParams): Promise<void> {
     const { sse, session, req, apiKey, budget, usage, firstTokenMs, onFirstToken, runId, decision, executor, contextManager, resolver, breaker, detector, convergence, reportedCircuit, review, reviewCtx, turnSignal, traceId, userMsg, isFallback, status } = p;
+    
+    // ── 三层配置融合：请求级 > 会话级 > 环境变量 > 默认值(1) ──
+    const resolvedThinkingLevel = req.thinkingLevel ?? session.thinking_level ?? config.thinkingLevel;
+    // Clamp to valid range
+    const thinkingLevel = Math.max(0, Math.min(3, resolvedThinkingLevel)) as 0 | 1 | 2 | 3;
+    
+    // Update session thinking_level if different from request (persist request-level override)
+    if (req.thinkingLevel !== undefined && req.thinkingLevel !== session.thinking_level) {
+      this.deps.sessions.patch(session.id, { thinkingLevel: req.thinkingLevel });
+    }
+
       let channel: Channel = decision.channel;
       let degraded = decision.degraded;
       let degradedReason = decision.degradedReason;
@@ -591,7 +606,7 @@ export class AgentLoopService {
         const turnResult = await this.runTurn({
           sse, session, req, apiKey, messages: view.messages, providerTools, toolDefs,
           capabilities: decision.capabilities, turnSignal, channel, maxTokens, budget, usage,
-          budgetAdaptCount, onFirstToken, firstTokenMs,
+          budgetAdaptCount, onFirstToken, firstTokenMs, thinkingLevel,
         });
         if (turnResult.kind === 'degraded') {
           channel = 'react';
@@ -995,13 +1010,14 @@ export class AgentLoopService {
     turnSignal: AbortSignal; channel: Channel; maxTokens: number;
     budget: BudgetState; usage: Usage; budgetAdaptCount: number;
     onFirstToken: (kind: 'reasoning' | 'content') => void; firstTokenMs: () => number | null;
+    thinkingLevel: 0 | 1 | 2 | 3;
   }): Promise<
     | { kind: 'turn'; turn: TurnIR }
     | { kind: 'degraded'; reason: string }
     | { kind: 'retry'; maxTokens: number }
     | { kind: 'terminated'; error?: boolean }
   > {
-    const { sse, session, req, apiKey, messages, providerTools, toolDefs, capabilities, turnSignal, channel, maxTokens, budget, usage, budgetAdaptCount, onFirstToken, firstTokenMs } = p;
+    const { sse, session, req, apiKey, messages, providerTools, toolDefs, capabilities, turnSignal, channel, maxTokens, budget, usage, budgetAdaptCount, onFirstToken, firstTokenMs, thinkingLevel } = p;
     let turn: TurnIR;
     try {
       turn = channel === 'native'
@@ -1020,6 +1036,7 @@ export class AgentLoopService {
             signal: turnSignal,
             onResponseStart: () => sse.emitStage('upstream_first_byte'),
             onFirstToken,
+            thinkingLevel,
           })
         : await runReactTurn({
             adapter: this.deps.adapter,
@@ -1036,6 +1053,7 @@ export class AgentLoopService {
             signal: turnSignal,
             onResponseStart: () => sse.emitStage('upstream_first_byte'),
             onFirstToken,
+            thinkingLevel,
           });
     } catch (err) {
       const partial = (err as { partialUsage?: Usage }).partialUsage;
@@ -1286,6 +1304,15 @@ export class AgentLoopService {
           /* 淘汰失败不影响主流程 */
         });
       }
+    }
+    // 会话标题自动生成：首轮正常完成后，若标题仍为默认值，则基于首条用户消息生成。
+    const normalEnd =
+      finishReason === 'stop' ||
+      finishReason === 'max_iterations' ||
+      finishReason === 'budget_exhausted' ||
+      finishReason === 'converged';
+    if (normalEnd && session.title === '新会话') {
+      this.deps.sessions.generateTitleFromFirstMessage(session.id);
     }
     // 强化内核闭环：先由 Judge 产出结构化判决 r，再由 Update 消费 r 生成 π 增量。
     this.maybeDepositLesson(session, finishReason, iteration, usage, tokenBudget ?? 0, budgetHit, runStartedAt);

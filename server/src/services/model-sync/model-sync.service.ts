@@ -253,6 +253,7 @@ function normalizeProvider(p: ModelSourceProvider): ProviderInfo {
     models: p.models.map((m) => ({
       id: m.id,
       name: m.name,
+      deprecated: m.deprecated === true,
       ...(m.capabilities ? {
         capabilities: {
           function_calling: m.capabilities.function_calling,

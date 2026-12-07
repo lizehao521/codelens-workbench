@@ -26,6 +26,7 @@ import { createSandboxGrantsRoutes } from './sandbox-grants.routes.js';
 import { createRunsRoutes } from './runs.routes.js';
 import { createPlanRoutes } from './plan.routes.js';
 import { createPluginsRoutes } from './plugins.routes.js';
+import { createAnchorRoutes } from './anchors.routes.js';
 import type { Db } from '../repositories/db.js';
 import type { AgentController } from '../controllers/agent.controller.js';
 import type { ApprovalController } from '../controllers/approval.controller.js';
@@ -33,7 +34,6 @@ import type { SessionsController } from '../controllers/sessions.controller.js';
 import type { ToolsController } from '../controllers/tools.controller.js';
 import type { McpController } from '../controllers/mcp.controller.js';
 import type { ProvidersController } from '../controllers/providers.controller.js';
-import type { HealthController } from '../controllers/health.controller.js';
 import type { SandboxPermissionsController } from '../controllers/sandbox-permissions.controller.js';
 import type { JudgeController } from '../controllers/judge.controller.js';
 import type { PolicyController } from '../controllers/policy.controller.js';
@@ -50,6 +50,7 @@ import type { SandboxGrantsController } from '../controllers/sandbox-grants.cont
 import type { RunsController } from '../controllers/runs.controller.js';
 import type { PlanController } from '../controllers/plan.controller.js';
 import type { PluginsController } from '../controllers/plugins.controller.js';
+import type { AnchorController } from '../controllers/anchor.controller.js';
 
 export interface ApiRouterDeps {
   agent: AgentController;
@@ -58,7 +59,6 @@ export interface ApiRouterDeps {
   tools: ToolsController;
   mcp: McpController;
   providers: ProvidersController;
-  health: HealthController;
   sandboxPermissions: SandboxPermissionsController;
   judge: JudgeController;
   policy: PolicyController;
@@ -75,14 +75,12 @@ export interface ApiRouterDeps {
   sandboxGrants: SandboxGrantsController;
   runs: RunsController;
   plans: PlanController;
+  anchors: AnchorController;
   db: Db;
 }
 
 export function createApiRouter(deps: ApiRouterDeps): Router {
   const router = Router();
-
-  // health (no /v1)
-  router.get('/health', (req, res) => deps.health.check(req, res));
 
   // /api/v1/*
   const v1 = Router();
@@ -110,6 +108,7 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   v1.use(createSandboxGrantsRoutes({ grants: deps.sandboxGrants }));
   v1.use(createRunsRoutes({ runs: deps.runs }));
   v1.use('/plugins', createPluginsRoutes({ plugins: deps.plugins }));
+  v1.use('/anchors', createAnchorRoutes({ anchors: deps.anchors }));
   router.use('/v1', v1);
 
   return router;

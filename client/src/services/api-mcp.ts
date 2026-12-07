@@ -27,7 +27,7 @@ export async function deleteMcpServer(id: string): Promise<void> {
   await send(`/mcp/servers/${encodeURIComponent(id)}`, undefined, 'DELETE');
 }
 
-export async function connectMcpServer(id: string): Promise<{ status: string; tools: number }> {
+export async function connectMcpServer(id: string): Promise<{ status: string; tools: number; conflicts?: string[] }> {
   return send(`/mcp/servers/${encodeURIComponent(id)}/connect`, {});
 }
 

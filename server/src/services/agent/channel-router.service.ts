@@ -9,6 +9,7 @@
 
 import type { OpenAICompatibleAdapter, ProbeOutcome } from '../../providers/openai-compatible.adapter.js';
 import { capabilitiesFor } from '../../providers/capabilities.js';
+import { getProvider } from '../../providers/registry.js';
 import type { ProviderCapabilities } from '../../types/index.js';
 import type { ProviderCapabilityRepository } from '../memory/provider-capability.repository.js';
 
@@ -69,17 +70,37 @@ export class ChannelRouter {
   ): Promise<{
     supports: boolean;
     probed: boolean;
-    status: 'supported' | 'unsupported' | 'failed' | 'cached' | 'cancelled';
+    status: 'supported' | 'unsupported' | 'failed' | 'cached' | 'cancelled' | 'deprecated';
     capabilities: ProviderCapabilities;
   }> {
+    // 检查模型是否已废弃
+    const providerInfo = getProvider(provider);
+    const modelInfo = providerInfo?.models.find(m => m.id === model);
+    if (modelInfo?.deprecated === true) {
+      const staticCaps = capabilitiesFor(provider);
+      // 标记为 deprecated，不发起探测
+      const cached = this.capabilities.get(provider, model);
+      if (!cached || cached.probe_status !== 'deprecated') {
+        this.capabilities.upsert({
+          provider,
+          model,
+          supportsFunctionCalling: null,
+          probeStatus: 'deprecated',
+          contextWindow: staticCaps.contextWindow,
+          notes: '模型已废弃（EOL），跳过探测',
+        });
+      }
+      return { supports: false, probed: false, status: 'deprecated', capabilities: { ...staticCaps, nativeTools: false } };
+    }
+
     const cached = this.capabilities.get(provider, model);
     const staticCaps = capabilitiesFor(provider);
-    if (cached && (cached.probe_status === 'supported' || cached.probe_status === 'unsupported')) {
+    if (cached && (cached.probe_status === 'supported' || cached.probe_status === 'unsupported' || cached.probe_status === 'deprecated')) {
       // A-52/A-53（双开复核 A/B 一致指出）：以 resolveCapabilities 为唯一合并口径，
       // 让探测行的 context_window/tool_choice_values/retain_* 等字段全部生效；
       // supports 布尔也由它折算，避免 cached 路径与主路径出现两份能力快照。
       const caps = this.resolveCapabilities(provider, model);
-      return { supports: caps.nativeTools, probed: false, status: 'cached', capabilities: caps };
+      return { supports: caps.nativeTools, probed: false, status: cached.probe_status === 'deprecated' ? 'deprecated' : 'cached', capabilities: caps };
     }
     // 已取消：不发起探测，也不写能力表（取消不是能力结论）。
     if (signal?.aborted) {

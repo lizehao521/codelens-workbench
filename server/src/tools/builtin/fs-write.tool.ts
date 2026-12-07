@@ -3,7 +3,7 @@ import { existsSync, statSync } from 'node:fs';
 import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ToolDefinition, ToolOutcome } from '../../types/tool.js';
-import { gateWriteCall, gateRejectionOutcome } from '../../services/agent/write-guard.js';
+import { gateWriteCall, gateRejectionOutcome, writeScopeFor } from '../../services/agent/write-guard.js';
 import { resolveInSandboxAsync } from './path-jail.js';
 
 const MAX_CONTENT_CHARS = 2_000_000;
@@ -104,6 +104,14 @@ export const fsWriteTool: ToolDefinition = {
       error: { code: 'TOOL_SECURITY_DENIED', kind: 'security', message: jail.message, retryable: false, suggestion: NEXT_ACTION.path },
     };
     const targetExists = existsSync(jail.absolutePath);
+
+    // 写范围锁（scope lock）：jail 已解析出相对沙箱根的路径，这里校验是否落在
+    // 本次 run 声明的写前缀内。放在 gitSurface 具体路径拦截之前 —— 范围锁是准入层，
+    // 先判「该不该写这个范围」再判「具体路径有没有坑」。
+    if (ctx.writeScope) {
+      const scope = writeScopeFor(jail.sandboxRelative, ctx.writeScope.allow);
+      if (!scope.allowed) return gateRejectionOutcome(scope.reason);
+    }
 
     // 根因侧拦截：`.git/hooks/*` 与 `.git/config` 是「配置即命令」的写入入口，
     // 任何 operation（写入/删除）都不允许碰它们。

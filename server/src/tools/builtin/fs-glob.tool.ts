@@ -3,7 +3,7 @@
 import type { ToolDefinition } from '../../types/tool.js';
 import path from 'node:path';
 import { resolveInSandboxAsync } from './path-jail.js';
-import { walkFiles } from './sandbox-walk.js';
+import { walkFiles, type WalkFileResult } from './sandbox-walk.js';
 import { globToRegExp } from './glob.js';
 
 export const fsGlobTool: ToolDefinition = {
@@ -91,11 +91,16 @@ export const fsGlobTool: ToolDefinition = {
     const rootRelative = jail.sandboxRelative === '.' ? '' : jail.sandboxRelative.replace(/\\/g, '/');
     const isSubdir = rootRelative !== '';
 
-    for await (const file of walkFiles(jail.absolutePath, ctx.sandboxRoot)) {
+    for await (const result of walkFiles(jail.absolutePath, ctx.sandboxRoot)) {
+      // result is WalkFileResult with { file, skipped?, skipReason?, size? }
+      // Skip files that were skipped (binary, size_exceeded)
+      if (result.skipped) continue;
+
+      const file = result.file;
       // file is already sandbox-relative
       // For matching, use path relative to the search root if it's a subdirectory
       const matchPath = isSubdir ? path.relative(rootRelative, file).replace(/\\/g, '/') : file;
-      
+
       if (regex.test(matchPath)) {
         total++;
         if (matches.length < maxResults) {

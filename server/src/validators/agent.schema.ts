@@ -48,6 +48,10 @@ export const AgentRequestSchema = z.object({
   temperature: z.number().min(0).max(2).default(0.3),
   /** A-16：上限放开到 1,048,576——推理型模型 reasoning 可吃满 8192+，容器必须可调；默认 2048 不变。 */
   maxTokens: z.number().int().min(64).max(1_048_576).default(2048),
+  /** 思考档位：0=直觉(单次生成)/1=推理(显式CoT)/2=深度(多轮自问自答)/3=专家(外部工具验证+多视角)。默认取全局 THINKING_LEVEL。 */
+  thinkingLevel: z.number().int().min(0).max(3).optional(),
+  /** 写范围锁（scope lock）：本次 run 允许写的沙箱内相对路径前缀列表。缺省 = 不限制（自由对话）；一旦声明，fs.write 目标必须落在某个前缀内，否则被写闸拒绝。 */
+  writeScope: z.object({ allow: z.array(z.string().min(1).max(512)).max(64) }).optional(),
   // AC-10 intervention fields: single-step retry (callId only) and run-from-step
   // (callId + overrideArguments). Both reuse the same loop — no second engine.
   resumeFromCallId: z.string().min(1).max(128).optional(),

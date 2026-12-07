@@ -237,6 +237,22 @@ export const httpRequestTool: ToolDefinition = {
             },
           };
         }
+        // Explicit handling for EINVAL (IPv6 connection failure in restricted environments)
+        // and other common network errno codes that should be retryable.
+        const networkErrnos = ['EINVAL', 'ENOTFOUND', 'ECONNREFUSED', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'EAI_AGAIN', 'EAI_NODATA', 'EAI_NONAME'];
+        if (networkErrnos.includes(errCode)) {
+          return {
+            ok: false,
+            summary: `网络错误：${errCode}`,
+            error: {
+              code: 'TOOL_NETWORK',
+              kind: 'network',
+              message: `无法连接 ${verdict.hostname}：${errCode} (${message})`,
+              suggestion: '目标网络不可达或 IPv6 受限，稍后重试或联系管理员检查网络配置',
+              retryable: true,
+            },
+          };
+        }
         return {
           ok: false,
           summary: `网络错误：${message}`,

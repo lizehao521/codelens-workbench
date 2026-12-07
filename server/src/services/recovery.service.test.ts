@@ -30,6 +30,7 @@ class FakeSessions {
       recovery_failed_count: 0,
       recovery_locked_until: null,
       summary: null,
+      thinking_level: 1,
       created_at: 1,
       updated_at: 1,
       ...overrides,

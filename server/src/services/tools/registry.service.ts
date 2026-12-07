@@ -5,6 +5,7 @@
  */
 
 import { assertCanonicalName, buildReverseIndex, sanitizeToolName, uniquifyWireNames } from '../../utils/tool-name.js';
+import { canonicalMcpToolName } from '../mcp/mcp-tool-adapter.js';
 import type {
   RiskVerdict,
   ToolDefinition,
@@ -151,6 +152,44 @@ export class ToolRegistry {
   /** Canonical names of every registered tool (used in TOOL_NOT_FOUND feedback). */
   canonicalNames(): string[] {
     return [...this.defs.keys()];
+  }
+
+  /**
+   * Checks if an MCP tool would conflict with a builtin tool.
+   * Returns the conflicting builtin tool's canonical name, or null if no conflict.
+   * Conflict is defined as: the MCP tool's canonical name (mcp.<serverId>.<toolName>)
+   * would match a builtin tool's canonical name, OR the wire name would match.
+   */
+  checkMcpToolConflict(serverId: string, toolName: string): string | null {
+    const canonical = canonicalMcpToolName(serverId, toolName);
+    // Check canonical name conflict with builtin tools
+    const existing = this.defs.get(canonical);
+    if (existing && existing.source === 'builtin') {
+      return existing.name;
+    }
+    // Check wire name conflict with builtin tools
+    const wireName = canonical.replace(/\./g, '_');
+    for (const def of this.defs.values()) {
+      if (def.source === 'builtin' && def.wireName === wireName) {
+        return def.name;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Checks all MCP tools from a server for conflicts with builtin tools.
+   * Returns an array of conflict messages.
+   */
+  checkMcpServerConflicts(serverId: string, toolNames: string[]): string[] {
+    const conflicts: string[] = [];
+    for (const toolName of toolNames) {
+      const conflict = this.checkMcpToolConflict(serverId, toolName);
+      if (conflict) {
+        conflicts.push(`MCP 工具 "${toolName}" (规范名: mcp.${serverId}.${toolName}) 与内置工具 "${conflict}" 冲突`);
+      }
+    }
+    return conflicts;
   }
 }
 

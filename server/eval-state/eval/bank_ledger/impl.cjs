@@ -42,18 +42,38 @@ function runLedger(ops) {
       continue;
     }
     if (op.op !== 'deposit' && op.op !== 'withdraw' && op.op !== 'transfer') continue;
-    if (!op.txn) {
-      ledger.reject(op.txn, '流水号非法');
+
+    // 1) 流水号：非空字符串
+    if (typeof op.txn !== 'string' || op.txn === '') {
+      ledger.reject('', '流水号非法');
       continue;
     }
-    if (typeof op.date !== 'string') {
-      ledger.reject(op.txn, '日期非法');
+
+    // 2) 日期：匹配 /^\d{4}-\d{2}-\d{2}$/
+    if (typeof op.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(op.date)) {
+      ledger.consumeTxn(op.txn, '日期非法');
       continue;
     }
-    if (typeof op.amount !== 'number' || !Number.isFinite(op.amount) || op.amount <= 0) {
-      ledger.reject(op.txn, '金额非法');
+
+    // 3) 金额：整数分，Number.isInteger 且 > 0
+    if (typeof op.amount !== 'number' || !Number.isInteger(op.amount) || op.amount <= 0) {
+      ledger.consumeTxn(op.txn, '金额非法');
       continue;
     }
+
+    // 4) 账户：非空字符串
+    if (op.op === 'deposit' || op.op === 'withdraw') {
+      if (typeof op.account !== 'string' || op.account === '') {
+        ledger.consumeTxn(op.txn, '账户非法');
+        continue;
+      }
+    } else if (op.op === 'transfer') {
+      if (typeof op.from !== 'string' || op.from === '' || typeof op.to !== 'string' || op.to === '') {
+        ledger.consumeTxn(op.txn, '账户非法');
+        continue;
+      }
+    }
+
     if (op.op === 'deposit') ledger.deposit(op);
     else if (op.op === 'withdraw') ledger.withdraw(op);
     else ledger.transfer(op);

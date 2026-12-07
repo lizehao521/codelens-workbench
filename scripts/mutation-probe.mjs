@@ -18,7 +18,8 @@
  *   node scripts/mutation-probe.mjs --dry      # 只校验源串/脏净/判据存在，不改盘
  *   node scripts/mutation-probe.mjs --only=id  # 只跑一个变异体
  *   node scripts/mutation-probe.mjs --dirty    # 仅本地显式 + 当前任务 allowed；CI/MUTATION_AUTO 会拒绝
- * 退出码：0 全部被杀 / 1 有存活变异体 / 2 环境或还原失败
+ *   node scripts/mutation-probe.mjs --junit=path/to/report.xml  # 输出 JUnit XML
+ * 退出码：0 全部被杀 / 1 有存活变异体或未达阈值 / 2 环境或还原失败
  */
 
 import { createHash } from 'node:crypto';
@@ -36,6 +37,13 @@ const DRY = process.argv.includes('--dry');
 /** 允许脏文件：只在显式 --dirty 时生效，仍然字节备份 + finally 还原 + sha256 对账。 */
 const DIRTY = process.argv.includes('--dirty');
 const ONLY = arg('only');
+const JUNIT_OUT = arg('junit');
+const MIN_SCORE = Number(arg('min-score') ?? 80);
+const MIN_KILLED = Number(arg('min-killed') ?? 90);
+
+/** 变异得分阈值：可通过 --min-score/--min-killed 覆盖 */
+const MUTATION_SCORE_THRESHOLD = MIN_SCORE; // percent
+const KILLED_RATIO_THRESHOLD = MIN_KILLED; // percent
 
 /**
  * 无 git 时明确 UNEXEC：变异探针依赖 git clean 前置，缺 git 不是「全部 PASS」。
@@ -71,6 +79,7 @@ let failed = 0;
 let envError = false;
 let ran = 0;
 const coveredTasks = new Set();
+const junitCases = [];
 
 for (const m of selected) {
   const pkg = m.pkg ?? 'server';
@@ -83,11 +92,13 @@ for (const m of selected) {
   if (!existsSync(abs)) {
     console.error(`[ERR] ${tag}: 靶子不存在 ${repoRel}`);
     envError = true;
+    junitCases.push({ name: tag, classname: 'mutation', failure: '靶子不存在', time: 0 });
     continue;
   }
   if (!existsSync(judgeAbs)) {
     console.error(`[ERR] ${tag}: 判据不存在 ${pkg}/${m.test} —— 非零退出会被误读成「变异体被杀」`);
     envError = true;
+    junitCases.push({ name: tag, classname: 'mutation', failure: '判据不存在', time: 0 });
     continue;
   }
   if (!gitClean(repoRel)) {
@@ -100,6 +111,7 @@ for (const m of selected) {
     if (!policy.allow) {
       console.error(`[SKIP] ${tag}: ${policy.reason}`);
       envError = true;
+      junitCases.push({ name: tag, classname: 'mutation', skipped: true, time: 0 });
       continue;
     }
     console.warn(`[DIRTY] ${tag}: ${policy.reason}（字节备份 + 还原 + sha256 对账）`);
@@ -113,18 +125,21 @@ for (const m of selected) {
   if (hits !== expectedHits) {
     console.error(`[ERR] ${tag}: 源串出现 ${hits} 次（要求恰好 ${expectedHits} 次），拒绝执行`);
     envError = true;
+    junitCases.push({ name: tag, classname: 'mutation', failure: `源串出现 ${hits} 次，要求 ${expectedHits}`, time: 0 });
     continue;
   }
 
   if (DRY) {
     console.log(`[OK] ${tag} → ${repoRel}（源串唯一，判据在位，工作区干净）`);
     coveredTasks.add(m.task);
+    junitCases.push({ name: tag, classname: 'mutation', time: 0 });
     continue;
   }
 
   const mutated = text.split(m.from).join(m.to);
   let result;
   let restoreOk = true;
+  const startTime = Date.now();
   try {
     writeFileSync(abs, mutated, 'utf8');
     result = spawnSync(`npx vitest run ${m.test} --reporter=dot`, {
@@ -141,7 +156,11 @@ for (const m of selected) {
       restoreOk = false;
     }
   }
-  if (!restoreOk) continue;
+  const elapsed = (Date.now() - startTime) / 1000;
+  if (!restoreOk) {
+    junitCases.push({ name: tag, classname: 'mutation', failure: '还原校验失败', time: elapsed });
+    continue;
+  }
 
   ran += 1;
   coveredTasks.add(m.task);
@@ -150,13 +169,16 @@ for (const m of selected) {
     // 超时不是「被杀」：判据可能根本没跑完，把它算成判别力就是自欺。
     console.error(`[ERR] ${tag}: 判据超时，结果不可信`);
     envError = true;
+    junitCases.push({ name: tag, classname: 'mutation', failure: '判据超时', time: elapsed });
     continue;
   }
   if (result.status !== 0) {
     console.log(`[KILLED] ${tag} — ${m.why}`);
+    junitCases.push({ name: tag, classname: 'mutation', time: elapsed });
   } else {
     console.error(`[SURVIVED] ${tag} — 判据仍绿：${pkg}/${m.test}（${m.why}）`);
     failed += 1;
+    junitCases.push({ name: tag, classname: 'mutation', failure: `变异体存活：${m.why}`, time: elapsed });
   }
 }
 
@@ -173,6 +195,28 @@ if (taskTotal !== null) {
   console.log(`逐题变异覆盖：${realTasks.length}/${taskTotal} 题（另有基础设施变异 ${coveredTasks.has('_infra') ? 2 : 0} 个）`);
 }
 
+// 计算变异得分
+const killed = ran - failed;
+const mutationScore = ran > 0 ? Math.round((killed / ran) * 100) : 100;
+const killedRatio = ran > 0 ? Math.round((killed / ran) * 100) : 100;
+
+console.log(`变异探针统计：运行 ${ran}，被杀 ${killed}，存活 ${failed}，变异得分 ${mutationScore}%，杀灭率 ${killedRatio}%`);
+
+// 阈值检查
+const scorePass = mutationScore >= MUTATION_SCORE_THRESHOLD;
+const ratioPass = killedRatio >= KILLED_RATIO_THRESHOLD;
+if (!scorePass || !ratioPass) {
+  console.error(`[FAIL] 未达阈值：mutation score ${mutationScore}% < ${MUTATION_SCORE_THRESHOLD}% 或 killed ratio ${killedRatio}% < ${KILLED_RATIO_THRESHOLD}%`);
+  envError = true;
+}
+
+// 输出 JUnit XML
+if (JUNIT_OUT) {
+  const junitXml = generateJUnitXml(junitCases, ran, failed, mutationScore, killedRatio);
+  writeFileSync(JUNIT_OUT, junitXml, 'utf8');
+  console.log(`[JUnit] 报告已写入 ${JUNIT_OUT}`);
+}
+
 if (envError) process.exit(2);
 if (DRY) {
   console.log(`变异探针 --dry：${selected.length} 个变异体前置全部就绪（未改盘）`);
@@ -183,3 +227,36 @@ if (failed > 0) {
   process.exit(1);
 }
 console.log(`变异探针：${ran}/${ran} 个变异体全部被杀死`);
+
+function generateJUnitXml(cases, total, failures, mutationScore, killedRatio) {
+  const timestamp = new Date().toISOString();
+  let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
+  xml += `<testsuite name="mutation-probe" tests="${total}" failures="${failures}" timestamp="${timestamp}" hostname="ci" time="${cases.reduce((sum, c) => sum + c.time, 0).toFixed(3)}">\n`;
+  xml += `  <properties>\n`;
+  xml += `    <property name="mutation_score" value="${mutationScore}"/>\n`;
+  xml += `    <property name="killed_ratio" value="${killedRatio}"/>\n`;
+  xml += `    <property name="threshold_score" value="${MUTATION_SCORE_THRESHOLD}"/>\n`;
+  xml += `    <property name="threshold_ratio" value="${KILLED_RATIO_THRESHOLD}"/>\n`;
+  xml += `  </properties>\n`;
+
+  for (const c of cases) {
+    xml += `  <testcase name="${escapeXml(c.name)}" classname="${escapeXml(c.classname)}" time="${c.time.toFixed(3)}">\n`;
+    if (c.skipped) {
+      xml += `    <skipped/>\n`;
+    } else if (c.failure) {
+      xml += `    <failure message="${escapeXml(c.failure)}">${escapeXml(c.failure)}</failure>\n`;
+    }
+    xml += `  </testcase>\n`;
+  }
+  xml += `</testsuite>\n`;
+  return xml;
+}
+
+function escapeXml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
