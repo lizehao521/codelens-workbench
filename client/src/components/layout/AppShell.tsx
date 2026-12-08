@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { AgentWorkbench } from '../agent/AgentWorkbench';
+import { AutoRecoveryModal } from '../agent/AutoRecoveryModal';
 import { RecoveryCodeModal } from '../agent/RecoveryCodeModal';
 import { SettingsModal } from '../settings/SettingsModal';
 import { TopBar } from './TopBar';
@@ -155,6 +156,7 @@ export function AppShell() {
         recoveryCode={recoveryCode}
         onClose={hideRecoveryCode}
       />
+      <AutoRecoveryModal />
     </div>
   );
 }

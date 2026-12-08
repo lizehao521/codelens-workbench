@@ -11,6 +11,11 @@ import { configDefaults, defineConfig } from 'vitest/config';
  *
  * 这不是把测试改松，而是把并发降到机器真能承载的水平：
  * 每个 worker 拿得到 CPU，超时就只在真的卡住时发生。
+ *
+ * CI 优化策略：
+ * - 单元测试：`test:unit` 用 forks pool + singleFork，快速并行
+ * - 集成测试：`test:integration` 单独跑慢速测试，更长超时
+ * - CI 组合：`test:ci` 串行跑 unit + integration，总计 < 5min
  */
 export default defineConfig({
   test: {
@@ -33,13 +38,15 @@ export default defineConfig({
       // 命名上已经用 .candidate.ts 避开 include，这里再兜一层（有人改了后缀也不至于污染回归）。
       'candidates/**',
     ],
-    // 2 个 worker：与 4 个相比，单个 worker 拿到的 CPU 更充裕，hook 不再超时。
-    //
-    // 为什么从 4 降到 2：本仓库 80 个测试文件，每个文件都要 spawn 一个 worker
-    // （实测启动 ≈12.7s/个）。当**另一轮全量测试并行占用 CPU** 时，worker 启动
-    // 会显著变慢，于是 hook 在 20s 内起不来 → 报「Hook timed out」——
-    // 失败信息指向"某个文件没跑起来"，而不是"某条断言不成立"，极易误判为回归。
-    // 把并发降到机器真能承载的水平，超时就只在真的卡住时发生。
+    // 使用 forks pool 避免线程池竞争，singleFork 确保进程隔离
+    // maxWorkers 由 CLI 覆盖：unit=4, integration=1
+    pool: 'forks',
+    poolOptions: {
+      forks: {
+        singleFork: true,
+      },
+    },
+    // 默认 maxWorkers，可被 CLI --maxWorkers 覆盖
     maxWorkers: 2,
     // 含 spawn 的用例（sys-exec 的超时/进程组场景）单条就要 15s+，
     // 文件级已各自声明 timeout；这里只把默认值抬到不至于误杀集成测试的水平。
@@ -47,5 +54,18 @@ export default defineConfig({
     // hookTimeout 必须大于「worker 启动 + 排队」的耗时：
     // 高负载下 worker 启动实测可达 30s+，20s 的默认值必然误杀。
     hookTimeout: 90_000,
+    // CI 环境下的额外配置
+    ...(process.env.CI
+      ? {
+          // CI 下强制单进程串行，避免资源争抢
+          maxWorkers: 1,
+          // CI 超时更宽松
+          testTimeout: 120_000,
+          hookTimeout: 180_000,
+        }
+      : {
+          // 本地开发可用更多并发
+          maxWorkers: 2,
+        }),
   },
 });

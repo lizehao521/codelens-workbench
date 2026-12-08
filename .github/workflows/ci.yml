@@ -13,6 +13,7 @@ jobs:
   client:
     name: client (tsc + vitest + ui-static + browser e2e)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: client
@@ -31,6 +32,7 @@ jobs:
   server:
     name: server (typecheck + acceptance + mutation + krsi)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: server
@@ -55,3 +57,56 @@ jobs:
       # 反向断言，就地执行 candidates/ 草稿判据，不搬进 tests/（红线）。
       # 见 server/vitest.ci-guards.config.ts。
       - run: npm run test:ci-guards
+
+  server-test-unit:
+    name: server test:unit (fast unit tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run test:unit
+
+  server-test-integration:
+    name: server test:integration (slow integration tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run test:integration
+
+  server-test-ci:
+    name: server test:ci (combined unit + integration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [server-test-unit, server-test-integration]
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      # 这一步只是聚合检查，实际测试已在前两个 job 并行完成
+      - run: echo "✅ Unit and integration tests passed in parallel"

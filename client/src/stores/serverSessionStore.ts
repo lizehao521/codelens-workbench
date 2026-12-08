@@ -2,6 +2,7 @@
 // 生命周期：loadList（GET /sessions）→ selectSession（GET /sessions/:id 详情重建 messages）
 // 流式期间：appendLocalMessage / updateLocalMessage 只改内存，done 后以服务端为准可刷新
 // AC-05：恢复码只在创建/重生成时明文一次；本 store 绝不持久化恢复码
+// 自动恢复：检测到 SESSION_ACCESS_DENIED 时触发恢复码输入（重启后 deviceToken 失效场景）
 
 import { create } from 'zustand';
 import type { SessionMessageRow, ServerSession } from '../types';
@@ -12,7 +13,9 @@ import {
   listSessions,
   patchSession,
 } from '../services/api';
+import { ApiError } from '../services/api-http';
 import { useToolCallStore } from './toolCallStore';
+import { useUiStore } from './uiStore';
 import {
   loadActiveSessionId,
   loadDeviceToken,
@@ -80,6 +83,11 @@ export const useServerSessionStore = create<ServerSessionState>((set, get) => ({
         saveActiveSessionId(null);
       }
     } catch (err) {
+      const isAccessDenied = err instanceof ApiError && err.code === 'SESSION_ACCESS_DENIED';
+      if (isAccessDenied) {
+        // 设备令牌不匹配（如服务端重启后），触发自动恢复模式
+        useUiStore.getState().startAutoRecovery();
+      }
       set({
         listLoading: false,
         lastError: err instanceof Error ? err.message : '会话列表加载失败',
@@ -107,6 +115,11 @@ export const useServerSessionStore = create<ServerSessionState>((set, get) => ({
       });
     } catch (err) {
       if (reqId !== detailSeq) return; // E2：过期失败不再覆盖新会话状态
+      const isAccessDenied = err instanceof ApiError && err.code === 'SESSION_ACCESS_DENIED';
+      if (isAccessDenied) {
+        // 设备令牌不匹配（如服务端重启后），触发自动恢复模式，传入会话 ID
+        useUiStore.getState().startAutoRecovery(id);
+      }
       saveActiveSessionId(prevPersisted); // X1（E4-B-F3 闭环）：失败回退持久指针
       // 失败也清空工具存储：残留的上个会话卡片会错挂到新会话的消息上
       useToolCallStore.getState().reset();

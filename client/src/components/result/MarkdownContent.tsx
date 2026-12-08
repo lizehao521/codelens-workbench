@@ -10,6 +10,18 @@ interface MarkdownContentProps {
   content: string;
 }
 
+/** 判断 URL 是否安全（禁止 javascript:, data:, vbscript: 等危险协议） */
+function isSafeUrl(url: string): boolean {
+  try {
+    const urlObj = new URL(url, 'http://localhost');
+    const protocol = urlObj.protocol.toLowerCase();
+    return protocol === 'http:' || protocol === 'https:' || protocol === 'mailto:';
+  } catch {
+    // 相对路径或无效 URL，允许通过（由浏览器处理）
+    return true;
+  }
+}
+
 export function MarkdownContent({ content }: MarkdownContentProps) {
   return (
     <div className="markdown-body text-md leading-relaxed text-text-primary">
@@ -20,10 +32,11 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
           // code 组件自行渲染 pre，避免 pre>pre 嵌套
           pre: ({ children }) => <>{children}</>,
           code: ({ className, children }) => {
-            const match = /language-([\w-]+)/.exec(className ?? '');
+            const classNameStr: string = className ?? '';
+            const match = /language-([\w-]+)/.exec(classNameStr);
             if (match) {
               return (
-                <CodeBlock className={className} lang={match[1]}>
+                <CodeBlock className={classNameStr} lang={match[1]}>
                   {children}
                 </CodeBlock>
               );
@@ -34,11 +47,19 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
               </code>
             );
           },
-          a: ({ children, href }) => (
-            <a href={href} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-              {children}
-            </a>
-          ),
+          a: ({ children, href }) => {
+            const safeHref = href && isSafeUrl(href) ? href : '#';
+            return (
+              <a
+                href={safeHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-accent hover:underline"
+              >
+                {children}
+              </a>
+            );
+          },
         }}
       >
         {content}
