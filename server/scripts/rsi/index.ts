@@ -120,16 +120,17 @@ export async function main(): Promise<void> {
 
     // 验收 + 自动回滚硬闸（所有自进化模式）
     if (mode === 'code' || mode === 'auto' || mode === 'self' || mode === 'depth') {
-      const accepted = runAcceptanceWithRollback(state, i + 1);
+      const accepted = runAcceptanceWithRollback(state, i + 1, sessionId);
       if (!accepted) {
         console.log(`  ⏭ 第 ${i + 1} 代已回滚，跳过后续步骤进入下一轮`);
         // 清理会话历史，准备下一轮
         if (sessionId) clearHistory(sessionId);
         continue;
       }
-      // 验收通过：打 git tag 标记本代基线
+      // 验收通过：打 git tag 标记本代基线 (格式: rsi-gen-{generation}-{sessionId})
       try {
-        const tagName = `rsi-g${i + 1}`;
+        const sessionSuffix = sessionId ? `-${sessionId.slice(0, 8)}` : '';
+        const tagName = `rsi-gen-${i + 1}${sessionSuffix}`;
         execFileSync('git', ['tag', '-f', tagName], {
           cwd: ROOT,
           encoding: 'utf8',

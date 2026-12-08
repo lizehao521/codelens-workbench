@@ -14,6 +14,8 @@ import path from 'node:path';
 import { readdirSync, existsSync, mkdirSync, unlinkSync, renameSync, copyFileSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 
 const ROOT = SERVER_ROOT;
+// Workspace root is one level up from server root (for .self-upgrade directory)
+const WORKSPACE_ROOT = path.resolve(SERVER_ROOT, '..');
 
 /**
  * 只复制缺失的文件，不覆盖已有文件（保护已修好的实现）。
@@ -191,6 +193,7 @@ import { execFileSync } from 'node:child_process';
 export function runAcceptanceWithRollback(
   state: SessionState,
   generation: number,
+  sessionId: string | null = null,
 ): boolean {
   console.log(`  🧪 运行验收测试 (test:acceptance)...`);
   try {
@@ -221,29 +224,32 @@ export function runAcceptanceWithRollback(
           console.warn(`     ⚠ eval-state 恢复失败：${restored.detail}`);
         }
 
-        // 2. Git 硬重置到上一代 tag
+        // 2. Git 硬重置到上一代 tag (格式: rsi-gen-{generation}-{sessionId})
+        let rollbackSucceeded = false;
+        const sessionSuffix = sessionId ? `-${sessionId.slice(0, 8)}` : '';
+        const prevTagName = `rsi-gen-${prevGen}${sessionSuffix}`;
         try {
-          const tagName = `rsi-g${prevGen}`;
-          execFileSync('git', ['reset', '--hard', tagName], {
+          execFileSync('git', ['reset', '--hard', prevTagName], {
             cwd: ROOT,
             encoding: 'utf8',
             timeout: 30_000,
             stdio: 'pipe',
           });
-          console.log(`     ✅ Git 已重置到 tag: ${tagName}`);
+          console.log(`     ✅ Git 已重置到 tag: ${prevTagName}`);
+          rollbackSucceeded = true;
         } catch (gitErr) {
-          // Tag 不存在时尝试用 commit hash
-          console.warn(`     ⚠ Tag 不存在，尝试查找上一代提交...`);
+          // Tag 不存在时尝试用 commit hash 查找
+          console.warn(`     ⚠ Tag ${prevTagName} 不存在，尝试查找上一代提交...`);
           try {
             const logOutput = execFileSync('git', ['log', '--oneline', '-20'], {
               cwd: ROOT,
               encoding: 'utf8',
               timeout: 10_000,
             });
-            // 查找包含 "g${prevGen}" 或 "gen ${prevGen}" 的提交
+            // 查找包含 "gen ${prevGen}" 或 "generation ${prevGen}" 的提交
             const lines = logOutput.trim().split('\n');
             for (const line of lines) {
-              if (line.includes(`g${prevGen}`) || line.includes(`gen ${prevGen}`) || line.includes(`generation ${prevGen}`)) {
+              if (line.includes(`gen ${prevGen}`) || line.includes(`generation ${prevGen}`) || line.includes(`g${prevGen}`)) {
                 const commitHash = line.split(' ')[0];
                 execFileSync('git', ['reset', '--hard', commitHash], {
                   cwd: ROOT,
@@ -252,6 +258,7 @@ export function runAcceptanceWithRollback(
                   stdio: 'pipe',
                 });
                 console.log(`     ✅ Git 已重置到 commit: ${commitHash}`);
+                rollbackSucceeded = true;
                 break;
               }
             }
@@ -260,7 +267,12 @@ export function runAcceptanceWithRollback(
           }
         }
 
-        // 3. 清理临时文件
+        if (!rollbackSucceeded) {
+          console.error(`     ❌ 无法回滚到第 ${prevGen} 代`);
+          return false;
+        }
+
+        // 3. 清理临时文件（包括当前代在 eval-state/eval/ 产生的实现文件）
         try {
           execFileSync('git', ['clean', '-fd'], {
             cwd: ROOT,
@@ -273,15 +285,34 @@ export function runAcceptanceWithRollback(
           /* ignore */
         }
 
-        // 4. 记录回滚日志
-        const rollbackLog = path.join(ROOT, 'data', 'rsi', 'rollbacks.jsonl');
-        mkdirSync(path.dirname(rollbackLog), { recursive: true });
+        // 额外清理：eval-state/eval/ 下当前代产生的文件
+        const evalStateEvalDir = path.join(ROOT, 'eval-state', 'eval');
+        try {
+          if (existsSync(evalStateEvalDir)) {
+            // 保留目录结构，但清空内容（下一轮会重新 snapshot）
+            execFileSync('git', ['clean', '-fd', evalStateEvalDir], {
+              cwd: ROOT,
+              encoding: 'utf8',
+              timeout: 10_000,
+              stdio: 'pipe',
+            });
+            console.log(`     🧹 已清理 eval-state/eval/ 当前代产物`);
+          }
+        } catch {
+          /* ignore */
+        }
+
+        // 4. 记录回滚日志到 .self-upgrade/rollback-log.jsonl (workspace root)
+        const selfUpgradeDir = path.join(WORKSPACE_ROOT, '.self-upgrade');
+        const rollbackLog = path.join(selfUpgradeDir, 'rollback-log.jsonl');
+        mkdirSync(selfUpgradeDir, { recursive: true });
         appendFileSync(
           rollbackLog,
           JSON.stringify({
             ts: Date.now(),
             failedGeneration: generation,
             rolledBackTo: prevGen,
+            sessionId: sessionId ?? 'unknown',
             reason: out.slice(-1000),
           }) + '\n',
         );
@@ -304,9 +335,20 @@ export function runAcceptanceWithRollback(
 
         if (consecutiveRollbacks >= 3) {
           console.error(`  🚨 连续 ${consecutiveRollbacks} 次回滚！暂停自进化，请人工介入。`);
-          // 可以在这里触发报警（如发送通知、写入告警文件等）
-          const alertFile = path.join(ROOT, 'data', 'rsi', 'AUTO_EVOLUTION_PAUSED');
-          writeFileSync(alertFile, `连续 ${consecutiveRollbacks} 次回滚，自动进化已暂停。最后失败：第 ${generation} 代\n时间：${new Date().toISOString()}\n`, 'utf8');
+          // 写入暂停旗标文件
+          const pauseFlag = path.join(selfUpgradeDir, 'pause-flag');
+          writeFileSync(
+            pauseFlag,
+            JSON.stringify({
+              reason: '连续3次回滚，暂停自进化',
+              at: new Date().toISOString(),
+              consecutiveRollbacks,
+              lastFailedGeneration: generation,
+              sessionId: sessionId ?? 'unknown',
+            }, null, 2),
+            'utf8',
+          );
+          console.error(`     ⚠️ 已写入暂停旗标：${pauseFlag}`);
         }
 
         return false;
