@@ -30,10 +30,11 @@ export class AnchorService {
   async storeAnchors(anchors: InsertAnchorInput[]): Promise<number> {
     if (anchors.length === 0) return 0;
     const stmt = _db.raw.prepare(`
-      INSERT INTO anchors (session_id, source_type, slug, title, content, file_path, line_start, line_end, metadata_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO anchors (session_id, source_type, slug, title, content, file_path, line_start, line_end, metadata_json, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     _db.transaction(() => {
+      const now = Date.now();
       for (const a of anchors) {
         stmt.run(
           a.sessionId,
@@ -44,7 +45,8 @@ export class AnchorService {
           a.filePath ?? null,
           a.lineStart ?? null,
           a.lineEnd ?? null,
-          a.metadata ? JSON.stringify(a.metadata) : null,
+          a.metadata ? JSON.stringify(a.metadata) : '{}',
+          now,
         );
       }
     });
@@ -161,7 +163,7 @@ class DefaultAnchorExtractor {
     { pattern: /^let\s+(\w+)\s*=/, type: 'let', prefix: 'let' },
     { pattern: /^var\s+(\w+)\s*=/, type: 'var', prefix: 'var' },
     { pattern: /^export\s+(?:const|let|var|function|class|interface|type)\s+(\w+)/, type: 'export', prefix: 'export', multiline: true },
-    { pattern: /^import\s+(?:\{[^}]+\}|\w+)\s+from\s+['"][^'"]+['"]/, type: 'import', prefix: 'import', multiline: true },
+    { pattern: /^import\s+(?:\{\s*([^}]+?)\s*\}|(\w+))\s+from\s+['"][^'"]+['"]/, type: 'import', prefix: 'import', multiline: true },
   ] as const;
 
   static readonly DOC_PATTERNS = [
@@ -184,7 +186,8 @@ class DefaultAnchorExtractor {
       const regex = new RegExp(pattern.source, flags);
       let match: RegExpExecArray | null;
       while ((match = regex.exec(content)) !== null) {
-        const name = match[1];
+        // For import pattern, name can be in match[1] (named import) or match[2] (default import)
+        const name = type === 'import' ? (match[1] || match[2]) : match[1];
         if (!name) continue;
 
         const lineStart = content.slice(0, match.index).split('\n').length;

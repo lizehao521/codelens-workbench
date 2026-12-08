@@ -7,12 +7,18 @@
 
 import { parseArgs } from './cli-args.js';
 import { getTasks, getModeLabel } from './task-selector.js';
-import { initSessionState, initCodeModeState, initProposeModeState, runInitialSelfTest, pickCodeTask, buildRoundTask, measureGeneration, runAutoAcceptance } from './state.js';
+import { initSessionState, initCodeModeState, initProposeModeState, runInitialSelfTest, pickCodeTask, buildRoundTask, measureGeneration, runAutoAcceptance, runAcceptanceWithRollback } from './state.js';
 import { runProbeSamples, runProposeRounds } from './probes.js';
 import { postStreamWithRetry, getSessionId, clearHistory, markGeneration, enableHeadlessWrites, getBaseArgs, getWriteScope } from './executor.js';
 import { runEvalBattery } from '../../src/services/eval/runner.js';
 import { printSummary } from './summary.js';
+import { SERVER_ROOT } from '../lib/eval-state.js';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import type { SessionState, TaskMode } from './types.js';
+
+const ROOT = SERVER_ROOT;
 
 /**
  * 主入口
@@ -112,7 +118,31 @@ export async function main(): Promise<void> {
       measureGeneration(state, i + 1);
     }
 
-    // 自动验收
+    // 验收 + 自动回滚硬闸（所有自进化模式）
+    if (mode === 'code' || mode === 'auto' || mode === 'self' || mode === 'depth') {
+      const accepted = runAcceptanceWithRollback(state, i + 1);
+      if (!accepted) {
+        console.log(`  ⏭ 第 ${i + 1} 代已回滚，跳过后续步骤进入下一轮`);
+        // 清理会话历史，准备下一轮
+        if (sessionId) clearHistory(sessionId);
+        continue;
+      }
+      // 验收通过：打 git tag 标记本代基线
+      try {
+        const tagName = `rsi-g${i + 1}`;
+        execFileSync('git', ['tag', '-f', tagName], {
+          cwd: ROOT,
+          encoding: 'utf8',
+          timeout: 10_000,
+          stdio: 'pipe',
+        });
+        console.log(`  🏷 已打标签：${tagName}`);
+      } catch (e) {
+        console.warn(`  ⚠ 打标签失败（继续）: ${(e as Error).message}`);
+      }
+    }
+
+    // 自动验收（自改进模式的额外行为：清理反馈、归档旧测试）
     if (mode === 'self' || mode === 'depth') {
       runAutoAcceptance(state, mode);
     }
@@ -124,12 +154,6 @@ export async function main(): Promise<void> {
   // 打印汇总
   await printSummary(sessionId, state);
 }
-
-import path from 'node:path';
-import { SERVER_ROOT } from '../lib/eval-state.js';
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
-
-const ROOT = SERVER_ROOT;
 
 /**
  * 扩题模式汇总

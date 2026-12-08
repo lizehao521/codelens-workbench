@@ -126,16 +126,23 @@ export class ModelSyncService {
               : '上游响应既不是 ModelSourceSchema，也不是 OpenAI 兼容的 /v1/models 列表';
           throw new Error(`上游响应校验失败：${detail}`);
         }
-        const providers = parsed.data.providers.map(normalizeProvider);
+        let providers = parsed.data.providers.map(normalizeProvider);
+
+        // 二次探测：检查模型是否仍在上游可用，标记 deprecated
+        if (this.cfg.format === 'openai' || this.cfg.sourceUrl.includes('/v1/models')) {
+          providers = await probeModelAvailability(providers, this.fetchImpl, this.cfg.apiKey, 10_000);
+        }
+
         setSyncedProviders(providers);
         this.providerRepo.replaceSnapshot(providers);
         const modelCount = providers.reduce((n, p) => n + p.models.length, 0);
+        const deprecatedCount = providers.reduce((n, p) => n + p.models.filter((m) => m.deprecated).length, 0);
         this.logRepo.insert({
           occurredAt: Date.now(), status: 'success', attempt,
-          message: `同步成功：${providers.length} 个 provider / ${modelCount} 个模型`,
-          detail: { providerCount: providers.length, modelCount }, sourceUrl,
+          message: `同步成功：${providers.length} 个 provider / ${modelCount} 个模型${deprecatedCount ? `（${deprecatedCount} 已废弃）` : ''}`,
+          detail: { providerCount: providers.length, modelCount, deprecatedCount }, sourceUrl,
         });
-        this.appendLogFile(`[success] attempt=${attempt} providers=${providers.length} models=${modelCount}`);
+        this.appendLogFile(`[success] attempt=${attempt} providers=${providers.length} models=${modelCount} deprecated=${deprecatedCount}`);
         return;
       } catch (err) {
         lastErr = err;
@@ -206,13 +213,17 @@ function normalizeOpenAiModels(raw: unknown, sourceUrl: string): unknown | null 
   const isOpenRouterFormat = obj.object === undefined && Array.isArray(obj.data);
   if (!isOpenAiFormat && !isOpenRouterFormat) return null;
 
-  const data = obj.data as Array<{ id?: unknown; name?: unknown }>;
+  const data = obj.data as Array<{ id?: unknown; name?: unknown; deprecated?: unknown }>;
   const models = data
     .filter(
-      (m): m is { id: string; name?: string } =>
+      (m): m is { id: string; name?: string; deprecated?: boolean } =>
         !!m && typeof m === 'object' && typeof m.id === 'string',
     )
-    .map((m) => ({ id: m.id, name: m.name ?? m.id }));
+    .map((m) => ({
+      id: m.id,
+      name: m.name ?? m.id,
+      deprecated: m.deprecated === true,
+    }));
   if (models.length === 0) return null;
 
   // baseUrl = 上游 URL 的 origin + 去掉末级路径（/v1/models → /v1）
@@ -241,6 +252,71 @@ function normalizeOpenAiModels(raw: unknown, sourceUrl: string): unknown | null 
       },
     ],
   };
+}
+
+/**
+ * 探测模型可用性：对每个模型发起最小请求，返回 404/410 则标记为 deprecated。
+ * 用于在同步后二次确认，捕捉上游已下线但列表未更新的模型。
+ */
+export async function probeModelAvailability(
+  providers: ProviderInfo[],
+  fetchImpl: typeof fetch = globalThis.fetch,
+  apiKey?: string,
+  timeoutMs = 10_000,
+): Promise<ProviderInfo[]> {
+  const headers: Record<string, string> = { 'Accept': 'application/json' };
+  if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+
+  const updatedProviders = providers.map((provider) => {
+    const updatedModels = provider.models.map((model) => {
+      if (model.deprecated) return model; // 已标记废弃，跳过
+      return { ...model };
+    });
+    return { ...provider, models: updatedModels };
+  });
+
+  // 并发探测每个 provider 的 baseUrl/models 端点是否还返回该模型
+  await Promise.all(
+    updatedProviders.map(async (provider) => {
+      if (!provider.baseUrl) return;
+      const modelsUrl = `${provider.baseUrl.replace(/\/+$/, '')}/models`;
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        const res = await fetchImpl(modelsUrl, { signal: controller.signal, headers });
+        clearTimeout(timer);
+        if (!res.ok) {
+          // 404/410 → 该 provider 可能已下线，标记所有模型 deprecated
+          if (res.status === 404 || res.status === 410) {
+            for (const model of provider.models) {
+              model.deprecated = true;
+            }
+          }
+          return;
+        }
+        const data = await res.json();
+        if (!data || typeof data !== 'object') return;
+        const obj = data as { data?: unknown[] };
+        if (!Array.isArray(obj.data)) return;
+        const availableIds = new Set<string>();
+        for (const item of obj.data) {
+          if (item && typeof item === 'object' && 'id' in item && typeof (item as { id: unknown }).id === 'string') {
+            availableIds.add((item as { id: string }).id);
+          }
+        }
+        // 不在可用列表中的模型标记为 deprecated
+        for (const model of provider.models) {
+          if (!availableIds.has(model.id)) {
+            model.deprecated = true;
+          }
+        }
+      } catch {
+        // 网络错误不标记，避免误伤
+      }
+    }),
+  );
+
+  return updatedProviders;
 }
 
 function normalizeProvider(p: ModelSourceProvider): ProviderInfo {

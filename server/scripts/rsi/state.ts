@@ -11,7 +11,7 @@ import { runVitest } from './executor.js';
 import { CODE_TASKS, SELF_TASKS, BEHAVIOR_TASKS } from './config';
 import type { EvalMeasurement, EvalHistoryEntry, SessionState, TaskPick, TaskMode } from './types.js';
 import path from 'node:path';
-import { readdirSync, existsSync, mkdirSync, unlinkSync, renameSync, copyFileSync } from 'node:fs';
+import { readdirSync, existsSync, mkdirSync, unlinkSync, renameSync, copyFileSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 
 const ROOT = SERVER_ROOT;
 
@@ -180,6 +180,145 @@ export function measureGeneration(
     console.warn('  ⚠ 未落快照：workspace/eval 不存在');
   }
   return measured;
+}
+
+import { execFileSync } from 'node:child_process';
+
+/**
+ * 运行验收测试并在失败时自动回滚到上一代快照
+ * 返回 true = 验收通过，false = 已回滚
+ */
+export function runAcceptanceWithRollback(
+  state: SessionState,
+  generation: number,
+): boolean {
+  console.log(`  🧪 运行验收测试 (test:acceptance)...`);
+  try {
+    execFileSync('npm', ['run', 'test:acceptance'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 300_000, // 5分钟
+      stdio: 'pipe',
+    });
+    console.log(`  ✅ 验收通过：第 ${generation} 代确认有效`);
+    return true;
+  } catch (e) {
+    const err = e as { stdout?: string; stderr?: string };
+    const out = `${err.stdout ?? ''}\n${err.stderr ?? ''}`.trim();
+    console.error(`  ❌ 验收失败：第 ${generation} 代未通过 test:acceptance`);
+    console.error(`     失败摘要：${out.slice(-500)}`);
+
+    // 回滚到上一代
+    const prevGen = generation - 1;
+    if (prevGen >= 0) {
+      console.log(`  🔄 回滚到第 ${prevGen} 代快照...`);
+      try {
+        // 1. 恢复 eval-state 快照
+        const restored = restoreEvalState(ROOT);
+        if (restored.restored) {
+          console.log(`     ↩ 已恢复 eval-state：${restored.copied} 个文件`);
+        } else {
+          console.warn(`     ⚠ eval-state 恢复失败：${restored.detail}`);
+        }
+
+        // 2. Git 硬重置到上一代 tag
+        try {
+          const tagName = `rsi-g${prevGen}`;
+          execFileSync('git', ['reset', '--hard', tagName], {
+            cwd: ROOT,
+            encoding: 'utf8',
+            timeout: 30_000,
+            stdio: 'pipe',
+          });
+          console.log(`     ✅ Git 已重置到 tag: ${tagName}`);
+        } catch (gitErr) {
+          // Tag 不存在时尝试用 commit hash
+          console.warn(`     ⚠ Tag 不存在，尝试查找上一代提交...`);
+          try {
+            const logOutput = execFileSync('git', ['log', '--oneline', '-20'], {
+              cwd: ROOT,
+              encoding: 'utf8',
+              timeout: 10_000,
+            });
+            // 查找包含 "g${prevGen}" 或 "gen ${prevGen}" 的提交
+            const lines = logOutput.trim().split('\n');
+            for (const line of lines) {
+              if (line.includes(`g${prevGen}`) || line.includes(`gen ${prevGen}`) || line.includes(`generation ${prevGen}`)) {
+                const commitHash = line.split(' ')[0];
+                execFileSync('git', ['reset', '--hard', commitHash], {
+                  cwd: ROOT,
+                  encoding: 'utf8',
+                  timeout: 30_000,
+                  stdio: 'pipe',
+                });
+                console.log(`     ✅ Git 已重置到 commit: ${commitHash}`);
+                break;
+              }
+            }
+          } catch {
+            console.error(`     ❌ Git 回滚失败，请手动干预`);
+          }
+        }
+
+        // 3. 清理临时文件
+        try {
+          execFileSync('git', ['clean', '-fd'], {
+            cwd: ROOT,
+            encoding: 'utf8',
+            timeout: 10_000,
+            stdio: 'pipe',
+          });
+          console.log(`     🧹 已清理未跟踪文件`);
+        } catch {
+          /* ignore */
+        }
+
+        // 4. 记录回滚日志
+        const rollbackLog = path.join(ROOT, 'data', 'rsi', 'rollbacks.jsonl');
+        mkdirSync(path.dirname(rollbackLog), { recursive: true });
+        appendFileSync(
+          rollbackLog,
+          JSON.stringify({
+            ts: Date.now(),
+            failedGeneration: generation,
+            rolledBackTo: prevGen,
+            reason: out.slice(-1000),
+          }) + '\n',
+        );
+        console.log(`     📝 回滚已记录：${rollbackLog}`);
+
+        // 5. 检查连续回滚次数
+        let consecutiveRollbacks = 0;
+        try {
+          const logContent = readFileSync(rollbackLog, 'utf8');
+          for (const line of logContent.trim().split('\n').reverse()) {
+            if (!line.trim()) continue;
+            const entry = JSON.parse(line);
+            if (entry.rolledBackTo === entry.failedGeneration - 1) {
+              consecutiveRollbacks++;
+            } else {
+              break;
+            }
+          }
+        } catch { /* ignore */ }
+
+        if (consecutiveRollbacks >= 3) {
+          console.error(`  🚨 连续 ${consecutiveRollbacks} 次回滚！暂停自进化，请人工介入。`);
+          // 可以在这里触发报警（如发送通知、写入告警文件等）
+          const alertFile = path.join(ROOT, 'data', 'rsi', 'AUTO_EVOLUTION_PAUSED');
+          writeFileSync(alertFile, `连续 ${consecutiveRollbacks} 次回滚，自动进化已暂停。最后失败：第 ${generation} 代\n时间：${new Date().toISOString()}\n`, 'utf8');
+        }
+
+        return false;
+      } catch (rollbackErr) {
+        console.error(`  ❌ 回滚过程异常：${(rollbackErr as Error).message}`);
+        return false;
+      }
+    } else {
+      console.error(`  ❌ 无上一代可回滚（第 0 代）`);
+      return false;
+    }
+  }
 }
 
 /**

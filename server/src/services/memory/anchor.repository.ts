@@ -115,11 +115,20 @@ export class AnchorRepository {
 
     // Build a simple scoring query: count term occurrences in title + content
     const likeClauses = terms.map(() => '(title LIKE ? OR content LIKE ?)').join(' OR ');
-    const params: (string | number)[] = [sessionId];
+    const params: (string | number)[] = [];
+    // SELECT clause params (2 per term) - must match SQL placeholder order
     for (const term of terms) {
       const likeTerm = `%${term}%`;
       params.push(likeTerm, likeTerm);
     }
+    // session_id for WHERE clause
+    params.push(sessionId);
+    // WHERE clause params (2 per term)
+    for (const term of terms) {
+      const likeTerm = `%${term}%`;
+      params.push(likeTerm, likeTerm);
+    }
+    // LIMIT
     params.push(limit);
 
     const rows = this.db.all<AnchorRow & { match_count: number }>(
