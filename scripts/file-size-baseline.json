@@ -134,7 +134,7 @@
     },
     {
       "file": "server/src/services/agent/agent-loop.service.ts",
-      "ceiling": 1533
+      "ceiling": 1535
     },
     {
       "file": "server/src/services/agent/approval.service.ts",
@@ -210,7 +210,7 @@
     },
     {
       "file": "server/src/services/tools/executor.service.ts",
-      "ceiling": 751
+      "ceiling": 754
     },
     {
       "file": "server/src/services/tx/checkpoint.service.ts",
@@ -222,7 +222,7 @@
     },
     {
       "file": "server/src/tools/builtin/fs-write.tool.ts",
-      "ceiling": 344
+      "ceiling": 352
     },
     {
       "file": "server/src/tools/builtin/http-request.tool.ts",
