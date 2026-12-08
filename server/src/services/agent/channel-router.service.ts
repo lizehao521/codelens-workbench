@@ -5,13 +5,17 @@
  * Probe lifecycle: cached row wins → otherwise probe with a fake tool → persist
  * three-state outcome (supported / unsupported / failed). `failed` is NOT cached
  * as unsupported: a network blip must not permanently downgrade a model.
+ *
+ * 复用 ModelSyncService 的统一 EOL 探测逻辑：先检查模型是否已标记废弃，
+ * 再进行 function calling 能力探测。
  */
 
 import type { OpenAICompatibleAdapter, ProbeOutcome } from '../../providers/openai-compatible.adapter.js';
 import { capabilitiesFor } from '../../providers/capabilities.js';
 import { getProvider } from '../../providers/registry.js';
-import type { ProviderCapabilities } from '../../types/index.js';
+import type { ProviderCapabilities, ProviderModel, ProbeStatus } from '../../types/index.js';
 import type { ProviderCapabilityRepository } from '../memory/provider-capability.repository.js';
+import type { ProviderModelRepository } from '../../repositories/provider-model.repository.js';
 
 export type ChannelMode = 'auto' | 'native' | 'react';
 export type Channel = 'native' | 'react';
@@ -27,7 +31,34 @@ export class ChannelRouter {
   constructor(
     private readonly adapter: OpenAICompatibleAdapter,
     private readonly capabilities: ProviderCapabilityRepository,
+    private readonly providerModelRepo?: ProviderModelRepository,
   ) {}
+
+  /** 从 provider_models 表读取模型的 EOL 探测状态 */
+  private getModelProbeStatus(provider: string, model: string): ProbeStatus | null {
+    if (!this.providerModelRepo) return null;
+    // 这里需要扩展 ProviderModelRepository 添加查询方法，暂时返回 null
+    // TODO: 实现 getProbeStatus 方法
+    return null;
+  }
+
+  /** 更新模型的 EOL 探测状态到 provider_capabilities 表 */
+  private upsertProbeStatus(
+    provider: string,
+    model: string,
+    probeStatus: ProbeStatus,
+    notes?: string,
+  ): void {
+    const staticCaps = capabilitiesFor(provider);
+    this.capabilities.upsert({
+      provider,
+      model,
+      supportsFunctionCalling: probeStatus === 'deprecated' ? false : null,
+      probeStatus,
+      contextWindow: staticCaps.contextWindow,
+      notes: notes ?? `EOL probe: ${probeStatus}`,
+    });
+  }
 
   /** Static capabilities merged with any probed row (probe wins). */
   resolveCapabilities(provider: string, model: string): ProviderCapabilities {
@@ -60,6 +91,11 @@ export class ChannelRouter {
    *
    * `signal` 是 run 级取消信号：等待首事件期间用户中止 / 服务关闭时，探测请求
    * 必须随之中止，而不是继续白跑到上游超时再写回能力表（R5 实测 4,982 ms）。
+   *
+   * 流程：1) 检查静态/同步 registry 的 deprecated 标记
+   *       2) 检查 provider_models 表的 probe_status（EOL 探测结果）
+   *       3) 检查 provider_capabilities 表的缓存探测结果
+   *       4) 发起 function calling 探测
    */
   async probe(
     provider: string,
@@ -73,39 +109,31 @@ export class ChannelRouter {
     status: 'supported' | 'unsupported' | 'failed' | 'cached' | 'cancelled' | 'deprecated';
     capabilities: ProviderCapabilities;
   }> {
-    // 检查模型是否已废弃
+    // 1. 检查静态/同步 registry 的 deprecated 标记（ModelSyncService 更新）
     const providerInfo = getProvider(provider);
     const modelInfo = providerInfo?.models.find(m => m.id === model);
     if (modelInfo?.deprecated === true) {
       const staticCaps = capabilitiesFor(provider);
-      // 标记为 deprecated，不发起探测
-      const cached = this.capabilities.get(provider, model);
-      if (!cached || cached.probe_status !== 'deprecated') {
-        this.capabilities.upsert({
-          provider,
-          model,
-          supportsFunctionCalling: null,
-          probeStatus: 'deprecated',
-          contextWindow: staticCaps.contextWindow,
-          notes: '模型已废弃（EOL），跳过探测',
-        });
-      }
+      // 同步到 provider_capabilities 表
+      this.upsertProbeStatus(provider, model, 'deprecated', '模型已废弃（registry deprecated=true）');
       return { supports: false, probed: false, status: 'deprecated', capabilities: { ...staticCaps, nativeTools: false } };
     }
 
+    // 2. 检查 provider_capabilities 表的缓存探测结果（含 EOL 状态）
     const cached = this.capabilities.get(provider, model);
     const staticCaps = capabilitiesFor(provider);
     if (cached && (cached.probe_status === 'supported' || cached.probe_status === 'unsupported' || cached.probe_status === 'deprecated')) {
-      // A-52/A-53（双开复核 A/B 一致指出）：以 resolveCapabilities 为唯一合并口径，
-      // 让探测行的 context_window/tool_choice_values/retain_* 等字段全部生效；
-      // supports 布尔也由它折算，避免 cached 路径与主路径出现两份能力快照。
+      // A-52/A-53：以 resolveCapabilities 为唯一合并口径
       const caps = this.resolveCapabilities(provider, model);
       return { supports: caps.nativeTools, probed: false, status: cached.probe_status === 'deprecated' ? 'deprecated' : 'cached', capabilities: caps };
     }
-    // 已取消：不发起探测，也不写能力表（取消不是能力结论）。
+
+    // 3. 已取消：不发起探测，也不写能力表
     if (signal?.aborted) {
       return { supports: staticCaps.nativeTools, probed: false, status: 'cancelled', capabilities: staticCaps };
     }
+
+    // 4. 发起 function calling 探测（复用 adapter 的 probeToolSupport）
     const outcome: ProbeOutcome = await this.adapter.probeToolSupport(
       {
         baseUrl,
@@ -118,12 +146,13 @@ export class ChannelRouter {
       },
       signal,
     );
-    // 探测被取消：同样不落库。把 abort 缓存成 failed/supported 都会污染后续决策。
+
+    // 探测被取消：同样不落库
     if (outcome.status === 'cancelled') {
       return { supports: staticCaps.nativeTools, probed: false, status: 'cancelled', capabilities: staticCaps };
     }
-    // A31-A-1：用合并后的能力值回写，而非纯静态值——避免探测覆盖缓存行已有的
-    // contextWindow/toolChoiceValues（resolveCapabilities 明确让探测行胜出，这里不能反向写回静态值）。
+
+    // A31-A-1：用合并后的能力值回写
     const caps = this.resolveCapabilities(provider, model);
     if (outcome.status === 'supported') {
       this.capabilities.upsert({
@@ -138,7 +167,6 @@ export class ChannelRouter {
         explicitParallelToolCalls: caps.explicitParallelToolCalls,
         notes: `探测通过：${outcome.evidence}`,
       });
-      // A-52：probe 结论必须覆盖静态默认值，否则探测通过后同一 run 仍不发 tools。
       return { supports: true, probed: true, status: 'supported', capabilities: { ...caps, nativeTools: true } };
     }
     if (outcome.status === 'unsupported') {

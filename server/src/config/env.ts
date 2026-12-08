@@ -99,6 +99,8 @@ const BASE_ENV_SCHEMA = {
   MODEL_SOURCE_ALLOW_INSECURE: z.string().default(''),
   MODEL_SOURCE_ALLOW_PRIVATE: z.string().default(''),
   MODEL_SOURCE_FORMAT: z.enum(['native', 'openai']).default('native'),
+  /** EOL 自动探测间隔（毫秒），默认 24h；0 = 禁用定时探测。 */
+  MODEL_EOL_PROBE_INTERVAL_MS: z.coerce.number().int().min(0).default(86400000),
   /** OpenRouter API Key（用于模型列表拉取 + 能力探测）。 */
   OPENROUTER_API_KEY: z.string().default(''),
   // ── HTTP 工具出网控制（P2-8：原为 ssrf-guard 裸读 process.env，未入校验面）──
@@ -233,6 +235,8 @@ export interface AppConfig extends FullstackAdaptConfig, PostSyncVerifyConfig {
   modelSourceAllowPrivate: boolean;
   /** 上游响应格式：native=ModelSourceSchema（自动探测 OpenAI 列表）| openai=显式 /v1/models 列表。 */
   modelSourceFormat: 'native' | 'openai';
+  /** EOL 自动探测间隔（毫秒），默认 24h；0 = 禁用定时探测。 */
+  modelEolProbeIntervalMs: number;
   /** OpenRouter API Key（用于模型列表拉取 + 能力探测）。 */
   openRouterApiKey: string;
   /** HTTP 工具域名白名单（小写域名）；空 = 不限制（P2-8 迁入校验面）。 */
@@ -412,6 +416,7 @@ function buildConfig(source: NodeJS.ProcessEnv): AppConfig {
     modelSourceAllowInsecure: parseBool(env.MODEL_SOURCE_ALLOW_INSECURE),
     modelSourceAllowPrivate: parseBool(env.MODEL_SOURCE_ALLOW_PRIVATE),
     modelSourceFormat: env.MODEL_SOURCE_FORMAT,
+    modelEolProbeIntervalMs: env.MODEL_EOL_PROBE_INTERVAL_MS,
     openRouterApiKey: env.OPENROUTER_API_KEY.trim(),
     httpToolAllowlist: parseAllowlist(env.HTTP_TOOL_ALLOWLIST),
     httpAllowInsecure: parseBool(env.HTTP_ALLOW_INSECURE),

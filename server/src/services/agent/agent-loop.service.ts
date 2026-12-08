@@ -196,7 +196,11 @@ export interface AgentLoopDeps {
   runState?: RunStateService;
   /** 技能库（可选）：提供且启用时按当前 message 匹配 topK=3 技能注入 system prompt；否则零开销（向后兼容）。 */
   skillLibrary?: import('../skills/skill-library.service.js').SkillLibraryService;
-  contractAuthority?: import('../governance/contract-authority.js').ContractAuthority; budgetAuthority?: import('../governance/budget-authority.js').BudgetAuthority; monotonicGate?: import('../governance/monotonic-gate.js').MonotonicApplyHook; }
+  contractAuthority?: import('../governance/contract-authority.js').ContractAuthority; budgetAuthority?: import('../governance/budget-authority.js').BudgetAuthority; monotonicGate?: import('../governance/monotonic-gate.js').MonotonicApplyHook;
+  /**
+   * Provider 模型仓库（可选）。用于 ChannelRouter 复用统一 EOL 探测结果。
+   */
+  providerModelRepo?: import('../../repositories/provider-model.repository.js').ProviderModelRepository; }
 
 // 纯函数辅助已抽到 agent-loop.helpers.ts（行数棘轮）；保留 re-export 兼容既有 import。
 export type { TrialLock } from './agent-loop.helpers.js';
@@ -256,7 +260,7 @@ export class AgentLoopService {
 
   constructor(private readonly deps: AgentLoopDeps) {
     this.approvalService = deps.approvalService;
-    this.channelRouter = new ChannelRouter(deps.adapter, deps.capabilities);
+    this.channelRouter = new ChannelRouter(deps.adapter, deps.capabilities, deps.providerModelRepo);
   }
 
   /** The router is shared so the sessions controller can trigger model-switch probes. */

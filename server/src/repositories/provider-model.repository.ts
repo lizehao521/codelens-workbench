@@ -1,7 +1,7 @@
 /** Upstream model-sync persistence: success snapshot + sync status/exception log. */
 
 import type { Db } from './db.js';
-import type { ProviderInfo, ProviderModel } from '../types/index.js';
+import type { ProviderInfo, ProviderModel, ProbeStatus } from '../types/index.js';
 
 export type SyncStatus = 'success' | 'error' | 'disabled';
 export type ModelSyncLastStatus = SyncStatus | 'never';
@@ -35,6 +35,9 @@ export interface UpsertProviderModelInput {
   modelName: string;
   capabilities?: ProviderModel['capabilities'];
   syncedAt: number;
+  probeStatus?: ProbeStatus;
+  lastProbedAt?: number;
+  deprecatedAt?: number;
 }
 
 export interface InsertLogInput {
@@ -59,11 +62,14 @@ export class ProviderModelRepository {
           this.db.run(
             `INSERT INTO provider_models
                (provider, model, provider_name, base_url, default_model, docs_url,
-                model_name, capabilities_json, synced_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                model_name, capabilities_json, synced_at, probe_status, last_probed_at, deprecated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               p.id, m.id, p.name, p.baseUrl, p.defaultModel, p.docsUrl,
               m.name, m.capabilities ? JSON.stringify(m.capabilities) : null, now,
+              m.probeStatus ?? 'unknown',
+              m.lastProbedAt ?? null,
+              m.deprecatedAt ?? null,
             ],
           );
         }
@@ -76,7 +82,7 @@ export class ProviderModelRepository {
     const rows = this.db.all<{
       provider: string; model: string; provider_name: string; base_url: string;
       default_model: string; docs_url: string; model_name: string;
-      capabilities_json: string | null;
+      capabilities_json: string | null; probe_status: string; last_probed_at: number | null; deprecated_at: number | null;
     }>('SELECT * FROM provider_models ORDER BY provider, model');
     const byProvider = new Map<string, ProviderInfo>();
     for (const r of rows) {
@@ -87,10 +93,31 @@ export class ProviderModelRepository {
       p.models.push({
         id: r.model, name: r.model_name,
         ...(r.capabilities_json ? { capabilities: JSON.parse(r.capabilities_json) } : {}),
+        probeStatus: r.probe_status as ProbeStatus,
+        lastProbedAt: r.last_probed_at ?? undefined,
+        deprecatedAt: r.deprecated_at ?? undefined,
       });
       byProvider.set(r.provider, p);
     }
     return [...byProvider.values()];
+  }
+
+  /** 更新单个模型的探测状态 */
+  updateProbeStatus(provider: string, model: string, probeStatus: ProbeStatus, deprecatedAt?: number): void {
+    const now = Date.now();
+    this.db.run(
+      `UPDATE provider_models SET probe_status = ?, last_probed_at = ?, deprecated_at = ?
+       WHERE provider = ? AND model = ?`,
+      [probeStatus, now, deprecatedAt ?? null, provider, model],
+    );
+  }
+
+  /** 获取单个模型的探测状态 */
+  getProbeStatus(provider: string, model: string): { probeStatus: ProbeStatus; lastProbedAt: number | null; deprecatedAt: number | null } | undefined {
+    return this.db.get<{ probe_status: ProbeStatus; last_probed_at: number | null; deprecated_at: number | null }>(
+      'SELECT probe_status, last_probed_at, deprecated_at FROM provider_models WHERE provider = ? AND model = ?',
+      [provider, model],
+    ) as { probeStatus: ProbeStatus; lastProbedAt: number | null; deprecatedAt: number | null } | undefined;
   }
 }
 

@@ -356,6 +356,8 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     // 独立复核 + RunState：旁路能力，异常不阻断主流程。
     review: config.reviewEnabled ? reviewService : undefined,
     runState: runStateService,
+    // Provider 模型仓库：用于 ChannelRouter 复用统一 EOL 探测结果
+    providerModelRepo: providerModels,
   });
 
   const recovery = new RecoveryService(sessions);
@@ -404,13 +406,14 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
       timeoutMs: 60_000,
       logFilePath: modelSyncLogPath,
       apiKey: config.openRouterApiKey,
+      eolProbeIntervalMs: config.modelEolProbeIntervalMs,
     },
     opts.fetchImpl ?? globalThis.fetch,
     opts.validateUrl,
   );
   modelSync.loadSnapshot();
 
-  const providersController = new ProvidersController(capabilities, modelSync);
+  const providersController = new ProvidersController(capabilities, modelSync, providerModels);
   const healthController = new HealthController(db, mcpManager, config.sandboxRoot, config.agentDbPath);
   const sandboxPermissionsController = new SandboxPermissionsController(sandboxPermissions);
   const judgeController = new JudgeController(judge, policy);

@@ -1,6 +1,7 @@
 /**
  * Providers controller: provider/model catalogue with merged capabilities
  * (static defaults + probed rows), and the probe results themselves (AC-01).
+ * 包含统一 EOL 探测状态：probeStatus, lastProbedAt, deprecatedAt
  */
 
 import type { Request, Response } from 'express';
@@ -8,11 +9,14 @@ import { listProviders } from '../providers/registry.js';
 import { capabilitiesFor, limitsFor } from '../providers/capabilities.js';
 import type { ProviderCapabilityRow } from '../services/memory/provider-capability.repository.js';
 import type { ModelSyncService } from '../services/model-sync/model-sync.service.js';
+import type { ProviderModelRepository } from '../repositories/provider-model.repository.js';
+import type { ProbeStatus } from '../types/index.js';
 
 export class ProvidersController {
   constructor(
     private readonly capabilities: { list(): ProviderCapabilityRow[] },
     private readonly modelSync?: Pick<ModelSyncService, 'status' | 'recentLogs'>,
+    private readonly providerModelRepo?: ProviderModelRepository,
   ) {}
 
   list(_req: Request, res: Response): void {
@@ -52,13 +56,37 @@ export class ProvidersController {
           rateLimitTpm: syncLimits.rateLimitTpm ?? defLimits.rateLimitTpm,
           maxConcurrent: syncLimits.maxConcurrent ?? defLimits.maxConcurrent,
         };
+        // EOL 探测状态：优先 provider_models 表，回落 provider_capabilities 表，再回落 model.deprecated
+        let probeStatus: ProbeStatus = 'unknown';
+        let lastProbedAt: number | null = null;
+        let deprecatedAt: number | null = null;
+
+        if (this.providerModelRepo) {
+          const modelProbe = this.providerModelRepo.getProbeStatus(provider.id, model.id);
+          if (modelProbe) {
+            probeStatus = modelProbe.probeStatus;
+            lastProbedAt = modelProbe.lastProbedAt;
+            deprecatedAt = modelProbe.deprecatedAt;
+          }
+        }
+        // 回落：provider_capabilities 表的 probe_status
+        if (probeStatus === 'unknown' && row?.probe_status) {
+          probeStatus = row.probe_status;
+        }
+        // 回落：model.deprecated
+        if (probeStatus === 'unknown' && model.deprecated === true) {
+          probeStatus = 'deprecated';
+        }
+
         return {
           id: model.id,
           name: model.name,
           capabilities: caps,
           limits,
-          probeStatus: model.deprecated === true ? 'deprecated' : (row?.probe_status ?? 'unknown'),
-          deprecated: model.deprecated === true,
+          probeStatus,
+          lastProbedAt,
+          deprecatedAt,
+          deprecated: model.deprecated === true || probeStatus === 'deprecated',
         };
       });
       return { ...provider, models };

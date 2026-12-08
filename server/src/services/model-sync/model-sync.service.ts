@@ -1,5 +1,5 @@
 /**
- * ModelSyncService: 自动获取上游模型。
+ * ModelSyncService: 自动获取上游模型 + 统一 EOL 探测。
  * 流程：SSRF 校验 → fetch(超时) → zod 校验 → 合并进 registry → 持久化快照 → 记录日志。
  * 失败不冒泡（仅记录并返回），保证静态 provider 目录始终可用。
  *
@@ -11,8 +11,8 @@ import { existsSync, mkdirSync, appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { ModelSourceSchema, type ModelSourceProvider } from '../../validators/model-source.schema.js';
 import { validateTarget, type UrlVerdict } from '../../utils/ssrf-guard.js';
-import { setSyncedProviders } from '../../providers/registry.js';
-import type { ProviderInfo, ProviderModel } from '../../types/index.js';
+import { setSyncedProviders, getProvider, listProviders } from '../../providers/registry.js';
+import type { ProviderInfo, ProviderModel, EolDetectionRule, ProbeStatus } from '../../types/index.js';
 import type {
   ProviderModelRepository,
   ModelSyncLogRepository,
@@ -34,9 +34,12 @@ export interface ModelSyncServiceConfig {
   logFilePath: string;
   /** 可选 API Key（用于 OpenRouter 等需要认证的模型目录）。 */
   apiKey?: string;
+  /** EOL 探测间隔（毫秒），默认 24h */
+  eolProbeIntervalMs?: number;
 }
 
 const DEFAULT_TIMEOUT_MS = 60_000;
+const DEFAULT_EOL_PROBE_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24h
 
 /** SSRF 校验钩子（可注入以便测试，默认走真实 ssrf-guard）。 */
 export type ValidateUrl = (
@@ -44,9 +47,19 @@ export type ValidateUrl = (
   opts?: { allowInsecure?: boolean; allowPrivate?: boolean },
 ) => Promise<UrlVerdict>;
 
+/** 探测结果 */
+export interface ProbeResult {
+  modelId: string;
+  status: ProbeStatus;
+  detail: string;
+  deprecatedAt?: number;
+}
+
 export class ModelSyncService {
   private timer: NodeJS.Timeout | undefined;
   private running = false;
+  private eolTimer: NodeJS.Timeout | undefined;
+  private eolRunning = false;
 
   constructor(
     private readonly providerRepo: ProviderModelRepository,
@@ -170,12 +183,52 @@ export class ModelSyncService {
       void this.fetchOnce().finally(() => { this.running = false; });
     }, this.cfg.refreshIntervalMs);
     this.timer.unref();
+
+    // 启动独立的 EOL 探测定时器
+    const eolInterval = this.cfg.eolProbeIntervalMs ?? DEFAULT_EOL_PROBE_INTERVAL_MS;
+    if (eolInterval > 0) {
+      this.eolTimer = setInterval(() => {
+        if (this.eolRunning) return;
+        this.eolRunning = true;
+        void this.probeAllModelsForEol().finally(() => { this.eolRunning = false; });
+      }, eolInterval);
+      this.eolTimer.unref();
+    }
   }
 
   stop(): void {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = undefined;
+    }
+    if (this.eolTimer) {
+      clearInterval(this.eolTimer);
+      this.eolTimer = undefined;
+    }
+  }
+
+  /** 手动触发一次全量 EOL 探测 */
+  async probeAllModelsForEol(): Promise<void> {
+    const providers = listProviders();
+    const results = await probeAllProviders(providers, this.fetchImpl, this.cfg.apiKey, 15_000);
+    let updated = 0;
+    for (const { providerId, modelId, status, detail, deprecatedAt } of results) {
+      this.providerRepo.updateProbeStatus(providerId, modelId, status, deprecatedAt);
+      if (status === 'deprecated') {
+        const provider = getProvider(providerId);
+        const model = provider?.models.find(m => m.id === modelId);
+        if (model && !model.deprecated) {
+          model.deprecated = true;
+          updated++;
+        }
+      }
+    }
+    if (updated > 0) {
+      // 刷新 registry
+      const refreshed = listProviders();
+      setSyncedProviders(refreshed);
+      this.providerRepo.replaceSnapshot(refreshed);
+      this.appendLogFile(`[eol-probe] ${updated} models marked deprecated`);
     }
   }
 
@@ -255,8 +308,289 @@ function normalizeOpenAiModels(raw: unknown, sourceUrl: string): unknown | null 
 }
 
 /**
- * 探测模型可用性：对每个模型发起最小请求，返回 404/410 则标记为 deprecated。
- * 用于在同步后二次确认，捕捉上游已下线但列表未更新的模型。
+ * 统一的 Provider 模型探测入口（供 ModelSyncService 和 ChannelRouter 复用）。
+ * 支持：
+ * - probeMethod: 'models' (GET /v1/models) | 'chat' (POST /v1/chat/completions) | 'auto'
+ * - probeEndpoint: 自定义探测端点
+ * - eolDetectionRules: 自定义 EOL 判定规则
+ */
+export async function probeAllProviders(
+  providers: ProviderInfo[],
+  fetchImpl: typeof fetch = globalThis.fetch,
+  apiKey?: string,
+  timeoutMs = 15_000,
+): Promise<Array<{ providerId: string; modelId: string; status: ProbeStatus; detail: string; deprecatedAt?: number }>> {
+  const results: Array<{ providerId: string; modelId: string; status: ProbeStatus; detail: string; deprecatedAt?: number }> = [];
+
+  await Promise.all(
+    providers.map(async (provider) => {
+      if (!provider.enableEolDetection) return;
+      if (!provider.baseUrl) return;
+
+      const providerResults = await probeProviderModels(provider, fetchImpl, apiKey, timeoutMs);
+      results.push(...providerResults);
+    }),
+  );
+
+  return results;
+}
+
+/**
+ * 探测单个 Provider 的所有模型
+ */
+async function probeProviderModels(
+  provider: ProviderInfo,
+  fetchImpl: typeof fetch,
+  apiKey: string | undefined,
+  timeoutMs: number,
+): Promise<Array<{ providerId: string; modelId: string; status: ProbeStatus; detail: string; deprecatedAt?: number }>> {
+  const results: Array<{ providerId: string; modelId: string; status: ProbeStatus; detail: string; deprecatedAt?: number }> = [];
+  const probeMethod = provider.probeMethod ?? 'auto';
+  const probeEndpoint = provider.probeEndpoint;
+  const customRules = provider.eolDetectionRules;
+
+  // 方法 1: GET /v1/models (或自定义 probeEndpoint)
+  if (probeMethod === 'models' || (probeMethod === 'auto' && !probeEndpoint)) {
+    const modelsUrl = probeEndpoint ?? `${provider.baseUrl.replace(/\/+$/, '')}/models`;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const headers: Record<string, string> = { 'Accept': 'application/json' };
+      if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+      const res = await fetchImpl(modelsUrl, { signal: controller.signal, headers });
+      clearTimeout(timer);
+
+      const modelResults = await processModelsListResponse(provider.id, res, provider.models, customRules, timeoutMs, fetchImpl, apiKey);
+      results.push(...modelResults);
+      return results; // 成功则不再尝试 chat 方法
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      // 网络错误不标记，记录 failed
+      for (const model of provider.models) {
+        if (model.deprecated) continue;
+        results.push({ providerId: provider.id, modelId: model.id, status: 'failed', detail: `models endpoint: ${detail}` });
+      }
+      // 如果是 auto 模式，回退尝试 chat 方法
+      if (probeMethod === 'auto') {
+        // fall through to chat method
+      } else {
+        return results;
+      }
+    }
+  }
+
+  // 方法 2: POST /v1/chat/completions (探测单个模型是否可用)
+  if (probeMethod === 'chat' || probeMethod === 'auto') {
+    for (const model of provider.models) {
+      if (model.deprecated) {
+        results.push({ providerId: provider.id, modelId: model.id, status: 'deprecated', detail: 'already deprecated' });
+        continue;
+      }
+      const chatResult = await probeModelViaChat(provider, model, fetchImpl, apiKey, timeoutMs, customRules);
+      results.push(chatResult);
+    }
+  }
+
+  return results;
+}
+
+/**
+ * 处理 /v1/models 列表响应
+ */
+async function processModelsListResponse(
+  providerId: string,
+  res: Response,
+  models: ProviderModel[],
+  customRules: EolDetectionRule[] | undefined,
+  timeoutMs: number,
+  fetchImpl: typeof fetch,
+  apiKey: string | undefined,
+): Promise<Array<{ providerId: string; modelId: string; status: ProbeStatus; detail: string; deprecatedAt?: number }>> {
+  const results: Array<{ providerId: string; modelId: string; status: ProbeStatus; detail: string; deprecatedAt?: number }> = [];
+
+  if (!res.ok) {
+    // 应用自定义规则判断 HTTP 状态码
+    const ruleMatch = matchHttpStatusRule(res.status, customRules);
+    if (ruleMatch) {
+      const deprecatedAt = ruleMatch.result === 'deprecated' ? Date.now() : undefined;
+      for (const model of models) {
+        if (model.deprecated) continue;
+        results.push({ providerId, modelId: model.id, status: ruleMatch.result, detail: `HTTP ${res.status}: ${ruleMatch.match}`, deprecatedAt });
+      }
+      return results;
+    }
+
+    // 默认规则：404/410 整个 provider 下线
+    if (res.status === 404 || res.status === 410) {
+      for (const model of models) {
+        if (model.deprecated) continue;
+        results.push({ providerId, modelId: model.id, status: 'deprecated', detail: `HTTP ${res.status}: provider endpoint unavailable`, deprecatedAt: Date.now() });
+      }
+      return results;
+    }
+
+    // 其他错误状态不标记
+    for (const model of models) {
+      if (model.deprecated) continue;
+      results.push({ providerId, modelId: model.id, status: 'failed', detail: `HTTP ${res.status}` });
+    }
+    return results;
+  }
+
+  const data = await res.json().catch(() => null);
+  if (!data || typeof data !== 'object') {
+    for (const model of models) {
+      if (model.deprecated) continue;
+      results.push({ providerId, modelId: model.id, status: 'unknown', detail: 'invalid response format' });
+    }
+    return results;
+  }
+
+  const obj = data as { data?: unknown[] };
+  if (!Array.isArray(obj.data)) {
+    for (const model of models) {
+      if (model.deprecated) continue;
+      results.push({ providerId, modelId: model.id, status: 'unknown', detail: 'no data array' });
+    }
+    return results;
+  }
+
+  const availableIds = new Set<string>();
+  for (const item of obj.data) {
+    if (item && typeof item === 'object' && 'id' in item && typeof (item as { id: unknown }).id === 'string') {
+      availableIds.add((item as { id: string }).id);
+    }
+  }
+
+  // 检查每个模型是否在列表中
+  for (const model of models) {
+    if (model.deprecated) {
+      results.push({ providerId, modelId: model.id, status: 'deprecated', detail: 'already deprecated' });
+      continue;
+    }
+    if (availableIds.has(model.id)) {
+      results.push({ providerId, modelId: model.id, status: 'supported', detail: 'found in models list' });
+    } else {
+      // 模型不在列表中，可能已下线
+      results.push({ providerId, modelId: model.id, status: 'deprecated', detail: 'not found in models list', deprecatedAt: Date.now() });
+    }
+  }
+
+  return results;
+}
+
+/**
+ * 通过 chat/completions 探测单个模型
+ */
+async function probeModelViaChat(
+  provider: ProviderInfo,
+  model: ProviderModel,
+  fetchImpl: typeof fetch,
+  apiKey: string | undefined,
+  timeoutMs: number,
+  customRules: EolDetectionRule[] | undefined,
+): Promise<{ providerId: string; modelId: string; status: ProbeStatus; detail: string; deprecatedAt?: number }> {
+  const chatUrl = `${provider.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+  const headers: Record<string, string> = {
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+  };
+  if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+
+  // 最小探测请求
+  const body = {
+    model: model.id,
+    messages: [{ role: 'user', content: 'ping' }],
+    max_tokens: 1,
+    temperature: 0,
+  };
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const res = await fetchImpl(chatUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    if (!res.ok) {
+      const errorText = await res.text().catch(() => '');
+      // 应用自定义规则判断
+      const ruleMatch = matchErrorResponseRule(res.status, errorText, customRules);
+      if (ruleMatch) {
+        const deprecatedAt = ruleMatch.result === 'deprecated' ? Date.now() : undefined;
+        return { providerId: provider.id, modelId: model.id, status: ruleMatch.result, detail: `HTTP ${res.status}: ${errorText.slice(0, 200)}`, deprecatedAt };
+      }
+
+      // 默认规则
+      if (res.status === 404 || res.status === 410) {
+        return { providerId: provider.id, modelId: model.id, status: 'deprecated', detail: `HTTP ${res.status}: model not found`, deprecatedAt: Date.now() };
+      }
+      if (res.status === 401 || res.status === 403) {
+        return { providerId: provider.id, modelId: model.id, status: 'failed', detail: `HTTP ${res.status}: auth error` };
+      }
+      if (/model.{0,24}(not.?found|does.?not.?exist|unknown)|模型不存在|没有该模型/i.test(errorText)) {
+        return { providerId: provider.id, modelId: model.id, status: 'deprecated', detail: `model not found: ${errorText.slice(0, 200)}`, deprecatedAt: Date.now() };
+      }
+      if (/deprecated|no longer available|discontinued|eol|end.of.life/i.test(errorText)) {
+        return { providerId: provider.id, modelId: model.id, status: 'deprecated', detail: `deprecated: ${errorText.slice(0, 200)}`, deprecatedAt: Date.now() };
+      }
+      return { providerId: provider.id, modelId: model.id, status: 'failed', detail: `HTTP ${res.status}: ${errorText.slice(0, 200)}` };
+    }
+
+    return { providerId: provider.id, modelId: model.id, status: 'supported', detail: 'chat completion succeeded' };
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      return { providerId: provider.id, modelId: model.id, status: 'failed', detail: 'timeout' };
+    }
+    const detail = err instanceof Error ? err.message : String(err);
+    return { providerId: provider.id, modelId: model.id, status: 'failed', detail: `network: ${detail}` };
+  }
+}
+
+/**
+ * 匹配 HTTP 状态码规则
+ */
+function matchHttpStatusRule(status: number, rules: EolDetectionRule[] | undefined): { result: 'deprecated' | 'unavailable'; match: string | number } | null {
+  if (!rules) return null;
+  for (const rule of rules) {
+    if (rule.type === 'http_status' && rule.match === status) {
+      return { result: rule.result, match: rule.match };
+    }
+  }
+  return null;
+}
+
+/**
+ * 匹配错误响应规则
+ */
+function matchErrorResponseRule(status: number, errorText: string, rules: EolDetectionRule[] | undefined): { result: 'deprecated' | 'unavailable'; match: string | number } | null {
+  if (!rules) return null;
+  for (const rule of rules) {
+    if (rule.type === 'error_message' || rule.type === 'response_body') {
+      const pattern = rule.pattern ?? 'contains';
+      let matched = false;
+      if (pattern === 'exact') {
+        matched = errorText === String(rule.match);
+      } else if (pattern === 'regex') {
+        matched = new RegExp(String(rule.match), 'i').test(errorText);
+      } else {
+        matched = errorText.toLowerCase().includes(String(rule.match).toLowerCase());
+      }
+      if (matched) {
+        return { result: rule.result, match: rule.match };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * 向后兼容的探测函数（仅用于 /v1/models 格式的上游）
+ * @deprecated 使用 probeAllProviders 替代
  */
 export async function probeModelAvailability(
   providers: ProviderInfo[],
@@ -269,13 +603,12 @@ export async function probeModelAvailability(
 
   const updatedProviders = providers.map((provider) => {
     const updatedModels = provider.models.map((model) => {
-      if (model.deprecated) return model; // 已标记废弃，跳过
+      if (model.deprecated) return model;
       return { ...model };
     });
     return { ...provider, models: updatedModels };
   });
 
-  // 并发探测每个 provider 的 baseUrl/models 端点是否还返回该模型
   await Promise.all(
     updatedProviders.map(async (provider) => {
       if (!provider.baseUrl) return;
@@ -286,7 +619,6 @@ export async function probeModelAvailability(
         const res = await fetchImpl(modelsUrl, { signal: controller.signal, headers });
         clearTimeout(timer);
         if (!res.ok) {
-          // 404/410 → 该 provider 可能已下线，标记所有模型 deprecated
           if (res.status === 404 || res.status === 410) {
             for (const model of provider.models) {
               model.deprecated = true;
@@ -304,7 +636,6 @@ export async function probeModelAvailability(
             availableIds.add((item as { id: string }).id);
           }
         }
-        // 不在可用列表中的模型标记为 deprecated
         for (const model of provider.models) {
           if (!availableIds.has(model.id)) {
             model.deprecated = true;

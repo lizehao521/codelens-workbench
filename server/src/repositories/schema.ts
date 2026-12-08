@@ -164,8 +164,16 @@ CREATE TABLE IF NOT EXISTS provider_models (
   model_name        TEXT    NOT NULL DEFAULT '',
   capabilities_json TEXT,
   synced_at         INTEGER NOT NULL,
+  -- EOL 自动探测字段
+  probe_status      TEXT    NOT NULL DEFAULT 'unknown'
+                           CHECK (probe_status IN ('unknown', 'supported', 'deprecated', 'unavailable')),
+  last_probed_at    INTEGER,
+  deprecated_at     INTEGER,
   PRIMARY KEY (provider, model)
 );
+
+CREATE INDEX IF NOT EXISTS idx_provider_models_probe_status ON provider_models(probe_status);
+CREATE INDEX IF NOT EXISTS idx_provider_models_last_probed ON provider_models(last_probed_at DESC);
 
 -- 上游模型同步：每次同步尝试的状态/异常记录（成功/失败/禁用）
 CREATE TABLE IF NOT EXISTS model_sync_log (

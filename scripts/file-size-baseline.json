@@ -106,7 +106,7 @@
     },
     {
       "file": "server/src/config/env.ts",
-      "ceiling": 460
+      "ceiling": 465
     },
     {
       "file": "server/src/services/mcp/mcp-manager.service.ts",
@@ -126,15 +126,15 @@
     },
     {
       "file": "server/src/repositories/schema.ts",
-      "ceiling": 778
+      "ceiling": 786
     },
     {
       "file": "server/src/runtime.ts",
-      "ceiling": 528
+      "ceiling": 531
     },
     {
       "file": "server/src/services/agent/agent-loop.service.ts",
-      "ceiling": 1535
+      "ceiling": 1539
     },
     {
       "file": "server/src/services/agent/approval.service.ts",

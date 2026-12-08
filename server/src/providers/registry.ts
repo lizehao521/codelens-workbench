@@ -1,6 +1,6 @@
 /** Provider registry (spec section 5). One adapter covers all OpenAI-compatible providers. */
 
-import type { ProviderInfo, ProviderModel } from '../types/index.js';
+import type { ProviderInfo, ProviderModel, EolDetectionRule } from '../types/index.js';
 
 const PROVIDERS: ProviderInfo[] = [
   {
@@ -16,6 +16,8 @@ const PROVIDERS: ProviderInfo[] = [
     ],
     defaultModel: 'deepseek-v3',
     docsUrl: 'https://platform.deepseek.com/api-docs',
+    probeMethod: 'models',
+    enableEolDetection: true,
   },
   {
     id: 'zhipu',
@@ -30,6 +32,8 @@ const PROVIDERS: ProviderInfo[] = [
     ],
     defaultModel: 'glm-4-plus',
     docsUrl: 'https://docs.bigmodel.cn/cn/guide/develop/openai/introduction',
+    probeMethod: 'models',
+    enableEolDetection: true,
   },
   {
     id: 'moonshot',
@@ -43,6 +47,8 @@ const PROVIDERS: ProviderInfo[] = [
     ],
     defaultModel: 'kimi-k2.5',
     docsUrl: 'https://platform.moonshot.cn/docs/api/chat',
+    probeMethod: 'models',
+    enableEolDetection: true,
   },
   {
     id: 'qwen',
@@ -57,6 +63,8 @@ const PROVIDERS: ProviderInfo[] = [
     ],
     defaultModel: 'qwen2.5-max',
     docsUrl: 'https://help.aliyun.com/zh/model-studio/developer-reference/compatibility-of-openai-with-dashscope',
+    probeMethod: 'models',
+    enableEolDetection: true,
   },
   {
     id: 'openai',
@@ -71,6 +79,8 @@ const PROVIDERS: ProviderInfo[] = [
     ],
     defaultModel: 'o1-preview',
     docsUrl: 'https://platform.openai.com/docs/api-reference/chat',
+    probeMethod: 'models',
+    enableEolDetection: true,
   },
   {
     id: 'nvidia',
@@ -86,6 +96,8 @@ const PROVIDERS: ProviderInfo[] = [
     ],
     defaultModel: 'nvidia/nemotron-3-ultra-550b-a55b',
     docsUrl: 'https://build.nvidia.com/api-catalog',
+    probeMethod: 'models',
+    enableEolDetection: true,
   },
   {
     id: 'custom',
@@ -94,6 +106,8 @@ const PROVIDERS: ProviderInfo[] = [
     models: [],
     defaultModel: '',
     docsUrl: 'https://platform.openai.com/docs/api-reference/chat',
+    probeMethod: 'auto',
+    enableEolDetection: false,
   },
 ];
 
