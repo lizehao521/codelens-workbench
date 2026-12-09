@@ -347,6 +347,26 @@
     {
       "file": "server/tests/post-sync-verify.unit.test.ts",
       "ceiling": 574
+    },
+    {
+      "file": "server/scripts/rsi/state.ts",
+      "ceiling": 415
+    },
+    {
+      "file": "server/src/services/model-detector.service.ts",
+      "ceiling": 391
+    },
+    {
+      "file": "server/src/services/model-sync/model-sync.service.ts",
+      "ceiling": 673
+    },
+    {
+      "file": "server/src/utils/ssrf-guard.ts",
+      "ceiling": 301
+    },
+    {
+      "file": "server/tests/self-upgrade/anchor.test.ts",
+      "ceiling": 580
     }
   ],
   "_tightenedAt": "2026-12-06T18:40:42.033Z",
