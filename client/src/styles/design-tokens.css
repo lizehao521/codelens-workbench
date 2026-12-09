@@ -149,6 +149,41 @@
   --c-z-drawer: 300;
   --c-z-modal: 400;
   --c-z-toast: 500;
+
+  /* === 间距系统（4px 基准网格，8px 模块网格）=== */
+  --space-1: 4px;    /* 1× 基准 */
+  --space-2: 8px;    /* 2× 基准 = 1 模块 */
+  --space-3: 12px;   /* 3× 基准 */
+  --space-4: 16px;   /* 4× 基准 = 2 模块 */
+  --space-5: 20px;   /* 5× 基准 */
+  --space-6: 24px;   /* 6× 基准 = 3 模块 */
+  --space-8: 32px;   /* 8× 基准 = 4 模块 */
+  --space-10: 40px;  /* 10× 基准 */
+  --space-12: 48px;  /* 12× 基准 = 6 模块 */
+  --space-16: 64px;  /* 16× 基准 = 8 模块 */
+
+  /* === 容器宽度 === */
+  --container-narrow: 480px;   /* Modal 默认 */
+  --container-wide: 960px;     /* 设置面板双栏 */
+
+  /* === 断点（Tailwind v4 对齐）=== */
+  --bp-sm: 640px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
+
+  /* === 组件状态色（语义化，禁止在组件层写裸色值）=== */
+  --c-component-hover: var(--c-bg-tertiary);
+  --c-component-active: var(--c-bg-inset);
+  --c-component-disabled: var(--c-border-subtle);
+  --c-component-focus: var(--c-accent);
+  --c-component-focus-ring: var(--c-focus-ring);
+
+  /* === 输入框专用 === */
+  --c-input-bg: var(--c-bg-primary);
+  --c-input-border: var(--c-border);
+  --c-input-border-focus: var(--c-accent);
+  --c-input-placeholder: var(--c-text-tertiary);
 }
 
 /* ── Tailwind 映射：静态值 ── */
@@ -173,6 +208,28 @@
 
   /* 字距场景（UIUX §4.3，用 arbitrary tracking 或下表） */
   --tracking-caps: 0.08em;
+
+  /* === 间距系统映射 === */
+  --space-1: var(--space-1);
+  --space-2: var(--space-2);
+  --space-3: var(--space-3);
+  --space-4: var(--space-4);
+  --space-5: var(--space-5);
+  --space-6: var(--space-6);
+  --space-8: var(--space-8);
+  --space-10: var(--space-10);
+  --space-12: var(--space-12);
+  --space-16: var(--space-16);
+
+  /* === 容器宽度映射 === */
+  --container-narrow: var(--container-narrow);
+  --container-wide: var(--container-wide);
+
+  /* === 断点映射 === */
+  --bp-sm: var(--bp-sm);
+  --bp-md: var(--bp-md);
+  --bp-lg: var(--bp-lg);
+  --bp-xl: var(--bp-xl);
 }
 
 /* ── Tailwind 映射：动态值（随主题切换） ── */

@@ -8,27 +8,19 @@
  *   · 判决量（柱）：用柱高暴露「样本量」—— 只有一两次判决的 100% 通过
  *     和一百次判决的 95% 通过不是同一件事，读图的人必须一眼能看出来。
  *
- * 不引图表库：viewBox 固定 + 纯几何在 lib/judge-trend.ts（已单测）。
+ * 图表渲染已迁移至 EChartTrend（components/ui/data-display），数据→ECharts option
+ * 的转换在 Worker 中离屏完成（见 workers/chart-compute.worker.ts）。
  */
 
 import { useState } from 'react';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { cn } from '../../lib/cn';
+import { compactNumber } from '../../lib/judge-trend';
 import {
   getJudgeStats,
   type JudgeStats,
 } from '../../services/api';
-import {
-  TREND_BOX,
-  bars,
-  compactNumber,
-  formatBucketLabel,
-  lineSegments,
-  toTrendPoints,
-  xAt,
-  yAt,
-  type TrendPoint,
-} from '../../lib/judge-trend';
+import { EChartTrend } from '../../components/ui/data-display/EChartTrend';
 
 const WINDOWS = [7, 14, 30] as const;
 
@@ -77,7 +69,6 @@ export function JudgeTrendView() {
 }
 
 function TrendBody({ stats }: { stats: JudgeStats }) {
-  const points = toTrendPoints(stats.buckets);
   const totals = stats.totals;
   const passRate = rate(totals.pass, totals.runs);
 
@@ -113,8 +104,7 @@ function TrendBody({ stats }: { stats: JudgeStats }) {
         </p>
       )}
 
-      <TrendChart points={points} bucketMs={stats.window.bucketMs} />
-      <Legend />
+      <EChartTrend stats={stats} />
     </>
   );
 }
@@ -141,125 +131,6 @@ function Stat({
       >
         {value}
       </div>
-    </div>
-  );
-}
-
-function TrendChart({ points, bucketMs }: { points: TrendPoint[]; bucketMs: number }) {
-  const box = TREND_BOX;
-  const maxRuns = Math.max(1, ...points.map((p) => p.runs));
-  const runBars = bars(points.map((p) => p.runs), maxRuns, box);
-  const passSegs = lineSegments(points.map((p) => p.passRate), 1, box);
-  const scoreSegs = lineSegments(points.map((p) => p.avgScore), 1, box);
-  const labelEvery = Math.max(1, Math.ceil(points.length / 8));
-  const tickValues = [0, 0.5, 1];
-
-  return (
-    <svg viewBox={`0 0 ${box.width} ${box.height}`} className="h-auto w-full" role="img" aria-label="判决趋势：通过率与平均分折线 + 判决量柱">
-      {tickValues.map((v) => (
-        <g key={v}>
-          <line
-            x1={box.padLeft}
-            x2={box.width - box.padRight}
-            y1={yAt(v, 1, box)}
-            y2={yAt(v, 1, box)}
-            stroke="var(--color-border)"
-            strokeWidth={1}
-            strokeDasharray={v === 0 ? undefined : '3 4'}
-            opacity={0.7}
-          />
-          <text x={box.padLeft - 6} y={yAt(v, 1, box) + 3} textAnchor="end" fontSize="9" fill="var(--color-text-tertiary)">
-            {Math.round(v * 100)}%
-          </text>
-        </g>
-      ))}
-
-      {runBars.map((b, i) => (
-        <rect
-          key={`bar-${i}`}
-          x={b.x}
-          y={b.y}
-          width={b.w}
-          height={b.h}
-          fill="var(--color-border)"
-          opacity={0.45}
-        >
-          <title>{`${formatBucketLabel(points[i]!.t, bucketMs)} · ${points[i]!.runs} 次判决`}</title>
-        </rect>
-      ))}
-
-      {pointerLine(points, 'passRate', 'var(--color-success)', passSegs)}
-      {pointerLine(points, 'avgScore', 'var(--color-warning)', scoreSegs)}
-
-      {points.map((p, i) =>
-        i % labelEvery === 0 ? (
-          <text
-            key={`tick-${p.t}`}
-            x={xAt(i, points.length, box)}
-            y={box.height - box.padBottom + 12}
-            textAnchor="middle"
-            fontSize="9"
-            fill="var(--color-text-tertiary)"
-          >
-            {formatBucketLabel(p.t, bucketMs)}
-          </text>
-        ) : null,
-      )}
-    </svg>
-  );
-}
-
-function pointerLine(
-  points: TrendPoint[],
-  field: 'passRate' | 'avgScore',
-  color: string,
-  segments: string[],
-) {
-  const labelFor = (p: TrendPoint, i: number): string => {
-    const v = p[field];
-    const shown = v === null ? '—' : `${Math.round(v * 100)}%`;
-    return `${formatBucketLabel(p.t, 0)} #${i} · ${shown} · ${p.runs} 次`;
-  };
-  return (
-    <g>
-      {segments.map((seg, i) => (
-        <polyline key={`${field}-${i}`} points={seg} fill="none" stroke={color} strokeWidth={1.6} />
-      ))}
-      {points.map((p, i) => {
-        const v = p[field];
-        if (v === null || !Number.isFinite(v)) return null;
-        return (
-          <circle
-            key={`${field}-dot-${i}`}
-            cx={xAt(i, points.length)}
-            cy={yAt(v, 1)}
-            r={2}
-            fill={color}
-          >
-            <title>{labelFor(p, i)}</title>
-          </circle>
-        );
-      })}
-    </g>
-  );
-}
-
-function Legend() {
-  return (
-    <div className="flex items-center gap-4 text-[10px] text-text-tertiary">
-      <span className="flex items-center gap-1">
-        <span className="inline-block h-1.5 w-4 rounded-sm bg-border opacity-60" />
-        判决量（柱高按窗口内最大量归一）
-      </span>
-      <span className="flex items-center gap-1">
-        <span className="h-0.5 w-4 bg-success" />
-        通过率
-      </span>
-      <span className="flex items-center gap-1">
-        <span className="h-0.5 w-4 bg-warning" />
-        平均分
-      </span>
-      <span>断线 = 该桶无判决（不是 0%）</span>
     </div>
   );
 }

@@ -25,6 +25,7 @@ import {
   ruleIdFromReason,
 } from '../../lib/rsi-rules';
 import { Modal } from '../common/Modal';
+import { EChartPassRate } from '../../components/ui/data-display/EChartPassRate';
 import { cn } from '../../lib/cn';
 
 interface RsiDashboardModalProps {
@@ -353,7 +354,7 @@ function PassRateSection({ series }: { series: RsiPassSeries }) {
         </p>
       ) : (
         <>
-          <PassRateChart series={series} />
+          <EChartPassRate series={series} />
           {series.points.length === 1 && (
             <p className="mt-1 rounded border border-warning bg-warning-subtle px-2.5 py-1.5 text-[11px] leading-relaxed text-warning">
               只有 1 条 test_pass_rate 读数：能显示当前点，但不足以判断趋势，也看不出分母是否变化。
@@ -382,149 +383,6 @@ function PassRateSection({ series }: { series: RsiPassSeries }) {
       )}
     </section>
   );
-}
-
-function PassRateChart({ series }: { series: RsiPassSeries }) {
-  const W = 660;
-  const H = 236;
-  const PAD_L = 44;
-  const PAD_R = 16;
-  const PAD_T = 22;
-  const PAD_B = 30;
-  const points = series.points;
-  const innerW = W - PAD_L - PAD_R;
-  const innerH = H - PAD_T - PAD_B;
-  const xAt = (index: number): number =>
-    points.length === 1 ? PAD_L + innerW / 2 : PAD_L + (index * innerW) / (points.length - 1);
-  const yAt = (score: number): number => PAD_T + (1 - Math.max(0, Math.min(1, score))) * innerH;
-  const grid = [0, 0.25, 0.5, 0.75, 1];
-
-  const describe = points
-    .map((p) => `第${p.index}次 ${pct(p.score)}${p.passed !== null ? `（${p.passed}/${p.total}）` : ''}`)
-    .join('；');
-
-  return (
-    <svg
-      viewBox={`0 0 ${W} ${H}`}
-      className="mt-3 h-auto w-full"
-      role="img"
-      aria-label={`通过率走势：${describe}`}
-    >
-      {grid.map((value) => (
-        <g key={value}>
-          <line
-            x1={PAD_L}
-            x2={W - PAD_R}
-            y1={yAt(value)}
-            y2={yAt(value)}
-            stroke="var(--color-border)"
-            strokeWidth={1}
-            strokeDasharray={value === 0 ? undefined : '3 4'}
-            opacity={0.8}
-          />
-          <text x={PAD_L - 8} y={yAt(value) + 3} textAnchor="end" fontSize="9" fill="var(--color-text-tertiary)">
-            {Math.round(value * 100)}%
-          </text>
-        </g>
-      ))}
-
-      {series.segments.slice(1).map((segment, segIndex) => {
-        const point = segment[0];
-        if (!point) return null;
-        const index = points.indexOf(point);
-        const x = index > 0 ? (xAt(index - 1) + xAt(index)) / 2 : xAt(index);
-        // 只在前一段与当前段的末尾分母都已知时标注数值
-        const prevSegment = series.segments[segIndex];
-        const from = prevSegment[prevSegment.length - 1]?.total ?? null;
-        const to = point.total;
-        return (
-          <g key={`boundary-${point.runId}`}>
-            <line
-              x1={x}
-              x2={x}
-              y1={PAD_T - 6}
-              y2={H - PAD_B}
-              stroke="var(--color-warning)"
-              strokeWidth={1}
-              strokeDasharray="4 4"
-            />
-            {from !== null && to !== null && (
-              <text
-                x={x}
-                y={PAD_T - 9}
-                textAnchor="middle"
-                fontSize="8.5"
-                fill="var(--color-warning)"
-              >
-                分母 {from}→{to}
-              </text>
-            )}
-          </g>
-        );
-      })}
-
-      {series.segments.map((segment, segIndex) => {
-        const coords = segment
-          .map((p) => `${xAt(points.indexOf(p))},${yAt(p.score)}`)
-          .join(' ');
-        const average =
-          segment.reduce((sum, p) => sum + p.score, 0) / Math.max(1, segment.length);
-        const firstIndex = points.indexOf(segment[0]);
-        const lastIndex = points.indexOf(segment[segment.length - 1]);
-        return (
-          <g key={`segment-${segIndex}`}>
-            <line
-              x1={xAt(firstIndex)}
-              x2={xAt(lastIndex)}
-              y1={yAt(average)}
-              y2={yAt(average)}
-              stroke="var(--color-accent)"
-              strokeWidth={1}
-              strokeDasharray="5 5"
-              opacity={0.35}
-            />
-            {segment.length > 1 && (
-              <polyline
-                points={coords}
-                fill="none"
-                stroke="var(--color-accent)"
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-            )}
-            {segment.map((p) => (
-              <g key={p.runId}>
-                <circle
-                  cx={xAt(points.indexOf(p))}
-                  cy={yAt(p.score)}
-                  r={4}
-                  fill={p.status === 'fail' ? 'var(--color-danger)' : 'var(--color-accent)'}
-                  stroke="var(--color-bg-primary)"
-                  strokeWidth={1.2}
-                >
-                  <title>{pointTooltip(p)}</title>
-                </circle>
-              </g>
-            ))}
-          </g>
-        );
-      })}
-
-      <text x={PAD_L} y={H - 8} fontSize="9" fill="var(--color-text-tertiary)">
-        第 1 次判决
-      </text>
-      <text x={W - PAD_R} y={H - 8} textAnchor="end" fontSize="9" fill="var(--color-text-tertiary)">
-        第 {points.length} 次 · {formatDateTime(points[points.length - 1].createdAt)}
-      </text>
-    </svg>
-  );
-}
-
-function pointTooltip(point: RsiPassPoint): string {
-  const battery =
-    point.passed !== null && point.total !== null ? ` · ${point.passed}/${point.total} 通过` : ' · 分母未知';
-  return `第${point.index}次判决 · ${formatDateTime(point.createdAt)}\n得分 ${pct(point.score)}${battery}`;
 }
 
 function BaselineTable({ changes, points }: { changes: RsiPassSeries['changes']; points: RsiPassPoint[] }) {

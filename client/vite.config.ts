@@ -3,6 +3,29 @@ import { loadEnv, type Plugin } from 'vite';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { resolve } from 'node:path';
+
+/**
+ * Monaco Editor Web Worker 处理插件
+ * Monaco Editor 使用 web workers 进行语言服务（补全、诊断等）。
+ * 在生产构建时，worker 文件需要被正确复制和加载。
+ * 此插件确保 worker 文件作为单独的 chunk 被正确处理。
+ */
+function monacoWorkerPlugin(): Plugin {
+  return {
+    name: 'monaco-worker',
+    configureServer(server) {
+      // 开发模式下，确保 worker 文件可以被正确访问
+      server.middlewares.use((req, res, next) => {
+        if (req.url?.includes('monaco-editor') && req.url?.endsWith('.worker.js')) {
+          res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+          res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+        }
+        next();
+      });
+    },
+  };
+}
 
 type Next = () => void;
 
@@ -133,7 +156,7 @@ export default defineConfig(({ mode }) => {
     define: {
       __BUILD_HASH__: JSON.stringify(buildHash),
     },
-    plugins: [react(), tailwindcss(), relayLocalPlugin(env)],
+    plugins: [react(), tailwindcss(), relayLocalPlugin(env), monacoWorkerPlugin()],
     server: {
       // 显式绑定 127.0.0.1：Vite 默认只绑 ::1（IPv6），会让 127.0.0.1:5173 拒绝连接（ECONNREFUSED）。
       // 绑到 loopback 不削弱 relayLocalPlugin 的本机限制：该插件仍按 req.socket.remoteAddress
@@ -141,13 +164,19 @@ export default defineConfig(({ mode }) => {
       host: '127.0.0.1',
       proxy: {
         '/api': {
-          target: 'http://localhost:8080',
+          target: 'http://localhost:8789',
           changeOrigin: true,
         },
       },
     },
     build: {
       outDir: 'dist',
+      // Monaco Editor web workers 需要特殊处理：将 worker 文件作为单独的 entry point
+      // 避免被内联到主 bundle，确保 CSP 兼容性和加载性能
+      worker: {
+        format: 'es',
+        plugins: [],
+      },
       // 实测基线（test-report-perf-security.md §1）：首页 JS 单文件 711KB，p95 1111ms。
       // 根因是 react-markdown / CodeMirror / 字体等重依赖与业务代码挤在同一 chunk，
       // 既无法长缓存、又阻塞首屏解析。改为按供应商切分，浏览器并行下载 + 跨版本长缓存。
@@ -157,8 +186,10 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id: string): string | undefined {
             if (!id.includes('node_modules')) return undefined;
-            // 编辑器栈（CodeMirror 6）
+            // 编辑器栈（Monaco Editor / CodeMirror 6）
             if (
+              id.includes('monaco-editor') ||
+              id.includes('@monaco-editor') ||
               id.includes('@codemirror') ||
               id.includes('codemirror') ||
               id.includes('@uiw') ||

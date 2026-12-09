@@ -5,7 +5,7 @@ display_name_en: "CodeLens Expert Prompt Pack"
 description: "为 CodeLens Agent 生成并校验 16 份专家级提示词的技能包，覆盖日常软件开发 7 槽、RSI 自我演进 7 槽、共享路由与交接 2 槽；按统一 7 字段模板填空并跑自检脚本。触发词：写提示词、提示词包、专家级提示词、派单、判据、围栏、重锚、验收、归因、交接、路由、日常开发、自演进、UNEXEC、假红、槽位、定槽、填空模板、活读数、待补清单、CodeLens、7 字段。"
 description_zh: "面向 CodeLens Agent 的 16 槽位专家级提示词包：用 S00 定组定槽，按统一 7 字段模板填空，产出可直接派单的提示词，并用校验脚本逐项自检。"
 description_en: "A 16-slot expert prompt pack for the CodeLens Agent: route with S00, fill the unified 7-field template, emit dispatch-ready prompts, and self-check with the validator script."
-version: 1.0.0
+version: 1.1.0
 author: 铸词工坊
 ---
 

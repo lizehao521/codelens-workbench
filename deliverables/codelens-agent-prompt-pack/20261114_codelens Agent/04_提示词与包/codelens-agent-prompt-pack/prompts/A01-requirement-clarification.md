@@ -1,7 +1,7 @@
 ---
 slot: A01
 track: A
-version: 1.0.0
+version: 1.1.0
 upstream: S00
 downstream: A02
 no_overlap: [A02, A05, B01]

@@ -1,13 +1,15 @@
 // AgentInput —— 任务输入区：Enter 发送 / Shift+Enter 换行；流式中切换为停止按钮
+// 集成 Monaco Editor：提供语法高亮、智能补全、括号匹配等专业编辑体验
 // 无 Key 不禁用（服务端会以 SSE error MISSING_API_KEY 回应），但给出视觉提示。
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { ArrowUp, Square } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { suggestNextStep } from '../../lib/next-step';
 import { useServerSessionStore } from '../../stores/serverSessionStore';
 import { useComposerStore } from '../../stores/composerStore';
 import { ExecutionModeSelector } from './ExecutionModeSelector';
+import { MonacoEditor } from '../ui/form/MonacoEditor';
 
 export interface AgentInputProps {
   onSend: (text: string) => void;
@@ -21,19 +23,11 @@ export function AgentInput({ onSend, onStop, streaming, disabled, placeholder }:
   const [value, setValue] = useState('');
   const [idle, setIdle] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<React.RefObject<any>>(null);
   const messages = useServerSessionStore((s) => s.messages);
   const draft = useComposerStore((s) => s.draft);
   const suggestion = useMemo(() => (value.trim() ? '' : suggestNextStep(messages)), [messages, value]);
   const showHint = idle && !dismissed && !!suggestion && !value.trim() && !streaming && !disabled;
-
-  // 高度自适应（最多 200px）
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
-  }, [value]);
 
   // 空闲 700ms 后才推荐，避免刚清空输入框就闪提示。
   useEffect(() => {
@@ -54,16 +48,39 @@ export function AgentInput({ onSend, onStop, streaming, disabled, placeholder }:
     if (!draft) return;
     setValue(draft);
     useComposerStore.getState().setDraft('');
-    textareaRef.current?.focus();
+    // Monaco Editor 会自动聚焦
+    editorRef.current?.current?.focus?.();
   }, [draft]);
 
-  const submit = (): void => {
+  const submit = useCallback((): void => {
     const text = value.trim();
     if (!text || streaming || disabled) return;
     onSend(text);
     setValue('');
     setDismissed(false);
-  };
+  }, [value, streaming, disabled, onSend]);
+
+  const handleEditorMount = useCallback((editor: any) => {
+    // 编辑器挂载完成，可以在这里配置额外的行为
+    // 例如：设置自动补全触发字符等
+    editor.updateOptions({
+      suggestOnTriggerCharacters: true,
+      quickSuggestions: true,
+      parameterHints: { enabled: true },
+    });
+
+    // 监听键盘事件：Enter 发送，Shift+Enter 换行
+    editor.onKeyDown((e: any) => {
+      const keyCode = e.keyCode;
+      const isEnter = keyCode === 3; // monaco.KeyCode.Enter
+      const isShift = e.shiftKey;
+
+      if (isEnter && !isShift && !streaming && !disabled) {
+        e.preventDefault();
+        submit();
+      }
+    });
+  }, [streaming, disabled, submit]);
 
   return (
     <div className="shrink-0 border-t border-border p-2.5">
@@ -74,7 +91,7 @@ export function AgentInput({ onSend, onStop, streaming, disabled, placeholder }:
           onClick={() => {
             setValue(suggestion);
             setDismissed(true);
-            textareaRef.current?.focus();
+            editorRef.current?.current?.focus?.();
           }}
           className="mb-1.5 flex w-full items-center gap-1.5 rounded-md border border-dashed border-border px-2 py-1 text-left text-[11px] text-text-secondary transition-colors hover:border-accent hover:text-accent"
           aria-live="polite"
@@ -92,40 +109,26 @@ export function AgentInput({ onSend, onStop, streaming, disabled, placeholder }:
           streaming ? 'border-accent' : 'border-border focus-within:border-accent',
         )}
       >
-        <textarea
-          ref={textareaRef}
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setDismissed(false);
-          }}
-          onKeyDown={(e) => {
-            if (
-              showHint &&
-              !e.shiftKey &&
-              !e.nativeEvent.isComposing &&
-              (e.key === 'Tab' || e.key === 'ArrowRight')
-            ) {
-              e.preventDefault();
-              setValue(suggestion);
-              setDismissed(true);
-              return;
-            }
-            if (e.key === 'Escape' && showHint) {
-              setDismissed(true);
-              return;
-            }
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          rows={1}
-          disabled={disabled}
-          placeholder={placeholder ?? '描述任务，Enter 发送 / Shift+Enter 换行'}
-          aria-label="任务输入"
-          className="max-h-[200px] min-h-[24px] flex-1 resize-none bg-transparent px-1.5 py-1 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none disabled:opacity-50"
-        />
+        <div className="flex-1 min-w-0">
+          <MonacoEditor
+            ref={editorRef as any}
+            value={value}
+            onChange={setValue}
+            language="markdown"
+            theme="vs-dark"
+            height={120}
+            maxHeight={200}
+            minimap={false}
+            lineNumbers="off"
+            fontSize={13}
+            tabSize={2}
+            wordWrap="on"
+            automaticLayout={true}
+            readOnly={disabled}
+            placeholder={placeholder ?? '描述任务，Enter 发送 / Shift+Enter 换行'}
+            onMount={handleEditorMount}
+          />
+        </div>
         {streaming ? (
           <button
             type="button"

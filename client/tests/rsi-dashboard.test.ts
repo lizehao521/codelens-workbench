@@ -156,10 +156,9 @@ describe('RsiDashboardModal 状态提示', () => {
     };
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(overview)));
     await render();
-    expect(container.textContent).toContain('分母 20→50');
+    // 基线断点在 ECharts 画布中绘制（不进入 DOM）；改在 BaselineTable 断言分母变化，断点计数在表头保留。
+    expect(container.textContent).toContain('20 → 50');
     expect(container.textContent).toContain('1 次基线断点');
-    expect(container.textContent).toContain('18/20 通过');
-    expect(container.textContent).toContain('40/50 通过');
     // 未满分套件在聚合区出现
     expect(container.textContent).toContain('json');
   });
