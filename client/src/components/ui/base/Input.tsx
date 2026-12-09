@@ -3,11 +3,10 @@
 
 import { forwardRef, useState, type InputHTMLAttributes, type ChangeEvent } from 'react';
 import { cn } from '../../../lib/cn';
-import type { BaseComponentProps, InteractiveComponentProps, IconPosition } from '../types';
-import { Icon20 } from '../../primitives/Icon';
+import type { BaseComponentProps } from '../types';
 import { Eye, EyeOff } from 'lucide-react';
 
-export interface InputProps extends BaseComponentProps, Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>, InteractiveComponentProps {
+export interface InputProps extends BaseComponentProps, Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   /** 关联标签 */
   label?: string;
   /** 错误信息 */
@@ -98,7 +97,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const errorId = error ? `${inputId}-error` : undefined;
     const hintId = hint && !error ? `${inputId}-hint` : undefined;
     const countId = showCount && maxLength ? `${inputId}-count` : undefined;
-    
+
     const [revealed, setRevealed] = useState(false);
     const [focused, setFocused] = useState(false);
     const currentValue = value ?? defaultValue ?? '';
@@ -115,7 +114,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     };
 
     const baseClasses = [
-      'w-full rounded-md border bg-input-bg text-text-primary placeholder-input-placeholder',
+      'w-full rounded-md border border-input bg-input-bg text-text-primary',
       'transition-colors duration-150 ease-standard',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-primary',
       'disabled:pointer-events-none disabled:opacity-40 disabled:bg-bg-tertiary',
@@ -123,12 +122,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       SIZE_CLASSES[size],
       leadingIcon ? LEADING_ICON_OFFSET[size] : 'pl-3',
       (trailingIcon || showReveal) ? TRAILING_ICON_OFFSET[size] : 'pr-3',
-      error ? 'border-danger focus-visible:ring-danger' : 'border-input-border hover:border-border focus:border-input-border-focus',
+      error ? 'border-danger focus-visible:ring-danger focus-visible:ring-offset-danger' : 'border-input-border hover:border-border focus:border-input-border-focus',
       focused && 'ring-1 ring-accent',
       loading && 'bg-bg-tertiary',
     ].filter(Boolean);
 
-    const wrapperClasses = cn('w-full', className);
+    const wrapperClasses = cn('relative', className);
 
     return (
       <div className={wrapperClasses} data-testid={testId ? `${testId}-wrapper` : undefined}>
@@ -141,7 +140,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         <div className="relative">
           {leadingIcon && (
             <div className={cn(
-              'absolute left-0 top-1/2 -translate-y-1/2 flex items-center justify-center text-text-tertiary pointer-events-none',
+              'absolute left-0 top-1/2 -translate-y-1/2 flex items-center justify-center text-text-tertiary',
               size === 'sm' && 'left-2',
               size === 'md' && 'left-3',
               size === 'lg' && 'left-3.5'
@@ -177,11 +176,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               type="button"
               onClick={handleRevealClick}
               className={cn(
-                'absolute top-1/2 -translate-y-1/2 flex items-center justify-center text-text-tertiary hover:text-text-primary transition-colors duration-150',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
-                size === 'sm' && 'right-2 p-1',
-                size === 'md' && 'right-3 p-1.5',
-                size === 'lg' && 'right-3.5 p-2'
+                'absolute top-1/2 -translate-y-1/2 flex items-center justify-center text-text-tertiary',
+                size === 'sm' && 'right-2',
+                size === 'md' && 'right-3',
+                size === 'lg' && 'right-3.5'
               )}
               aria-label={revealed ? '隐藏密码' : '显示密码'}
               aria-pressed={revealed}
@@ -201,25 +199,25 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             </div>
           )}
           {loading && (
-            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-accent" aria-hidden="true">
-              <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" fill="none"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg>
+            <div className="absolute top-1/2 -translate-y-1/2 flex items-center justify-center text-accent">
+              <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" fill="none"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0a8 8 0 018 8z"/></svg>
             </div>
           )}
+          {error && (
+            <p id={errorId} className="mt-1.5 text-xs text-danger flex items-center gap-1" role="alert">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              {error}
+            </p>
+          )}
+          {hint && !error && (
+            <p id={hintId} className="mt-1.5 text-xs text-text-tertiary">{hint}</p>
+          )}
+          {showCount && maxLength && (
+            <p id={countId} className={cn('mt-1.5 text-xs text-right', displayLength > maxLength * 0.9 ? 'text-warning' : 'text-text-tertiary')}>
+              {displayLength} / {maxLength}
+            </p>
+          )}
         </div>
-        {error && (
-          <p id={errorId} className="mt-1.5 text-xs text-danger flex items-center gap-1" role="alert">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            {error}
-          </p>
-        )}
-        {hint && !error && (
-          <p id={hintId} className="mt-1.5 text-xs text-text-tertiary">{hint}</p>
-        )}
-        {showCount && maxLength && (
-          <p id={countId} className={cn('mt-1.5 text-xs text-right', displayLength > maxLength * 0.9 ? 'text-warning' : 'text-text-tertiary')}>
-            {displayLength} / {maxLength}
-          </p>
-        )}
       </div>
     );
   }

@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { KeyRound, MessageSquarePlus, RefreshCw, Search } from 'lucide-react';
 import type { ServerSession } from '../../types';
 import { useServerSessionStore } from '../../stores/serverSessionStore';
+import { saveDeviceToken } from '../../lib/device-store';
 import { useToolCallStore } from '../../stores/toolCallStore';
 import { useApprovalStore } from '../../stores/approvalStore';
 import { useSettingsStore } from '../../stores/settingsStore';
@@ -99,7 +100,7 @@ export function SessionSidebar({ onNavigate, className }: SessionSidebarProps) {
 
   const handleRegenerate = async (id: string): Promise<void> => {
     try {
-      const data = await regenerateRecoveryCode(id);
+      const data = await regenerateRecoveryCode(id, deviceToken);
       showRecoveryCode(data.recoveryCode);
       pushToast({ message: '旧恢复码已立即失效', variant: 'info' });
     } catch (err) {
@@ -120,6 +121,9 @@ export function SessionSidebar({ onNavigate, className }: SessionSidebarProps) {
     setRecoverError(null);
     try {
       const data = await recoverSession(code, deviceToken);
+      // recover 会重绑设备令牌，必须把新 token 持久化，否则后续请求仍用旧 token 会 403。
+      saveDeviceToken(data.deviceToken);
+      useServerSessionStore.setState({ deviceToken: data.deviceToken });
       resetToolCalls();
       resetApprovals();
       await loadList();

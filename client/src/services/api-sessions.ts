@@ -46,9 +46,9 @@ export async function deleteSession(sessionId: string, deviceToken?: string | nu
   await send(`/sessions/${encodeURIComponent(sessionId)}`, undefined, 'DELETE', deviceToken);
 }
 
-/** POST /api/v1/sessions/:id/recovery-code —— 重生成（旧码立即失效） */
-export async function regenerateRecoveryCode(sessionId: string): Promise<{ recoveryCode: string }> {
-  return send(`/sessions/${encodeURIComponent(sessionId)}/recovery-code`, {});
+/** POST /api/v1/sessions/:id/recovery-code —— 重生成（旧码立即失效；需设备令牌归属校验） */
+export async function regenerateRecoveryCode(sessionId: string, deviceToken?: string | null): Promise<{ recoveryCode: string }> {
+  return send(`/sessions/${encodeURIComponent(sessionId)}/recovery-code`, {}, 'POST', deviceToken);
 }
 
 /** POST /api/v1/sessions/recover —— 恢复码换回会话（旧码立即失效） */

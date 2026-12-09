@@ -1,11 +1,11 @@
 // Textarea - 多行文本输入组件
 // 设计原则：零裸色值、Design Tokens 优先、完整无障碍、自动高度可选
 
-import { forwardRef, useState, useRef, useEffect, type ChangeEvent, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useState, useRef, useEffect, type ChangeEvent } from 'react';
 import { cn } from '../../../lib/cn';
-import type { BaseComponentProps, InteractiveComponentProps } from '../types';
+import type { BaseComponentProps } from '../types';
 
-export interface TextareaProps extends BaseComponentProps, Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'size'>, InteractiveComponentProps {
+export interface TextareaProps extends BaseComponentProps, Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'size'> {
   /** 关联标签 */
   label?: string;
   /** 错误信息 */
@@ -74,7 +74,6 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     onBlur,
     onFocus,
     placeholder,
-    loading = false,
     ...rest
   }, ref) => {
     const textareaId = id || `textarea-${Math.random().toString(36).slice(2, 9)}`;
@@ -152,10 +151,6 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             maxLength={maxLength}
             disabled={disabled}
             readOnly={readOnly}
-            style={{
-              minHeight: `${minRows * 1.5}rem`,
-              ...(maxRows && !autoResize ? { maxHeight: `${maxRows * 1.5}rem` } : {}),
-            }}
             {...rest}
           />
           {loading && (
@@ -163,21 +158,21 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
               <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" fill="none"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg>
             </div>
           )}
+          {error && (
+            <p id={errorId} className="mt-1.5 text-xs text-danger flex items-center gap-1" role="alert">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              {error}
+            </p>
+          )}
+          {hint && !error && (
+            <p id={hintId} className="mt-1.5 text-xs text-text-tertiary">{hint}</p>
+          )}
+          {showCount && maxLength && (
+            <p id={countId} className={cn('mt-1.5 text-xs text-right', displayLength > maxLength * 0.9 ? 'text-warning' : 'text-text-tertiary')}>
+              {displayLength} / {maxLength}
+            </p>
+          )}
         </div>
-        {error && (
-          <p id={errorId} className="mt-1.5 text-xs text-danger flex items-center gap-1" role="alert">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            {error}
-          </p>
-        )}
-        {hint && !error && (
-          <p id={hintId} className="mt-1.5 text-xs text-text-tertiary">{hint}</p>
-        )}
-        {showCount && maxLength && (
-          <p id={countId} className={cn('mt-1.5 text-xs text-right', displayLength > maxLength * 0.9 ? 'text-warning' : 'text-text-tertiary')}>
-            {displayLength} / {maxLength}
-          </p>
-        )}
       </div>
     );
   }

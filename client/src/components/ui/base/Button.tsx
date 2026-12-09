@@ -1,10 +1,9 @@
 // Button - 主交互按钮组件
 // 设计原则：零裸色值、Design Tokens 优先、完整无障碍、多变体支持
 
-import { forwardRef, type ButtonHTMLAttributes } from 'react';
+import { forwardRef } from 'react';
 import { cn } from '../../../lib/cn';
-import type { BaseComponentProps, ComponentVariant, ComponentSize, IconPosition, LoadingProps, DisabledProps, InteractiveComponentProps } from '../types';
-import { Icon20 } from '../../primitives/Icon';
+import type { BaseComponentProps, ComponentVariant, ComponentSize, IconPosition, LoadingProps, DisabledProps } from '../types';
 import { Loader } from 'lucide-react';
 
 export interface ButtonProps extends BaseComponentProps, LoadingProps, DisabledProps {

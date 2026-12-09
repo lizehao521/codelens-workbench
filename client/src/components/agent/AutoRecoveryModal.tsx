@@ -7,6 +7,7 @@ import { Modal } from '../common/Modal';
 import { useUiStore } from '../../stores/uiStore';
 import { useServerSessionStore } from '../../stores/serverSessionStore';
 import { recoverSession } from '../../services/api';
+import { saveDeviceToken } from '../../lib/device-store';
 import { cn } from '../../lib/cn';
 
 export function AutoRecoveryModal() {
@@ -42,6 +43,9 @@ export function AutoRecoveryModal() {
     setAutoRecoveryLoading(true);
     try {
       const data = await recoverSession(code, deviceToken);
+      // recover 会重绑设备令牌，必须把新 token 持久化，否则后续请求仍用旧 token 会 403。
+      saveDeviceToken(data.deviceToken);
+      useServerSessionStore.setState({ deviceToken: data.deviceToken });
       // 恢复成功：重新加载列表并选中恢复的会话
       await loadList();
       await selectSession(data.session.id);
