@@ -60,6 +60,15 @@ export function AgentInput({ onSend, onStop, streaming, disabled, placeholder }:
     setDismissed(false);
   }, [value, streaming, disabled, onSend]);
 
+  // Tab / ArrowRight 填充草稿：只填入下一步推荐，不发送。
+  const fillDraft = useCallback((): void => {
+    if (suggestion && !value.trim() && !streaming && !disabled) {
+      setValue(suggestion);
+      setDismissed(true);
+      editorRef.current?.current?.focus?.();
+    }
+  }, [suggestion, value, streaming, disabled]);
+
   const handleEditorMount = useCallback((editor: any) => {
     // 编辑器挂载完成，可以在这里配置额外的行为
     // 例如：设置自动补全触发字符等
@@ -69,18 +78,23 @@ export function AgentInput({ onSend, onStop, streaming, disabled, placeholder }:
       parameterHints: { enabled: true },
     });
 
-    // 监听键盘事件：Enter 发送，Shift+Enter 换行
+    // 监听键盘事件：Enter 发送，Shift+Enter 换行；Tab/ArrowRight 填充草稿
     editor.onKeyDown((e: any) => {
       const keyCode = e.keyCode;
       const isEnter = keyCode === 3; // monaco.KeyCode.Enter
+      const isTab = keyCode === 15; // monaco.KeyCode.Tab
+      const isRight = keyCode === 17; // monaco.KeyCode.RightArrow
       const isShift = e.shiftKey;
 
       if (isEnter && !isShift && !streaming && !disabled) {
         e.preventDefault();
         submit();
+      } else if ((isTab || isRight) && !streaming && !disabled) {
+        e.preventDefault();
+        fillDraft();
       }
     });
-  }, [streaming, disabled, submit]);
+  }, [streaming, disabled, submit, fillDraft]);
 
   return (
     <div className="shrink-0 border-t border-border p-2.5">
@@ -127,6 +141,8 @@ export function AgentInput({ onSend, onStop, streaming, disabled, placeholder }:
             readOnly={disabled}
             placeholder={placeholder ?? '描述任务，Enter 发送 / Shift+Enter 换行'}
             onMount={handleEditorMount}
+            onEnter={submit}
+            onTabOrArrowRight={fillDraft}
           />
         </div>
         {streaming ? (

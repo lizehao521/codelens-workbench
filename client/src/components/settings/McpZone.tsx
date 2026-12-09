@@ -2,7 +2,7 @@
 // AC-12：未连接的 server 其工具不进入下发清单（模型不可见）—— 由服务端注册表保证
 
 import { useCallback, useEffect, useState } from 'react';
-import { Loader, Plug, PlugZap, Plus, Trash2, ChevronDown, ChevronUp, AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
+import { Loader, Plug, PlugZap, Plus, Trash2, ChevronDown, ChevronUp, TriangleAlert, CheckCircle, RefreshCw } from 'lucide-react';
 import type { McpServer, McpServerStatus, McpToolCacheEntry, McpCapabilities } from '../../types';
 import {
   connectMcpServer,
@@ -325,7 +325,7 @@ export function McpZone() {
                 </div>
               )}
 
-              {server.lastError && <p className="mt-1 text-xs text-danger flex items-center gap-1"><AlertTriangle size={10} />{server.lastError}</p>}
+              {server.lastError && <p className="mt-1 text-xs text-danger flex items-center gap-1"><TriangleAlert size={10} />{server.lastError}</p>}
             </li>
           );
         })}

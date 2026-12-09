@@ -33,6 +33,14 @@ const COLOR_RE = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/;
 const DEPRECATED_ICONS = ['AlertTriangle', 'XCircle', 'CheckCircle2', 'Loader2', 'MoreHorizontal'];
 const ICON_RE = new RegExp(`\\b(${DEPRECATED_ICONS.join('|')})\\b`);
 
+// 合理例外：ECharts canvas 渲染场景。canvas 不读 CSS 变量，必须用具体色值；
+// chart-option.ts 是 Worker 纯计算层（无 DOM，getComputedStyle 不可用），内置色板是唯一途径。
+// 约束：只有「图表 canvas 渲染」与「Worker 无 DOM 纯计算」两类豁免，React 组件层仍禁止裸色值。
+const COLOR_EXEMPT_FILES = new Set([
+  'lib/chart-option.ts',
+  'components/ui/data-display/EChart.tsx',
+]);
+
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
@@ -47,6 +55,7 @@ function scanColors(root) {
   for (const file of walk(root)) {
     if (!/\.(tsx?|css)$/.test(file)) continue;
     if (file.endsWith('design-tokens.css')) continue;
+    if (COLOR_EXEMPT_FILES.has(relative(root, file))) continue;
     const lines = readFileSync(file, 'utf8').split(/\r?\n/);
     lines.forEach((line, i) => {
       if (COLOR_RE.test(line)) hits.push(`${relative(root, file)}:${i + 1}: ${line.trim().slice(0, 100)}`);

@@ -2,6 +2,17 @@ import { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHand
 import Editor from '@monaco-editor/react';
 import { cn } from '../../../lib/cn';
 
+// 检测当前环境能否真正渲染 Monaco（canvas 2d）。jsdom 无 canvas，Monaco 无法 mount，
+// 此时降级为原生 textarea，保证测试可用、表单行为一致。
+const CAN_RENDER_CANVAS = typeof document !== 'undefined' && (() => {
+  try {
+    const canvas = document.createElement('canvas');
+    return !!(canvas.getContext && canvas.getContext('2d'));
+  } catch {
+    return false;
+  }
+})();
+
 // Monaco Editor types - using type-only imports to avoid declare global in module
 interface MonacoEditorInstance {
   focus: () => void;
@@ -28,7 +39,6 @@ export interface MonacoEditorProps {
   width?: string | number;
   maxHeight?: string | number;
   className?: string;
-  disabled?: boolean;
   readOnly?: boolean;
   minimap?: boolean;
   lineNumbers?: 'on' | 'off' | 'relative' | 'interval';
@@ -39,6 +49,10 @@ export interface MonacoEditorProps {
   /** 在编辑器挂载完成后调用，可用于获取 editor 实例 */
   onMount?: (editor: MonacoEditorInstance) => void;
   placeholder?: string;
+  /** 降级 textarea 下，Enter（非 Shift）触发发送 */
+  onEnter?: () => void;
+  /** 降级 textarea 下，Tab / ArrowRight 触发填充草稿（下一步推荐） */
+  onTabOrArrowRight?: () => void;
 }
 
 export interface MonacoEditorRef {
@@ -59,7 +73,6 @@ const MonacoEditor = forwardRef<MonacoEditorRef, MonacoEditorProps>(
       width = '100%',
       maxHeight,
       className,
-      disabled = false,
       readOnly = false,
       minimap = false,
       lineNumbers = 'on',
@@ -69,8 +82,10 @@ const MonacoEditor = forwardRef<MonacoEditorRef, MonacoEditorProps>(
       automaticLayout = true,
       onMount,
       placeholder,
+      onEnter,
+      onTabOrArrowRight,
     },
-    ref
+    ref,
   ) => {
     const [isMounted, setIsMounted] = useState(false);
     const editorRefInternal = useRef<MonacoEditorInstance | null>(null);
@@ -127,10 +142,8 @@ const MonacoEditor = forwardRef<MonacoEditorRef, MonacoEditorProps>(
     // Handle value changes from props (external updates)
     useEffect(() => {
       if (editorRefInternal.current && editorRefInternal.current.getValue() !== value) {
-        // Prevent cursor jump by saving position
         const position = editorRefInternal.current.getPosition();
         editorRefInternal.current.setValue(value);
-        // Restore position if valid
         if (position) {
           const model = editorRefInternal.current.getModel();
           if (model) {
@@ -148,19 +161,32 @@ const MonacoEditor = forwardRef<MonacoEditorRef, MonacoEditorProps>(
       }
     }, [readOnly]);
 
-    // Handle theme changes
-    useEffect(() => {
-      if (isMounted && editorRefInternal.current) {
-        // Theme is handled by Monaco's built-in theme system
-        // The Editor component handles theme via the `theme` prop
-      }
-    }, [theme, isMounted]);
-
-    const containerStyle = {
-      height,
-      width,
-      maxHeight,
-    } as React.CSSProperties;
+    // 无 canvas 环境（jsdom/测试）：降级为原生 textarea
+    if (!CAN_RENDER_CANVAS) {
+      return (
+        <textarea
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if ((e.key === 'Tab' || e.key === 'ArrowRight') && onTabOrArrowRight) {
+              e.preventDefault();
+              onTabOrArrowRight();
+            } else if (e.key === 'Enter' && !e.shiftKey && onEnter) {
+              e.preventDefault();
+              onEnter();
+            }
+          }}
+          readOnly={readOnly}
+          placeholder={placeholder}
+          aria-label={placeholder || '任务输入框'}
+          className={cn(
+            'w-full resize-none bg-transparent outline-none font-mono text-sm text-text-primary placeholder:text-text-tertiary',
+            className,
+          )}
+          style={{ height, maxHeight } as React.CSSProperties}
+        />
+      );
+    }
 
     if (!isMounted) {
       return (
@@ -168,9 +194,9 @@ const MonacoEditor = forwardRef<MonacoEditorRef, MonacoEditorProps>(
           className={cn(
             'font-mono text-sm',
             'bg-bg-secondary border border-border rounded-md',
-            className
+            className,
           )}
-          style={containerStyle}
+          style={{ height, width, maxHeight } as React.CSSProperties}
           aria-label={placeholder || '代码编辑器加载中...'}
         >
           <div className="flex h-full items-center justify-center text-text-tertiary">
@@ -187,7 +213,7 @@ const MonacoEditor = forwardRef<MonacoEditorRef, MonacoEditorProps>(
         language={language}
         theme={theme}
         value={value}
-        onChange={undefined} // We handle changes via onDidChangeModelContent
+        onChange={() => {}} // We handle changes via onDidChangeModelContent
         onMount={handleEditorDidMount}
         options={{
           minimap: { enabled: minimap },
@@ -216,7 +242,6 @@ const MonacoEditor = forwardRef<MonacoEditorRef, MonacoEditorProps>(
           accessibilitySupport: 'auto',
         }}
         className={cn('monaco-editor-container', className)}
-        style={maxHeight ? { maxHeight } : undefined}
       />
     );
   }
