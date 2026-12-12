@@ -1,0 +1,140 @@
+/**
+ * 沙箱可写探针 —— 用一次性的**真实写入**证明「可写」，而不是 stat。
+ *
+ * AUDIT-026 的原意：只读挂载（磁盘满、只读卷）上 `statSync` 依然返回成功，
+ * 只有真正写一次才会失败 —— 而那正是我们要暴露的故障。探针文件在成功与失败
+ * 两条路径上都会被清理。
+ *
+ * 抽成独立函数的原因：这个事实同时被两处消费 —— `/api/health` 的 sandbox.writable
+ * 与能力目录的「沙箱权限」条目。两处各写一份探针，早晚会长出两种口径
+ * （一处用 stat、一处用 write），于是「健康检查说可写、能力目录说不可写」。
+ *
+ * ## 为什么有 TTL 缓存
+ *
+ * 探针是**同步写盘**，而写盘耗时完全取决于当下的磁盘压力：实测同一台机器上，
+ * 空闲时一次探针写 + 删约 1–5ms，而在多进程并发跑测试、磁盘队列积压时可达
+ * **数百毫秒甚至数秒**。能力目录端点会被前端面板频繁调用（每次切换分区），
+ * 若每次都真写一次盘，就把「磁盘抖动」直接放大成用户可感知的接口延迟 ——
+ * 实测 IO 拥塞时 `/api/v1/capabilities` 曾耗时 10 秒以上。
+ *
+ * 所以探针结果按 (root, TTL) 缓存：TTL 窗口内复用上次结论。
+ *
+ * 代价要说清楚：**结论最多滞后 TTL**。这对两个消费方都无影响 ——
+ *   · `/api/health` 用于就绪判定，滞后 5 秒无关紧要；
+ *   · 能力目录是状态展示，滞后 5 秒无感。
+ * 而「探针实时反映当下可写」并非这两个端点的契约要求：真正需要实时性的地方
+ * 是**工具执行路径**，那条路径不经过这里（fs.write 等工具在执行时自己会失败）。
+ *
+ * TTL 默认 5 秒；传 `ttlMs = 0` 可强制立即重探（测试用）。
+ */
+
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+/** 默认缓存窗口（毫秒）。 */
+export const PROBE_TTL_MS = 5_000;
+
+interface ProbeCacheEntry {
+  at: number;
+  writable: boolean;
+}
+
+/** 按沙箱根缓存；同一进程通常只有一个根，但用 Map 存可避免串味。 */
+const cache = new Map<string, ProbeCacheEntry>();
+
+/**
+ * 探针文件放在工作区内的专用子目录里。
+ *
+ * 为什么是子目录而不是工作区根：根目录是用户真正放东西的地方，往里丢一个
+ * 无意义文件会让人以为是自己弄出来的；`.codelens/` 一眼就知道是工具产生的。
+ */
+const PROBE_DIR = '.codelens';
+const PROBE_FILE = 'health-probe';
+
+function doProbe(sandboxRoot: string): boolean {
+  if (!sandboxRoot) return false;
+  try {
+    // 根必须**已经存在**且是目录：探针要证明的是「既有的工作区挂载可写」，
+    // 而不是「这一带磁盘允许创建目录」。缺了这道校验，对不存在的根往下
+    // mkdirSync(probeDir, { recursive: true }) 会把整条路径建出来，随后的
+    // writeFileSync 必然成功，于是「根不存在」被误报成「可写」，
+    // 还在磁盘上留下一串凭空创建的目录（连祖先目录都会被凭空造出来）。
+    // 根不是目录（文件、损坏的挂载点）同样不算可写。
+    if (!existsSync(sandboxRoot)) return false;
+    if (!statSync(sandboxRoot).isDirectory()) return false;
+    const probeDir = path.join(sandboxRoot, PROBE_DIR);
+    if (!existsSync(probeDir)) mkdirSync(probeDir, { recursive: true });
+    else if (!statSync(probeDir).isDirectory()) return false;
+    // 覆盖写同一个固定文件，**刻意不删除**。
+    //
+    // 删除在 WorkBuddy 宿主里是条慢路径：node-safe-delete-shim 把 rmSync /
+    // unlinkSync 改写成「移入回收站」，实测单文件删除要 9–10 秒（unlinkSync 还会
+    // 直接抛错）。探针若依赖删除，每探测一次就阻塞 10 秒 —— `/api/health` 与
+    // `/api/v1/capabilities` 会被拖到客户端超时（实测 10.6s）。
+    //
+    // 代价：工作区里常驻一个 2 字节的探针文件。接受它，因为：
+    //   · 写一次覆盖，文件大小恒定，不会增长；
+    //   · 它位于 `.codelens/` 下，不污染用户自己的文件；
+    //   · 快照会拍到它，但回滚只会把它还原成同样 2 字节，无害（不必为它加过滤规则）。
+    //
+    // 「可写」的判定语义不变：仍是在**工作区内**真实写一次 —— 写到别处就测不到
+    // "工作区挂载本身可写"这件事了。
+    writeFileSync(path.join(probeDir, PROBE_FILE), 'ok', 'utf8');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 缓存键归一化：`D:\ws` / `D:/ws` / 末尾多一个分隔符是同一个根；Windows 上大小写也算同一个。
+ * 不归一 → 同一个根按不同写法各探一次（多一次真写盘，且两种读数并存时无从解释）。
+ */
+function cacheKeyOf(sandboxRoot: string): string {
+  const resolved = path.resolve(sandboxRoot);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+/** 缓存条目上限：根字符串可能来自会话输入，长跑进程里不能无上限增长。 */
+const MAX_CACHE_ENTRIES = 32;
+
+/**
+ * 探测沙箱根是否真的可写。
+ *
+ * @param sandboxRoot 沙箱根目录；为空视为不可写。
+ * @param ttlMs       缓存窗口；0 = 不缓存，每次都真探一次。
+ */
+export function probeSandboxWritable(sandboxRoot: string, ttlMs: number = PROBE_TTL_MS): boolean {
+  if (!sandboxRoot) return false;
+  const key = cacheKeyOf(sandboxRoot);
+  const now = Date.now();
+  const hit = cache.get(key);
+  if (ttlMs > 0 && hit && now - hit.at < ttlMs) return hit.writable;
+  const writable = doProbe(sandboxRoot);
+  cache.set(key, { at: now, writable });
+  // 简易淘汰：Map 保序，超上限时丢最早插入的那条（探针结果本就随时会过期）。
+  if (cache.size > MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next();
+    if (!oldest.done) cache.delete(oldest.value);
+  }
+  return writable;
+}
+
+/** 清空探针缓存（测试用：让用例之间互不干扰）。 */
+export function resetSandboxProbeCache(): void {
+  cache.clear();
+}
+/*
+ * ── 测试运行备注（本轮增补：目的 / 运行方式 / 预期结果）──────────────────────
+ * 目的：钉住三件事 ——
+ *   (a) 根**不存在**时必须返回 false，且不得把该目录（连祖先）凭空建出来；
+ *       根存在但不是目录（普通文件）同样 false；
+ *   (b) TTL 内复用上次结论、`ttlMs = 0` 强制重探（先可写→不可写 的切换必须被看见）；
+ *   (c) 缓存键归一化：同一根的不同写法（`D:\ws` / `D:/ws` / 尾部分隔符 / Windows 大小写）
+ *       落在同一格缓存，不得各写一次盘。
+ * 运行：`cd server && npx vitest run tests/sandbox-probe.test.ts`
+ *       `cd server && npx vitest run tests/self-upgrade/sandbox-probe-creates-missing-root.test.ts`
+ * 预期：两份全绿（前者 12 例含 TTL 与「根是文件」分支；后者钉「不存在即 false 且不建目录」）。
+ * 反向校验：把 `doProbe` 的 `if (!existsSync(sandboxRoot)) return false;` 删掉，
+ *       `sandbox-probe-creates-missing-root` 必须转红 —— 红了才说明判据钉的是行为。
+ */

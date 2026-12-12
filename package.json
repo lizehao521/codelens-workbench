@@ -1,0 +1,33 @@
+{
+  "name": "codelens",
+  "version": "2.75.0",
+  "verify": [
+    "check:config"
+  ],
+  "private": true,
+  "description": "CodeLens - 编程 Agent Web 应用（React + Express 全栈）",
+  "scripts": {
+    "install:all": "npm install --prefix server && npm install --prefix client",
+    "build": "npm run build --prefix client && npm run build --prefix server && node scripts/prepare-dist.mjs",
+    "start": "npm run install:all && npm run build && node server/dist/app.js",
+    "dev:client": "npm run dev --prefix client",
+    "dev:server": "npm run dev --prefix server",
+    "test": "npm test --prefix server && npm test --prefix client",
+    "e2e": "bash scripts/e2e.sh",
+    "check:config": "node scripts/check-eval-config.mjs",
+    "check:arch-drift": "node scripts/check-arch-drift.mjs",
+    "changelog": "node scripts/gen-changelog.mjs --write",
+    "changelog:release": "node scripts/gen-changelog.mjs --release",
+    "test:e2e": "bash scripts/e2e-ui.sh"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "p-limit": "^7.3.3",
+    "typescript": "^7.0.2"
+  }
+}

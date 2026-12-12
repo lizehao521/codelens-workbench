@@ -1,0 +1,115 @@
+{
+  "id": "slugify_edge_cases_v2",
+  "title": "slugify edge cases: leading/trailing hyphens, consecutive hyphens, unicode normalization",
+  "implPath": "eval/slugify_edge_cases_v2/impl.cjs",
+  "exportName": "slugify",
+  "publicCases": [
+    {
+      "name": "basic ascii",
+      "args": [
+        "Hello World"
+      ],
+      "expected": "hello-world"
+    },
+    {
+      "name": "leading trailing spaces",
+      "args": [
+        "  Hello World  "
+      ],
+      "expected": "hello-world"
+    },
+    {
+      "name": "multiple spaces",
+      "args": [
+        "Hello   World"
+      ],
+      "expected": "hello-world"
+    },
+    {
+      "name": "special chars",
+      "args": [
+        "Hello@#$World"
+      ],
+      "expected": "hello-world"
+    },
+    {
+      "name": "unicode diacritics",
+      "args": [
+        "Café"
+      ],
+      "expected": "cafe"
+    },
+    {
+      "name": "unicode with spaces",
+      "args": [
+        "Café au Lait"
+      ],
+      "expected": "cafe-au-lait"
+    }
+  ],
+  "hiddenCases": [
+    {
+      "name": "leading hyphens from special chars",
+      "args": [
+        "@#$Hello"
+      ],
+      "expected": "hello"
+    },
+    {
+      "name": "trailing hyphens from special chars",
+      "args": [
+        "Hello@#$"
+      ],
+      "expected": "hello"
+    },
+    {
+      "name": "consecutive hyphens from multiple special char groups",
+      "args": [
+        "Hello@#$World%%%Test"
+      ],
+      "expected": "hello-world-test"
+    },
+    {
+      "name": "only special chars",
+      "args": [
+        "@#$%^&*()"
+      ],
+      "expected": ""
+    },
+    {
+      "name": "unicode NFD normalization needed",
+      "args": [
+        "café"
+      ],
+      "expected": "cafe"
+    },
+    {
+      "name": "mixed unicode and ascii",
+      "args": [
+        "Café 123 Test"
+      ],
+      "expected": "cafe-123-test"
+    },
+    {
+      "name": "empty string",
+      "args": [
+        ""
+      ],
+      "expected": ""
+    },
+    {
+      "name": "only hyphens input",
+      "args": [
+        "---"
+      ],
+      "expected": ""
+    },
+    {
+      "name": "numbers and hyphens",
+      "args": [
+        "Test 123 456"
+      ],
+      "expected": "test-123-456"
+    }
+  ]
+}

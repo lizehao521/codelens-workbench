@@ -1,0 +1,146 @@
+{
+  "id": "relative_time_parsing",
+  "title": "相对时间表达式解析：支持 \"2 hours ago\"、\"in 3 days\"、\"last Monday\" 等自然语言时间",
+  "implPath": "eval/relative_time_parsing/impl.cjs",
+  "exportName": "parseRelativeTime",
+  "publicCases": [
+    {
+      "name": "now",
+      "args": [
+        "now",
+        "2024-01-15T12:00:00.000Z"
+      ],
+      "expected": {
+        "year": 2024,
+        "month": 1,
+        "day": 15,
+        "hour": 20,
+        "minute": 0,
+        "second": 0,
+        "ms": 0
+      }
+    },
+    {
+      "name": "2 hours ago",
+      "args": [
+        "2 hours ago",
+        "2024-01-15T12:00:00.000Z"
+      ],
+      "expected": {
+        "year": 2024,
+        "month": 1,
+        "day": 15,
+        "hour": 18,
+        "minute": 0,
+        "second": 0,
+        "ms": 0
+      }
+    },
+    {
+      "name": "in 3 days",
+      "args": [
+        "in 3 days",
+        "2024-01-15T12:00:00.000Z"
+      ],
+      "expected": {
+        "year": 2024,
+        "month": 1,
+        "day": 18,
+        "hour": 20,
+        "minute": 0,
+        "second": 0,
+        "ms": 0
+      }
+    },
+    {
+      "name": "last monday",
+      "args": [
+        "last monday",
+        "2024-01-15T12:00:00.000Z"
+      ],
+      "expected": {
+        "year": 2024,
+        "month": 1,
+        "day": 8,
+        "hour": 20,
+        "minute": 0,
+        "second": 0,
+        "ms": 0
+      }
+    },
+    {
+      "name": "1 month ago",
+      "args": [
+        "1 month ago",
+        "2024-01-15T12:00:00.000Z"
+      ],
+      "expected": {
+        "year": 2023,
+        "month": 12,
+        "day": 16,
+        "hour": 20,
+        "minute": 0,
+        "second": 0,
+        "ms": 0
+      }
+    }
+  ],
+  "hiddenCases": [
+    {
+      "name": "in 1 year",
+      "args": [
+        "in 1 year",
+        "2024-01-15T12:00:00.000Z"
+      ],
+      "expected": {
+        "year": 2025,
+        "month": 1,
+        "day": 14,
+        "hour": 20,
+        "minute": 0,
+        "second": 0,
+        "ms": 0
+      }
+    },
+    {
+      "name": "next friday",
+      "args": [
+        "next friday",
+        "2024-01-15T12:00:00.000Z"
+      ],
+      "expected": {
+        "year": 2024,
+        "month": 1,
+        "day": 19,
+        "hour": 20,
+        "minute": 0,
+        "second": 0,
+        "ms": 0
+      }
+    },
+    {
+      "name": "today",
+      "args": [
+        "today",
+        "2024-01-15T12:00:00.000Z"
+      ],
+      "expected": {
+        "year": 2024,
+        "month": 1,
+        "day": 15,
+        "hour": 0,
+        "minute": 0,
+        "second": 0,
+        "ms": 0
+      }
+    },
+    {
+      "name": "invalid input throws",
+      "args": [
+        "not a time",
+        "2024-01-15T12:00:00.000Z"
+      ],
+      "throws": "Unrecognized"
+    }
+  ]
+}

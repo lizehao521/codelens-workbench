@@ -1,0 +1,10 @@
+--- src/runtime.ts
++++ src/runtime.ts
+@@ -164,6 +164,7 @@
+ 
+     const approvalService = new ApprovalService(approvals, toolCalls, registry, () => ({
+       sandboxRoot: config.sandboxRoot,
+       allowedDirs: sandboxPermissions.allowDirs, checkpointEnabled: checkpointService.enabled,
+     }), contractAuthority, budgetAuthority);
++  console.log("DEBUG: config.trialModeEnabled =", config.trialModeEnabled);
+   // 兜底 Key 试用 + 三级预算闸（A-01/A-02）：仅对 fallback 请求生效，计数落 DB。

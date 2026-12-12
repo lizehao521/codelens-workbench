@@ -1,0 +1,83 @@
+// localStorage 持久化层（v2.0）—— 仅设置与设备标识；会话本体在服务端 SQLite
+// 纯函数友好：所有导出函数不依赖 React，可在 vitest 中直接测试。
+
+import type { Settings, ThemeMode } from '../types';
+
+export const SETTINGS_KEY = 'codeagent.settings.v1';
+
+export const DEFAULT_SETTINGS: Settings = {
+  // 默认接入本地模型中转服务；密钥由 client/.env.local 在运行时注入，不写进源码/构建产物。
+  provider: 'custom',
+  model: '平衡',
+  // 默认不给任何公网地址：自定义端点必须由用户在设置里显式填写（避免明文 HTTP 打公网 IP）
+  customBaseUrl: '',
+  apiKey: '',
+  rememberApiKey: false,
+  theme: 'system',
+  channelMode: 'auto',
+};
+
+const THEME_MODES: ThemeMode[] = ['system', 'dark', 'light'];
+const CHANNEL_MODES = ['auto', 'native', 'react'];
+
+export function sanitizeSettings(parsed: unknown): Settings {
+  const raw = (typeof parsed === 'object' && parsed !== null ? parsed : {}) as Record<string, unknown>;
+  const out: Settings = {
+    provider: typeof raw.provider === 'string' && raw.provider ? raw.provider : DEFAULT_SETTINGS.provider,
+    model: typeof raw.model === 'string' && raw.model ? raw.model : DEFAULT_SETTINGS.model,
+    apiKey: typeof raw.apiKey === 'string' ? raw.apiKey : '',
+    rememberApiKey: raw.rememberApiKey === true,
+    theme: THEME_MODES.includes(raw.theme as ThemeMode) ? (raw.theme as ThemeMode) : 'system',
+  };
+  if (typeof raw.customBaseUrl === 'string' && raw.customBaseUrl) {
+    out.customBaseUrl = raw.customBaseUrl;
+  }
+  if (typeof raw.channelMode === 'string' && CHANNEL_MODES.includes(raw.channelMode)) {
+    out.channelMode = raw.channelMode as Settings['channelMode'];
+  }
+  return out;
+}
+
+export function loadSettings(): Settings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return { ...DEFAULT_SETTINGS };
+    return sanitizeSettings(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+/** 保存设置，返回是否成功（配额满时降级为内存态） */
+export function saveSettings(settings: Settings): boolean {
+  try {
+    const toStore = settings.rememberApiKey ? settings : { ...settings, apiKey: '' };
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(toStore));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 清除已持久化的 BYOK 密钥（保留其他设置） */
+export function clearStoredApiKey(): void {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    parsed.apiKey = '';
+    parsed.rememberApiKey = false;
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(parsed));
+  } catch { /* 忽略：无持久化时无需清除 */ }
+}
+
+/** 多标签同步：设置变更（主题等）以磁盘为准 */
+export function onStorageChange(handler: () => void): () => void {
+  const listener = (e: StorageEvent): void => {
+    if (e.key === null || e.key === SETTINGS_KEY) {
+      handler();
+    }
+  };
+  window.addEventListener('storage', listener);
+  return () => window.removeEventListener('storage', listener);
+}

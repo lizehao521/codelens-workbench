@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  client:
+    name: client (tsc + vitest + ui-static + browser e2e)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix ../server
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  server:
+    name: server (typecheck + acceptance + mutation + krsi)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run test:acceptance
+      - run: npm run check:mutation -- --min-score=80 --min-killed=90 --junit=mutation-report.xml
+      - name: Upload mutation JUnit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report
+          path: server/mutation-report.xml
+      # 对抗判据通道：收敛失败循环 V1/V2/N1 + 全库审计三真 BUG（混合换行 replace /
+      # 审批 deadline 死循环 / rename 覆盖绕过）+ E1（MCP annotations 冲突 fail-closed）
+      # 反向断言，就地执行 candidates/ 草稿判据，不搬进 tests/（红线）。
+      # 见 server/vitest.ci-guards.config.ts。
+      - run: npm run test:ci-guards
+
+  server-test-unit:
+    name: server test:unit (fast unit tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run test:unit
+
+  server-test-integration:
+    name: server test:integration (slow integration tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run test:integration
+
+  server-test-ci:
+    name: server test:ci (combined unit + integration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [server-test-unit, server-test-integration]
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      # 这一步只是聚合检查，实际测试已在前两个 job 并行完成
+      - run: echo "✅ Unit and integration tests passed in parallel"

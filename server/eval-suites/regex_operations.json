@@ -1,0 +1,154 @@
+{
+  "id": "regex_operations",
+  "title": "正则操作工具：编译、匹配、替换、分组提取、性能基准",
+  "implPath": "eval/regex_operations/impl.cjs",
+  "exportName": "regexOps",
+  "publicCases": [
+    {
+      "name": "basic match",
+      "args": [
+        "\\d+",
+        "abc123def",
+        {
+          "mode": "match"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "matched": true,
+        "match": "123",
+        "groups": null,
+        "index": 3,
+        "input": "abc123def"
+      }
+    },
+    {
+      "name": "match all",
+      "args": [
+        "\\d+",
+        "1 22 333",
+        {
+          "mode": "matchAll"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "matched": true,
+        "matches": [
+          {
+            "match": "1",
+            "groups": null,
+            "index": 0
+          },
+          {
+            "match": "22",
+            "groups": null,
+            "index": 2
+          },
+          {
+            "match": "333",
+            "groups": null,
+            "index": 5
+          }
+        ]
+      }
+    },
+    {
+      "name": "replace",
+      "args": [
+        "\\s+",
+        "a b  c",
+        {
+          "mode": "replace",
+          "replacement": "-"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "result": "a-b  c"
+      }
+    }
+  ],
+  "hiddenCases": [
+    {
+      "name": "test mode",
+      "args": [
+        "^abc",
+        "abcdef",
+        {
+          "mode": "test"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "matched": true,
+        "groups": null
+      }
+    },
+    {
+      "name": "replaceAll with global",
+      "args": [
+        "\\s",
+        "a b c",
+        {
+          "mode": "replaceAll",
+          "replacement": "_"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "result": "a_b_c"
+      }
+    },
+    {
+      "name": "split",
+      "args": [
+        ",",
+        "a,b,c",
+        {
+          "mode": "split"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "parts": [
+          "a",
+          "b",
+          "c"
+        ]
+      }
+    },
+    {
+      "name": "named groups",
+      "args": [
+        "(?<year>\\d{4})-(?<month>\\d{2})",
+        "2024-01",
+        {
+          "mode": "match"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "matched": true,
+        "match": "2024-01",
+        "groups": {
+          "year": "2024",
+          "month": "01"
+        },
+        "index": 0,
+        "input": "2024-01"
+      }
+    },
+    {
+      "name": "invalid regex throws",
+      "args": [
+        "[",
+        "test",
+        {
+          "mode": "match"
+        }
+      ],
+      "throws": "Invalid regex"
+    }
+  ]
+}

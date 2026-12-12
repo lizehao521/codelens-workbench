@@ -1,0 +1,16 @@
+[Unit]
+Description=CodeLens Agent Workbench
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/var/minis/workspace/codelens-workbench/server
+ExecStart=/usr/bin/env bash /var/minis/workspace/codelens-workbench/server/start.sh
+Restart=on-failure
+WatchdogSec=30
+Environment=PORT=8080
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
