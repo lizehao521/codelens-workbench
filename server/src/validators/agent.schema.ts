@@ -5,11 +5,28 @@ import { TASK_KINDS } from '../services/agent/task-prompts.js';
 
 // D14：只允许 http(s)，并拒绝云元数据地址（本机/内网模型仍允许，见 BYOK 信任模型）。
 const BLOCKED_METADATA_HOST = /^(169\.254\.169\.254|metadata\.google\.internal|fd00:ec2::254)$/i;
+
+/**
+ * 元数据主机的规范化：去方括号、去 FQDN 尾点、IPv4-mapped/compatible IPv6 折叠回 IPv4。
+ * `new URL()` 会把 `[::ffff:169.254.169.254]` 序列化成 `[::ffff:a9fe:a9fe]`，
+ * `[::169.254.169.254]` 序列化成 `[::a9fe:a9fe]`；只认 mapped 形式会漏掉后者，
+ * 因此 `ffff:` 前缀必须是可选的（IPv4-compatible，已废弃但部分栈仍可路由）。
+ */
+function canonicalMetadataHost(hostname: string): string {
+  const bare = hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+  const embedded = /^::(?:ffff:)?(?:(\d{1,3}(?:\.\d{1,3}){3})|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/i.exec(bare);
+  if (!embedded) return bare;
+  if (embedded[1]) return embedded[1];
+  const hi = Number.parseInt(embedded[2]!, 16);
+  const lo = Number.parseInt(embedded[3]!, 16);
+  return `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+}
+
 function isSafeCustomBaseUrl(raw: string): boolean {
   try {
     const url = new URL(raw);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
-    return !BLOCKED_METADATA_HOST.test(url.hostname.replace(/^\[|\]$/g, ''));
+    return !BLOCKED_METADATA_HOST.test(canonicalMetadataHost(url.hostname));
   } catch {
     return false;
   }
@@ -28,7 +45,13 @@ export const AgentRequestSchema = z.object({
   // 自定义 Provider（provider='custom'）的自带 Base URL。非 custom  provider 忽略。
   // 历史上仅 legacy chat 接口透传该字段，Agent 流接口漏掉 → resolveBaseUrl 抛
   // 「customBaseUrl is required for custom provider」（2026-10-24 修复）。
-  customBaseUrl: z.string().trim().min(1).max(512).refine(isSafeCustomBaseUrl, 'customBaseUrl 必须是 http(s) 且不能指向云元数据地址').optional(),
+  customBaseUrl: z
+    .string()
+    .trim()
+    .min(1)
+    .max(512)
+    .refine(isSafeCustomBaseUrl, 'customBaseUrl 必须是 http(s) 且不能指向云元数据地址')
+    .optional(),
   message: z.string().min(1).max(32000),
   tools: z.array(z.string().min(1).max(64)).max(64).optional(),
   channelMode: z.enum(['auto', 'native', 'react']).default('auto'),

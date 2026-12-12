@@ -295,7 +295,7 @@ export class UpdateService {
     }, verdictOf);
   }
 
-  /** 把一次判决换算成可读的经验增量  /** 把一次判决换算成可读的经验增量（供展示/测试，不落库）。 */
+  /** 把一次判决换算成可读的经验增量（供展示/测试，不落库；合并残留的重复注释已在 NEW19 清理）。 */
   lessonsFor(run: JudgeRunResult): string[] {
     const out: string[] = [];
     for (const v of run.verdicts) {

@@ -30,6 +30,8 @@
     "check:mutation": "node ../scripts/mutation-probe.mjs",
     "check:rsi-tick": "node ../scripts/rsi-tick.mjs",
     "test:krsi": "node scripts/run-krsi-conformance.mjs",
+    "test:candidates": "vitest run --config vitest.candidates.config.ts",
+    "test:candidates:json": "vitest run --config vitest.candidates.config.ts --reporter=json --outputFile=tmp/cand-report.json",
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke-real.mjs",
     "rsi:propose": "tsx scripts/seed-agent-loop.ts 1 --propose",

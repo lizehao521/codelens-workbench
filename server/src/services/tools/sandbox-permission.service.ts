@@ -32,7 +32,9 @@ export class SandboxPermissionService {
   private load(): SandboxPermissionConfig {
     const raw = this.repo.get();
     const loaded = normalizeConfig(raw, this.sandboxRoot);
-    if (JSON.stringify(loaded) !== JSON.stringify(normalizeConfig(raw, this.sandboxRoot))) {
+    // 单一事实源回写：拿「规整前」与「规整后」比，而不是 normalizeConfig(raw) 与
+    // 自己比（旧写法两侧同源，恒等 → 回写分支永远不可达，失效目录会一直留在库里）。
+    if (JSON.stringify(raw) !== JSON.stringify(loaded)) {
       this.repo.set(loaded);
     }
     this._config = loaded;
@@ -81,10 +83,10 @@ export class SandboxPermissionService {
       allowDirs: validated,
       autoApprove: { ...this.config.autoApprove, ...(partial.autoApprove ?? {}) },
     };
-    // 运行中的 CallResolver 持有的是这个对象的引用：必须原地更新，
-    // 否则用户在本次 run 里打开“免审批”后，后续调用仍按旧配置弹审批。
+    // 运行中的 CallResolver 持有的是这个对象的引用：必须原地更新（不改 this.config 引用，
+    // 否则用户在本次 run 里打开“免审批”后，后续调用仍按旧配置弹审批）。
     Object.assign(this.config.autoApprove, next.autoApprove);
-    this.config = { allowDirs: validated, autoApprove: this.config.autoApprove };
+    this.config.allowDirs = validated;
     this.repo.set(next);
     return { ok: true };
   }

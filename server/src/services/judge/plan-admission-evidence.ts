@@ -17,6 +17,12 @@ import type { JudgeEvidence } from './types.js';
 import { buildPlanWriteContext } from '../plan/plan-write-context.js';
 import { generationStart } from '../rsi/controlled-release.js';
 
+/**
+ * 写类工具在 `tool_calls.tool_name` 里可能出现的形态（与 write-guard / plan-admission
+ * 同一集合）。只认一个值会让证据在「落线名」时静默变空 —— 判据永远 unexec。
+ */
+const WRITE_TOOL_NAMES = ['fs.write', 'fs_write', 'fs-write'] as const;
+
 interface WriteArgsRow {
   tool_name: string;
   args_json: string;
@@ -26,13 +32,15 @@ interface WriteArgsRow {
 /** 从本轮 tool_calls 里取最后一条 fs.write 的 planItemId / operation。 */
 function lastWriteArgs(db: Db, sessionId: string, runStartedAt?: number): { requestedItemId: string | null; operation: string } | undefined {
   const start = generationStart(runStartedAt);
+  const names = WRITE_TOOL_NAMES.map(() => '?').join(', ');
   const rows = db.all<WriteArgsRow>(
     `SELECT tool_name, args_json, created_at FROM tool_calls
-      WHERE session_id = ? AND tool_name = 'fs.write'
-      ORDER BY created_at DESC`,
-    [sessionId],
+      WHERE session_id = ? AND tool_name IN (${names})${start === undefined ? '' : ' AND created_at >= ?'}
+      ORDER BY created_at DESC, rowid DESC
+      LIMIT 1`,
+    start === undefined ? [sessionId, ...WRITE_TOOL_NAMES] : [sessionId, ...WRITE_TOOL_NAMES, start],
   );
-  const row = (start === undefined ? rows : rows.filter((r) => r.created_at >= start))[0];
+  const row = rows[0];
   if (!row) return undefined;
   let args: Record<string, unknown> = {};
   try { args = JSON.parse(row.args_json) as Record<string, unknown>; } catch { /* 脏 args → 空对象 */ }

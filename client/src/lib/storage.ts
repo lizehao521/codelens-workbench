@@ -9,7 +9,8 @@ export const DEFAULT_SETTINGS: Settings = {
   // 默认接入本地模型中转服务；密钥由 client/.env.local 在运行时注入，不写进源码/构建产物。
   provider: 'custom',
   model: '平衡',
-  customBaseUrl: 'http://1.92.150.5:8787/v1',
+  // 默认不给任何公网地址：自定义端点必须由用户在设置里显式填写（避免明文 HTTP 打公网 IP）
+  customBaseUrl: '',
   apiKey: '',
   rememberApiKey: false,
   theme: 'system',

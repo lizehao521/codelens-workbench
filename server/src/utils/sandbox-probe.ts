@@ -87,6 +87,18 @@ function doProbe(sandboxRoot: string): boolean {
 }
 
 /**
+ * 缓存键归一化：`D:\ws` / `D:/ws` / 末尾多一个分隔符是同一个根；Windows 上大小写也算同一个。
+ * 不归一 → 同一个根按不同写法各探一次（多一次真写盘，且两种读数并存时无从解释）。
+ */
+function cacheKeyOf(sandboxRoot: string): string {
+  const resolved = path.resolve(sandboxRoot);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+/** 缓存条目上限：根字符串可能来自会话输入，长跑进程里不能无上限增长。 */
+const MAX_CACHE_ENTRIES = 32;
+
+/**
  * 探测沙箱根是否真的可写。
  *
  * @param sandboxRoot 沙箱根目录；为空视为不可写。
@@ -94,11 +106,17 @@ function doProbe(sandboxRoot: string): boolean {
  */
 export function probeSandboxWritable(sandboxRoot: string, ttlMs: number = PROBE_TTL_MS): boolean {
   if (!sandboxRoot) return false;
+  const key = cacheKeyOf(sandboxRoot);
   const now = Date.now();
-  const hit = cache.get(sandboxRoot);
+  const hit = cache.get(key);
   if (ttlMs > 0 && hit && now - hit.at < ttlMs) return hit.writable;
   const writable = doProbe(sandboxRoot);
-  cache.set(sandboxRoot, { at: now, writable });
+  cache.set(key, { at: now, writable });
+  // 简易淘汰：Map 保序，超上限时丢最早插入的那条（探针结果本就随时会过期）。
+  if (cache.size > MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next();
+    if (!oldest.done) cache.delete(oldest.value);
+  }
   return writable;
 }
 
@@ -106,3 +124,17 @@ export function probeSandboxWritable(sandboxRoot: string, ttlMs: number = PROBE_
 export function resetSandboxProbeCache(): void {
   cache.clear();
 }
+/*
+ * ── 测试运行备注（本轮增补：目的 / 运行方式 / 预期结果）──────────────────────
+ * 目的：钉住三件事 ——
+ *   (a) 根**不存在**时必须返回 false，且不得把该目录（连祖先）凭空建出来；
+ *       根存在但不是目录（普通文件）同样 false；
+ *   (b) TTL 内复用上次结论、`ttlMs = 0` 强制重探（先可写→不可写 的切换必须被看见）；
+ *   (c) 缓存键归一化：同一根的不同写法（`D:\ws` / `D:/ws` / 尾部分隔符 / Windows 大小写）
+ *       落在同一格缓存，不得各写一次盘。
+ * 运行：`cd server && npx vitest run tests/sandbox-probe.test.ts`
+ *       `cd server && npx vitest run tests/self-upgrade/sandbox-probe-creates-missing-root.test.ts`
+ * 预期：两份全绿（前者 12 例含 TTL 与「根是文件」分支；后者钉「不存在即 false 且不建目录」）。
+ * 反向校验：把 `doProbe` 的 `if (!existsSync(sandboxRoot)) return false;` 删掉，
+ *       `sandbox-probe-creates-missing-root` 必须转红 —— 红了才说明判据钉的是行为。
+ */

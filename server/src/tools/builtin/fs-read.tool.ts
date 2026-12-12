@@ -1,9 +1,11 @@
 /** fs.read — sandboxed file reading with line windows, keyword filter and glob. */
 
-import { readFile, stat } from 'node:fs/promises';
+import { open, opendir, readFile, stat } from 'node:fs/promises';
 import type { ToolDefinition } from '../../types/tool.js';
 import { resolveInSandboxAsync } from './path-jail.js';
-import { globToRegExp } from './glob.js';
+import { checkGlobPatternSupport, globToRegExp } from './glob.js';
+import { countNewlines } from './fs-line-count.js';
+import { utf8TrimIncompleteTail } from '../../utils/utf8.js';
 
 /**
  * 默认读取上限：16 KiB。
@@ -24,6 +26,28 @@ const DEFAULT_MAX_BYTES = 16384;
  * 更多用 lineStart/lineEnd 分段取。
  */
 const MAX_LINES_RETURNED = 800;
+
+/**
+ * 行窗口/keyword 需要真实行号坐标系，当前实现会整文件读入；超过该上限直接拒绝，
+ * 避免一个超大沙箱文件把进程读 OOM。无行窗口的普通读取与 base64 只读前缀，
+ * 不触发此上限。
+ */
+const MAX_FULL_READ_BYTES = 16 * 1024 * 1024;
+
+/** 只读文件前缀（最多 length 字节），不把整个文件载入内存。 */
+async function readPrefix(absPath: string, size: number, length: number): Promise<Buffer> {
+  const len = Math.min(size, length);
+  const handle = await open(absPath, 'r');
+  try {
+    const buf = Buffer.allocUnsafe(len);
+    const { bytesRead } = await handle.read(buf, 0, len, 0);
+    return bytesRead === len ? buf : buf.subarray(0, bytesRead);
+  } finally {
+    await handle.close().catch(() => {});
+  }
+}
+
+
 
 export const fsReadTool: ToolDefinition = {
   name: 'fs.read',
@@ -99,38 +123,80 @@ export const fsReadTool: ToolDefinition = {
     }
 
     if (stats.isDirectory()) {
-      const { readdir } = await import('node:fs/promises');
-      const entries = await readdir(jail.absolutePath);
+      // 目录模式同样不能 readdir 一次性拿全量数组：百万级条目目录会在 slice(200)
+      // 之前就被读进内存（与 fs.list、fs.read 文件前缀同因）。逐条计数并只留前 200 个命中。
+      const dirHandle = await opendir(jail.absolutePath);
       const glob = args.glob === undefined ? null : String(args.glob);
+      // F-10 闸下沉：fs.glob 已拦，fs.read 的目录 glob 也必须拦（否则静默 0 命中被读成「确实没有」）。
+      const support = glob === null ? { ok: true as const } : checkGlobPatternSupport(glob);
+      if (!support.ok) {
+        return {
+          ok: false,
+          summary: support.reason,
+          error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: support.reason, suggestion: support.hint, retryable: false },
+        };
+      }
       const re = glob ? globToRegExp(glob) : null;
-      const names = (re ? entries.filter((name) => re.test(name)) : entries).slice(0, 200);
+      let total = 0;
+      const names: string[] = [];
+      try {
+        for await (const entry of dirHandle) {
+          total += 1;
+          if ((re === null || re.test(entry.name)) && names.length < 200) names.push(entry.name);
+        }
+      } finally {
+        await dirHandle.close().catch(() => {});
+      }
       return {
         ok: true,
-        summary: `目录 ${jail.sandboxRelative} 含 ${entries.length} 项${glob ? `，glob 命中 ${names.length} 项` : ''}`,
-        data: { kind: 'directory', path: jail.sandboxRelative, entries: names, total: entries.length },
+        summary: `目录 ${jail.sandboxRelative} 含 ${total} 项${glob ? `，glob 命中 ${names.length} 项` : ''}`,
+        data: { kind: 'directory', path: jail.sandboxRelative, entries: names, total },
       };
     }
 
     ctx.reportProgress('reading', `读取 ${jail.sandboxRelative}`);
-    const buffer = await readFile(jail.absolutePath);
+    const userRequestedLineStart = args.lineStart !== undefined;
+    const userRequestedLineEnd = args.lineEnd !== undefined;
+    const userRequestedKeyword = args.keyword !== undefined;
+    // 行窗口/keyword 需要真实行号坐标系（当前实现整文件读入）；普通读取与 base64
+    // 只需前缀，避免超大文件在内存里落地后被 maxBytes 截断（与 artifacts 同因）。
+    const mustReadFull = encoding === 'utf8' && (userRequestedLineStart || userRequestedLineEnd || userRequestedKeyword || stats.size <= maxBytes);
+    if (mustReadFull && stats.size > MAX_FULL_READ_BYTES) {
+      return {
+        ok: false,
+        summary: `文件过大（${stats.size} 字节），行窗口/keyword 读取会整文件载入内存`,
+        error: {
+          code: 'TOOL_TOO_LARGE',
+          kind: 'invalid_args',
+          message: `文件超过 ${MAX_FULL_READ_BYTES} 字节，无法安全建立行号坐标系；请改用无 lineStart/lineEnd/keyword 的前缀读取，或先缩小文件`,
+          retryable: false,
+        },
+      };
+    }
+    const buffer = mustReadFull
+      ? await readFile(jail.absolutePath)
+      : await readPrefix(jail.absolutePath, stats.size, maxBytes);
 
     let content = '';
     let lineInfo: { returned: number; total: number | null } | null = null;
     let overLimit = false;
     let truncatedBytes = false;
-    const userRequestedLineStart = args.lineStart !== undefined;
-    const userRequestedLineEnd = args.lineEnd !== undefined;
-    const userRequestedKeyword = args.keyword !== undefined;
 
     if (encoding === 'utf8') {
-      // 先用完整文件建立真实行号坐标系
-      const fullContent = buffer.toString('utf8');
+      // 完整读取时建立真实行号坐标系；前缀读取只知道“未知总数”。
+      const fullContent = (mustReadFull ? buffer : utf8TrimIncompleteTail(buffer)).toString('utf8');
       const realAllLines = fullContent.split('\n');
-      const realTotal = realAllLines.length;
+      // 前缀读不改行号坐标系：≤16MB 用流式计数拿真实 total（内存 O(64KB)），更大则明示未知。
+      const realTotal: number | null = mustReadFull
+        ? realAllLines.length
+        : stats.size <= MAX_FULL_READ_BYTES
+          ? await countNewlines(jail.absolutePath)
+          : null;
+      truncatedBytes = !mustReadFull && stats.size > maxBytes;
 
       // 校验行窗口参数（基于真实总行数）
       let lineStart = userRequestedLineStart ? Number(args.lineStart) : 1;
-      let lineEnd = userRequestedLineEnd ? Number(args.lineEnd) : realTotal;
+      let lineEnd = userRequestedLineEnd ? Number(args.lineEnd) : (realTotal ?? realAllLines.length);
       if (!Number.isInteger(lineStart) || !Number.isInteger(lineEnd) || lineStart < 1 || lineEnd < lineStart) {
         return {
           ok: false,
@@ -138,12 +204,12 @@ export const fsReadTool: ToolDefinition = {
           error: {
             code: 'TOOL_INVALID_ARGS',
             kind: 'invalid_args',
-            message: `lineStart/lineEnd 必须为正整数且 start ≤ end（文件共 ${realTotal} 行）`,
+            message: `lineStart/lineEnd 必须为正整数且 start ≤ end（文件共 ${realTotal ?? '未知'} 行）`,
           },
         };
       }
       // lineEnd 超出真实末尾时夹到末尾
-      if (lineEnd > realTotal) lineEnd = realTotal;
+      if (realTotal !== null && lineEnd > realTotal) lineEnd = realTotal;
 
       // 起始行超过文件总行数（或夹逼后 start > end）：不得静默返回空内容
       if (lineStart > lineEnd) {
@@ -179,7 +245,7 @@ export const fsReadTool: ToolDefinition = {
       const contentBytes = Buffer.from(content, 'utf8');
       if (contentBytes.byteLength > maxBytes) {
         truncatedBytes = true;
-        const truncatedContent = contentBytes.subarray(0, maxBytes);
+        const truncatedContent = utf8TrimIncompleteTail(contentBytes.subarray(0, maxBytes));
         content = truncatedContent.toString('utf8');
       }
 
@@ -194,7 +260,7 @@ export const fsReadTool: ToolDefinition = {
       }
     } else {
       // base64 分支：保持原有字节截断行为，不支持行窗口/keyword
-      truncatedBytes = buffer.byteLength > maxBytes;
+      truncatedBytes = stats.size > maxBytes || buffer.byteLength > maxBytes;
       const slice = truncatedBytes ? buffer.subarray(0, maxBytes) : buffer;
       content = slice.toString('base64');
       if (truncatedBytes) {
@@ -205,7 +271,7 @@ export const fsReadTool: ToolDefinition = {
 
     return {
       ok: true,
-      summary: `已读取 ${jail.sandboxRelative}（${stats.size} 字节${lineInfo ? `，${lineInfo.total} 行` : ''}${truncatedBytes || overLimit ? '，已截断' : ''}）`,
+      summary: `已读取 ${jail.sandboxRelative}（${stats.size} 字节${lineInfo ? `，${lineInfo.total ?? '未知'} 行` : ''}${truncatedBytes || overLimit ? '，已截断' : ''}）`,
       data: {
         kind: 'file',
         path: jail.sandboxRelative,

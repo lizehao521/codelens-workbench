@@ -58,18 +58,24 @@ export function selectFilesToSnapshot(
 }
 
 /**
- * 本轮「新建文件」候选：`fs.write` 且 `operation=create` 的 path。
- * overwrite/append 对缺失路径也会新建文件，须一并进白名单。
+ * 本轮「新建文件」候选：`fs.write` 的 path（create/overwrite/append），以及
+ * rename 的 newPath。overwrite/append 对缺失路径也会新建文件；rename 的目标在
+ * 执行前可能不存在，capture 阶段拍不到，必须在这里补 added 记录，否则回滚
+ * 会留下改名后的新文件（目标原本存在时 capture 已有 before，captureAfter 会跳过）。
  */
 export function selectCreatedFiles(
   items: Array<{ toolCall: { tool_name: string }; args: Record<string, unknown> }>,
 ): string[] {
   const paths = new Set<string>();
+  const add = (value: unknown): void => {
+    if (typeof value === 'string' && value.trim().length > 0) paths.add(value.trim());
+  };
   for (const item of items) {
     if (item.toolCall.tool_name !== 'fs.write') continue;
-    if (!['create', 'overwrite', 'append'].includes(item.args?.operation as string)) continue;
-    const value = item.args?.path;
-    if (typeof value === 'string' && value.trim().length > 0) paths.add(value.trim());
+    const operation = item.args?.operation;
+    if (typeof operation !== 'string') continue;
+    if (['create', 'overwrite', 'append'].includes(operation)) add(item.args?.path);
+    if (operation === 'rename') add(item.args?.newPath);
   }
   return [...paths];
 }

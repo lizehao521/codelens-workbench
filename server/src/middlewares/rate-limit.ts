@@ -59,7 +59,7 @@ export class RateLimiter {
     this.cleanupTimer.unref();
   }
 
-  /** Records one hit for `key`; returns false if the budget is now exceeded. */
+  /** Records one hit for `key`. 是否超限由调用方用 currentCount() 判定（本方法保持 void，避免双真相）。 */
   takeSlot(key: string, now: number = Date.now()): void {
     const bucket = this.buckets.get(key);
     if (!bucket || bucket.resetAt <= now) {

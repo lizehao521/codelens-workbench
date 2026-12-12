@@ -73,7 +73,10 @@ export async function getRunAudit(runId: string): Promise<RunAuditResponse> {
  * 因此这里不用 `send`（它会丢弃 409 body）。
  */
 export async function resumeRun(runId: string): Promise<ResumeResponse> {
-  const res = await fetch(`${BASE}/runs/${encodeURIComponent(runId)}/resume`, { method: 'POST' });
+  const res = await fetch(`${BASE}/runs/${encodeURIComponent(runId)}/resume`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
   const data = (await res.json().catch(() => ({}))) as ResumeResponse;
   if (res.status === 404) return { status: 'not_found' };
   if (res.status === 409) return data.status ? data : { status: 'conflict', conflicts: [] };

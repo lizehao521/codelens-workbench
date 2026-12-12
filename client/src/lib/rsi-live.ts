@@ -31,14 +31,18 @@ export function verdictTone(verdict: string): LiveTone {
 
 export function criteriaCounts(item: RsiIterationRecord): { pass: number; fail: number; unexec: number } {
   const out = { pass: 0, fail: 0, unexec: 0 };
-  for (const c of item.result?.criteria ?? []) out[c.status] += 1;
+  for (const c of item.result?.criteria ?? []) {
+    // 上游 status 可能是新枚举/脏值：只累加已知桶，避免 undefined+1 变 NaN
+    if (c.status === 'pass' || c.status === 'fail' || c.status === 'unexec') out[c.status] += 1;
+  }
   return out;
 }
 
 function short(value: unknown, max = 140): string {
   if (typeof value === 'string') return value.length > max ? `${value.slice(0, max)}…` : value;
   try {
-    const s = JSON.stringify(value);
+    // JSON.stringify(undefined/function/symbol) 返回 undefined，直接 .length 会抛
+    const s = JSON.stringify(value) ?? String(value);
     return s.length > max ? `${s.slice(0, max)}…` : s;
   } catch {
     return String(value);

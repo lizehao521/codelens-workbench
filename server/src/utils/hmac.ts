@@ -35,17 +35,26 @@ export interface IssuedToken {
   expiresAt: number;
 }
 
+/**
+ * 进程内临时密钥。**刻意不写进 process.env**：
+ * `sys.exec` / MCP 子进程默认继承父进程环境，写进 env 等于把审批 HMAC 主密钥
+ * 交给被执行代码及其回流的输出（模型上下文/日志都能看到子进程 env）。
+ * 缓存的唯一收益是同进程内跨调用复用，模块级变量足够。
+ */
+let ephemeralSecret: string | null = null;
+
 function secret(): string {
   if (resolvedSecret) return resolvedSecret;
   const value = process.env.AGENT_APPROVAL_SECRET;
   if (value && value.length > 0) return value;
   // Ephemeral dev/test secret: pending approvals do not survive a restart (runtime 会注入持久化密钥).
-  let cached = process.env.__CODELENS_APPROVAL_SECRET__;
-  if (!cached) {
-    cached = randomHex(32);
-    process.env.__CODELENS_APPROVAL_SECRET__ = cached;
-  }
-  return cached;
+  if (ephemeralSecret === null) ephemeralSecret = randomHex(32);
+  return ephemeralSecret;
+}
+
+/** 清掉进程内临时密钥（测试用：避免用例之间共享同一把隐式密钥）。 */
+export function resetEphemeralApprovalSecret(): void {
+  ephemeralSecret = null;
 }
 
 function sign(plainPayload: string, key: string): string {
@@ -76,7 +85,36 @@ function toPlainPayload(p: ApprovalTokenPayload): string {
 }
 
 /** Issues a token bound to the supplied payload with a 5 minute expiry. */
+/** 绑定字段：非空字符串（空白同样非法，否则 `a|b` 之类的分隔歧义会重新出现）。 */
+const BINDING_FIELDS = ['sessionId', 'toolCallId', 'toolName', 'argsDigestValue'] as const;
+
+/**
+ * 运行期形状校验。
+ *
+ * 为什么类型层不够：令牌在 HTTP / MCP 边界两侧流转，入参可能来自 JSON 反序列化，
+ * 编译期类型在那里不存在。此前缺字段时抛的是
+ * `TypeError: Cannot read properties of undefined (reading 'replace')`（实测），
+ * 既没点名缺哪个字段，也无法被上层按 invalid_args 归因。这里改成**点名式**抛错，
+ * 让「令牌签发失败」在回执里可读、可归类。
+ */
+function assertApprovalPayload(p: ApprovalTokenPayload): void {
+  if (p === null || typeof p !== 'object') {
+    throw new TypeError('approval payload 必须是对象');
+  }
+  const record = p as unknown as Record<string, unknown>;
+  for (const field of BINDING_FIELDS) {
+    const value = record[field];
+    if (typeof value !== 'string' || value.trim().length === 0) {
+      throw new TypeError(`approval payload 缺少合法字段 ${field}（需非空字符串）`);
+    }
+  }
+  if (p.expiresAt !== undefined && !Number.isFinite(p.expiresAt)) {
+    throw new TypeError('approval payload 的 expiresAt 必须是有限数字');
+  }
+}
+
 export function issueApprovalToken(p: ApprovalTokenPayload): IssuedToken {
+  assertApprovalPayload(p);
   const expiresAt = p.expiresAt > 0 ? p.expiresAt : Date.now() + APPROVAL_TTL_MS;
   const plain = toPlainPayload({ ...p, expiresAt });
   const key = secret();
@@ -143,3 +181,13 @@ export function verifyApprovalToken(
     payload: { sessionId, toolCallId, toolName, argsDigestValue, expiresAt },
   };
 }
+/*
+ * ── 测试运行备注（RSI 审查 NEW2 增补）──────────────────────────────────────
+ * 测试目的：审批令牌的签/验（签名 → 绑定 → 过期三段判定）在任何一路失败时都返回
+ *           结构化 reason（MALFORMED / SIGNATURE_MISMATCH / BINDING_MISMATCH / EXPIRED），
+ *           且临时密钥**不写进 process.env**（子进程 env 里看不到）。
+ * 运行方式（仓库根）：cd server && node node_modules/vitest/vitest.mjs run \
+ *           tests/hmac-token.test.ts
+ * 预期结果：8/8 通过。用例间如共用临时密钥，先调 `resetEphemeralApprovalSecret()`。
+ * 安全断言（建议补）：`process.env.__CODELENS_APPROVAL_SECRET__` 应为 undefined。
+ */

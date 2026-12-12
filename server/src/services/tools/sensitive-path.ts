@@ -61,7 +61,10 @@ export function isSensitivePath(absPath: string): boolean {
   if (typeof absPath !== 'string' || absPath.trim() === '') return false;
   const segs = pathSegments(absPath);
   const base = segs[segs.length - 1] ?? '';
-  if (SENSITIVE_SEGMENTS.has(base)) return true;
+  // 目录级敏感段：出现在路径**任一段**即命中。
+  // 只比末段会漏掉「目录名敏感、文件名普通」的凭证路径（`~/.aws/config`、
+  // `~/.ssh/config`、`~/.docker/config.json`），这类路径恰恰是黑名单的主要目标。
+  if (segs.some((seg) => SENSITIVE_SEGMENTS.has(seg))) return true;
   if (SENSITIVE_BASENAMES.has(base)) return true;
   if (base.startsWith('.env.')) return true;
   if (SENSITIVE_EXT.test(base)) return true;

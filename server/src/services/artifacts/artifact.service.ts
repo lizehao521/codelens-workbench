@@ -13,9 +13,9 @@
  * 防止异常大的 artifact 把进程拖死。
  */
 
-import { readFile } from 'node:fs/promises';
+import { open, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import type { ToolResultRepository, ToolResultRow } from '../memory/tool-result.repository.js';
+import type { ToolResultRepository, ToolResultWithToolRow } from '../memory/tool-result.repository.js';
 
 /** 单个 artifact 正文读取硬上限（20MB）：超过视为不可读，返回错误而不是 OOM。 */
 export const MAX_ARTIFACT_READ_BYTES = 20 * 1024 * 1024;
@@ -60,13 +60,19 @@ export class ArtifactTooLargeError extends Error {
   }
 }
 
-function toSummary(row: ToolResultRow & { tool_name: string; call_id: string }): ArtifactSummary {
+type ArtifactRow = ToolResultWithToolRow & { artifact_path: string };
+
+function hasArtifact(row: ToolResultWithToolRow): row is ArtifactRow {
+  return row.artifact_path !== null && row.artifact_path !== '';
+}
+
+function toSummary(row: ArtifactRow): ArtifactSummary {
   return {
     id: row.id,
     toolCallId: row.tool_call_id,
     callId: row.call_id,
     toolName: row.tool_name,
-    path: row.artifact_path ?? '',
+    path: row.artifact_path,
     bytes: row.bytes,
     truncated: row.truncated === 1,
     sha256: row.sha256,
@@ -84,7 +90,7 @@ export class ArtifactService {
   list(sessionId: string): ArtifactSummary[] {
     return this.toolResults
       .listBySession(sessionId)
-      .filter((row) => row.artifact_path !== null && row.artifact_path !== '')
+      .filter(hasArtifact)
       .map(toSummary);
   }
 
@@ -97,35 +103,65 @@ export class ArtifactService {
     if (!row || !row.artifact_path) {
       throw new ArtifactNotFoundError(`artifact ${resultId} 不存在或不属于该会话`);
     }
-    const abs = this.resolveWithinSandbox(row.artifact_path);
+    let abs: string;
+    try {
+      abs = await this.resolveWithinSandbox(row.artifact_path);
+    } catch (err) {
+      if (err instanceof ArtifactPathEscapeError) throw err;
+      throw new ArtifactNotFoundError(`artifact 文件不存在: ${row.artifact_path}`);
+    }
+
+    let handle;
+    try {
+      handle = await open(abs, 'r');
+    } catch {
+      throw new ArtifactNotFoundError(`artifact 文件不存在: ${row.artifact_path}`);
+    }
+
     let content: string;
     let contentBytes: number;
     try {
-      const buf = await readFile(abs);
-      if (buf.byteLength > MAX_ARTIFACT_READ_BYTES) {
+      const st = await handle.stat();
+      if (!st.isFile()) {
+        throw new ArtifactNotFoundError(`artifact 不是普通文件: ${row.artifact_path}`);
+      }
+      // 先按 fstat 判定大小再分配缓冲区：旧实现先 readFile 整文件，再检查
+      // MAX_ARTIFACT_READ_BYTES，超大文件在检查前就已进内存，仍可能 OOM。
+      if (st.size > MAX_ARTIFACT_READ_BYTES) {
         throw new ArtifactTooLargeError(
-          `artifact 超过读取上限 ${MAX_ARTIFACT_READ_BYTES} 字节（实际 ${buf.byteLength}）`,
+          `artifact 超过读取上限 ${MAX_ARTIFACT_READ_BYTES} 字节（实际 ${st.size}）`,
         );
       }
-      content = buf.toString('utf8');
-      contentBytes = buf.byteLength;
+      const buf = Buffer.allocUnsafe(st.size);
+      const { bytesRead } = await handle.read(buf, 0, st.size, 0);
+      const actual = bytesRead === buf.length ? buf : buf.subarray(0, bytesRead);
+      content = actual.toString('utf8');
+      contentBytes = bytesRead;
     } catch (err) {
-      if (err instanceof ArtifactTooLargeError) throw err;
-      if (err instanceof ArtifactPathEscapeError) throw err;
-      // ENOENT 等：DB 广告了 artifact 但文件不在 —— 与 executor 写盘失败口径一致，
-      // 报 404 让前端知道「元数据在、文件不在」。
+      if (err instanceof ArtifactTooLargeError || err instanceof ArtifactNotFoundError) throw err;
       throw new ArtifactNotFoundError(`artifact 文件不存在: ${row.artifact_path}`);
+    } finally {
+      await handle.close().catch(() => {});
     }
-    return { ...toSummary(row), content, contentBytes };
+    const artifact: ArtifactRow = { ...row, artifact_path: row.artifact_path };
+    return { ...toSummary(artifact), content, contentBytes };
   }
 
-  /** 把 DB 里的相对路径解析成沙箱内绝对路径；逃逸即抛 ArtifactPathEscapeError。 */
-  private resolveWithinSandbox(relPath: string): string {
-    const root = path.resolve(this.sandboxRoot);
+  /**
+   * 把 DB 里的相对路径解析成沙箱内绝对路径；逃逸即抛 ArtifactPathEscapeError。
+   * 词法检查之后再 realpath：`root/a -> /etc/passwd` 这类符号链接词法上仍在
+   * 沙箱内，必须解析到最终目标才能判越界（与 fs.read 的 path-jail 同口径）。
+   */
+  private async resolveWithinSandbox(relPath: string): Promise<string> {
+    const root = await realpath(path.resolve(this.sandboxRoot));
     const abs = path.resolve(root, relPath);
     if (abs !== root && !abs.startsWith(root + path.sep)) {
       throw new ArtifactPathEscapeError(`artifact 路径逃逸沙箱: ${relPath}`);
     }
-    return abs;
+    const real = await realpath(abs);
+    if (real !== root && !real.startsWith(root + path.sep)) {
+      throw new ArtifactPathEscapeError(`artifact 符号链接逃逸沙箱: ${relPath}`);
+    }
+    return real;
   }
 }

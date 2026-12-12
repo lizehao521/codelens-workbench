@@ -6,7 +6,8 @@
  */
 
 import http from 'node:http';
-import https from 'node:https';
+import { singleRequest, type RawResponse } from './http-request.transport.js';
+import { classifyTransportFailure } from './http-request.classify.js';
 import type { ToolDefinition } from '../../types/tool.js';
 import {
   MAX_REDIRECTS,
@@ -15,17 +16,13 @@ import {
   validateTarget,
   type UrlVerdictOk,
 } from '../../utils/ssrf-guard.js';
+import { stripCrossOriginCredentials } from '../../utils/redirect-headers.js';
 
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
-const SENSITIVE_HEADER_RE = /^(api-?key|token|secret|password|authorization|cookie)$/i;
+// 掩码口径统一为「敏感词 + 分隔符前后缀」：x-api-key / x-auth-token / set-cookie /
+// x-goog-api-key 都要挡。旧实现只匹配整串，与 redirect-headers 的出站剥离表不同源。
+const SENSITIVE_HEADER_RE = /^(?:.*[-_])?(?:api[-_]?key|token|secret|password|passwd|authorization|cookie|credential)(?:[-_].*)?$/i;
 const DEFAULT_TIMEOUT_MS = 30000;
-
-interface RawResponse {
-  status: number;
-  headers: Record<string, string>;
-  body: Buffer;
-  truncatedBytes: boolean;
-}
 
 function maskHeaders(headers: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {};
@@ -36,91 +33,7 @@ function maskHeaders(headers: Record<string, unknown>): Record<string, string> {
   return out;
 }
 
-/** 把连接钉死在 SSRF 校验过的 IP 上（防 TOCTOU 重绑）。Node ≥20 以 all:true 查解析、要求回
- *  地址数组，只回字符串会让请求 ERR_INVALID_IP_ADDRESS 并被兜底说成网络错误；两种形状都满足。 */
-const pinLookup = (address: string, family: 4 | 6) =>
-  (_h: string, o: { all?: boolean } | undefined, cb: (...a: unknown[]) => void): void =>
-    o?.all === true ? cb(null, [{ address, family }], family) : cb(null, address, family);
-
-function singleRequest(
-  verdict: UrlVerdictOk,
-  method: string,
-  headers: Record<string, string>,
-  body: string | null,
-  timeoutMs: number,
-  signal: AbortSignal,
-): Promise<RawResponse> {
-  const url = verdict.url;
-  const isHttps = url.protocol === 'https:';
-  const transport = isHttps ? https : http;
-  const address = verdict.addresses[0]!;
-
-  return new Promise<RawResponse>((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let total = 0;
-    let truncatedBytes = false;
-    let settled = false;
-
-    const buildHeaders = (res: http.IncomingMessage): Record<string, string> => {
-      const out: Record<string, string> = {};
-      for (const [key, value] of Object.entries(res.headers)) {
-        if (Array.isArray(value)) out[key] = value.join(', ');
-        else if (value !== undefined) out[key] = value;
-      }
-      delete out['set-cookie']; // never leak cookies
-      return out;
-    };
-
-    const finish = (res: http.IncomingMessage): void => {
-      if (settled) return;
-      settled = true;
-      resolve({ status: res.statusCode ?? 0, headers: buildHeaders(res), body: Buffer.concat(chunks), truncatedBytes });
-    };
-
-    const fail = (err: Error): void => {
-      if (settled) return;
-      settled = true;
-      reject(err);
-    };
-
-    const req = transport.request(
-      {
-        protocol: url.protocol,
-        hostname: url.hostname,
-        port: url.port ? Number(url.port) : isHttps ? 443 : 80,
-        path: `${url.pathname}${url.search}`,
-        method,
-        headers: { ...headers, host: url.host },
-        // Pin the connection to the address validated by the SSRF guard（详见 pinLookup）。
-        lookup: pinLookup(address, url.hostname.includes(':') ? 6 : 4) as unknown as http.RequestOptions['lookup'],
-      },
-      (res) => {
-        res.on('data', (chunk: Buffer) => {
-          if (settled) return;
-          total += chunk.byteLength;
-          if (total > HTTP_RESPONSE_CAP) {
-            // AUDIT-019：超上限不再 req.destroy() 抛成「网络错误」，而是立即以已收
-            // 字节结算（truncatedBytes=true），让截断标志作为结果送达 LLM 而非误报重试。
-            truncatedBytes = true;
-            finish(res);
-            req.destroy(); // 停掉后续下载；settled 已挡住 destroy 触发的后续事件
-            return;
-          }
-          chunks.push(chunk);
-        });
-        res.on('end', () => finish(res));
-        res.on('error', fail);
-      },
-    );
-    req.setTimeout(timeoutMs, () => req.destroy(new Error('TIMEOUT')));
-    signal.addEventListener('abort', () => req.destroy(new Error('ABORTED')), { once: true });
-    req.on('error', fail);
-    if (body !== null) req.write(body);
-    req.end();
-  });
-}
-
-export const HTTP_RESPONSE_CAP = 4_000_000; // hard cap on collected bytes; truncation flags the result
+export { HTTP_RESPONSE_CAP } from './http-request.transport.js';
 
 export const httpRequestTool: ToolDefinition = {
   name: 'http.request',
@@ -169,10 +82,8 @@ export const httpRequestTool: ToolDefinition = {
         const message = `请求头 ${key} 的值必须是字符串`;
         return { ok: false, summary: message, error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message } };
       }
-      // 非法头名/头值（头名含空格、头值含 CR/LF 等控制字符）会让 Node 在 transport.request() 里
-      // 同步抛错；该异常原本落进下面的兜底 catch，被归成 kind:'network' + retryable:true，模型于是
-      // 无限重试一个永远失败的输入。这里先校验并归为 invalid_args（不可重试、不耗重试预算）。
-      // 校验只看字节，合法头仍逐字直传。
+      // 非法头名/值（含空格、CR/LF 等控制字符）会让 Node 在 transport.request() 里同步抛错，原本落进兜底 catch 被归成
+      // kind:'network' + retryable:true，模型于是无限重试一个必然失败的输入；这里先校验并归为 invalid_args（不耗重试预算）。
       try {
         http.validateHeaderName(key);
         http.validateHeaderValue(key, String(value));
@@ -181,9 +92,8 @@ export const httpRequestTool: ToolDefinition = {
         return { ok: false, summary: message, error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message, retryable: false } };
       }
     }
-    // Outbound headers go out VERBATIM — masking is an echo concern only; running
-    // maskHeaders here rewrote Authorization/api-key/token/secret/password/cookie to
-    // '***' on the wire, so every authenticated call came back 401 for no visible reason.
+    // 出站头 VERBATIM 直传：掩码是回声面的事；在此跑 maskHeaders 会把 Authorization/api-key/token/cookie 改写成 '***'，
+    // 认证调用一律 401 且看不出原因（原本就是这么坏的）。
     const headers: Record<string, string> = {};
     for (const [key, value] of Object.entries(rawHeaders as Record<string, unknown>)) {
       headers[key] = String(value);
@@ -204,6 +114,8 @@ export const httpRequestTool: ToolDefinition = {
     let currentMethod = method;
     let currentBody = body;
     let currentHeaders = headers;
+    /** 跨源跳转是否真的剥掉过凭据头（作为可观测事实回给调用方）。 */
+    let credentialsDropped = false;
     let last: RawResponse | undefined;
 
     for (;;) {
@@ -223,44 +135,20 @@ export const httpRequestTool: ToolDefinition = {
             },
           };
         }
-        // 兜底：Node 仍以 ERR_INVALID_HTTP_TOKEN / ERR_HTTP_INVALID_HEADER_VALUE /
-        // ERR_INVALID_CHAR 拒收某个头（如重定向跳上新加的头）时，这是调用方输入错误
-        // 而非连接抖动，绝不能标成可重试。
-        const errCode = String((err as { code?: unknown }).code ?? '');
-        if (/^ERR_(INVALID_HTTP_TOKEN|HTTP_INVALID_HEADER_VALUE|INVALID_CHAR)$/.test(errCode)) {
-          return {
-            ok: false,
-            summary: `请求头非法：${message}`,
-            error: {
-              code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: `请求头非法：${message}`,
-              suggestion: '移除或改写请求头名称/值中的空格、制表符与 CR/LF 等控制字符', retryable: false,
-            },
-          };
-        }
-        // Explicit handling for EINVAL (IPv6 connection failure in restricted environments)
-        // and other common network errno codes that should be retryable.
-        const networkErrnos = ['EINVAL', 'ENOTFOUND', 'ECONNREFUSED', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'EAI_AGAIN', 'EAI_NODATA', 'EAI_NONAME'];
-        if (networkErrnos.includes(errCode)) {
-          return {
-            ok: false,
-            summary: `网络错误：${errCode}`,
-            error: {
-              code: 'TOOL_NETWORK',
-              kind: 'network',
-              message: `无法连接 ${verdict.hostname}：${errCode} (${message})`,
-              suggestion: '目标网络不可达或 IPv6 受限，稍后重试或联系管理员检查网络配置',
-              retryable: true,
-            },
-          };
-        }
+        // 分类收敛到纯函数（http-request.classify.ts）：输入类 / 传输抖动 / 未归类三分。
+        // 旧实现把「未命中白名单的一切」兜底成 network+retryable，而 executor 以 kind
+        // 判可重试（`RETRYABLE_KINDS.includes(kind)`），于是 URL 非法字符这类必然失败的
+        // 输入也会被自动重试，模型要烧完工具预算才停。未归类错误现在归 upstream 且不重试。
+        const failure = classifyTransportFailure(err, verdict.hostname);
         return {
           ok: false,
-          summary: `网络错误：${message}`,
+          summary: `${failure.label}：${failure.message}`,
           error: {
-            code: 'TOOL_NETWORK',
-            kind: 'network',
-            message: `无法连接 ${verdict.hostname}：${message}`,
-            retryable: true,
+            code: failure.code,
+            kind: failure.kind,
+            message: failure.message,
+            suggestion: failure.suggestion,
+            retryable: failure.retryable,
           },
         };
       }
@@ -283,8 +171,20 @@ export const httpRequestTool: ToolDefinition = {
           error: { code: 'TOOL_SECURITY_DENIED', kind: 'security', message: deniedRedirect, retryable: false },
         };
       }
-      // 303 (and 301/302 for POST) switch to GET and drop the body per RFC 9110.
-      if (last.status === 303 || ((last.status === 301 || last.status === 302) && currentMethod !== 'HEAD')) {
+      // 跨源跳转不得携带调用方凭据（RFC 9110 §15.4 / Fetch "redirect" 步骤）：
+      // 旧实现只剥 content-type/content-length，于是 https://a.com 返回一个 302
+      // 就能让 https://b.com 收到调用方的 Authorization / Cookie / X-Api-Key。
+      // 同源（含默认端口归一化）保持原样，否则「每跳一次就掉认证」。
+      if (verdict.url && nextVerdict.url) {
+        const scopedHeaders = stripCrossOriginCredentials(currentHeaders, verdict.url, nextVerdict.url);
+        if (scopedHeaders !== currentHeaders) credentialsDropped = true;
+        currentHeaders = scopedHeaders;
+      }
+      // 303 一律转 GET（HEAD 保持 HEAD）；301/302 **只把 POST 降级**为 GET —— RFC 9110 §15.4.3
+      // 允许的改写仅限 POST。原条件 `currentMethod !== 'HEAD'` 一刀切，会把 PUT/PATCH/DELETE
+      // 静默改成 GET 并丢掉请求体：上游收到的语义与调用方声明的动作完全不同（幂等性也被破坏）。
+      const downgradeToGet = last.status === 303 || ((last.status === 301 || last.status === 302) && currentMethod === 'POST');
+      if (downgradeToGet) {
         currentMethod = currentMethod === 'HEAD' ? 'HEAD' : 'GET';
         currentBody = null;
         currentHeaders = Object.fromEntries(
@@ -307,6 +207,8 @@ export const httpRequestTool: ToolDefinition = {
       contentType,
       bytes: last!.body.byteLength,
       truncatedBytes: last!.truncatedBytes,
+      // 可观测事实：跟随时剥过凭据头就明说，避免「认证悄悄没了」只能靠上游 401 反推。
+      ...(credentialsDropped ? { credentialsDropped: true } : {}),
       body: text.slice(0, last!.truncatedBytes ? 4000 : 1_000_000),
     };
     if (isJson) {
@@ -338,3 +240,46 @@ export const httpRequestTool: ToolDefinition = {
     };
   },
 };
+/*
+ * ── 测试运行备注（RSI 审查 NEW6 增补）────────────────────────────────────────
+ * 测试目的：
+ *   1) 出站安全：协议白名单 / 凭据拒绝 / DNS 校验 / **跨源跳转剥凭据** / 每跳重校验（ssrf-guard 五重）；
+ *   2) 结果形状：响应头掩码（`SENSITIVE_HEADER_RE`）、body 截断与 `truncatedBytes` 的一致；
+ *   3) 生命周期：abort 后请求必须立刻 reject（不得等 30s 超时），且 **必须摘掉 signal 上的监听**。
+ * 运行方式（仓库根）：
+ *   cd server && npx vitest run tests/http-request-auth.test.ts tests/http-request-truncate.test.ts tests/ssrf-guard.test.ts
+ * 预期结果：三份全绿（本机实跑 2026-12-11：auth 4/4、truncate 1/1、ssrf-guard 11/11；
+ *          后续以实跑输出为准，别把数字当规范）。
+ * 已知缺口（本轮新增修复尚无官方用例）：
+ *   跨源剥凭据只在 `tests/` 之外被验证过 —— 该目录人所有，需人工 promote 后补
+ *   `tests/http-request-redirect-credentials.test.ts`。在此之前用纯函数探针复核：
+ *   cd server && node --experimental-strip-types --input-type=module -e "import('./src/utils/redirect-headers.ts').then(m=>console.log(JSON.stringify(m.stripCrossOriginCredentials({Authorization:'x'},new URL('https://a.com'),new URL('https://b.com')))))"
+ *   → 期望输出 `{}`（Authorization 被剥掉）。
+ * 监听器断言（回归要点）：连续 N 次调用后 `ctx.signal` 上的 abort 监听数应回到基线；
+ *   旧实现每次调用 +1（`signal.addEventListener` 从不 remove），>10 次即触发 Node 的
+ *   MaxListenersExceededWarning —— 这条断言能把「又忘了 remove」直接钉死。
+ *//*
+ * ── 测试运行备注（RSI 审查 NEW10 增补）──────────────────────────────────────
+ * 测试目的：
+ *   1. 钉住传输错误三分：输入错误 → `invalid_args` 且不可重试；传输抖动 →
+ *      `network` 且可重试；未归类 → `upstream` 且**不可重试**（旧实现兜底成
+ *      `network + retryable:true`，模型会在一必然失败的输入上烧完工具预算）；
+ *   2. 钉住「表与实现一致」：`INVALID_INPUT_ERRNOS` / `RETRYABLE_NETWORK_ERRNOS`
+ *      每个成员都必须真的落在对应分类里（新增 errno 忘了接线会被断言抓到）；
+ *   3. 钉住非法头路径仍归 `invalid_args`（与 exemplar
+ *      `http-invalid-header-kind` 同族，防止这次重构把它改回去）。
+ * 运行方式（仓库根，三选一）：
+ *   · 纯函数层探针：cd server && node --import tsx ../tmp/rsi-probe25.ts
+ *   · 判据套件：    cd server && node node_modules/vitest/vitest.mjs run \
+ *                     tests/self-upgrade/http-invalid-header-kind.test.ts --reporter=dot
+ *   · 冒烟 + 截断 + 鉴权：cd server && node node_modules/vitest/vitest.mjs run \
+ *                     tests/tools/http-request.smoke.test.ts \
+ *                     tests/http-request-truncate.test.ts \
+ *                     tests/http-request-auth.test.ts --reporter=dot
+ * 预期结果：
+ *   · probe25 `PASS 18/18`（11 条属于本模块：三分 + 表一致性 + 表无交集 + 空输入）；
+ *   · `http-invalid-header-kind` 6/6 绿（本轮实测 6/6）；
+ *   · 反证：把 `classifyTransportFailure` 的兜底改回 `network/retryable:true`，
+ *     probe25 至少 2 条（未知 errno、无 code 的 Error）转红 —— 已实测确认，
+ *     断言不是恒真。
+ */

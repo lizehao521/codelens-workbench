@@ -12,7 +12,7 @@ import cors from 'cors';
 import compression from 'compression';
 import { config } from './config/env.js';
 import { createApiRouter } from './routes/index.js';
-import healthRouter from './routes/health.js';
+import { createHealthRoutes } from './routes/health.routes.js';
 import { requestLogger } from './middlewares/request-log.js';
 import { errorHandler, payloadTooLargeHandler, JSON_BODY_LIMIT } from './middlewares/error-handler.js';
 import { notFoundHandler } from './middlewares/not-found.js';
@@ -21,25 +21,30 @@ import { rateLimit } from './middlewares/rate-limit.js';
 import { createRuntime, type Runtime } from './runtime.js';
 import { migrateSchedulerConfig } from './config/scheduler-config.js';
 import { AppError, ErrorCode } from './utils/errors.js';
+import { recordFatal } from './utils/fatal-stats.js';
 import { createPlanController } from './plan-wiring.js';
 
 /** Global safety net: prevent uncaught exceptions / unhandled rejections from crashing the process.
- * These are last-resort handlers; proper error handling should happen at the tool/middleware level. */
+ * These are last-resort handlers; proper error handling should happen at the tool/middleware level.
+ *
+ * 「不退出」是产品决定，但 Node 的语义是：`uncaughtException` 之后进程状态不可信。
+ * 不退出就必须把「带毒运行」变成可观测事实——计数落在 utils/fatal-stats.ts，
+ * `/api/health` 会把它暴露成 `fatals` 并据此降级，探针才看得见。
+ * 旧实现只打一行 console.error，健康面永远 ok。 */
 let globalErrorHandlersInstalled = false;
+
 function installGlobalErrorHandlers(): void {
   if (globalErrorHandlersInstalled) return;
   globalErrorHandlersInstalled = true;
   process.on('uncaughtException', (err: Error) => {
-    // eslint-disable-next-line no-console
-    console.error('[FATAL] Uncaught exception:', err);
     // Do NOT exit — let the process stay alive for ongoing requests.
     // The error will be logged; the specific request that triggered it (if any)
     // should have its own error handling to respond to the client.
+    recordFatal('uncaughtException', err);
   });
   process.on('unhandledRejection', (reason: unknown) => {
-    // eslint-disable-next-line no-console
-    console.error('[FATAL] Unhandled rejection:', reason);
     // Do NOT exit — same rationale as above.
+    recordFatal('unhandledRejection', reason);
   });
 }
 
@@ -107,8 +112,8 @@ export function createApp(options: AppOptions = {}): Express {
     app.use('/api/v1/sessions/recover', rateLimit(config.recoveryRateLimitPerMin, 'recovery'));
   }
 
-  // Health endpoint (no rate limiting, mounted before /api router)
-  app.use(healthRouter);
+  // Health endpoint（真实 HealthController：db/sandbox/mcp 探针，不硬编码）
+  app.use(createHealthRoutes(runtime.healthController));
 
   app.use(
     '/api',

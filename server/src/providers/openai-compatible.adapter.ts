@@ -1,9 +1,7 @@
 /**
- * OpenAI-compatible adapter: one implementation covers every provider in the registry.
- * v2.0: streaming tool_call deltas are accumulated by tool-call-normalizer (the old
- * code concatenated argument fragments into visible text and dropped id/name/index,
- * which breaks agent flows). tools/tool_choice are emitted conditionally per the
- * provider capability table. probeToolSupport() implements AC-01 detection.
+ * OpenAI-compatible adapter: 一个实现覆盖注册表全部 provider。流式 tool_call 分片由
+ * tool-call-normalizer 累积（旧实现拼进可见正文并丢 id/name/index）；tools/tool_choice
+ * 按能力表条件发出；probeToolSupport() = AC-01 探测。
  */
 
 import { appendFileSync } from 'node:fs';
@@ -25,6 +23,7 @@ import {
   finalize,
   type ToolCallAccumulator,
 } from './tool-call-normalizer.js';
+import { createIdleWatchdog } from './stream-idle-watchdog.js';
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -267,13 +266,13 @@ function extractToolCallDeltas(message: unknown): Array<{ index?: number; id?: s
   return result;
 }
 
-/**
- * Parses an upstream SSE byte stream into normalized events.
- * Tool-call fragments are accumulated and emitted ONCE as a `tool_calls` event
- * before `done` — including on abnormal stream endings (no [DONE]).
- */
-export async function* parseUpstreamSSE(body: ReadableStream<Uint8Array>): AsyncGenerator<UpstreamEvent> {
+/** 上游 SSE 字节流 → 归一化事件（工具调用分片累积后一次性在 done 前发出；含无 [DONE] 的异常结束）。 */
+export async function* parseUpstreamSSE(
+  body: ReadableStream<Uint8Array>,
+  idle?: { idleTimeoutMs?: number; onIdle?: () => void },
+): AsyncGenerator<UpstreamEvent> {
   const reader = body.getReader();
+  const watchdog = createIdleWatchdog(reader, idle?.idleTimeoutMs, idle?.onIdle);
   const decoder = new TextDecoder();
   let buffer = '';
   let finishReason = '';
@@ -290,9 +289,7 @@ export async function* parseUpstreamSSE(body: ReadableStream<Uint8Array>): Async
   };
 
   const handleData = (data: string): UpstreamEvent[] => {
-    // 诊断开关（默认关闭）：把上游原始 data 行逐条落盘。
-    // 排查「计费了 N token 但 SSE 一条 delta 都没有」这类形状问题时，
-    // 光看归一化后的事件是猜不出来的，必须看线上原文。
+    // 诊断开关（默认关）：把上游原始 data 行落盘。只看归一化事件猜不出「计费 N token 但零 delta」。
     const dump = process.env.RSI_UPSTREAM_DUMP;
     if (dump) {
       try {
@@ -318,10 +315,8 @@ export async function* parseUpstreamSSE(body: ReadableStream<Uint8Array>): Async
     if (typeof choice.finish_reason === 'string' && choice.finish_reason.length > 0) {
       finishReason = choice.finish_reason;
     }
-    // 部分 OpenAI 兼容端点（实测 Cloudflare Workers AI /ai/v1 在长 prompt + tools 下）
-    // 即使请求 stream:true，也会回 `choices[0].message` 而不是 `choices[0].delta`。
-    // 只认 delta 的后果很隐蔽：usage 照常累加、finish_reason 照常 stop，
-    // 但正文被整段丢弃 —— run_report 里显示计费了 94 token，SSE 里一条 delta 都没有。
+    // 实测 Cloudflare Workers AI /ai/v1（长 prompt + tools）即使 stream:true 也回 message
+    // 而非 delta；只认 delta 会静默丢正文（计费 94 token、SSE 零 delta）。
     const delta = (choice.delta ?? choice.message) as Record<string, unknown> | undefined;
     if (!delta) return [];
 
@@ -351,7 +346,7 @@ export async function* parseUpstreamSSE(body: ReadableStream<Uint8Array>): Async
 
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value } = await watchdog.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
@@ -369,15 +364,14 @@ export async function* parseUpstreamSSE(body: ReadableStream<Uint8Array>): Async
       }
     }
   } catch (err) {
-    // P0-1: a stream that breaks mid-flight has already been billed upstream
-    // for the prompt (and any completion tokens that arrived before the
-    // break). Attach the accumulated usage to the escaping error so the agent
-    // loop can account for it instead of silently dropping those tokens.
+    // P0-1：半途断流的上游已计费（prompt + 已到的 completion）。把累计 usage 挂到逃逸
+    // 错误上，供 agent loop 记账，避免静默丢 token。
     if (usage.promptTokens > 0 || usage.completionTokens > 0) {
       (err as { partialUsage?: Usage }).partialUsage = usage;
     }
     throw err;
   } finally {
+    watchdog.dispose();
     reader.releaseLock();
   }
   // Abnormal ending (no [DONE]): still finalize so calls are never lost.
@@ -676,24 +670,29 @@ export class OpenAICompatibleAdapter {
     caps?: ProviderCapabilities,
     signal?: AbortSignal,
   ): AsyncGenerator<UpstreamEvent> {
-    yield { type: 'meta', provider: providerId, model: params.model };
-    const response = await this.post(params, buildChatBody({ ...params, stream: true }, caps), signal);
-    // 阶段语义：拿到响应头即「上游已响应」，无论状态码——非 2xx 也说明它不是连不上。
-    params.onResponseStart?.();
-    if (!response.ok) {
-      throw new AppError(ErrorCode.UPSTREAM_ERROR, await readErrorBody(response, params.apiKey, params.baseUrl));
+    const idle = new AbortController();
+    const relayAbort = (): void => idle.abort();
+    if (signal?.aborted) idle.abort();
+    else signal?.addEventListener('abort', relayAbort, { once: true });
+    try {
+      yield { type: 'meta', provider: providerId, model: params.model };
+      const response = await this.post(params, buildChatBody({ ...params, stream: true }, caps), idle.signal);
+      // 阶段语义：拿到响应头即「上游已响应」，无论状态码——非 2xx 也说明它不是连不上。
+      params.onResponseStart?.();
+      if (!response.ok) {
+        throw new AppError(ErrorCode.UPSTREAM_ERROR, await readErrorBody(response, params.apiKey, params.baseUrl));
+      }
+      if (!response.body) {
+        throw new AppError(ErrorCode.UPSTREAM_ERROR, '上游未返回响应体');
+      }
+      // S-1：连续 120s 无 chunk → onIdle abort 上游（UPSTREAM_TIMEOUT/504 由看门狗抛出）。
+      yield* parseUpstreamSSE(response.body, { onIdle: relayAbort });
+    } finally {
+      signal?.removeEventListener('abort', relayAbort);
     }
-    if (!response.body) {
-      throw new AppError(ErrorCode.UPSTREAM_ERROR, '上游未返回响应体');
-    }
-    yield* parseUpstreamSSE(response.body);
   }
 
-  /**
-   * AC-01 capability probe. 判定与重试逻辑在 `probe-tool-support.ts`：
-   * 推理型模型先用更大预算重试，且「没测出来」绝不能写成 unsupported
-   * （否则会被能力表缓存，永久把模型钉死在 ReAct 上）。
-   */
+  /** AC-01 探测；判定/重试在 `probe-tool-support.ts`：「没测出来」绝不写 unsupported（会被缓存钉死 ReAct）。 */
   async probeToolSupport(params: ChatParams, signal?: AbortSignal): Promise<ProbeOutcome> {
     return runToolSupportProbe(
       {

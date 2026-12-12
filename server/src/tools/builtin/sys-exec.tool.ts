@@ -24,12 +24,12 @@ import {
   resolveExecTimeout,
   resolveExecutable,
 } from './sys-exec.policy.js';
+import { makeSink } from './sys-exec.sink.js';
 
 /** stdout 上限 8 KB、stderr 4 KB；头尾各保一半，绝不静默丢尾。 */
 export const EXEC_STDOUT_CAP = 8192;
 export const EXEC_STDERR_CAP = 4096;
-/** 截断提示占用的预留空间（保证 head+tail+提示 仍在 cap 内）。 */
-const TRUNCATE_NOTICE_RESERVE = 48;
+
 /**
  * 杀掉进程组后等待 close 的兜底时长。
  * 不能太短：Windows 的 `taskkill /T /F` 在进程树较大/宿主较慢时要几秒才返回，
@@ -40,50 +40,9 @@ const TRUNCATE_NOTICE_RESERVE = 48;
  */
 const KILL_SETTLE_MS = 15000;
 
-interface Sink {
-  push: (chunk: Buffer) => void;
-  text: () => string;
-  readonly bytesTotal: number;
-  readonly truncated: boolean;
-}
 
-/** 有界收集器：头部保一半、尾部保一半，中间省略并显式标记。 */
-function makeSink(limitBytes: number): Sink {
-  const usable = Math.max(0, limitBytes - TRUNCATE_NOTICE_RESERVE);
-  const headLimit = Math.ceil(usable / 2);
-  const tailLimit = usable - headLimit;
-  let head = Buffer.alloc(0);
-  let tail = Buffer.alloc(0);
-  let total = 0;
 
-  return {
-    push(chunk: Buffer): void {
-      total += chunk.length;
-      let rest = chunk;
-      if (head.length < headLimit) {
-        const need = headLimit - head.length;
-        head = Buffer.concat([head, rest.subarray(0, need)]);
-        rest = rest.subarray(need);
-      }
-      if (rest.length > 0) {
-        tail = Buffer.concat([tail, rest]);
-        if (tail.length > tailLimit) tail = Buffer.from(tail.subarray(tail.length - tailLimit));
-      }
-    },
-    text(): string {
-      const headText = head.toString('utf8'), tailText = tail.toString('utf8');
-      if (total <= usable) return headText + tailText;
-      return `${headText}\n…已截断 ${total - usable} 字节…\n${tailText}`;
-    },
-    get bytesTotal(): number {
-      return total;
-    },
-    get truncated(): boolean {
-
-      return total > usable;
-    },
-  };
-}
+/** 有界收集器：见 sys-exec.sink.ts（容量/字符边界/复杂度三条不变式）。 */
 
 function fail(
   code: string,

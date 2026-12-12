@@ -28,11 +28,13 @@ export interface PlanWriteContext {
 export function buildPlanWriteContext(db: Db | undefined, sessionId: string): PlanWriteContext | undefined {
   if (!db) return undefined;
   const service = new PlanService(new PlanRepository(db));
-  const items = service.listBySession(sessionId, 50);
-  const active = selectActiveItem(items);
+  // 必须按状态查全部活跃条目：旧实现只取最近 50 条再找活跃项，
+  // 会话计划超过 50 条且活跃项较旧时会返回 undefined，写闸直接 fail-open。
+  const actives = service.listActiveBySession(sessionId);
+  const active = selectActiveItem(actives);
   if (!active) return undefined;
   return {
-    items: items.map((it) => ({ id: it.id, status: it.status })),
+    items: actives.map((it) => ({ id: it.id, status: it.status })),
     activeItemId: active.id,
   };
 }

@@ -96,6 +96,11 @@ export class PlanService {
     return this.plans.listBySession(sessionId, limit).map((row) => this.toView(row));
   }
 
+  /** 写闸上下文用：所有 approved/running 条目，不受最近 N 条分页影响。 */
+  listActiveBySession(sessionId: string): PlanView[] {
+    return this.plans.listActiveBySession(sessionId).map((row) => this.toView(row));
+  }
+
   get(id: string): PlanView | undefined {
     const row = this.plans.get(id);
     return row ? this.toView(row) : undefined;

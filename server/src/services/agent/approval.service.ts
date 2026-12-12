@@ -130,9 +130,11 @@ export class ApprovalService {
 
   /** Issues a challenge and parks the tool call until the user decides. */
   async requestApproval(req: ApprovalChallengeRequest, sse: SseWriter): Promise<ParkedDecision> {
-    // 任务预算已耗尽：不签发必然过期的令牌，直接让 executor 走 TOOL_APPROVAL_EXPIRED。
-    if (req.deadline !== undefined && req.deadline <= Date.now()) return 'expired';
-    const key = parkKey(req.sessionId, req.toolCall.call_id);
+    // 预算耗尽：不签发过期令牌；同一 callId 的旧 park 必须先唤醒，否则旧 executor 等到自身 5 分钟定时器。
+    const key = parkKey(req.sessionId, req.toolCall.call_id), existing = this.callParks.get(key);
+    if (req.deadline !== undefined && req.deadline <= Date.now()) {
+      if (existing) { clearTimeout(existing.timer); this.callParks.delete(key); existing.resolve('aborted'); } return 'expired';
+    }
     this.attachWriter(req.sessionId, sse);
     const { token, tokenHash, expiresAt } = issueApprovalToken({
       sessionId: req.sessionId,
@@ -164,8 +166,6 @@ export class ApprovalService {
       approvalToken: token,
       expiresAt,
     });
-
-    const existing = this.callParks.get(key);
     if (existing) {
       // P1-4: a stale park on the same callId must be woken before re-parking,
       // else the superseded executor awaits forever (swapped resolve never settled).

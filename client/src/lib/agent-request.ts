@@ -22,7 +22,10 @@ export function buildAgentStreamRequest(
     message,
     channelMode: settings.channelMode ?? 'auto',
     temperature: 0.3,
-    maxTokens: 2048,
+    // A-16 实证补充：重推理模型（reasoning_content 先吃预算）在 2048 下正文全被
+    // 推理挤空（2026-12-09 openpangu 实测空回复）。默认提到 16384 给推理留正文空间；
+    // 服务端 schema 上限 1,048,576 仍兜底。
+    maxTokens: 16384,
   };
   if (settings.apiKey.trim()) request.apiKey = settings.apiKey.trim();
   // 自定义 Provider 的 Base URL 必须随请求透传——服务端 resolveBaseUrl 仅认请求内的值。

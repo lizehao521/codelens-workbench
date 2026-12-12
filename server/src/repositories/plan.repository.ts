@@ -69,6 +69,15 @@ export class PlanRepository {
     );
   }
 
+  /** 会话里所有 approved/running 条目（不分页）：写闸上下文不能靠「最近 N 条」猜活跃项。 */
+  listActiveBySession(sessionId: string): PlanRow[] {
+    return this.db.all<PlanRow>(
+      `SELECT * FROM agent_plans WHERE session_id = ? AND status IN ('approved', 'running')
+       ORDER BY created_at DESC, rowid DESC`,
+      [sessionId],
+    );
+  }
+
   /** 会话里当前处于「可执行」状态（approved/running）的计划，至多一条。 */
   getActiveBySession(sessionId: string): PlanRow | undefined {
     return this.db.get<PlanRow>(

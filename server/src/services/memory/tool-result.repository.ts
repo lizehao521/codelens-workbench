@@ -14,6 +14,12 @@ export interface ToolResultRow {
   created_at: number;
 }
 
+/** join tool_calls 后的行：tool_name / call_id 由 SQL 保证存在。 */
+export interface ToolResultWithToolRow extends ToolResultRow {
+  tool_name: string;
+  call_id: string;
+}
+
 export class ToolResultRepository {
   constructor(private readonly db: Db) {}
 
@@ -60,8 +66,8 @@ export class ToolResultRepository {
    * 与工具名）。只读查询，供 ArtifactService 做列表视图；顺序按创建时间升序（面板按
    * 时间线展示）。
    */
-  listBySession(sessionId: string): Array<ToolResultRow & { tool_name: string; call_id: string }> {
-    return this.db.all<ToolResultRow & { tool_name: string; call_id: string }>(
+  listBySession(sessionId: string): ToolResultWithToolRow[] {
+    return this.db.all<ToolResultWithToolRow>(
       `SELECT tr.*, tc.tool_name AS tool_name, tc.call_id AS call_id
          FROM tool_results tr
          JOIN tool_calls tc ON tc.id = tr.tool_call_id
@@ -72,8 +78,8 @@ export class ToolResultRepository {
   }
 
   /** P1-6: 按 result id 取行并校验其归属会话，防止跨会话读 artifact。 */
-  getByIdInSession(id: string, sessionId: string): (ToolResultRow & { tool_name: string; call_id: string }) | undefined {
-    return this.db.get<ToolResultRow & { tool_name: string; call_id: string }>(
+  getByIdInSession(id: string, sessionId: string): ToolResultWithToolRow | undefined {
+    return this.db.get<ToolResultWithToolRow>(
       `SELECT tr.*, tc.tool_name AS tool_name, tc.call_id AS call_id
          FROM tool_results tr
          JOIN tool_calls tc ON tc.id = tr.tool_call_id

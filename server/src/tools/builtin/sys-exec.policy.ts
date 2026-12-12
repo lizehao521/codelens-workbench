@@ -18,42 +18,42 @@ import { statSync } from 'node:fs';
 import path from 'node:path';
 import { config } from '../../config/env.js';
 import { fullTestVerdict } from './full-test-policy.js';
+import { absolutePathSegments } from './exec-path.js';
 
 /**
- * 一律拒绝的命令名（不依赖白名单是否配置）。
- * 这些都是「把任意字符串当程序执行」的入口，白名单里出现也不要放行。
+ * 拒绝表：**单一事实来源**（命令名 + 它的内联执行开关）。
+ * NEW13：原先是两张表（名字 / 内联开关），判定写成「先查名字、命中即 return」，
+ * 而开关表的 7 个键全部在名字表里 → 第二张表永远走不到：防御在代码里看得见、运行时不发生。
+ * 并表后「开关只能挂在被拒的命令上」由结构保证；判定先看开关（理由更具体）、再看名字（兜底）。
+ * 表里这些命令都是「把任意字符串当程序执行」的入口，白名单里出现也不要放行。
  */
-export const DENIED_COMMANDS: readonly string[] = [
-  // POSIX shell
-  'sh',
-  'bash',
-  'zsh',
-  'dash',
+/** 一条拒绝规则：命令名，外加「把任意字符串当程序执行」的内联开关（可选）。 */
+interface DeniedCommandRule { readonly name: string; readonly inlineFlags?: readonly string[]; }
+
+const DENIED_RULES: readonly DeniedCommandRule[] = [
+  // POSIX shell：内联执行走 -c
+  { name: 'sh', inlineFlags: ['-c'] },
+  { name: 'bash', inlineFlags: ['-c'] },
+  { name: 'zsh', inlineFlags: ['-c'] },
+  { name: 'dash', inlineFlags: ['-c'] },
   // Windows shell
-  'cmd',
-  'powershell',
-  'pwsh',
+  { name: 'cmd', inlineFlags: ['/c', '/k'] },
+  { name: 'powershell', inlineFlags: ['-command', '-c', '-encodedcommand', '/c'] },
+  { name: 'pwsh', inlineFlags: ['-command', '-c', '-encodedcommand', '/c'] },
   // 提权
-  'sudo',
-  'su',
-  'doas',
+  { name: 'sudo' },
+  { name: 'su' },
+  { name: 'doas' },
   // 下载即执行（把互联网变成命令源）
-  'curl',
-  'wget',
+  { name: 'curl' },
+  { name: 'wget' },
 ];
+
+/** 命令名集合视图（保持既有导出面；判定一律走 DENIED_RULES）。 */
+export const DENIED_COMMANDS: readonly string[] = DENIED_RULES.map((rule) => rule.name);
 
 /** Windows 下无法在 shell:false 直接启动的脚本类型（.cmd/.bat 必须由 cmd.exe 解释）。 */
 const WINDOWS_SCRIPT_EXT = /\.(cmd|bat|ps1|vbs)$/i;
-
-/** 各解释器的「内联执行」开关：出现即视为解释器调用，直接拒绝。 */
-const INTERPRETER_FLAGS: Record<string, string[]> = {  sh: ['-c'],
-  bash: ['-c'],
-  zsh: ['-c'],
-  dash: ['-c'],
-  cmd: ['/c', '/k'],
-  powershell: ['-command', '-c', '-encodedcommand', '/c'],
-  pwsh: ['-command', '-c', '-encodedcommand', '/c'],
-};
 
 /** git 选项处理的一次命中：给调用方足够信息拼出「具体原因 + 可执行替代方案」。 */
 export interface GitArgViolation {
@@ -370,25 +370,24 @@ export function evaluateExecCommand(
     };
   }
 
-  if (DENIED_COMMANDS.includes(name)) {
-    return {
-      ok: false,
-      code: 'SECURITY_DENIED',
-      message: `命令 ${raw} 属于解释器/提权/下载类，禁止通过 sys.exec 调用`,
-      suggestion: '把要做的事写成脚本文件，用白名单内的解释器（如 node）显式执行',
-    };
-  }
-
-  const flags = INTERPRETER_FLAGS[name];
-  if (flags) {
+  const deniedRule = DENIED_RULES.find((rule) => rule.name === name);
+  if (deniedRule !== undefined) {
+    // 先判开关、再报「命令名被禁」：同样是 SECURITY_DENIED，但前者是更具体的理由。
     const lowered = args.map((a) => String(a).toLowerCase());
-    if (lowered.some((a) => flags.includes(a))) {
+    const inlineFlag = deniedRule.inlineFlags?.find((flag) => lowered.includes(flag));
+    if (inlineFlag !== undefined) {
       return {
         ok: false,
         code: 'SECURITY_DENIED',
         message: `命令 ${raw} 带内联执行开关，等价于执行任意字符串`,
       };
     }
+    return {
+      ok: false,
+      code: 'SECURITY_DENIED',
+      message: `命令 ${raw} 属于解释器/提权/下载类，禁止通过 sys.exec 调用`,
+      suggestion: '把要做的事写成脚本文件，用白名单内的解释器（如 node）显式执行',
+    };
   }
 
   // git 的参数级命令执行 / 沙箱逃逸开关（-c / -C / --exec-path / filter-branch …）。
@@ -494,15 +493,13 @@ export function sanitizedPath(source: NodeJS.ProcessEnv = process.env): string {
 }
 
 /**
- * 用 PATH 把逻辑命令名解析成绝对路径。
+ * 用 PATH 把逻辑命令名解析成绝对路径（只用绝对段，见 exec-path.ts）。
  * 只认原生可执行文件：Windows 上加 .exe/.com，绝不去匹配 .cmd/.bat
  * （那些需要 cmd.exe 解释，等于把 shell 请回来）。
  */
 export function resolveExecutable(command: string, source: NodeJS.ProcessEnv = process.env): string | null {
-  const pathValue = sanitizedPath(source);
-  if (!pathValue) return null;
   const exts = process.platform === 'win32' ? ['.exe', '.com'] : [''];
-  for (const dir of pathValue.split(path.delimiter)) {
+  for (const dir of absolutePathSegments(sanitizedPath(source))) {
     for (const ext of exts) {
       const candidate = path.join(dir, command + ext);
       try {

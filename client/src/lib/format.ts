@@ -28,9 +28,12 @@ export function countCodeLines(code: string): number {
   return code.split('\n').length;
 }
 
-/** 生成短 id（时间戳 + 随机，避免 crypto 依赖） */
+/** 生成短 id（优先 crypto.randomUUID，缺失时才退回 Math.random；同一毫秒内不撞 key） */
 export function createId(prefix = 'id'): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const random = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID().slice(0, 8)
+    : Math.random().toString(36).slice(2, 8);
+  return `${prefix}-${Date.now().toString(36)}-${random}`;
 }
 
 /** 复制文本到剪贴板（Clipboard API + 降级方案），返回是否成功 */

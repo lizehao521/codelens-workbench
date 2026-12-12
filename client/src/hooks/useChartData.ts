@@ -37,6 +37,9 @@ function createWorkerProxy(): {
       worker.onerror = (err: ErrorEvent) => {
         pending.forEach((p) => p.reject(new Error(err.message || 'worker error')));
         pending.clear();
+        // 死掉的 worker 不能再接活：置空让下一次 compute 重建，否则新请求会永挂。
+        worker?.terminate();
+        worker = null;
       };
     }
     return worker;
@@ -46,33 +49,40 @@ function createWorkerProxy(): {
     compute: (kind, data, theme): Promise<EChartsCoreOption> => {
       return new Promise((resolve, reject) => {
         const id = String(++nextId);
+        const w = getWorker();
+        if (!w) {
+          reject(new Error('图表 Worker 不可用'));
+          return;
+        }
         pending.set(nextId, { resolve: resolve as (v: unknown) => void, reject });
-        getWorker().postMessage({ id, type: kind, data, theme } as never);
+        w.postMessage({ id, type: kind, data, theme } as never);
       });
     },
   };
 }
 
-let proxy: ReturnType<typeof createWorkerProxy> | null = null;
-
 export function useChartData(kind: ChartKind, data: JudgeStats | RsiPassSeries | null, theme: string): ChartState {
   const [state, setState] = useState<ChartState>({ option: null, loading: false, error: null });
-  const proxyRef = useRef(proxy ?? createWorkerProxy());
+  const proxyRef = useRef(createWorkerProxy());
   if (!proxyRef.current) proxyRef.current = createWorkerProxy()!;
   const p = proxyRef.current;
 
+  const seqRef = useRef(0);
+
   const compute = useCallback(async () => {
+    const seq = ++seqRef.current;
+    const stale = (): boolean => seq !== seqRef.current;
     if (!p || !data) {
-      setState({ option: null, loading: false, error: null });
+      if (!stale()) setState({ option: null, loading: false, error: null });
       return;
     }
     setState((s) => ({ ...s, loading: true, error: null }));
     try {
       const resolvedTheme = theme === 'auto' ? resolveCurrentTheme() : theme;
       const option = await p.compute(kind, data as never, resolvedTheme);
-      setState({ option: option as unknown as EChartsCoreOption, loading: false, error: null });
+      if (!stale()) setState({ option: option as unknown as EChartsCoreOption, loading: false, error: null });
     } catch (err) {
-      setState({
+      if (!stale()) setState({
         option: null,
         loading: false,
         error: err instanceof Error ? err.message : '图表计算失败',
@@ -81,14 +91,9 @@ export function useChartData(kind: ChartKind, data: JudgeStats | RsiPassSeries |
   }, [p, kind, data, theme]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      await compute();
-      if (!cancelled) setState((s) => ({ ...s, loading: false }));
-    })();
-    return () => {
-      cancelled = true;
-    };
+    void compute();
+    // 依赖变化/卸载时让在途结果失效，避免旧数据晚到覆盖新图表或卸载后 setState。
+    return () => { seqRef.current += 1; };
   }, [compute]);
 
   return state;

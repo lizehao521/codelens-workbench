@@ -1,4 +1,23 @@
-/** test.run — 跑单个测试文件，返回通过/失败详情。 */
+/**
+ * test.run — 跑单个测试文件，返回通过/失败详情。
+ *
+ * ── 本工具的测试备注（目的 / 运行方式 / 预期结果）───────────────
+ * 1. 测试目的：验证「指定一个 tests/ 下的 .test.ts，工具能给出可判读的回执」——
+ *    成功时带 total/passed/failed 与失败详情；失败但仍跑完时 ok=false 且 failed>0
+ *    （区分「跑完了但红了」与「压根没跑起来」）；参数非法时 ok=false + kind='invalid_args'。
+ * 2. 证据门（NEW8 增补）：total=0（空文件/收集失败）或 passed=0（全 skip）必须
+ *    ok=false + code='NO_TESTS_COLLECTED'；退出码≠0 而报告 0 失败必须 code='TEST_EXIT_NONZERO'。
+ *    历史缺陷：`failed===0` 即报「全部通过：0/0」，模型据此宣称「测试通过」。
+ * 3. 运行方式：`test.run`（本工具）传 file + 可选 root；等价命令行
+ *    `cd server && node node_modules/vitest/vitest.mjs run tests/<path>`（不依赖 npx）。
+ *    回归入口：`server/tests/tools/test-run.smoke.test.ts`；本工具自身的红线用例是人所有的
+ *    `tests/self-upgrade/`，新增用例需人工 promote（D4）。
+ * 4. 预期结果：smoke 套件全绿；对已知红的文件应返回 failed>0 而不是 ok=false；
+ *    对不存在的文件应返回 kind='invalid_args'（不回退成 internal）；0/0 用例必须红。
+ * 5. 常见坑：临时目录与报告文件的清理在 finally 里做，清理失败不得覆盖主结果
+ *    （所以下面 catch 里显式写「忽略」的原因，而不是空语句）；`--pool=forks` 的
+ *    worker 子进程在 POSIX 上可能残留，spawn 必须 detached + killProcessTree 收尾。
+ */
 
 import { existsSync } from 'node:fs';
 import { readFile, unlink, mkdtemp } from 'node:fs/promises';
@@ -22,8 +41,14 @@ function extractAssertionMessage(failureMessages: string[]): string {
         trimmed.includes('Expected:') ||
         trimmed.includes('Received:')
       ) {
-        const cleaned = trimmed.replace(/\\s+/g, ' ').slice(0, 400);
-        if (!cleaned.includes('node_modules') && !/^[\\s]*[~^]/.test(cleaned)) {
+        // 注意：这里是**正则字面量**，不是字符串模板 —— `\\s` 在字面量里表示「反斜杠 + s」，
+        // 匹配不到任何空白。此前两处都是双重转义（`/\\s+/`、`/^[\\s]*[~^]/`），
+        // 结果是清洗与 code-frame 过滤都成了死代码：断言消息不会被折叠成单行，
+        // vitest 的 `   ~~~^` 定位行也照原样塞进回执。探针实测：
+        //   /\\s+/.test('a b') = false ，/^\\s*[~^]/.test('   ~~~^') = false
+        // 修成单转义后二者分别为 true / true。
+        const cleaned = trimmed.replace(/\s+/g, ' ').slice(0, 400);
+        if (!cleaned.includes('node_modules') && !/^\s*[~^]/.test(cleaned)) {
           return cleaned;
         }
       }
@@ -148,9 +173,15 @@ export const testRunTool: ToolDefinition = {
       env: buildCleanEnv(),
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
+      // 独立进程组：超时回收走 killProcessTree → `kill(-pid)`。没有 detached 时
+      // `-pid` 指向一个不存在的组，必然 ESRCH，随后静默退化成只杀 vitest 主进程，
+      // `--pool=forks` 的 worker 子进程可能残留（只在 POSIX 上复发）。
+      detached: process.platform !== 'win32',
     });
 
     let timedOut = false;
+    /** 退出码是「有没有跑成功」的第一手证据：报告可以被半途写出，退出码不会。 */
+    let exitCode: number | null = null;
     const timeoutHandle = setTimeout(() => {
       timedOut = true;
       killProcessTree(child.pid!);
@@ -159,7 +190,7 @@ export const testRunTool: ToolDefinition = {
     try {
       await new Promise<void>((resolve, reject) => {
         child.on('error', reject);
-        child.on('exit', (_code, signal) => {
+        child.on('exit', (code, signal) => {
           clearTimeout(timeoutHandle);
           if (timedOut) {
             return reject(new Error('TEST_TIMEOUT'));
@@ -167,6 +198,7 @@ export const testRunTool: ToolDefinition = {
           if (signal === 'SIGKILL' || signal === 'SIGTERM') {
             return reject(new Error('TEST_TIMEOUT'));
           }
+          exitCode = code;
           resolve();
         });
       });
@@ -193,12 +225,12 @@ export const testRunTool: ToolDefinition = {
         error: { code: 'REPORT_READ_FAILED', kind: 'internal', message: '无法读取测试报告' },
       };
     } finally {
-      try { await unlink(outputFile); } catch {}
-      try { await unlink(tmpDir); } catch {}
+      try { await unlink(outputFile); } catch { /* 临时报告清理失败不影响已判读的结果 */ }
+      try { await unlink(tmpDir); } catch { /* 临时目录清理失败同上：只有磁盘垃圾，没有判定泄漏 */ }
     }
 
     const testResults = report?.testResults ?? [];
-    let total = 0, passed = 0, failed = 0;
+    let total = 0, passed = 0, failed = 0, skipped = 0;
     const failures: Array<{ name: string; message: string }> = [];
 
     for (const suite of testResults) {
@@ -212,15 +244,45 @@ export const testRunTool: ToolDefinition = {
             name: assertion.fullName ?? assertion.title ?? 'unknown',
             message: extractAssertionMessage(assertion.failureMessages ?? []),
           });
+        } else {
+          // skip/todo 既不是通过也不是失败：只计数，绝不计入 passed（否则「全 skip」会假绿）。
+          skipped++;
         }
       }
     }
 
-    if (failed === 0) {
+    // 证据门：0 条用例（空文件 / 收集失败）或 0 条真正通过（全 skip）都不是「通过」。
+    // 历史缺陷：`failed === 0` 即报「全部通过：0/0」，模型据此宣称「测试通过」，系统无从反驳。
+    if (total === 0 || passed === 0) {
+      return {
+        ok: false,
+        summary:
+          total === 0
+            ? '未收集到任何用例（0/0）：无证据不等于通过'
+            : `没有用例真正通过（passed=0 / total=${total}，skipped=${skipped}）`,
+        error: {
+          code: 'NO_TESTS_COLLECTED',
+          kind: 'internal',
+          message: '没有可判读的通过证据：空文件 / 全 skip / 用例收集失败，请检查测试文件',
+          retryable: false,
+        },
+        data: { total, passed, failed, skipped, failures: [] },
+      };
+    }
+    if (failed === 0 && exitCode === 0) {
       return {
         ok: true,
-        summary: `全部通过：${passed}/${total}`,
-        data: { total, passed, failed, failures: [] },
+        summary: `全部通过：${passed}/${total}${skipped > 0 ? `（skip ${skipped}）` : ''}`,
+        data: { total, passed, failed, skipped, failures: [] },
+      };
+    }
+    if (failed === 0) {
+      // 报告说 0 条失败、退出码却不是 0：以退出码为准（报告可能被半途写出）。
+      return {
+        ok: false,
+        summary: `vitest 退出码 ${exitCode ?? 'signal'}，但报告里 0 条失败：退出码与报告冲突，按未通过处理`,
+        error: { code: 'TEST_EXIT_NONZERO', kind: 'internal', message: `退出码 ${exitCode ?? 'signal'}` },
+        data: { total, passed, failed, skipped, failures: [] },
       };
     }
 
@@ -228,7 +290,7 @@ export const testRunTool: ToolDefinition = {
       ok: false,
       summary: `失败 ${failed}/${total}`,
       error: { code: 'TEST_FAILED', kind: 'invalid_args', message: `失败 ${failed}/${total}` },
-      data: { total, passed, failed, failures },
+      data: { total, passed, failed, skipped, failures },
     };
   },
 };

@@ -109,7 +109,7 @@ export class AdversaryService {
   /** 单次 chat() 调用，返回 content。每次调用 = 独立会话实例。 */
   private async callChat(messages: UpstreamMessage[], signal: AbortSignal, creds: LlmCreds = this.creds): Promise<string> {
     const r = await this.adapter.chat(
-      { baseUrl: creds.baseUrl, apiKey: creds.apiKey, model: creds.model, messages, temperature: 0, maxTokens: 2048, stream: false },
+      { baseUrl: creds.baseUrl, apiKey: creds.apiKey, model: creds.model, messages, temperature: 0, maxTokens: 8192, stream: false },
       CAPS,
       signal,
     );

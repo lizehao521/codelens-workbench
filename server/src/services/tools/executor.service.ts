@@ -26,11 +26,8 @@ import type { ApprovalDedupService } from '../agent/approval-dedup.service.js';
 import { RETRYABLE_KINDS } from '../../types/error-kind.js';
 import { renderToolObservation, serializeToolData } from './observation-render.js';
 import { collectWriteSnapshots, restoreWriteSnapshots } from './file-batch.js';
-/**
- * 回灌渲染（「模型看到什么」）已拆到 `observation-render.ts`：那段逻辑决定了
- * 模型能读到多少原文，混在 700 行执行器里既改不动也测不动。这里保留 re-export，
- * 是因为既有用例与调用方从这里取这两个符号，对外契约不变。
- */
+import { ERR_TOOL_ABORTED, ERR_TOOL_TIMEOUT, isTaskAbort, tagToolError } from './settle-error.js';
+/** 回灌渲染已拆到 observation-render.ts；re-export 维持既有调用方契约。 */
 export { clipToTokenBudget, OBSERVATION_MAX_TOKENS } from './observation-render.js';
 export interface ExecuteItemInput {
   toolCall: ToolCallRow;
@@ -470,7 +467,7 @@ export class ToolExecutor {
   }
 
   private latestPendingByCallId(sessionId: string, callId: string): ToolCallRow | undefined {
-    return this.deps.toolCalls.listBySession(sessionId).find((row) => row.call_id === callId && row.status === 'pending');
+    return this.deps.toolCalls.listBySession(sessionId).filter((row) => row.call_id === callId && row.status === 'pending').at(-1); // ASC list: newest pending wins
   }
 
   private parseArgs(argsJson: string): Record<string, unknown> {
@@ -552,7 +549,7 @@ export class ToolExecutor {
     // 误判为可重试 timeout → 已中止的任务自动重试。单监听器同时中止 handler 与结算。
     let rejectAborted!: (e: Error) => void;
     const aborted = new Promise<never>((_resolve, reject) => { rejectAborted = reject; });
-    const forwardAbort = (): void => { controller.abort(); rejectAborted(new Error('ABORTED')); };
+    const forwardAbort = (): void => { controller.abort(); rejectAborted(tagToolError(new Error('TOOL_ABORTED'), ERR_TOOL_ABORTED)); };
     if (outerSignal.aborted) forwardAbort();
     else outerSignal.addEventListener('abort', forwardAbort, { once: true });
     aborted.catch(() => undefined);
@@ -574,15 +571,15 @@ export class ToolExecutor {
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
-        controller.abort(new Error('TOOL_TIMEOUT'));
-        reject(new Error('TOOL_TIMEOUT'));
+        const e = tagToolError(new Error('TOOL_TIMEOUT'), ERR_TOOL_TIMEOUT);
+        controller.abort(e); reject(e);
       }, definition.timeoutMs);
     });
     try {
       return await Promise.race([definition.handler(args, ctx), timeout, aborted]);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      if (message === 'TOOL_TIMEOUT') {
+      if (((err as { code?: unknown } | null | undefined)?.code === ERR_TOOL_TIMEOUT) || message === 'TOOL_TIMEOUT') {
         return {
           ok: false,
           summary: `工具执行超时（${definition.timeoutMs}ms）`,
@@ -595,7 +592,7 @@ export class ToolExecutor {
           },
         };
       }
-      if (outerSignal.aborted || /abort/i.test(message)) {
+      if (isTaskAbort(err, outerSignal)) {
         return {
           ok: false,
           summary: '任务已中止',
@@ -623,16 +620,7 @@ export class ToolExecutor {
     const serialized = serializeToolData(outcome.data);
     const bytes = Buffer.byteLength(serialized, 'utf8');
     const truncated = serialized.length > INLINE_PREVIEW_CHARS;
-    let artifactPath: string | null = null;
-    let artifactWritten = false;
-    if (truncated) {
-      const relPath = `.artifacts/${toolCall.id}.json`;
-      // Awaited rather than fire-and-forget: the audit row must not advertise an
-      // artifact that failed to land, and the observation must not point the
-      // model at a missing file (P1-1).
-      artifactWritten = await this.writeArtifact(relPath, serialized);
-      artifactPath = artifactWritten ? relPath : null;
-    }
+    const artifactPath = await this.maybeWriteArtifact(toolCall, serialized, truncated);
     const result = this.deps.toolResults.insert({
       toolCallId: toolCall.id,
       inlinePreview: truncated ? serialized.slice(0, INLINE_PREVIEW_CHARS) : serialized || null,
@@ -680,6 +668,22 @@ export class ToolExecutor {
       observation,
       errorKind: null,
     };
+  }
+
+  /**
+   * 溢出结果落盘；返回实际可引用的相对路径（失败则 null）。
+   * Awaited rather than fire-and-forget: the audit row must not advertise an
+   * artifact that failed to land, and the observation must not point the model
+   * at a missing file (P1-1). 抽成方法同时把 recordSuccess 的嵌套分支降下来。
+   */
+  private async maybeWriteArtifact(
+    toolCall: ToolCallRow,
+    serialized: string,
+    truncated: boolean,
+  ): Promise<string | null> {
+    if (!truncated) return null;
+    const relPath = `.artifacts/${toolCall.id}.json`;
+    return (await this.writeArtifact(relPath, serialized)) ? relPath : null;
   }
 
   private recordFailure(toolCall: ToolCallRow, outcome: ToolOutcome, durationMs: number): ExecutionOutcome {
@@ -746,8 +750,4 @@ export class ToolExecutor {
   }
 }
 
-// bridge RSI round: expired approval is skipped, not a tool failure
 
-// bridge RSI round: approval wait is capped by task wall-clock deadline
-
-// bridge RSI round: prolonged approval stays within task wall-clock

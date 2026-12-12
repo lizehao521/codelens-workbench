@@ -112,12 +112,13 @@ export class ProviderModelRepository {
     );
   }
 
-  /** 获取单个模型的探测状态 */
+  /** 获取单个模型的探测状态（SQL 列名必须显式 alias 成 camelCase，否则调用方拿到 undefined）。 */
   getProbeStatus(provider: string, model: string): { probeStatus: ProbeStatus; lastProbedAt: number | null; deprecatedAt: number | null } | undefined {
-    return this.db.get<{ probe_status: ProbeStatus; last_probed_at: number | null; deprecated_at: number | null }>(
-      'SELECT probe_status, last_probed_at, deprecated_at FROM provider_models WHERE provider = ? AND model = ?',
+    return this.db.get<{ probeStatus: ProbeStatus; lastProbedAt: number | null; deprecatedAt: number | null }>(
+      `SELECT probe_status AS probeStatus, last_probed_at AS lastProbedAt, deprecated_at AS deprecatedAt
+         FROM provider_models WHERE provider = ? AND model = ?`,
       [provider, model],
-    ) as { probeStatus: ProbeStatus; lastProbedAt: number | null; deprecatedAt: number | null } | undefined;
+    );
   }
 }
 
@@ -144,10 +145,11 @@ export class ModelSyncLogRepository {
     );
   }
 
-  /** 由最近一条日志推算状态（无日志 = never）。 */
+  /** 由该来源最近一条日志推算状态（无日志 = never）。 */
   status(sourceUrl: string): ModelSyncStatus {
     const row = this.db.get<SyncLogRow>(
-      'SELECT * FROM model_sync_log ORDER BY occurred_at DESC LIMIT 1',
+      'SELECT * FROM model_sync_log WHERE source_url = ? ORDER BY occurred_at DESC LIMIT 1',
+      [sourceUrl],
     );
     if (!row) {
       return {
@@ -155,7 +157,15 @@ export class ModelSyncLogRepository {
         lastProviderCount: null, lastModelCount: null, sourceUrl,
       };
     }
-    const detail = row.detail ? (JSON.parse(row.detail) as { providerCount?: number; modelCount?: number }) : {};
+    // detail 是历史日志里的自由文本：损坏/半截 JSON 不能让状态接口整体 500。
+    let detail: { providerCount?: number; modelCount?: number } = {};
+    if (row.detail) {
+      try {
+        detail = JSON.parse(row.detail) as { providerCount?: number; modelCount?: number };
+      } catch {
+        detail = {};
+      }
+    }
     return {
       lastRunAt: row.occurred_at,
       lastStatus: row.status,

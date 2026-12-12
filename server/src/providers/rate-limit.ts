@@ -175,11 +175,15 @@ function hostOf(baseUrl: string): string {
  */
 export async function acquireRateLimit(baseUrl: string): Promise<void> {
   const host = hostOf(baseUrl);
-  const prev = chains.get(host) ?? Promise.resolve(0);
-  const next = prev.catch(() => {}).then(() => acquireOnce(host));
-  chains.set(host, next);
-  const wait = await next;
-  if (wait > 0) {
+  // 循环而不是「睡一次就返回」：等待期间窗口会滑出旧记录，但**本次请求尚未入账**。
+  // 睡醒后必须重新取号（acquireOnce 会在 wait<0 时写入当前时间戳），否则
+  // “等待过的那一次”不计入窗口，限速会稳定漂移成 LIMIT+1/窗口。
+  for (;;) {
+    const prev = chains.get(host) ?? Promise.resolve(0);
+    const next = prev.catch(() => {}).then(() => acquireOnce(host));
+    chains.set(host, next);
+    const wait = await next;
+    if (wait <= 0) return;
     console.warn(`[rate-limit] host=${host} 已达 ${LIMIT}/min，等待 ${(wait / 1000).toFixed(1)}s`);
     await sleep(wait);
   }

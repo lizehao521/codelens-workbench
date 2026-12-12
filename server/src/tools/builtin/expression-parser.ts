@@ -10,64 +10,16 @@
  *   primary := number | constant | func '(' expr (',' expr)* ')' | '(' expr ')'
  */
 
-export type EvalError =
-  | 'EMPTY_EXPRESSION'
-  | 'UNEXPECTED_CHAR'
-  | 'UNEXPECTED_END'
-  | 'UNKNOWN_FUNCTION'
-  | 'DIVISION_BY_ZERO'
-  | 'INVALID_NUMBER'
-  | 'RESULT_NOT_FINITE'
-  | 'TOO_MANY_TERMS';
-
-export type EvalResult =
-  | { ok: true; value: number }
-  | { ok: false; error: EvalError; message: string; position?: number };
-
-const CONSTANTS: Record<string, number> = { pi: Math.PI, e: Math.E, tau: Math.PI * 2 };
-
-const FUNCTIONS: Record<string, { arity: number | [number, number]; fn: (args: number[]) => number }> = {
-  sqrt: { arity: 1, fn: (a) => Math.sqrt(a[0]!) },
-  cbrt: { arity: 1, fn: (a) => Math.cbrt(a[0]!) },
-  abs: { arity: 1, fn: (a) => Math.abs(a[0]!) },
-  round: { arity: [1, 2], fn: (a) => (a.length === 1 ? Math.round(a[0]!) : roundTo(a[0]!, a[1]!)) },
-  floor: { arity: 1, fn: (a) => Math.floor(a[0]!) },
-  ceil: { arity: 1, fn: (a) => Math.ceil(a[0]!) },
-  trunc: { arity: 1, fn: (a) => Math.trunc(a[0]!) },
-  sign: { arity: 1, fn: (a) => Math.sign(a[0]!) },
-  min: { arity: [1, 32], fn: (a) => Math.min(...a) },
-  max: { arity: [1, 32], fn: (a) => Math.max(...a) },
-  pow: { arity: 2, fn: (a) => a[0]! ** a[1]! },
-  exp: { arity: 1, fn: (a) => Math.exp(a[0]!) },
-  log: { arity: [1, 2], fn: (a) => (a.length === 1 ? Math.log(a[0]!) : Math.log(a[0]!) / Math.log(a[1]!)) },
-  log2: { arity: 1, fn: (a) => Math.log2(a[0]!) },
-  log10: { arity: 1, fn: (a) => Math.log10(a[0]!) },
-  ln: { arity: 1, fn: (a) => Math.log(a[0]!) },
-  sin: { arity: 1, fn: (a) => Math.sin(a[0]!) },
-  cos: { arity: 1, fn: (a) => Math.cos(a[0]!) },
-  tan: { arity: 1, fn: (a) => Math.tan(a[0]!) },
-  asin: { arity: 1, fn: (a) => Math.asin(a[0]!) },
-  acos: { arity: 1, fn: (a) => Math.acos(a[0]!) },
-  atan: { arity: 1, fn: (a) => Math.atan(a[0]!) },
-  hypot: { arity: [2, 32], fn: (a) => Math.hypot(...a) },
-};
-
-const MAX_TERMS = 5000;
-
-function roundTo(value: number, digits: number): number {
-  const factor = 10 ** Math.max(0, Math.min(15, Math.trunc(digits)));
-  return Math.round(value * factor) / factor;
-}
-
-function digitValue(ch: string, base: number): number {
-  const code = ch.charCodeAt(0);
-  let value: number;
-  if (code >= 48 && code <= 57) value = code - 48;
-  else if (code >= 65 && code <= 90) value = code - 55;
-  else if (code >= 97 && code <= 122) value = code - 87;
-  else return -1;
-  return value < base ? value : -1;
-}
+import {
+  CONSTANTS,
+  FUNCTIONS,
+  MAX_TERMS,
+  digitValue,
+  roundTo,
+  type EvalError,
+  type EvalResult,
+} from "./expression-symbols.js";
+export { toBaseString, type EvalError, type EvalResult } from "./expression-symbols.js";
 
 class Parser {
   private pos = 0;
@@ -216,15 +168,35 @@ class Parser {
 
   private parseNumberOrCallable(): number {
     const start = this.pos;
-    while (this.pos < this.input.length && /[0-9a-zA-Z_.]/.test(this.input[this.pos]!)) this.pos += 1;
-    const word = this.input.slice(start, this.pos);
+    while (this.pos < this.input.length) {
+      const c = this.input[this.pos]!;
+      if (/[0-9a-zA-Z_.]/.test(c)) {
+        this.pos += 1;
+        continue;
+      }
+      // 指数符号：只在 `e` / `E` 之后把 `+` / `-` 收进同一个字面量（`1.5e-3`）。
+      // 不收的话 `1e-3` 会被切成 `1e` + `-3` 两段，指数永远解析不出来（NEW17 实测踩到）。
+      if ((c === '+' || c === '-') && /[eE]/.test(this.input[this.pos - 1] ?? '')) {
+        this.pos += 1;
+        continue;
+      }
+      break;
+    }
+    let word = this.input.slice(start, this.pos);
     this.skipSpaces();
 
     if (this.peek() === '(') {
       // Function call
       const fn = FUNCTIONS[word.toLowerCase()];
       if (!fn) {
-        this.fail({ ok: false, error: 'UNKNOWN_FUNCTION', message: `未知函数 "${word}"` });
+        // NEW17：`2(3)` 的真实意图是乘法。报「未知函数 "2"」会把用户引向错误方向
+        // （以为要装函数），所以数字打头时单独给一条「隐式乘法不支持」的诊断。
+        const looksNumeric = /^\d+(?:\.\d+)?$/.test(word);
+        this.fail({
+          ok: false,
+          error: 'UNKNOWN_FUNCTION',
+          message: looksNumeric ? `"${word}" 是数字而不是函数名；隐式乘法不被支持，请写成 ${word}*(` : `未知函数 "${word}"`,
+        });
         return 0;
       }
       this.pos += 1; // consume '('
@@ -262,6 +234,23 @@ class Parser {
     // Base 10 only: in non-decimal bases e/pi are digits, parsed like "1e" below.
     const constant = this.base === 10 ? CONSTANTS[word.toLowerCase()] : undefined;
     if (constant !== undefined) return constant;
+
+    // 科学计数法（`1e3` / `1.5e-3`）：仅当 e/E 不是该进制的数字时才借用（base ≤ 14）。
+    // base ≥ 15（十六进制等）里 e 是合法数字，`1e3` 必须继续按 0x1e3 解析 —— 那里不启用。
+    let exponent = 0;
+    if (this.base <= 14) {
+      const markerIndex = word.search(/[eE]/);
+      if (markerIndex >= 0) {
+        const mantissa = word.slice(0, markerIndex);
+        const exponentText = word.slice(markerIndex + 1);
+        if (mantissa === '' || !/^[+-]?\d+$/.test(exponentText)) {
+          this.fail({ ok: false, error: 'INVALID_NUMBER', message: `指数写法不合法："${word}"`, position: start });
+          return 0;
+        }
+        word = mantissa;
+        exponent = Number(exponentText);
+      }
+    }
 
     // Number literal in the requested base
     if (this.base === 10 && (word === '.' || word === '')) {
@@ -302,7 +291,9 @@ class Parser {
       this.fail({ ok: false, error: 'INVALID_NUMBER', message: '数字格式不合法', position: start });
       return 0;
     }
-    return value;
+    // 指数按「本进制」换算：base 10 下 `1e3`=1000；base 2 下 `101e3`=5×2³=40。
+    // 溢出成 Infinity 时不在这里报错 —— 由 parse() 统一转成 RESULT_NOT_FINITE。
+    return exponent === 0 ? value : value * this.base ** exponent;
   }
 }
 
@@ -315,18 +306,22 @@ export function evaluateExpression(expression: string, base = 10): EvalResult {
   return result;
 }
 
-/** Renders a finite number in the given base (2-36) for display; null when not representable. */
-export function toBaseString(value: number, base: number): string | null {
-  if (!Number.isFinite(value) || base < 2 || base > 36 || !Number.isInteger(base)) return null;
-  if (!Number.isInteger(value)) return null;
-  const negative = value < 0;
-  let n = Math.abs(value);
-  if (n === 0) return '0';
-  const digits = '0123456789abcdefghijklmnopqrstuvwxyz';
-  let out = '';
-  while (n > 0) {
-    out = digits[n % base]! + out;
-    n = Math.floor(n / base);
-  }
-  return negative ? `-${out}` : out;
-}
+/*
+ * ── 测试运行备注（NEW17 / 审查项 3.1、3.2：数字字面量与诊断文案）─────────────────
+ * 测试目的：
+ *   1. 科学计数法：`1e3`→1000、`1.5e-3`→0.0015、`101e3`(base=2)→40；
+ *      `1e309`→RESULT_NOT_FINITE（溢出不许静默返回 Infinity）；
+ *      `1e`/`1e+` → INVALID_NUMBER（指数体不合法）。
+ *   2. 进制退化不变：base=16 时 `1e3` 仍按十六进制解析（=483），不许被指数逻辑吃掉。
+ *   3. 诊断文案：`2(3)` 仍报 UNKNOWN_FUNCTION（语义未变），但 message 必须点名
+ *      「是数字而不是函数名」并给出 `2*(` 的写法建议。
+ * 运行方式（仓库根，Node ≥22.6 直跑 TS，无需 tsx）：
+ *   cd server && node --experimental-strip-types --input-type=module -e "import('./src/tools/builtin/expression-parser.ts').then(m=>{for(const [e,b] of [['1e3',10],['1.5e-3',10],['101e3',2],['1e309',10],['1e',10],['1e3',16],['2(3)',10]]) console.log(e,'base'+b,JSON.stringify(m.evaluateExpression(e,b)));})"
+ * 预期结果（NEW17 实测口径）：1000 / 0.0015 / 40 / RESULT_NOT_FINITE / INVALID_NUMBER /
+ *   483（base16 走十六进制）/ UNKNOWN_FUNCTION（文案含「是数字而不是函数名」）。
+ * 既有用例（回归闸，必须全绿）：
+ *   cd server && npx vitest run tests/expression-parser.test.ts
+ *   预期：全部通过（含 `2^3^2`=512、`-5`、`--5`、`3*-2`、除零、项数上限、任意进制）。
+ * 口径说明（不改的既有约定）：`-2^2` 仍等于 4 —— 语法头 `factor := unary ('^' factor)?`
+ *   明确规定一元负号先结合；本轮只补科学计数法与文案，不动这条语义。
+ */

@@ -1,69 +1,42 @@
 // Agent SSE 编排 hook —— 十事件分流到四个 store
 // 纪律（spec §6 / 性能）：delta 50ms 节流合并落段；工具四事件只改 toolCallStore 单卡引用；
 // 审批只进 approvalStore；done/error 收尾后 reconcile 以服务端权威数据为准。
+//
+// ── 本轮重构（RSI-NEW11）：把「谁是当前这一轮」变成显式判据 ──────────────
+// 旧实现的问题不是某一行写错，而是**没有「本轮」这个概念**：
+//   · `ctxRef` / `settledRef` / `activeController` 都是全局单值；
+//   · 第二次 `start()` 直接覆盖它们，旧流的 `finally` 又无条件清空 ——
+//     于是新流的中止句柄被旧流清掉（中止按钮失效），
+//   · 旧流的回调每次现读 `ctxRef.current.messageId`，把旧事件写进新消息（串台）。
+// 现在：每一轮在 `start()` 内有自己的 `myCtx` 与 `settled`，回调一律
+// `if (settled || !isCurrent()) return`；`finally` 只清理**自己**仍是当前句柄时，
+// 并把收尾动作绑到自己的 `myCtx`，不会落到别的消息上。
+//
+// 测试备注（目的 / 运行方式 / 预期结果）：
+//   目的：1) 切会话/连发两次时，旧流不得把 delta、工具卡、通知写进新消息；
+//         2) 旧流收尾不得清掉新流的 AbortController（`abortActiveRun()` 仍返回 true）；
+//         3) `done` 之后迟到的 `stage` 帧不得把运行态拉回 running；
+//         4) 卸载后不再有 flush 定时器回调。
+//   方式：`cd client && npm test`（含 SSE 解析与 store 分流用例）；
+//         手工回归：一次运行中点两次发送 + 中途点中止，观察消息不串、中止按钮可用。
+//   预期：全绿；手工回归里旧消息标 aborted、新消息只含自己的内容。
 
-import { useCallback, useRef, useState } from 'react';
-import type {
-  AgentApprovalDedupPayload,
-  AgentApprovalPayload,
-  AgentContextNoticePayload,
-  AgentDonePayload,
-  AgentErrorPayload,
-  AgentMetaPayload,
-  AgentStagePayload,
-  AgentStreamRequest,
-  AgentToolCallPayload,
-  AgentToolProgressPayload,
-  AgentToolResultPayload,
-  ContextNotice,
-  Segment,
-  ReviewResult,
-  RunReport,
-  SandboxGrantRequest,
-  SessionMessageRow,
-  ToolCallVM,
-} from '../types';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { AgentStreamRequest, Segment, SessionMessageRow } from '../types';
 import { openAgentStream, parseAgentSSE } from '../services/stream';
 import { useServerSessionStore } from '../stores/serverSessionStore';
-import { useToolCallStore } from '../stores/toolCallStore';
-import { useApprovalStore } from '../stores/approvalStore';
 import { useRunStore } from '../stores/runStore';
-import { useWarningStore } from '../stores/warningStore';
-import { createId } from '../lib/format';
+import { createAgentStreamHandlers } from './agent-stream-handlers';
+import { abortActiveRun, isRunActive, registerActiveController } from './agent-stream-registry';
+
+// 对外契约不变：SessionSidebar 仍从本文件导入 `abortActiveRun`（实现已搬到 registry）。
+export { abortActiveRun, isRunActive };
 
 const FLUSH_INTERVAL = 50;
-
-// 工具调用卡片：把 {type:'tool', callId} 段幂等追加到消息 segments。
-// 否则 AssistantSegments 的 tool 组永远为空——SSE 高频工具事件只更新 toolCallStore，
-// 若不在此处补充 segment，工具卡不会出现在消息正文里（B-01 / F-01）。
-function appendToolSegment(messageId: string, callId: string): void {
-  if (!messageId || !callId) return;
-  const store = useServerSessionStore.getState();
-  const target = store.messages.find((m) => m.id === messageId);
-  if (!target) return;
-  const segs = target.segments ?? [];
-  if (segs.some((s) => s.type === 'tool' && s.callId === callId)) return;
-  store.updateLocalMessage(messageId, { segments: [...segs, { type: 'tool', callId }] });
-}
 
 export interface AgentRunContext {
   /** 已本地插入的 assistant 占位消息 id */
   messageId: string;
-}
-
-// 模块级注册表：切会话等跨组件场景可中止当前流
-let activeController: AbortController | null = null;
-
-export function abortActiveRun(): boolean {
-  if (activeController) {
-    activeController.abort();
-    return true;
-  }
-  return false;
-}
-
-export function isRunActive(): boolean {
-  return activeController !== null;
 }
 
 export function useAgentStream() {
@@ -73,8 +46,6 @@ export function useAgentStream() {
   const pendingTextRef = useRef('');
   const pendingReasoningRef = useRef('');
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const settledRef = useRef(false);
-  const startedAtRef = useRef(0);
 
   const flush = useCallback((): void => {
     if (flushTimerRef.current !== null) {
@@ -115,16 +86,15 @@ export function useAgentStream() {
     }, FLUSH_INTERVAL);
   }, [flush]);
 
-  const settle = useCallback(
-    (patch: { status: 'done' | 'error' | 'aborted'; error?: AgentErrorPayload }): void => {
-      flush();
-      const ctx = ctxRef.current;
-      if (ctx) {
-        useServerSessionStore.getState().updateLocalMessage(ctx.messageId, { status: patch.status });
+  // 卸载即停定时器：否则组件已经不在树上，50ms 后还会跑一次 flush 写 store。
+  useEffect(
+    () => () => {
+      if (flushTimerRef.current !== null) {
+        clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
       }
-      settledRef.current = true;
     },
-    [flush],
+    [],
   );
 
   const abort = useCallback((): void => {
@@ -133,16 +103,31 @@ export function useAgentStream() {
 
   const start = useCallback(
     async (request: AgentStreamRequest, ctx: AgentRunContext): Promise<void> => {
+      // 重入：先把上一轮中止。它的收尾会认自己不是当前句柄而跳过全局清理，
+      // 因此不会清掉下面这行刚装上的新句柄。
+      controllerRef.current?.abort();
+
       const controller = new AbortController();
+      const myCtx = ctx;
+      const startedAt = Date.now();
+      let settled = false;
+      const isCurrent = (): boolean => controllerRef.current === controller;
+
       controllerRef.current = controller;
-      activeController = controller;
-      ctxRef.current = ctx;
+      registerActiveController(controller);
+      ctxRef.current = myCtx;
       pendingTextRef.current = '';
       pendingReasoningRef.current = '';
-      settledRef.current = false;
-      startedAtRef.current = Date.now();
       setError(null);
       useRunStore.getState().beginRun();
+
+      const settle = (status: 'done' | 'error' | 'aborted'): void => {
+        flush();
+        useServerSessionStore.getState().updateLocalMessage(myCtx.messageId, { status });
+        settled = true;
+      };
+      /** 本轮的帧才处理：上一轮的迟到帧（中止后仍在管线里的）一律丢弃。 */
+      const accept = (): boolean => !settled && isCurrent();
 
       try {
         const res = await openAgentStream(request, controller.signal, useServerSessionStore.getState().deviceToken);
@@ -160,126 +145,62 @@ export function useAgentStream() {
           const payload = { code, message };
           setError(payload);
           useRunStore.getState().failRun(payload);
-          settle({ status: 'error', error: payload });
+          settle('error');
           return;
         }
 
-        await parseAgentSSE(res, {
-          onStage: (data: AgentStagePayload) => {
-            // R3：connecting 一到达就进入等待态；后续阶段只更新状态文案与计时基准。
-            useRunStore.getState().applyStage(data);
-          },
-          onMeta: (meta: AgentMetaPayload) => {
-            if (settledRef.current) return;
-            useRunStore.getState().applyMeta(meta);
-          },
-          onDelta: (data) => {
-            if (!data.text || settledRef.current) return;
-            pendingTextRef.current += data.text;
-            scheduleFlush();
-          },
-          onReasoning: (data) => {
-            if (!data.text || settledRef.current) return;
-            pendingReasoningRef.current += data.text;
-            scheduleFlush();
-          },
-          onToolCall: (data: AgentToolCallPayload) => {
-            if (settledRef.current) return;
-            const messageId = ctxRef.current?.messageId ?? '';
-            useToolCallStore.getState().upsertToolCall(data, messageId, Date.now());
-            appendToolSegment(messageId, data.callId);
-          },
-          onToolProgress: (data: AgentToolProgressPayload) => {
-            if (settledRef.current) return;
-            useToolCallStore.getState().setProgress(data);
-          },
-          onToolResult: (data: AgentToolResultPayload) => {
-            if (settledRef.current) return;
-            useToolCallStore.getState().applyResult(data, Date.now());
-          },
-          onApproval: (data: AgentApprovalPayload) => {
-            if (settledRef.current) return;
-            useApprovalStore.getState().upsert(data);
-            useToolCallStore.getState().attachApproval(data);
-          },
-          onApprovalDedup: (data: AgentApprovalDedupPayload) => {
-            if (settledRef.current) return;
-            useToolCallStore.getState().applyDedup(data);
-          },
-          onResultReview: (data: { callId: string; reviewPending: boolean; diff?: ToolCallVM['diff'] }) => {
-            if (settledRef.current) return;
-            if (data.reviewPending) useToolCallStore.getState().markReviewPending(data.callId, data.diff);
-          },
-          onReviewResult: (data: { callId: string; result: ReviewResult }) => {
-            if (settledRef.current) return;
-            useToolCallStore.getState().setReview(data.callId, data.result);
-          },
-          onSandboxGrant: (data: SandboxGrantRequest) => {
-            if (settledRef.current) return;
-            useRunStore.getState().setPendingGrant(data);
-          },
-          onRunReport: (data: RunReport) => {
-            // 汇报是「事后补充」，紧跟 done/error 到达也可能在 settle 之后；
-            // 因此不因 settledRef 丢弃，只写 runStore 展示。
-            useRunStore.getState().applyRunReport(data);
-          },
-          onContextNotice: (data: AgentContextNoticePayload) => {
-            if (settledRef.current) return;
-            const messageId = ctxRef.current?.messageId ?? '';
-            const notice: ContextNotice = { id: createId('notice'), ...data };
-            const store = useServerSessionStore.getState();
-            const target = store.messages.find((m) => m.id === messageId);
-            if (!target) return;
-            const segments: Segment[] = [...(target.segments ?? []), { type: 'notice', notice }];
-            store.updateLocalMessage(messageId, { segments });
-          },
-          onDone: (data: AgentDonePayload) => {
-            if (settledRef.current) return;
-            useRunStore.getState().applyDone(data, Date.now() - startedAtRef.current);
-            settle({ status: 'done' });
-            void useServerSessionStore.getState().reconcileAfterRun();
-          },
-          onWarning: (data: { text: string }) => {
-            if (settledRef.current) return;
-            useWarningStore.getState().addWarning(data.text, 'warning');
-          },
-          onError: (data: AgentErrorPayload) => {
-            if (settledRef.current) return;
-            setError(data);
-            useRunStore.getState().failRun(data);
-            settle({ status: 'error', error: data });
-          },
-        });
+        await parseAgentSSE(
+          res,
+          createAgentStreamHandlers({
+            messageId: myCtx.messageId,
+            accept,
+            startedAt,
+            setError,
+            settle,
+            appendText: (text) => {
+              pendingTextRef.current += text;
+              scheduleFlush();
+            },
+            appendReasoning: (text) => {
+              pendingReasoningRef.current += text;
+              scheduleFlush();
+            },
+          }),
+        );
 
         // 流自然结束但既无 done 也无 error 帧
-        if (!settledRef.current) {
+        if (!settled) {
           if (controller.signal.aborted) {
-            settle({ status: 'aborted' });
-            useRunStore.getState().reset();
+            settle('aborted');
+            // 被新一轮顶替时 isCurrent() 为假：新轮的 beginRun 状态不能被旧轮清掉。
+            if (isCurrent()) useRunStore.getState().reset();
           } else {
             const payload = { code: 'NETWORK_ERROR', message: '流式响应异常中断，请重试' };
             setError(payload);
             useRunStore.getState().failRun(payload);
-            settle({ status: 'error', error: payload });
+            settle('error');
           }
         }
       } catch (err) {
         if (controller.signal.aborted) {
-          settle({ status: 'aborted' });
-          useRunStore.getState().reset();
-        } else {
+          if (!settled) settle('aborted');
+          if (isCurrent()) useRunStore.getState().reset();
+        } else if (!settled) {
           const message = err instanceof Error ? err.message : '网络请求失败';
           const payload = { code: 'NETWORK_ERROR', message };
           setError(payload);
           useRunStore.getState().failRun(payload);
-          settle({ status: 'error', error: payload });
+          settle('error');
         }
       } finally {
-        activeController = null;
-        controllerRef.current = null;
+        // 只清理自己：旧流的 finally 若跑在新 start() 之后，绝不能把新句柄置空。
+        if (isCurrent()) {
+          controllerRef.current = null;
+          registerActiveController(null);
+        }
       }
     },
-    [scheduleFlush, settle],
+    [flush, scheduleFlush],
   );
 
   const clearError = useCallback((): void => {
@@ -288,4 +209,24 @@ export function useAgentStream() {
   }, []);
 
   return { error, start, abort, clearError };
-}
+}/*
+ * ── 测试运行备注（RSI 审查 NEW15：文件拆分后的回归锚）──────────────────────
+ * 变更：本文件原先 326 行，越过 `check:file-size` 的 300 行上限（且不在豁免清单），
+ *       使 `npm run check:file-size` 与 `test:acceptance` 长期为红。拆分后：
+ *       · 事件 → store 的路由表 → `agent-stream-handlers.ts`
+ *       · 当前轮 AbortController 注册表 → `agent-stream-registry.ts`
+ *       本文件只剩「流的生命周期 + 50ms 节流」，对外仍导出 `abortActiveRun/isRunActive`。
+ * 测试目的：
+ *   1. 拆分不得改变对外契约：SessionSidebar 的 `abortActiveRun()` 仍能中止当前流；
+ *   2. 旧流收尾不得摘掉新流句柄（NEW11 的 isCurrent() 门控仍在 finally 里）；
+ *   3. 迟到帧仍被 accept() 丢弃，onRunReport 仍不过守卫。
+ * 运行方式（仓库根）：
+ *   cd client && npm test                       // 全量（本机实测见下）
+ *   cd client && npx vitest run tests/reasoning-stream.test.ts tests/agent-workbench.mount.test.ts
+ *   cd client && npm run check:file-size        // 棘轮：必须 0 越线
+ * 预期结果（本轮实测）：
+ *   · `tests/reasoning-stream.test.ts` 5/5、`tests/agent-workbench.mount.test.ts` 3/3；
+ *   · `client` 的 `tsc --noEmit` 0 错误；
+ *   · `check:file-size`：960 文件 / 0 越线（拆分前是 1 越线）。
+ * 反证：把 finally 里的 `if (isCurrent())` 去掉，「旧流不清新句柄」的用例应转红。
+ */

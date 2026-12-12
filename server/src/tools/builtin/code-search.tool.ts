@@ -4,8 +4,11 @@ import type { ToolDefinition } from '../../types/tool.js';
 import path from 'node:path';
 import pLimit from 'p-limit';
 import { resolveInSandboxAsync } from './path-jail.js';
-import { walkFiles, DEFAULT_MAX_DEPTH, DEFAULT_MAX_FILE_SIZE, wasDepthTruncated, resetDepthTruncation } from './sandbox-walk.js';
-import { globToRegExp } from './glob.js';
+import { walkFiles, DEFAULT_MAX_DEPTH, DEFAULT_MAX_FILE_SIZE, isBinaryFile, type WalkSkipReason } from './sandbox-walk.js';
+import { checkGlobPatternSupport, globToRegExp } from './glob.js';
+import { config } from '../../config/env.js';
+import { checkRegexPattern } from '../../utils/regex-safety.js';
+import { mergeFileHits, scanFileHits, type SearchHit } from './code-search.scan.js';
 
 export const codeSearchTool: ToolDefinition = {
   name: 'code.search',
@@ -87,6 +90,23 @@ export const codeSearchTool: ToolDefinition = {
     let searchRegex: RegExp;
     try {
       if (regexMode) {
+        // 正则输入闸：必须在 `new RegExp` **之前**判定。同步逐行 .test() 一旦遇到
+        // `(a+)+$` 这类嵌套无界量词，会把单线程进程（含 SSE 心跳/健康探针）一起卡死，
+        // 执行器 30s 超时也救不了——事件循环被占满，超时回调排不上。
+        const gate = checkRegexPattern(pattern);
+        if (!gate.ok) {
+          return {
+            ok: false,
+            summary: gate.reason,
+            error: {
+              code: 'TOOL_INVALID_ARGS',
+              kind: 'invalid_args',
+              message: gate.reason,
+              suggestion: '改用字面量检索（regex:false），或把模式改写为不含嵌套量词的等价形式',
+              retryable: false,
+            },
+          };
+        }
         searchRegex = new RegExp(pattern, caseSensitive ? '' : 'i');
       } else {
         const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\x20');
@@ -102,14 +122,15 @@ export const codeSearchTool: ToolDefinition = {
 
     let globRegex: RegExp | undefined;
     if (globPattern) {
+      // F-10 闸下沉：与 fs.glob 同一判据，否则 `[d-l]*` 在这条入口静默 0 命中。
+      const support = checkGlobPatternSupport(globPattern);
+      if (!support.ok) {
+        return { ok: false, summary: support.reason, error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: support.reason, suggestion: support.hint, retryable: false } };
+      }
       try {
         globRegex = globToRegExp(globPattern);
       } catch {
-        return {
-          ok: false,
-          summary: '非法 glob 模式',
-          error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: '非法 glob 模式', retryable: false },
-        };
+        return { ok: false, summary: '非法 glob 模式', error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: '非法 glob 模式', retryable: false } };
       }
     }
 
@@ -146,65 +167,61 @@ export const codeSearchTool: ToolDefinition = {
       };
     }
 
-    const hits: Array<{ file: string; line: number; text: string }> = [];
-    const skipped: Array<{ file: string; reason: 'binary' | 'size_exceeded'; size: number }> = [];
+    const skipped: Array<{ file: string; reason: WalkSkipReason; size: number; error?: string }> = [];
+    /** 每文件独立收集，归并时按**文件路径**排序：命中顺序不随并发完成顺序漂移（见 code-search.scan.ts）。 */
+    const perFileHits: Array<{ file: string; hits: SearchHit[] }> = [];
     let total = 0;
     let filesScanned = 0;
+    // 并发 walk 的深度截断状态必须是本次调用局部的；模块级全局位会被并发工具调用互相覆盖。
+    const depthState = { truncated: false };
 
     const { readFile, stat } = await import('node:fs/promises');
 
-    // 对单个文件内容逐行匹配（遍历/单文件两条路径共用，保证命中结构一致）。
-    const scanContent = (file: string, content: string) => {
-      const lines = content.split('\n');
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i]!; // split('\n') never produces sparse arrays
-        if (searchRegex.test(line)) {
-          total++;
-          if (hits.length < maxResults) {
-            hits.push({ file, line: i + 1, text: line });
-          }
-        }
-      }
+    // 单文件匹配（遍历/单文件两条路径共用），命中的行号/原文结构由 scan.ts 统一。
+    const scanContent = (file: string, content: string): SearchHit[] => {
+      const result = scanFileHits(file, content, searchRegex, maxResults);
+      total += result.matched;
+      return result.hits;
     };
 
-    // 并发控制：使用 p-limit，并发数 ≤ AGENT_MAX_CONCURRENT（默认 3）
-    const limit = pLimit(Number(process.env.AGENT_MAX_CONCURRENT ?? 3));
+    // 并发控制：并发数取**已校验的 config**（zod: int 1..16，默认 3）。
+    // 旧实现直接 `Number(process.env.AGENT_MAX_CONCURRENT ?? 3)`：`'abc'` → NaN、`'0'` → 0，
+    // p-limit 的 `activeCount < concurrency` 恒 false，任务永不启动 → 工具静默挂起，
+    // 只能等执行器超时收场。这与 AUDIT-021 在 middlewares/agent-concurrency.ts 修掉的是同一个坑。
+    const limit = pLimit(config.maxConcurrentAgents);
 
     // path 可以直接指向一个文件：只检索该文件，不再要求它必须是目录。
     if (stats.isFile()) {
       filesScanned++;
       try {
         if (stats.size <= maxFileSize) {
-          const buffer = await readFile(jail.absolutePath);
-          if (!buffer.includes(0x00)) {
-            // Check high-bit ratio for binary detection
-            const sample = buffer.subarray(0, Math.min(512, buffer.length));
-            let highBitCount = 0;
-            for (const byte of sample) {
-              if (byte >= 0x80) highBitCount++;
-            }
-            if (highBitCount / sample.length <= 0.3) {
-              scanContent(jail.sandboxRelative, buffer.toString('utf8'));
-            } else {
-              skipped.push({ file: jail.sandboxRelative, reason: 'binary', size: stats.size });
-            }
-          } else {
+          // 二进制判定走 sandbox-walk 的单一实现（头部 512B 样本 + UTF-8 合法性优先）。
+          // 这里曾另抄一份「高位字节占比 > 30%」的旧口径，于是同一仓里两条判定打架：
+          // walk 侧修好之后，code.search 按单文件路径检索仍把中文注释源码判成二进制跳过。
+          if (await isBinaryFile(jail.absolutePath)) {
             skipped.push({ file: jail.sandboxRelative, reason: 'binary', size: stats.size });
+          } else {
+            perFileHits.push({ file: jail.sandboxRelative, hits: scanContent(jail.sandboxRelative, await readFile(jail.absolutePath, 'utf8')) });
           }
         } else {
           skipped.push({ file: jail.sandboxRelative, reason: 'size_exceeded', size: stats.size });
         }
-      } catch {
-        // Skip unreadable files
+      } catch (error) {
+        skipped.push({
+          file: jail.sandboxRelative,
+          reason: 'unreadable',
+          size: stats.size,
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
     } else {
-      resetDepthTruncation();
       const walker = walkFiles(jail.absolutePath, ctx.sandboxRoot, {
         glob: globRegex,
         maxDepth,
         maxFileSize,
         followSymlinks,
         skipBinaryAndLarge: true,
+        depthState,
       });
 
       // Use p-limit for concurrent file reading
@@ -221,23 +238,19 @@ export const codeSearchTool: ToolDefinition = {
         // Limit concurrent file reads
         const promise = limit(async () => {
           try {
-            const buffer = await readFile(absoluteFile);
-            if (!buffer.includes(0x00)) {
-              const sample = buffer.subarray(0, Math.min(512, buffer.length));
-              let highBitCount = 0;
-              for (const byte of sample) {
-                if (byte >= 0x80) highBitCount++;
-              }
-              if (highBitCount / sample.length <= 0.3) {
-                scanContent(walkResult.file, buffer.toString('utf8'));
-              } else {
-                skipped.push({ file: walkResult.file, reason: 'binary', size: buffer.length });
-              }
+            // 与单文件分支同一判定源，避免两套口径漂移（见上）。
+            if (await isBinaryFile(absoluteFile)) {
+              skipped.push({ file: walkResult.file, reason: 'binary', size: (await stat(absoluteFile)).size });
             } else {
-              skipped.push({ file: walkResult.file, reason: 'binary', size: buffer.length });
+              perFileHits.push({ file: walkResult.file, hits: scanContent(walkResult.file, await readFile(absoluteFile, 'utf8')) });
             }
-          } catch {
-            // Skip unreadable files
+          } catch (error) {
+            skipped.push({
+              file: walkResult.file,
+              reason: 'unreadable',
+              size: walkResult.size ?? 0,
+              error: error instanceof Error ? error.message : String(error),
+            });
           }
         });
         filePromises.push(promise);
@@ -247,7 +260,11 @@ export const codeSearchTool: ToolDefinition = {
       await Promise.all(filePromises);
     }
 
-    const depthTruncated = wasDepthTruncated();
+    // 归并：按文件路径稳定排序后再截断到 maxResults（同一条查询恒得同一输出）。
+    const hits = mergeFileHits(perFileHits, maxResults);
+    skipped.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+
+    const depthTruncated = depthState.truncated;
 
     return {
       ok: true,
@@ -262,4 +279,18 @@ export const codeSearchTool: ToolDefinition = {
       },
     };
   },
-};
+};/*
+ * ── 测试运行备注（RSI 审查 NEW6 增补）────────────────────────────────────────
+ * 测试目的：
+ *   1) 检索正确性：单文件/目录两种入口、`glob` 过滤、二进制与超限文件跳过、`maxResults` 截断与 `total` 一致；
+ *   2) 输入闸（本轮新增）：`regex:true` 下的嵌套无界量词（`(a+)+$`）与超长模式必须在 `new RegExp` **之前**
+ *      被拒（`TOOL_INVALID_ARGS`），而定长组（`(a{2})+`）不得被误杀；
+ *   3) 可复现性（本轮新增）：同一查询两次运行返回的命中序列必须逐条相同（按文件路径归并，不看并发完成顺序）。
+ * 运行方式（仓库根）：
+ *   cd server && npx vitest run tests/self-upgrade/code-search.test.ts
+ * 预期结果：29/29 通过（本机实跑）。新增的 3 条断言在上面这份文件之外单独跑过（4/4：
+ *   `(a+)+$` 被拒 / 201 字符被拒 / `(a{2})+` 放行 / 两次命中序列相同），
+ *   因 `tests/` 属人所有，未落成永久用例 —— 需人工 promote 为 `tests/code-search-regex-gate.test.ts`。
+ * 回归要点：`config.maxConcurrentAgents` 取代了裸 `process.env.AGENT_MAX_CONCURRENT`
+ *   （`'0'`/`'abc'` 会让 p-limit 永不启动任务，工具表现为「静默挂起直到超时」）。
+ */

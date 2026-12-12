@@ -184,6 +184,18 @@ export function runGateway(def: ToolDefinition, args: Record<string, unknown>, c
     }
   }
 
+  // rename 的目标也是写入：单独过沙箱与敏感路径检查，避免借“移动到授权目录里的
+  // 凭证文件”绕过 overwrite 已有的同一条拒绝（源路径检查只看 data.path）。
+  if (def.name === 'fs.write' && data.operation === 'rename' && typeof data.newPath === 'string') {
+    const targetJail = resolveInSandbox(ctx.sandboxRoot, data.newPath, true, ctx.allowedDirs);
+    if (!targetJail.ok) {
+      return { ok: false, code: 'SECURITY_DENIED', message: `rename 目标被沙箱策略拒绝：${targetJail.message}` };
+    }
+    if (outsideSandbox(ctx.sandboxRoot, targetJail.absolutePath) && isSensitivePath(targetJail.absolutePath)) {
+      return { ok: false, code: 'SECURITY_DENIED', message: `敏感路径（凭证/密钥/浏览器配置）拒绝作为 rename 目标：${targetJail.absolutePath}` };
+    }
+  }
+
   // HTTP tools: syntactic SSRF pre-check (DNS re-check happens inside the tool).
   if (def.name === 'http.request' && typeof data.url === 'string') {
     const verdict = inspectUrl(data.url);

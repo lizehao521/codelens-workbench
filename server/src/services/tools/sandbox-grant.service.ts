@@ -112,10 +112,25 @@ export class SandboxGrantService {
       if (item.payload.realPath === checked.realPath && item.payload.sessionId === sessionId) {
         return new Promise<GrantDecision>((resolve) => {
           const prev = item.resolve;
-          item.resolve = (d) => {
-            prev(d);
+          let onAbort: (() => void) | null = null;
+          const settle = (d: GrantDecision): void => {
+            if (onAbort) signal?.removeEventListener('abort', onAbort);
             resolve(d);
           };
+          item.resolve = (d) => {
+            prev(d);
+            settle(d);
+          };
+          // 复用者也要响应自己的 AbortSignal：否则第二个调用方的会话中止时，
+          // 它既不在 pending 里、也没挂监听，只能等第一个调用方的 120s 超时。
+          if (signal) {
+            if (signal.aborted) {
+              settle('deny');
+              return;
+            }
+            onAbort = () => settle('deny');
+            signal.addEventListener('abort', onAbort, { once: true });
+          }
         });
       }
     }

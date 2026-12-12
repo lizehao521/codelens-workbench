@@ -55,7 +55,8 @@ function scanColors(root) {
   for (const file of walk(root)) {
     if (!/\.(tsx?|css)$/.test(file)) continue;
     if (file.endsWith('design-tokens.css')) continue;
-    if (COLOR_EXEMPT_FILES.has(relative(root, file))) continue;
+    // Windows 的 path.relative 返回反斜杠；豁免清单按 POSIX 分隔符书写，必须归一后再比对。
+    if (COLOR_EXEMPT_FILES.has(relative(root, file).replaceAll('\\', '/'))) continue;
     const lines = readFileSync(file, 'utf8').split(/\r?\n/);
     lines.forEach((line, i) => {
       if (COLOR_RE.test(line)) hits.push(`${relative(root, file)}:${i + 1}: ${line.trim().slice(0, 100)}`);

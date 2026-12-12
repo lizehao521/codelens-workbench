@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { scanFiles, type ScannedFile } from './file-scanner.js';
 import type { ReviewConfig, ReviewDimension } from './config.js';
 import type {
+  Dispute,
   QualityIssue,
   ReviewReport,
   ReviewRequest,
@@ -30,6 +31,17 @@ import { AppError } from '../../utils/errors.js';
 const DIMENSIONS: readonly ReviewDimension[] = ['语法正确性', '类型安全', '代码风格', '安全模式', '死代码', '圈复杂度'];
 
 const SEVERITY_ORDER: Record<string, number> = { '阻塞': 3, '重要': 2, '建议': 1 };
+
+/**
+ * 争议维度的推断：先认「关联条目」里出现的维度名，认不出用调用方给的兜底维度。
+ * 只做包含匹配、不做语法解析 —— 关联条目是对抗审查员写的自然语言，格式不可保证。
+ */
+function inferDisputeDimension(associatedItem: string, fallback: ReviewDimension): ReviewDimension {
+  for (const dim of DIMENSIONS) {
+    if (associatedItem.includes(dim)) return dim;
+  }
+  return fallback;
+}
 
 type Checker = (f: ScannedFile, c: ReviewConfig) => Promise<QualityIssue[]>;
 
@@ -97,7 +109,15 @@ export class ReviewService {
       disputeThreshold: request.adversarial.disputeThreshold,
     };
     const advResult = await this.adversary.adversarialReview(advReq, ctx);
-    const filtered = this.filterIssues(advResult.report.issues, request.severityThreshold);
+    // 争议必须先「并入 issues」再「按阈值过滤」，两步顺序不能换：
+    //  · 前提入：对抗提出 5 条争议、主审查员零问题时，原实现产出 issues: [] + disputes: 5，
+    //    调用方按 issues 判读必然误判为「零问题」，把真实风险读成通过；
+    //  · 后过滤：若先过滤再并入，等于让严重级别阈值把整批争议吞掉，同一误判换个入口复现。
+    const merged = [
+      ...advResult.report.issues,
+      ...this.disputesToIssues(advResult.record.disputes, request.dimensions),
+    ];
+    const filtered = this.filterIssues(merged, request.severityThreshold);
     const report: ReviewReport = {
       ...advResult.report,
       issues: filtered,
@@ -106,6 +126,40 @@ export class ReviewService {
     const reportId = await this.repo.saveReport(report);
     await this.repo.saveAdversaryRecord(advResult.record, reportId);
     return { report, adversaryRecord: advResult.record };
+  }
+
+  /**
+   * 对抗争议 → QualityIssue 的桥接（只**新增**进 issues，原 `disputes`/`verdicts` 字段原样保留）。
+   *
+   * 争议的 Schema 没有维度字段，只有「文件 + 行 + 理由 + 关联条目」，维度按以下顺序确定：
+   *   1. 关联条目文本里出现维度名（对抗审查员通常照抄被质疑的条目）；
+   *   2. 否则归入首个**已启用**的维度 —— 归进已禁用维度会让
+   *      「issues 里有该维度问题」与「dimensionCoverage 标已禁用」同时成立，自相矛盾；
+   *   3. 全部维度都关闭时退回「安全模式」（此时报告已没有任何维度可承载问题）。
+   * 多轮对抗会把同一焦点反复列出，按 文件+行+理由 去重，避免同一问题被计多次。
+   */
+  private disputesToIssues(
+    disputes: readonly Dispute[],
+    dimensions: Readonly<Record<ReviewDimension, boolean>>,
+  ): QualityIssue[] {
+    const fallback = DIMENSIONS.find((d) => dimensions[d]) ?? '安全模式';
+    const seen = new Set<string>();
+    const out: QualityIssue[] = [];
+    for (const d of disputes) {
+      const key = `${d.filePath}\u0000${d.line}\u0000${d.reason}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        filePath: d.filePath,
+        line: Number.isFinite(d.line) ? d.line : 0,
+        dimension: inferDisputeDimension(d.associatedItem ?? '', fallback),
+        severity: '重要',
+        description: `[对抗争议] ${d.reason}`,
+        suggestion: `关联条目：${d.associatedItem || '未标注'}；裁决见 adversaryRecord.verdicts`,
+        source: 'adversary',
+      });
+    }
+    return out;
   }
 
   /** 严重级别阈值过滤：低于 threshold 的问题不纳入报告。 */
