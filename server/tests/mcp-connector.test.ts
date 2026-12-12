@@ -416,7 +416,7 @@ describe('mcp-connector', () => {
     } as unknown as Response;
     controller.create(
       {
-        body: { name: 'E2E Fake', command: 'C:/node.exe', args: ['a b.mjs'], env: { SECRET_KEY: 'x' } },
+        body: { name: 'E2E Fake', command: 'C:/node.exe', args: ['a b.mjs'], env: { APP_MODE: 'test' } },
       } as Request,
       res,
     );
