@@ -726,6 +726,17 @@ export class AgentLoopService {
           budget.iteration,
           channel,
         );
+        const observations: Array<{ callId: string; content: string }> = [];
+        for (const feedback of resolved.feedback) {
+          observations.push({ callId: feedback.callId, content: feedback.observation });
+        }
+        for (const toolName of resolved.circuitBlocked) {
+          if (reportedCircuit.has(toolName)) {
+            this.finish(sse, session, 'circuit_open', budget.iteration, usage, `工具 ${toolName} 已熔断，任务中止`, undefined, budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt);
+            return { terminated: true };
+          }
+          reportedCircuit.add(toolName);
+        }
         // AUDIT-003: the task-level cancellation source must reach every handler
         // (`ctx.signal`), or "stop" cannot cancel an already-approved write.
         //
@@ -798,21 +809,6 @@ export class AgentLoopService {
             console.warn('[checkpoint] 执行后回填失败:', err instanceof Error ? err.message : err);
           }
         }
-
-        // Circuit-blocked calls: synthesize outcomes without any LLM call (AC-08).
-        const observations: Array<{ callId: string; content: string }> = [];
-        for (const feedback of resolved.feedback) {
-          observations.push({ callId: feedback.callId, content: feedback.observation });
-        }
-        for (const toolName of resolved.circuitBlocked) {
-          if (reportedCircuit.has(toolName)) {
-            // The model asked again after the breaker opened: stop the task.
-            this.finish(sse, session, 'circuit_open', budget.iteration, usage, `工具 ${toolName} 已熔断，任务中止`, undefined, budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt);
-            return { terminated: true };
-          }
-          reportedCircuit.add(toolName);
-        }
-
         let loopAbort = false;
         for (const item of resolved.items) {
           const outcome = outcomes.get(item.toolCall.call_id);
@@ -1335,7 +1331,7 @@ export class AgentLoopService {
     if (!emitTerminal) return;
     sse.emitStage('done', detail ?? null);
     // D10：done.toolCallCount 是「本次 run」的调用数，不是整个会话的累计值。
-    const calls = this.deps.toolCalls.listBySession(session.id); const runCalls = runStartedAt ? calls.filter((r) => r.created_at >= runStartedAt) : calls;
+    const runCalls = runStartedAt ? this.deps.toolCalls.listBySessionSince(session.id, runStartedAt) : this.deps.toolCalls.listBySession(session.id);
     sse.emit('done', {
       finishReason,
       iteration,
@@ -1535,4 +1531,3 @@ export class AgentLoopService {
       });
   }
 }
-

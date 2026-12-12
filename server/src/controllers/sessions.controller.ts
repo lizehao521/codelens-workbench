@@ -173,6 +173,7 @@ export class SessionsController {
       channel: row.channel,
       iteration: row.iteration,
       arguments: safeParseJson(row.args_json),
+      argsRepairedFrom: row.args_repaired_from,
       status: row.status,
       resultSummary: row.result_summary,
       resultRef: row.result_ref,

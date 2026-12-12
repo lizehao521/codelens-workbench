@@ -40,6 +40,9 @@ export interface ObservationInput {
   maxResultChars: number;
   /** 本次调用的原始参数（含 lineStart/lineEnd）。 */
   args?: Record<string, unknown>;
+  /** G1：失败结果也走同一渲染/消毒通道（默认 success 保持旧行为）。 */
+  status?: 'success' | 'failed';
+  error?: { kind?: string; message?: string; suggestion?: string; retryable?: boolean };
 }
 
 /** 序列化 payload。审计链与归档都以这个字符串为准。 */
@@ -74,12 +77,20 @@ function asFilePayload(data: Record<string, unknown> | undefined): FilePayload |
   return data as unknown as FilePayload;
 }
 
+function observationHeading(input: ObservationInput): string {
+  if (input.status !== 'failed') return `工具 ${input.toolName} 执行成功：${input.summary}`;
+  const kind = input.error?.kind ?? 'error';
+  const message = input.error?.message ?? input.summary;
+  const suggestion = input.error?.suggestion ? `\n建议：${input.error.suggestion}` : '';
+  return `工具 ${input.toolName} 执行失败（${kind}）：${message}${suggestion}`;
+}
+
 /**
  * 文件类结果的分行渲染：按行排版、按行裁剪，绝对行号写进正文，
  * 续读提示给的是「本段最后一行 + 1」，可直接作为 fs.read 的 lineStart。
  */
 function renderFileObservation(input: ObservationInput, file: FilePayload, maxTokens: number): string {
-  const { toolName, summary, args } = input;
+  const { args } = input;
 
   const startLine = readPositiveInt(args, 'lineStart') ?? 1;
 
@@ -87,7 +98,7 @@ function renderFileObservation(input: ObservationInput, file: FilePayload, maxTo
   if (rawLines.length > 1 && rawLines[rawLines.length - 1] === '') rawLines.pop();
 
   const totalLines = file.lines?.total;
-  const header = `工具 ${toolName} 执行成功：${summary}\n文件 ${file.path}（第 ${startLine} 行起）`;
+  const header = `${observationHeading(input)}\n文件 ${file.path}（第 ${startLine} 行起）`;
 
   if (rawLines.length === 0) {
     return header;
@@ -229,7 +240,8 @@ export function wrapUntrustedObservation(input: ObservationInput, body: string):
 }
 
 function renderObservationBody(input: ObservationInput, maxTokens: number): string {
-  const { toolName, summary, serialized, artifactPath, maxResultChars, data } = input;
+  const { serialized, artifactPath, maxResultChars, data } = input;
+  const heading = observationHeading(input);
 
   const file = asFilePayload(data);
   if (file) return renderFileObservation(input, file, maxTokens);
@@ -239,7 +251,7 @@ function renderObservationBody(input: ObservationInput, maxTokens: number): stri
   const charCapped = serialized.length > charBudget ? serialized.slice(0, charBudget) : serialized;
   const observationData = clipToTokenBudget(charCapped, maxTokens);
 
-  if (!observationData) return `工具 ${toolName} 执行成功：${summary}`;
+  if (!observationData) return heading;
 
   const observationClipped = observationData.length < serialized.length;
   // 归档是 `serializeToolData(data)` 的 JSON 快照：换行被转义成字面量、整体只有一行，
@@ -254,5 +266,5 @@ function renderObservationBody(input: ObservationInput, maxTokens: number): stri
       : `\n（结果已截断：仅返回前段约 ${observationData.length} 字符，且归档失败，完整内容不可用；请用更小的范围参数重跑本工具）`
     : '';
 
-  return `工具 ${toolName} 执行成功：${summary}\n结果数据：${observationData}${note}`;
+  return `${heading}\n结果数据：${observationData}${note}`;
 }

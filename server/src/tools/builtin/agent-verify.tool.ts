@@ -30,13 +30,8 @@ export interface VerifyEntry {
 }
 
 export interface VerifyCheckResult {
-  name: string;
-  script: string;
-  exitCode: number | null;
-  passed: boolean;
-  timedOut: boolean;
-  durationMs: number;
-  tail: string;
+  name: string; script: string; exitCode: number | null; passed: boolean;
+  timedOut: boolean; skipped?: boolean; durationMs: number; tail: string;
 }
 
 const SCRIPT_NAME = /^[a-zA-Z][a-zA-Z0-9:_-]{0,40}$/;
@@ -111,6 +106,7 @@ function runOne(entry: VerifyEntry, cwd: string, timeoutMs: number): Promise<Ver
         exitCode: null,
         passed: false,
         timedOut: false,
+        skipped: false,
         durationMs: Date.now() - started,
         tail: `无法启动 npm：${err.message}`,
       });
@@ -118,12 +114,15 @@ function runOne(entry: VerifyEntry, cwd: string, timeoutMs: number): Promise<Ver
     child.on('exit', (code, signal) => {
       clearTimeout(timer);
       const tail = buf.replace(/\r/g, '').trim().split('\n').slice(-20).join('\n').slice(-1200);
+      // G2：入口脚本用 KRSI_RESULT=SKIP 标记环境不可用，回执必须单列 skipped，不能算通过/失败。
+      const skipped = /(?:^|\n)KRSI_RESULT=SKIP(?:\s|$)/.test(tail.split('\n').slice(-3).join('\n'));
       resolve({
         name: entry.name,
         script: entry.script,
         exitCode: code,
-        passed: !timedOut && code === 0 && signal === null,
+        passed: !timedOut && code === 0 && signal === null && !skipped,
         timedOut,
+        skipped,
         durationMs: Date.now() - started,
         tail: timedOut ? `[超时 ${timeoutMs}ms]\n${tail}` : tail,
       });
@@ -131,21 +130,19 @@ function runOne(entry: VerifyEntry, cwd: string, timeoutMs: number): Promise<Ver
   });
 }
 
-/** 结构化汇总（纯函数，便于单测）：ok 只有当所有 check 都真的通过。 */
+/** 结构化汇总（纯函数，便于单测）：ok 只有当所有 check 都真的通过；skipped 单独可见且不算通过。 */
 export function summarizeResults(results: VerifyCheckResult[]): {
-  ok: boolean;
-  passed: number;
-  failed: number;
-  total: number;
-  failedChecks: string[];
+  ok: boolean; passed: number; failed: number; skipped: number; total: number; failedChecks: string[]; skippedChecks: string[];
 } {
-  const failedChecks = results.filter((r) => !r.passed).map((r) => r.name);
+  const failedChecks = results.filter((r) => !r.passed && !r.skipped).map((r) => r.name);
+  const skippedChecks = results.filter((r) => r.skipped).map((r) => r.name);
   return {
-    ok: results.length > 0 && failedChecks.length === 0,
-    passed: results.length - failedChecks.length,
+    ok: results.length > 0 && failedChecks.length === 0 && results.some((r) => r.passed),
+    passed: results.length - failedChecks.length - skippedChecks.length,
     failed: failedChecks.length,
+    skipped: skippedChecks.length,
     total: results.length,
-    failedChecks,
+    failedChecks, skippedChecks,
   };
 }
 
@@ -264,26 +261,26 @@ export const agentVerifyTool: ToolDefinition = {
       packageName: packageNameOf(dir),
       directory: dir,
       verify: plan.entries.map((e) => e.name),
-      passed: sum.passed,
-      failed: sum.failed,
-      total: sum.total,
+      passed: sum.passed, failed: sum.failed, skipped: sum.skipped, total: sum.total, skippedChecks: sum.skippedChecks,
       checks: results,
     };
     if (sum.ok) {
       return {
         ok: true,
-        summary: `验证通过 ${sum.passed}/${sum.total}（${results.map((r) => `${r.name} ${r.durationMs}ms`).join('，')}）`,
+        summary: `验证通过 ${sum.passed}/${sum.total}${sum.skipped ? `（跳过 ${sum.skipped}：${sum.skippedChecks.join('、')}）` : ''}（${results.map((r) => `${r.name} ${r.durationMs}ms`).join('，')}）`,
         data,
       };
     }
     const failedNames = sum.failedChecks.join('、');
+    const skippedNames = sum.skippedChecks.join('、');
+    const skippedOnly = sum.failed === 0 && sum.skipped > 0;
     return {
       ok: false,
-      summary: `验证失败 ${sum.failed}/${sum.total}：${failedNames}`,
+      summary: skippedOnly ? `验证跳过 ${sum.skipped}/${sum.total}：${skippedNames}` : `验证失败 ${sum.failed}/${sum.total}：${failedNames}${sum.skipped ? `（跳过 ${sum.skipped}：${skippedNames}）` : ''}`,
       error: {
-        code: 'VERIFY_FAILED',
+        code: skippedOnly ? 'VERIFY_SKIPPED' : 'VERIFY_FAILED',
         kind: 'internal',
-        message: formatVerifyFailure(sum.failedChecks, results),
+        message: skippedOnly ? `全部 ${sum.skipped} 个验证脚本因环境不可用被跳过` : formatVerifyFailure(sum.failedChecks, results),
         retryable: false,
       },
       data,
@@ -291,10 +288,8 @@ export const agentVerifyTool: ToolDefinition = {
   },
 };
 /*
- * ── 测试运行备注（RSI 审查 NEW3 增补）──
- * 目的：钉住「闸门不退化」——只跑 verify 声明的脚本；仓库根作沙箱根时 server 必须解析到 `server/`；
- *      回执带 packageName / directory / verify 三项读数，自证「跑的是哪份声明」。
+ * 测试运行备注（NEW3 + NEW20 G2）
+ * 目的：钉住 verify 闸门不退化（只跑 package.json verify 声明；server 根解析到 server/；回执含 packageName/directory/verify）；krsi 缺 Go 时 skipped 单列且不计通过。
  * 运行：cd server && node node_modules/vitest/vitest.mjs run tests/self-upgrade/agent-verify.test.ts
- * 预期：11/11 通过（本轮实测）；三种沙箱根约定（仓库根 / server 目录 / 父目录）均解析到正确包。
- * 回归：改包名必须同步 EXPECTED_PACKAGE_NAMES，否则回落到「沙箱内有 verify」的次优判据。
+ * 预期：11/11 通过（原有用例）；G2 新语义：skipped>0 时 data.skipped 可见，全跳过 ok=false。
  */

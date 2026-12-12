@@ -206,10 +206,8 @@ export class UpdateService {
    */
   private commitVersion(policy: Policy, parentVersion: number, sourceJudgment: string | null): number {
     const next = parentVersion + 1;
-    const written = this.repo.insertVersion(policy, parentVersion, sourceJudgment);
-    if (written !== next) {
-      throw new Error(`POLICY_VERSION_MONOTONIC:expected=${next} actual=${written}`);
-    }
+    const written = this.repo.insertVersion(policy, parentVersion, sourceJudgment, next);
+    if (written === null) throw new Error(`POLICY_VERSION_MONOTONIC:expected=${next} actual=${this.repo.getCurrent().version}`);
     return written;
   }
 
@@ -329,10 +327,8 @@ export class UpdateService {
     // source_judgment = rolled_back 留痕：回滚动作本身是一条可审计记录，
     // `rolled_back` 是回滚动作的机械标记（audit/事后评估据此区分「回滚产生的
     // 版本」与「判决驱动的版本」）；前缀保留 from-vX-to-vY 的溯源信息。
-    const next = this.repo.insertVersion(target, version, `rollback:from-v${currentVersion}-to-v${version}`);
-    if (next !== currentVersion + 1) {
-      throw new Error(`POLICY_VERSION_MONOTONIC:expected=${currentVersion + 1} actual=${next}`);
-    }
+    const next = this.repo.insertVersion(target, version, `rollback:from-v${currentVersion}-to-v${version}`, currentVersion + 1);
+    if (next === null) throw new Error(`POLICY_VERSION_MONOTONIC:expected=${currentVersion + 1} actual=${this.repo.getCurrent().version}`);
     return target;
   }
 

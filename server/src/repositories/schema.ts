@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS tool_calls (
   channel        TEXT    NOT NULL CHECK (channel IN ('native', 'react')),
   iteration      INTEGER NOT NULL DEFAULT 0,
   args_json      TEXT    NOT NULL DEFAULT '{}',
-  args_digest    TEXT,
+  args_digest    TEXT, args_repaired_from TEXT,
   status         TEXT    NOT NULL DEFAULT 'pending'
                        CHECK (status IN ('pending', 'running', 'success',
                                           'failed', 'timeout', 'rejected', 'skipped')),
@@ -735,9 +735,7 @@ export function applyMigrations(db: MigrationDb): number[] {
     applied.push(15);
   }
 
-  // ── 016：上下文锚点表（anchors）—— RAG 检索增强的语义锚点 ───────────────
-  // 新表已由 SCHEMA_SQL 的 CREATE TABLE IF NOT EXISTS 幂等建出；这里显式做版本记账，
-  // 旧库升上来后不会漏。
+  // 016：上下文锚点表（SCHEMA_SQL 已幂等建表，这里只做版本记账）
   const v16 = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM schema_migrations WHERE version = 16');
   if ((v16?.n ?? 0) === 0) {
     db.exec('CREATE INDEX IF NOT EXISTS idx_anchors_session ON anchors(session_id, created_at DESC)');
@@ -749,9 +747,7 @@ export function applyMigrations(db: MigrationDb): number[] {
     );
     applied.push(16);
   }
-
-  // ── 017：sessions.thinking_level —— 思考档位（0=直觉/1=推理/2=深度/3=专家）──────
-  // 旧库的 sessions 表没有 thinking_level 列，CREATE IF NOT EXISTS 不会补列，必须显式 ADD。
+  // 017: sessions.thinking_level（旧库 CREATE IF NOT EXISTS 不补列，必须显式 ADD）
   const sessionColumns = db.all<{ name: string }>('PRAGMA table_info(sessions)');
   if (sessionColumns.length > 0 && !sessionColumns.some((c) => c.name === 'thinking_level')) {
     db.exec('ALTER TABLE sessions ADD COLUMN thinking_level INTEGER NOT NULL DEFAULT 1 CHECK (thinking_level IN (0, 1, 2, 3))');
@@ -764,6 +760,10 @@ export function applyMigrations(db: MigrationDb): number[] {
     );
     applied.push(17);
   }
+
+  // 018: tool_calls.args_repaired_from（S-5 修复原文留痕）
+  const tcCols = db.all<{ name: string }>('PRAGMA table_info(tool_calls)'); if (tcCols.length > 0 && !tcCols.some((c) => c.name === 'args_repaired_from')) db.exec('ALTER TABLE tool_calls ADD COLUMN args_repaired_from TEXT');
+  const v18 = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM schema_migrations WHERE version = 18'); if ((v18?.n ?? 0) === 0) { db.run(`INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (18, '018-tool-call-args-repaired', ?)`, [Date.now()]); applied.push(18); }
 
   return applied;
 }

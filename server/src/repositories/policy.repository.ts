@@ -74,18 +74,25 @@ export class PolicyRepository {
     return row ? (parsePolicy(row.policy_json) ?? undefined) : undefined;
   }
 
-  /** 写入一个新版本（version = 当前最大 + 1）。 */
-  insertVersion(policy: Policy, parentVersion: number | null, sourceJudgment: string | null): number {
-    // 版本号在 INSERT 内由子查询算出并由 RETURNING 返回，避免「先读 max 再写」
-    // 在并发/多进程下拿到同一个 version（UNIQUE 冲突或静默覆盖历史）。
+  /**
+   * S-4 真 CAS：只有当「当前 MAX(version) + 1」仍等于 expectedVersion 时才插入；
+   * 并发后写者拿不到 expected（0 行），不会先落库再抛错。返回 null = CAS 冲突。
+   * parentVersion 是内容来源（普通更新 = 上一版；回滚 = 目标版本）。
+   */
+  insertVersion(
+    policy: Policy,
+    parentVersion: number | null,
+    sourceJudgment: string | null,
+    expectedVersion: number = (parentVersion ?? 0) + 1,
+  ): number | null {
     const row = this.db.get<{ version: number }>(
       `INSERT INTO policy_versions (version, policy_json, parent_version, source_judgment, created_at)
-       VALUES ((SELECT COALESCE(MAX(version), 0) + 1 FROM policy_versions), ?, ?, ?, ?)
+       SELECT ?, ?, ?, ?, ?
+       WHERE (SELECT COALESCE(MAX(version), 0) + 1 FROM policy_versions) = ?
        RETURNING version`,
-      [JSON.stringify(policy), parentVersion, sourceJudgment, Date.now()],
+      [expectedVersion, JSON.stringify(policy), parentVersion, sourceJudgment, Date.now(), expectedVersion],
     );
-    if (!row) throw new Error('policy_versions insert returned no row');
-    return row.version;
+    return row?.version ?? null;
   }
 
   listVersions(): PolicyVersionRow[] {

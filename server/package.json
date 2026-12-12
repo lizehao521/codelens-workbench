@@ -24,7 +24,7 @@
     "check:coverage-floor": "node ../scripts/check-coverage-floor.mjs --package=server",
     "check:coverage": "npm run test:coverage && npm run check:coverage-floor",
     "check:file-size": "node ../scripts/check-file-size.mjs",
-    "test:acceptance": "npm run typecheck && npm run test:ci && npm run check:suite-floor && npm run check:task-metadata && npm run check:tool-contract && npm run check:file-size && npm run check:runtime-view",
+    "test:acceptance": "npm run typecheck && npm run test:ci && npm run check:suite-floor && npm run check:task-metadata && npm run check:tool-contract && npm run check:file-size && npm run check:runtime-view && npm run check:terminal-returns",
     "check:task-metadata": "node ../scripts/check-task-metadata.mjs",
     "check:tool-contract": "tsx ../scripts/assert-tool-registry-contract.mjs",
     "check:mutation": "node ../scripts/mutation-probe.mjs",
@@ -42,7 +42,10 @@
     "check:rsi-contract": "tsx scripts/check-rsi-contract.mjs",
     "check:runtime-view": "node scripts/check-runtime-view.mjs",
     "check:suite-floor": "node scripts/check-suite-floor.mjs",
-    "check:self-upgrade": "node scripts/check-self-upgrade.mjs"
+    "check:terminal-returns": "node scripts/check-terminal-return-paths.mjs",
+    "check:self-upgrade": "node scripts/check-self-upgrade.mjs",
+    "test:krsi:ci": "node scripts/run-krsi-conformance.mjs --strict",
+    "test:candidates:report": "node scripts/summarize-candidates.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.3.1",
