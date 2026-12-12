@@ -173,6 +173,13 @@ export const sysExecTool: ToolDefinition = {
         stdio: ['ignore', 'pipe', 'pipe'],
       });
 
+      // ChildProcess.pid is not guaranteed until the 'spawn' event. If an abort or
+      // timeout arrives first, the immediate kill attempt above has no PID to use;
+      // re-check both terminal conditions once Node confirms the process exists.
+      child.once('spawn', () => {
+        if (aborted || timedOut) killProcessTree(child.pid);
+      });
+
       const dataOf = (exitCode: number | null, signal: NodeJS.Signals | null): Record<string, unknown> => ({
         command: policy.command,
         args: execArgs,
