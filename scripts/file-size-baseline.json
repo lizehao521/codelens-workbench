@@ -225,10 +225,6 @@
       "ceiling": 352
     },
     {
-      "file": "server/src/tools/builtin/http-request.tool.ts",
-      "ceiling": 341
-    },
-    {
       "file": "server/src/tools/builtin/path-jail.ts",
       "ceiling": 357
     },
