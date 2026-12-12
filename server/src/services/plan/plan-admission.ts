@@ -70,6 +70,11 @@ export function evaluatePlanAdmission(input: PlanAdmissionInput): PlanAdmissionD
 
   const activeItem = input.items.find((it) => it.id === activeId);
   if (!activeItem) return { allowed: false, reason: 'no-active-item' };
+  // activeItemId 可能来自旧快照：计划已转 done/cancelled 后不能再放行写入。
+  // status 字段存在就是为了这条判定，旧实现只查 id 不查状态，draft/done 也能过闸。
+  if (activeItem.status !== 'approved' && activeItem.status !== 'running') {
+    return { allowed: false, reason: 'no-active-item' };
+  }
 
   const requested = input.requestedItemId;
   if (!requested) return { allowed: false, reason: 'item-not-active' };

@@ -24,20 +24,103 @@
  */
 function parseCsv(input) {
   const text = String(input).replace(/^\uFEFF/, '');
+  const source = text.replace(/\r\n?/g, '\n');
   const rows = [];
   const errors = [];
   let expected;
+  let i = 0;
+  let line = 1;
+  const length = source.length;
 
-  const lines = text.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i += 1) {
-    const raw = lines[i];
-    if (raw.trim() === '') continue;
-    const fields = raw.split(',').map((f) => f.trim());
+  while (i < length) {
+    const recordStartLine = line;
+
+    // 空行（含纯空白行）跳过：不计行、不报错。
+    if (source[i] === '\n') {
+      i += 1;
+      line += 1;
+      continue;
+    }
+    let lineEnd = i;
+    while (lineEnd < length && source[lineEnd] !== '\n') lineEnd += 1;
+    if (source.slice(i, lineEnd).trim() === '') {
+      i = lineEnd < length ? lineEnd + 1 : length;
+      line += 1;
+      continue;
+    }
+
+    const fields = [];
+    let rowOk = true;
+
+    while (true) {
+      let field = '';
+      if (source[i] === '"') {
+        // 引号字段：内容原样保留，支持 "" 转义与引号内换行。
+        i += 1;
+        let closed = false;
+        while (i < length) {
+          const ch = source[i];
+          if (ch === '"') {
+            if (source[i + 1] === '"') {
+              field += '"';
+              i += 2;
+              continue;
+            }
+            closed = true;
+            i += 1;
+            break;
+          }
+          if (ch === '\n') {
+            field += '\n';
+            line += 1;
+            i += 1;
+            continue;
+          }
+          field += ch;
+          i += 1;
+        }
+        if (!closed) {
+          errors.push({ line: recordStartLine, message: '引号未闭合' });
+          return { rows, errors };
+        }
+        if (i < length && source[i] !== ',' && source[i] !== '\n') {
+          while (i < length && source[i] !== '\n') i += 1;
+          errors.push({ line: recordStartLine, message: '引号闭合后出现多余字符' });
+          if (i < length) {
+            i += 1;
+            line += 1;
+          }
+          rowOk = false;
+          break;
+        }
+      } else {
+        while (i < length && source[i] !== ',' && source[i] !== '\n') {
+          field += source[i];
+          i += 1;
+        }
+        field = field.replace(/^[ \t]+|[ \t]+$/g, '');
+      }
+
+      fields.push(field);
+
+      if (i < length && source[i] === ',') {
+        i += 1;
+        continue;
+      }
+      if (i < length && source[i] === '\n') {
+        i += 1;
+        line += 1;
+      }
+      break;
+    }
+
+    if (!rowOk) continue;
+
     if (expected === undefined) {
       expected = fields.length;
     } else if (fields.length !== expected) {
       errors.push({
-        line: i + 1,
+        line: recordStartLine,
         message: `列数不一致（期望 ${expected}，实际 ${fields.length}）`,
       });
       continue;

@@ -7,6 +7,10 @@
  *
  * 项目根判定：从文件 absolutePath 向上查找同时含 tsconfig.json 与
  * node_modules/typescript/lib/tsc.js 的最近祖先目录（与 type.check 同口径）。
+ *
+ * 性能：同一项目根下的所有文件共享一次 tsc 编译结果（按根 memo）。
+ * 原实现对每个文件各跑一次 tsc，N 个文件 = N 次全项目编译；
+ * 对 300+ 文件的仓库意味着分钟级开销，且结果完全重复。
  */
 
 import { existsSync } from 'node:fs';
@@ -24,6 +28,19 @@ const TSJS_EXT = new Set(['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'])
 
 /** tsc 超时毫秒（与 type.check 默认一致）。 */
 const TSC_TIMEOUT_MS = 120000;
+
+/**
+ * 项目根 → 编译结果 Promise 的缓存。
+ *
+ * 键是项目根（tsconfig.json 所在目录）；同一根只保留一次编译。
+ * 失败也缓存，避免坏项目被反复重试放大开销。
+ */
+const typeSafetyCache = new Map<string, Promise<TypeDiagnostic[]>>();
+
+/** 清空缓存（测试用：临时项目目录互不复用，显式清理避免跨用例泄漏）。 */
+export function clearTypeSafetyCache(): void {
+  typeSafetyCache.clear();
+}
 
 /** 从文件路径向上查找项目根（tsconfig.json + node_modules/typescript/lib/tsc.js）。 */
 function findProjectRoot(filePath: string): string | null {
@@ -82,6 +99,19 @@ async function runTsc(projectRoot: string): Promise<TypeDiagnostic[]> {
   return collector.result().errors;
 }
 
+/** 按项目根缓存 tsc 结果：同一根下 N 个文件共享一次编译。 */
+function runTscCached(projectRoot: string): Promise<TypeDiagnostic[]> {
+  const cached = typeSafetyCache.get(projectRoot);
+  if (cached) return cached;
+  const pending = runTsc(projectRoot).catch((err: unknown) => {
+    // 失败也落缓存：同一坏项目不在每个文件上重复付出超时代价。
+    typeSafetyCache.set(projectRoot, Promise.resolve([]));
+    throw err;
+  });
+  typeSafetyCache.set(projectRoot, pending);
+  return pending;
+}
+
 /**
  * 类型安全检查。
  * TS/JS → 项目根跑 tsc --noEmit 流式收集，按文件过滤；非 TS/JS → 空数组。
@@ -94,7 +124,7 @@ export async function checkTypeSafety(file: ScannedFile, config: ReviewConfig): 
   if (projectRoot === null) return [];
   let errors: TypeDiagnostic[];
   try {
-    errors = await runTsc(projectRoot);
+    errors = await runTscCached(projectRoot);
   } catch {
     return [];
   }

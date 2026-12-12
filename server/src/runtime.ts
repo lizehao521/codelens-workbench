@@ -241,10 +241,8 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     perTaskTokenLimit: config.fallbackPerTaskTokenLimit,
     serverKeyConfigured: config.serverApiKey.length > 0,
   });
-  // 判据塔：先建 Judge，因为 Update 的「按有效性淘汰」需要读判决分布；
-  // Judge 读 π 的 thresholds 则用延迟绑定反向接回，避免构造期成环。
-  // L2 语义判据默认注入规则评估器（同步纯函数）—— 否则 L2 永远是不可用层，
-  // 「语义判据」就只是一句注释。
+  // 判据塔：先建 Judge（Update 的「按有效性淘汰」要读判决分布），Judge 读 π 的 thresholds 用延迟反向绑定，避免构造期成环。
+  // L2 语义判据默认注入规则评估器（同步纯函数）—— 否则 L2 永远是不可用层，「语义判据」就只是一句注释。
   const judge = new JudgeService({
     db,
     toolCalls,
@@ -287,9 +285,8 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   startDbMaintenance(db, dbPath !== ':memory:', config.retentionDays, config.dbMaintenanceIntervalHours);
   // RunState：run 级结构化状态 + 模板化汇报卡（默认仅实质变化时出）。
   const runStateService = new RunStateService(db, { everyRun: config.runReportEvery });
-  // 证据链保留策略在 run 收尾后异步执行；保留配置到 runtime 上供后续 endpoint 调用。
-  // 试用锁定：无 BYOK Key 的请求固定走服务端上游（默认 NVIDIA；TRIAL_BASE_URL 非空则走自建网关）。
-  // 自建网关只作为可配置项存在，源码不写死地址；未配置时该上游不参与任何路径。
+  // 证据链保留策略在 run 收尾后异步执行；保留配置挂到 runtime 上供后续 endpoint 调用。
+  // 试用锁定：无 BYOK Key 的请求固定走服务端上游（默认 NVIDIA；TRIAL_BASE_URL 非空则走自建网关，源码不写死地址）。
   const trialLock =
     config.trialModeEnabled && config.serverApiKey.length > 0
       ? {
@@ -414,7 +411,13 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   modelSync.loadSnapshot();
 
   const providersController = new ProvidersController(capabilities, modelSync, providerModels);
-  const healthController = new HealthController(db, mcpManager, config.sandboxRoot, config.agentDbPath);
+  const healthController = new HealthController(
+    db,
+    mcpManager,
+    config.sandboxRoot,
+    config.agentDbPath,
+    () => registry.list().length,
+  );
   const sandboxPermissionsController = new SandboxPermissionsController(sandboxPermissions);
   const judgeController = new JudgeController(judge, policy);
   const policyController = new PolicyController(policy, heldout); // P3：细判观测面
@@ -426,13 +429,10 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   const rsiReflectionController = new RsiReflectionController(db);
   const anchorController = new AnchorController(anchorService);
 
-  // ── 可观测面（只读）─────────────────────────────────────────────────────────
-  // 三者都不在执行路径上：轨迹 / 技能库是数据面，能力目录是状态面。
-  //
-  // 能力目录的每个事实都用 getter 求值，而不是在构造时拍一张快照 ——
-  // 否则「刚禁用了一个工具，能力目录还写着已启用」就成了误导。
+  // 可观测面（只读）：三者都不在执行路径上（轨迹/技能库=数据面，能力目录=状态面）。
+  // 能力目录每个事实都用 getter 现算而不是构造期快照 —— 否则「刚禁用工具、能力目录仍写已启用」会误导。
   const skillLibrary = new SkillLibraryService({ db, enabled: config.skillLibraryEnabled }); seedSkills(skillLibrary, BUILTIN_STRATEGY_SKILLS); // 内置策略技能 seed（幂等；未启用静默 0）
-  // 工具启用的判定口径与 ToolsController 共用同一份 ToolEnableContext，  // 否则「工具管理里显示禁用、但能力目录算作可用」会两边打架。
+  // 工具启用判定与 ToolsController 共用同一份 ToolEnableContext；否则「工具管理显示禁用、能力目录算可用」会两边打架。
   const toolEnableCtx = { sandboxRoot: config.sandboxRoot, mcpConnected: false };
   const capabilityRegistry = new CapabilityRegistryService({
     judge: { enabled: true },

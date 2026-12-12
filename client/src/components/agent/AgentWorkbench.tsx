@@ -1,6 +1,4 @@
-// AgentWorkbench —— 中栏主工作台：占用条 + 消息流 + 输入区（spec §7 主工作台）
-// 发送编排：本地校验 → 本地插入 user/assistant 占位 → SSE → done 后 reconcile 服务端权威数据
-// AC-10 干预：打断（输入框停止钮）/ 单步重试 / 从某步重跑 / 改参数（审批条内）全部接 agent/stream
+// AgentWorkbench —— 中栏主工作台（spec §7）：发送编排（本地校验→占位→SSE→reconcile）+ AC-10 干预（打断/重试/从某步重跑/改参数）。
 
 import { useCallback, useState } from 'react';
 import { TriangleAlert, Wrench } from 'lucide-react';
@@ -224,6 +222,8 @@ export function AgentWorkbench() {
     // best-effort：失败不影响本地已完成的收尾。
     const sessionId = useServerSessionStore.getState().activeSessionId;
     if (sessionId) void abortAgentRun(sessionId).catch(() => undefined);
+    // BUG-4：中止后刷新侧栏消息计数（服务端已落盘 messageCount）
+    void useServerSessionStore.getState().loadList();
   }, [abort, resetApprovals]);
 
   return (

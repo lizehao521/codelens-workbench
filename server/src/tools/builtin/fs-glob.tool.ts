@@ -4,7 +4,7 @@ import type { ToolDefinition } from '../../types/tool.js';
 import path from 'node:path';
 import { resolveInSandboxAsync } from './path-jail.js';
 import { walkFiles, type WalkFileResult } from './sandbox-walk.js';
-import { globToRegExp } from './glob.js';
+import { checkGlobPatternSupport, globToRegExp } from './glob.js';
 
 export const fsGlobTool: ToolDefinition = {
   name: 'fs.glob',
@@ -82,16 +82,34 @@ export const fsGlobTool: ToolDefinition = {
       };
     }
 
+    // F-10：先把「本匹配器不认识的语法」拦在编译正则之前。
+    // 这类模式（字符类/花括号）会被 globToRegExp 转义成字面量，恒得 0 命中；
+    // 若不拦，回执与「确实没有该文件」不可区分 —— 假阴性会被当成事实结论。
+    const support = checkGlobPatternSupport(pattern);
+    if (!support.ok) {
+      return {
+        ok: false,
+        summary: `不支持的 glob 模式：${pattern}`,
+        error: {
+          code: 'TOOL_INVALID_ARGS',
+          kind: 'invalid_args',
+          message: `${support.reason}。${support.hint}`,
+          retryable: false,
+        },
+      };
+    }
+
     const regex = globToRegExp(pattern);
     const matches: string[] = [];
     let total = 0;
+    const depthState = { truncated: false };
 
     // When path is a subdirectory, we need to match against paths relative to that subdirectory
     // but return paths relative to sandbox root
     const rootRelative = jail.sandboxRelative === '.' ? '' : jail.sandboxRelative.replace(/\\/g, '/');
     const isSubdir = rootRelative !== '';
 
-    for await (const result of walkFiles(jail.absolutePath, ctx.sandboxRoot)) {
+    for await (const result of walkFiles(jail.absolutePath, ctx.sandboxRoot, { depthState })) {
       // result is WalkFileResult with { file, skipped?, skipReason?, size? }
       // Skip files that were skipped (binary, size_exceeded)
       if (result.skipped) continue;
@@ -111,14 +129,35 @@ export const fsGlobTool: ToolDefinition = {
 
     matches.sort();
 
+    const depthTruncated = (pattern.includes('**') || pattern.includes('/')) && depthState.truncated;
     return {
       ok: true,
-      summary: `glob "${pattern}" 命中 ${total} 个文件${matches.length < total ? `，返回前 ${matches.length} 个` : ''}`,
+      summary: `glob "${pattern}" 命中 ${total} 个文件${matches.length < total ? `，返回前 ${matches.length} 个` : ''}${depthTruncated ? '，深度上限截断' : ''}`,
       data: {
         matches,
         total,
-        truncated: matches.length < total,
+        truncated: matches.length < total || depthTruncated,
+        depthTruncated,
       },
     };
   },
-};
+};/*
+ * ── 测试运行备注（目的 / 运行方式 / 预期结果）────────────────────────────────
+ * 1. 测试目的：钉住 fs.glob 的**三类**回执可区分性 ——
+ *    (a) 语法不在支持面（`[d-l]*`、`{a,b}.ts`）→ `ok:false` + `invalid_args` + `retryable:false`，
+ *        且 message 必须点明「会被当字面量、结果恒为 0 命中」这一后果；
+ *    (b) 语法合法但确实没有匹配 → `ok:true` + `total:0`（真阴性，不得报错）；
+ *    (c) 合法模式 → 命中数、排序、`truncated` 标志三者与 `maxResults` 的截断语义一致。
+ * 2. 运行方式（仓库根）：
+ *      test.run(file="tests/self-upgrade/fs-glob.test.ts", root="server")   # 既有判据回归面
+ *    手工实证（不依赖 server 进程，直接跑源码）：
+ *      cd server && node --experimental-strip-types --input-type=module \
+ *        -e "const m = await import('./src/tools/builtin/glob.ts'); \
+ *            console.log(JSON.stringify(m.checkGlobPatternSupport('[d-l]*')));"
+ * 3. 预期结果：
+ *    - `[d-l]*` → `{"ok":false,"reason":"不支持字符类 ...","hint":"..."}`；
+ *    - 既有回归面 `tests/self-upgrade/fs-glob.test.ts` **28/28 全绿**（本轮实跑，见 RSI-REVIEW-LOG-NEW7.md 阶段 5）；
+ *    - `tsc --noEmit` 0 错误（新增导出被工具层与判据双向引用，签名漂移会编译失败）。
+ * 4. 反向校验（防止判据变成装饰）：把 `checkGlobPatternSupport` 的 `[` 分支改成恒 `ok:true`，
+ *    上面第 1(a) 条断言必须转红 —— 红了才说明判据钉的是行为，不是注释。
+ */

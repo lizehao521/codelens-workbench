@@ -167,8 +167,11 @@ export class ToolRegistry {
     if (existing && existing.source === 'builtin') {
       return existing.name;
     }
-    // Check wire name conflict with builtin tools
-    const wireName = canonical.replace(/\./g, '_');
+    // Check wire name conflict with builtin tools. 必须用注册时的同一套
+    // sanitize（含 64 字节截断/边界修剪），不能只 replace('.', '_')：
+    // 超长 canonical 的原始替换串与真实 wireName 不同长度，冲突会被漏检，
+    // 导致 MCP 工具与内置工具在 reverseIndex 里撞名、路由到错误工具。
+    const wireName = sanitizeToolName(canonical);
     for (const def of this.defs.values()) {
       if (def.source === 'builtin' && def.wireName === wireName) {
         return def.name;

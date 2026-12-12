@@ -95,8 +95,9 @@ export function selectRetained(records: readonly MemoryRecord[], budget: Retenti
   }
 
   // 被 minTrust 挡住的记录也必须显式进 evicted，不做静默丢弃。
+  const eligibleSet = new Set(eligible);
   for (const record of records) {
-    if (!eligible.includes(record)) {
+    if (!eligibleSet.has(record)) {
       evicted.push(record);
       evictedTokens += record.tokens;
     }

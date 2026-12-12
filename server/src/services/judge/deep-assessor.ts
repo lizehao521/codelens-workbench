@@ -411,9 +411,9 @@ export async function assessDeep(
           { role: 'user', content: prompt.user },
         ],
         temperature: 0,
-        // 2048 而非 512：部分网关把 claude/gemini 等模型路由到带 reasoning 的变体，
-        // 思考 token 会先吃掉预算，512 时 content 可能被截成空串（finish_reason=length）。
-        maxTokens: 2048,
+        // 8192 而非 2048：重推理模型（reasoning token 先吃预算）在 2048 下 content
+        // 可能被推理挤成空串（2026-12-09 openpangu 实测）；上限提到 8192 留正文空间。
+        maxTokens: 8192,
         stream: false,
       },
       undefined,

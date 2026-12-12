@@ -6,13 +6,20 @@
  */
 function parseRow(line) {
   const parts = String(line).split(',');
-  if (parts.length < 3) return null;
-  return {
-    sku: parts[0],
-    qty: Number(parts[1]),
-    unitPrice: Number(parts[2]),
-    discount: parts.length > 3 ? Number(parts[3]) : 0,
-  };
+  if (parts.length < 3 || parts.length > 4) return null;
+  const sku = parts[0].trim();
+  const qty = Number(parts[1].trim());
+  const unitPrice = Number(parts[2].trim());
+  const hasDiscount = parts.length > 3;
+  const discountRaw = hasDiscount ? parts[3].trim() : '';
+  const discount = hasDiscount ? Number(discountRaw) : 0;
+  if (sku.length === 0) return null;
+  if (!Number.isInteger(qty) || qty < 1) return null;
+  if (!Number.isFinite(unitPrice) || unitPrice < 0) return null;
+  if (hasDiscount && (discountRaw === '' || !Number.isFinite(discount) || discount < 0 || discount > 1)) {
+    return null;
+  }
+  return { sku, qty, unitPrice, discount };
 }
 
 function isBlank(line) {

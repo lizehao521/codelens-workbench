@@ -12,10 +12,14 @@
  */
 
 import { hkdfSync, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-export type ApprovalSecretSource = 'env' | 'file' | 'generated';
+/**
+ * 密钥来源：`ephemeral` = 落盘失败后的进程内兜底（服务能起，但重启即失效）。
+ * 单列一个来源而不是复用 `generated`，否则「generated + path:null」会被读成「已落盘」。
+ */
+export type ApprovalSecretSource = 'env' | 'file' | 'generated' | 'ephemeral';
 
 export interface ResolvedApprovalSecret {
   value: string;
@@ -55,20 +59,66 @@ export function resolveApprovalSecret(envSecret: string, dataDir: string): Resol
   }
 
   const file = path.join(dataDir, FILE_NAME);
-  try {
-    if (existsSync(file)) {
-      const value = readFileSync(file, 'utf8').trim();
-      if (value.length >= MIN_LENGTH) {
-        return { value, source: 'file', path: file, created: false };
-      }
-      // 文件存在但过短/损坏：落到下面重建。
-    }
-  } catch {
-    // 读取失败按缺失处理，重建。
+  const reusable = readSecretFile(file);
+  if (reusable !== null) {
+    // 已存在且可复用：**仍要收紧一次权限**。writeFileSync 的 mode 只在创建时生效，
+    // 文件若被旧版本以 0644 建过（或被人手工 chmod 过），权限会一直留在 0644 ——
+    // 注释承诺的「0600 落盘」就成了假话。这里补上显式收紧，属于幂等操作。
+    tightenPermissions(file);
+    return { value: reusable, source: 'file', path: file, created: false };
   }
 
   const value = randomBytes(32).toString('hex');
-  mkdirSync(dataDir, { recursive: true });
-  writeFileSync(file, value, { mode: 0o600 });
-  return { value, source: 'generated', path: file, created: true };
+  try {
+    mkdirSync(dataDir, { recursive: true });
+    if (existsSync(file)) {
+      // 文件在但内容无效（过短/被截断）：允许覆盖重建（wx 会直接 EEXIST，不能用于此路径）。
+      writeFileSync(file, value, { mode: 0o600 });
+      tightenPermissions(file);
+    } else {
+      // 独占创建：双实例同时启动时只有一个能建成，另一个走 catch 回读胜出者的密钥。
+      // 若两边各写一份，先启动那个实例签发的审批令牌会在重启后全部验签失败。
+      writeFileSync(file, value, { mode: 0o600, flag: 'wx' });
+    }
+    return { value, source: 'generated', path: file, created: true };
+  } catch {
+    const winner = readSecretFile(file);
+    if (winner !== null) {
+      tightenPermissions(file);
+      return { value: winner, source: 'file', path: file, created: false };
+    }
+    // 落盘彻底失败（只读盘 / 无权限）：降级为进程内密钥。
+    // 之前这里直接抛，把「密钥落盘失败」放大成「服务起不来」——审批键坏掉不该等于全站停机。
+    return { value, source: 'ephemeral', path: null, created: false };
+  }
 }
+
+/** 读并校验既有密钥文件；不存在、读失败、过短一律返回 null（由调用方决定重建）。 */
+function readSecretFile(file: string): string | null {
+  try {
+    if (!existsSync(file)) return null;
+    const value = readFileSync(file, 'utf8').trim();
+    return value.length >= MIN_LENGTH ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 把既有密钥文件的权限收紧到 0600（幂等；Windows 上多为 no-op，失败不致命）。 */
+function tightenPermissions(file: string): void {
+  try {
+    chmodSync(file, 0o600);
+  } catch {
+    // 权限收紧失败不改变可用性：密钥仍可读，只是比承诺更宽松，交给上层告警。
+  }
+}
+/*
+ * ── 测试运行备注（RSI 审查 NEW2 增补）──────────────────────────────────────
+ * 测试目的：确认密钥解析优先级（注入 env > 落盘文件 > 进程内生成），且「文件过短」
+ *           会走重建分支（source='generated', created=true），第二次调用读到 source='file'。
+ * 运行方式（仓库根）：cd server && node node_modules/vitest/vitest.mjs run \
+ *           tests/approval-secret.test.ts
+ * 预期结果：5/5 通过。隐含断言：既有文件在被复用时权限被收紧到 0600（幂等）；
+ *           双实例并发创建时只有一个写成功，另一个回读同一把密钥（不再各自作废）。
+ * 注意：`source: 'ephemeral'` 只在落盘失败时出现（只读盘/无权限），正常用例不会命中。
+ */

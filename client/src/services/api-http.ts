@@ -40,7 +40,12 @@ export class ApiError extends Error {
 }
 
 // D6：与服务端 C1 清单对齐（补 credential/passwd/private_key）。
-const SECRET_KEY_RE = /(api[_-]?key|token|secret|password|passwd|authorization|credential|private[_-]?key)/i;
+// 字段级判定：`.*` 允许驼峰前缀（myApiKey/clientSecret/accessToken），但锚定结尾，
+// 因此 tokenCount/promptTokens/tokens 这类统计字段不会命中。
+const SECRET_FIELD_RE = /^.*(api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password|passwd|authorization|credential|private[_-]?key)$/i;
+
+/** 文本里的密钥片段：兼容 `apiKey=sk`、`"apiKey":"sk"`、`token: 'a b'` 三种常见回显。 */
+const SECRET_TEXT_RE = /(["']?(?:api[_-]?key|secret|token|password|passwd|authorization|credential|private[_-]?key)\s*["']?\s*[:=]\s*)(["'][^"']*["']|[^\s,}]+)/gi;
 
 /**
  * 递归打码疑似密钥字段：字段名匹配 apiKey/token/secret/password/authorization 时值置为脱敏占位。
@@ -48,17 +53,16 @@ const SECRET_KEY_RE = /(api[_-]?key|token|secret|password|passwd|authorization|c
  */
 export function redactSecrets<T>(value: T): T {
   if (typeof value === 'string') {
-    return value.replace(
-      /(api[_-]?key|secret|token|password|passwd|authorization|credential|private[_-]?key)\s*[:=]\s*\S+/gi,
-      '$1: ***REDACTED***',
-    ) as unknown as T;
+    return value.replace(SECRET_TEXT_RE, '$1***REDACTED***') as unknown as T;
   }
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = Array.isArray(value)
       ? ([] as unknown as Record<string, unknown>)
       : {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (SECRET_KEY_RE.test(k) && typeof v === 'string') out[k] = '***REDACTED***';
+      // 密钥字段无论值是字符串、对象、数组还是数字/布尔，整体替换：
+      // 旧实现只打码字符串，{ apiKey: { value } } 与数字型字段都会漏。
+      if (SECRET_FIELD_RE.test(k)) out[k] = '***REDACTED***';
       else out[k] = redactSecrets(v);
     }
     return out as T;
@@ -91,10 +95,26 @@ export async function parseErrorResponse(res: Response): Promise<ApiError> {
 /** D5：fetch 无超时会让 UI 在挂起请求上永久等待；统一 60s 上限（导出类慢请求可按需外提）。 */
 export const REQUEST_TIMEOUT_MS = 60_000;
 
+/**
+ * 读成功响应体；**空体返回 undefined**。
+ *
+ * `DELETE /api/v1/sessions/:id` 的正常回执是 204 No Content。旧实现无条件
+ * `res.json()`，空体直接抛 `SyntaxError: Unexpected end of JSON input`：
+ * 删除在服务端已经成功，客户端却在 `await` 处中断，`removeOnServer` 的后续
+ * （本地列表退场、切到下一个会话）一行都不执行 —— 表现为「删了还在，刷新才消失」。
+ * 空体必须走「没有载荷」分支，不能与「载荷坏了」共用异常。
+ */
+async function readJsonBody<T>(res: Response): Promise<T> {
+  if (res.status === 204 || res.status === 205) return undefined as T;
+  const text = await res.text();
+  if (text.trim().length === 0) return undefined as T;
+  return JSON.parse(text) as T;
+}
+
 export async function get<T>(path: string, opts?: { timeoutMs?: number }): Promise<T> {
   const res = await fetch(`${BASE}${path}`, { signal: AbortSignal.timeout(opts?.timeoutMs ?? REQUEST_TIMEOUT_MS) });
   if (!res.ok) throw await parseErrorResponse(res);
-  return (await res.json()) as T;
+  return readJsonBody<T>(res);
 }
 
 export async function send<T>(path: string, body?: unknown, method = 'POST', deviceToken?: string | null, opts?: { timeoutMs?: number }): Promise<T> {
@@ -107,5 +127,22 @@ export async function send<T>(path: string, body?: unknown, method = 'POST', dev
     signal: AbortSignal.timeout(opts?.timeoutMs ?? REQUEST_TIMEOUT_MS),
   });
   if (!res.ok) throw await parseErrorResponse(res);
-  return (await res.json()) as T;
+  return readJsonBody<T>(res);
 }
+/*
+ * ── 测试运行备注（C1 回归面）────────────────────────────────────────────
+ * 测试目的：成功响应的**空体**必须按 `undefined` 返回，不能抛异常。
+ *   重点一条端到端不变量：DELETE /api/v1/sessions/:id（204）之后，
+ *   `removeOnServer` 必须继续执行到本地列表退场，而不是停在 await。
+ * 运行方式（仓库根）：
+ *   1) 前端全套：cd client && npm test
+ *   2) 类型面：cd client && npx tsc --noEmit
+ *   3) 服务端回执面（确认 204 不被改成 200/空 JSON）：
+ *      cd server && npx vitest run tests/sessions.test.ts
+ * 预期结果：
+ *   - 删除成功后本地会话列表立即少一项，活动会话切到下一个（无「删了还在」）；
+ *   - `send<void>` / `get<void>` 拿到 204 → resolve(undefined)，不产生 ApiError；
+ *   - 若把 readJsonBody 的 204 分支删掉，第 1 条必须转红（否则用例只是装饰）。
+ * 已知边界：200 + 空 body 同样返回 undefined（与 204 同语义）；200 + 非法 JSON
+ *   仍抛 SyntaxError —— 那是服务端契约破坏，属于应当暴露的错误。
+ */

@@ -1,5 +1,6 @@
-// AutoRecoveryModal —— 自动恢复模式弹窗（服务端重启后 deviceToken 失效时触发）
+// AutoRecoveryModal —— 自动恢复模式弹窗（设备标识不匹配时触发）
 // 检测到 SESSION_ACCESS_DENIED 时自动弹出，引导用户输入恢复码认领会话
+// 原因可能是：服务端重启、或新建会话轮换了设备令牌
 
 import { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
@@ -7,7 +8,7 @@ import { Modal } from '../common/Modal';
 import { useUiStore } from '../../stores/uiStore';
 import { useServerSessionStore } from '../../stores/serverSessionStore';
 import { recoverSession } from '../../services/api';
-import { saveDeviceToken } from '../../lib/device-store';
+import { loadDeviceToken, saveDeviceToken } from '../../lib/device-store';
 import { cn } from '../../lib/cn';
 
 export function AutoRecoveryModal() {
@@ -19,7 +20,7 @@ export function AutoRecoveryModal() {
     setAutoRecoveryLoading,
     pushToast,
   } = useUiStore();
-  const { loadList, selectSession, deviceToken } = useServerSessionStore();
+  const { loadList, selectSession } = useServerSessionStore();
   const [localInput, setLocalInput] = useState(autoRecovery.input);
 
   const handleInputChange = (value: string) => {
@@ -35,18 +36,21 @@ export function AutoRecoveryModal() {
       setAutoRecoveryError('恢复码为 8 位，不含 0/O/1/I');
       return;
     }
+    // 使用该会话专属的 deviceToken 进行恢复
+    const sessionId = autoRecovery.sessionId;
+    const deviceToken = sessionId ? loadDeviceToken(sessionId) : null;
     if (!deviceToken) {
-      setAutoRecoveryError('本设备还没有设备标识，请先创建会话');
+      setAutoRecoveryError('该会话无设备标识，无法恢复');
       return;
     }
     setAutoRecoveryError(null);
     setAutoRecoveryLoading(true);
     try {
       const data = await recoverSession(code, deviceToken);
-      // recover 会重绑设备令牌，必须把新 token 持久化，否则后续请求仍用旧 token 会 403。
-      saveDeviceToken(data.deviceToken);
-      useServerSessionStore.setState({ deviceToken: data.deviceToken });
-      // 恢复成功：重新加载列表并选中恢复的会话
+      // 恢复成功：保存新令牌到该会话映射，重新加载列表并选中恢复的会话
+      if (data.deviceToken && data.session.id) {
+        saveDeviceToken(data.deviceToken, data.session.id);
+      }
       await loadList();
       await selectSession(data.session.id);
       cancelAutoRecovery();
@@ -77,7 +81,7 @@ export function AutoRecoveryModal() {
         <div className="flex items-start gap-2 rounded bg-warning-subtle p-2.5 text-xs text-text-primary">
           <AlertCircle size={14} className="mt-0.5 shrink-0 text-warning" />
           <p>
-            检测到当前设备标识与服务端不匹配（可能是服务端重启导致）。
+            检测到设备标识不匹配（服务端重启或新建会话轮换令牌导致）。
             请输入该会话的 <strong>8 位恢复码</strong> 以认领并恢复访问。
             恢复码使用一次后立即失效。
           </p>

@@ -14,10 +14,35 @@
  */
 function parseQuery(input) {
   const out = {};
-  for (const part of String(input).split('&')) {
-    const [k, v] = part.split('=');
-    out[k] = v;
+  const str = String(input);
+  const query = str.startsWith('?') ? str.slice(1) : str;
+
+  for (const part of query.split('&')) {
+    if (part === '') continue;
+
+    const eqIndex = part.indexOf('=');
+    let key;
+    let value;
+    if (eqIndex === -1) {
+      key = part;
+      value = '';
+    } else {
+      key = part.slice(0, eqIndex);
+      value = part.slice(eqIndex + 1);
+    }
+
+    const decode = (s) => {
+      const replaced = s.replace(/\+/g, ' ');
+      try {
+        return decodeURIComponent(replaced);
+      } catch {
+        return replaced;
+      }
+    };
+
+    out[decode(key)] = decode(value);
   }
+
   return out;
 }
 

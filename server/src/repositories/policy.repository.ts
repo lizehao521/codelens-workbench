@@ -27,6 +27,18 @@ export interface Policy {
 
 export const EMPTY_POLICY: Policy = { lessons: [], thresholds: {} };
 
+/** 坏 JSON/形状不符 → null（由调用方决定回落，不让整个策略面 500）。 */
+function parsePolicy(raw: string): Policy | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<Policy> | null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (!Array.isArray(parsed.lessons) || !parsed.thresholds || typeof parsed.thresholds !== 'object') return null;
+    return parsed as Policy;
+  } catch {
+    return null;
+  }
+}
+
 export interface PolicyVersionRow {
   id: number;
   version: number;
@@ -49,8 +61,9 @@ export class PolicyRepository {
     const row = this.db.get<{ policy_json: string; version: number }>(
       `SELECT policy_json, version FROM policy_versions ORDER BY version DESC LIMIT 1`,
     );
-    if (!row) return { policy: EMPTY_POLICY, version: 0 };
-    return { policy: JSON.parse(row.policy_json) as Policy, version: row.version };
+    if (!row) return { policy: structuredClone(EMPTY_POLICY), version: 0 };
+    // 坏 JSON 不能让整个策略面 500：回落到空策略，同时保留真实版本号便于定位。
+    return { policy: parsePolicy(row.policy_json) ?? structuredClone(EMPTY_POLICY), version: row.version };
   }
 
   getVersion(version: number): Policy | undefined {
@@ -58,18 +71,21 @@ export class PolicyRepository {
       `SELECT policy_json FROM policy_versions WHERE version = ?`,
       [version],
     );
-    return row ? (JSON.parse(row.policy_json) as Policy) : undefined;
+    return row ? (parsePolicy(row.policy_json) ?? undefined) : undefined;
   }
 
   /** 写入一个新版本（version = 当前最大 + 1）。 */
   insertVersion(policy: Policy, parentVersion: number | null, sourceJudgment: string | null): number {
-    const version = this.getCurrent().version + 1;
-    this.db.run(
+    // 版本号在 INSERT 内由子查询算出并由 RETURNING 返回，避免「先读 max 再写」
+    // 在并发/多进程下拿到同一个 version（UNIQUE 冲突或静默覆盖历史）。
+    const row = this.db.get<{ version: number }>(
       `INSERT INTO policy_versions (version, policy_json, parent_version, source_judgment, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
-      [version, JSON.stringify(policy), parentVersion, sourceJudgment, Date.now()],
+       VALUES ((SELECT COALESCE(MAX(version), 0) + 1 FROM policy_versions), ?, ?, ?, ?)
+       RETURNING version`,
+      [JSON.stringify(policy), parentVersion, sourceJudgment, Date.now()],
     );
-    return version;
+    if (!row) throw new Error('policy_versions insert returned no row');
+    return row.version;
   }
 
   listVersions(): PolicyVersionRow[] {

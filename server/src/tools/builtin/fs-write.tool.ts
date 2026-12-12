@@ -1,12 +1,15 @@
 /** fs.write — sandboxed create/overwrite/append/rename/delete/replace/purge. */
 import { existsSync, statSync } from 'node:fs';
-import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ToolDefinition, ToolOutcome } from '../../types/tool.js';
 import { gateWriteCall, gateRejectionOutcome, writeScopeFor } from '../../services/agent/write-guard.js';
 import { resolveInSandboxAsync } from './path-jail.js';
+import { scanReplace } from './fs-replace-scan.js';
 
 const MAX_CONTENT_CHARS = 2_000_000;
+/** replace 需要整文件读入 + 重写：超过该大小的文件直接拒绝，避免 OOM。 */
+const MAX_REPLACE_FILE_BYTES = 16 * 1024 * 1024;
 const OPERATIONS = ['create', 'overwrite', 'append', 'rename', 'delete', 'purge', 'replace'] as const;
 
 /** `fs.write` 碰到 git 执行面时的统一建议。 */
@@ -58,7 +61,7 @@ export const fsWriteTool: ToolDefinition = {
   displayName: '写入文件',
   category: 'file',
   description:
-    '在沙箱内写文件。operation：create（不存在才建）/overwrite（覆盖）/append（追加）/rename（移动到 newPath）/delete（删除）/purge（清空目录内容并保留空目录）/replace（精确替换一处 oldText 为 newText）。路径可以是沙箱相对路径（按沙箱根解析）或授权目录内的绝对路径；覆盖、删除、清空属于高危操作，执行前需要用户确认。',
+    '在沙箱内写文件。operation：create（不存在才建）/overwrite（覆盖）/append（追加）/rename（移动到 newPath）/delete（删除）/purge（清空目录内容并保留空目录）/replace（精确替换一处 oldText 为 newText）。路径可以是沙箱相对路径（按沙箱根解析）或授权目录内的绝对路径。所有写入默认走审批（沙箱权限开启免审批时除外）；覆盖/删除/清空/rename 覆盖已存在目标风险最高，replace 会整文件读入且受 16MB 上限约束。',
   inputSchema: {
     type: 'object',
     properties: {
@@ -149,7 +152,6 @@ export const fsWriteTool: ToolDefinition = {
       await mkdir(path.dirname(jail.absolutePath), { recursive: true });
       if (operation === 'append') await appendFile(jail.absolutePath, content, 'utf8');
       else await writeFile(jail.absolutePath, content, 'utf8');
-      const { stat } = await import('node:fs/promises');
       const size = (await stat(jail.absolutePath)).size;
       return {
         ok: true,
@@ -183,11 +185,9 @@ export const fsWriteTool: ToolDefinition = {
           error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: 'oldText 与 newText 相同，未发生任何修改', suggestion: NEXT_ACTION.noop },
         };
       }
-      const original = await readFile(jail.absolutePath, 'utf8');
-      // 空 oldText 必须当场拒。下面用 indexOf 找全部命中、命中后从 hit+needle.length 继续；
-      // 当 needle 为空串时 indexOf 永远返回 from，from 永远不前进 —— 死循环，进程挂住到超时。
-      // 这不是理论风险：schema 只把 path/operation 设为必填，oldText 可以是空串。
-      // （这条是 RSI Agent 自己提名的，见 proposals 里 fs-replace-empty-oldtext-infinite-loop。）
+      // 空 oldText 必须当场拒，且要在读文件之前：下面用 indexOf 找全部命中、
+      // 命中后从 hit+needle.length 继续；needle 为空串时 from 永远不前进（死循环）。
+      // 放到 readFile 之后还会让一次注定失败的调用先整文件读入内存。
       if (oldText.length === 0) {
         return {
           ok: false,
@@ -200,38 +200,33 @@ export const fsWriteTool: ToolDefinition = {
           },
         };
       }
-      // 命中扫描：统计次数、首个位置与行号列号。
-      function collectHits(needle: string) {
-        let c = 0, idx = -1, from = 0;
-        const ms: { line: number; col: number }[] = [];
-        for (;;) {
-          const hit = original.indexOf(needle, from);
-          if (hit === -1) break;
-          if (++c === 1) idx = hit;
-          const before = original.slice(0, hit);
-          ms.push({ line: before.split('\n').length, col: before.split('\n').pop()!.length + 1 });
-          from = hit + needle.length;
-        }
-        return { count: c, index: idx, matches: ms };
+      // replace 需整文件读入：先判存在与大小，避免 ENOENT 抛出与 OOM（同 fs.read 口径）。
+      if (!targetExists) return { ok: false, summary: `目标不存在：${jail.sandboxRelative}`, error: { code: 'TOOL_NOT_FOUND', kind: 'not_found', message: 'replace 目标不存在', suggestion: NEXT_ACTION.replaceMissing } };
+      const targetStats = await stat(jail.absolutePath);
+      if (targetStats.size > MAX_REPLACE_FILE_BYTES) {
+        return {
+          ok: false,
+          summary: `文件过大（${targetStats.size} 字节），replace 会整文件读入内存`,
+          error: {
+            code: 'TOOL_TOO_LARGE',
+            kind: 'invalid_args',
+            message: `文件超过 ${MAX_REPLACE_FILE_BYTES} 字节，无法安全执行整文件替换；请改用更小的文件或分段操作`,
+            suggestion: NEXT_ACTION.contentTooLarge,
+          },
+        };
       }
-      // 原样优先：命中≥1 完全按原样；命中 0 才归一化兜底，多形态命中即歧义，不猜位置。
-      const exact = collectHits(oldText);
-      let selected = { ...exact, needle: oldText };
-      if (exact.count === 0) {
-        const norm = [...new Set([oldText.replace(/\r\n/g, '\n'), oldText.replace(/\r?\n/g, '\r\n')])]
-          .filter(n => n !== oldText).map(n => ({ needle: n, ...collectHits(n) })).filter(h => h.count > 0);
-        const only = norm[0];
-        if (norm.length === 1 && only && only.count === 1) selected = only;
-        else if (norm.length > 0) selected = { count: 2, index: -1, matches: [], needle: oldText };
-      }
-      const { count, index, matches, needle: chosenNeedle } = selected;
+      const original = await readFile(jail.absolutePath, 'utf8');
+      // 命中扫描已抽到纯函数模块（fs-replace-scan.ts）：原样命中优先、0 命中才做
+      // CRLF/LF 归一化兜底、多形态命中视为歧义；行/列定位用行首偏移 + 二分，
+      // 避免大文件高频命中的 O(n×hits)。空 oldText 在工具层已先拒，模块内再兜底。
+      const { count, index, matches, needle: chosenNeedle, ambiguous } = scanReplace(original, oldText);
       if (count === 0) return {
         ok: false, summary: `未在 ${jail.sandboxRelative} 中找到匹配片段`,
         error: { code: 'REPLACE_NO_MATCH', kind: 'invalid_args', message: 'oldText 在文件中未命中任何位置', suggestion: NEXT_ACTION.noMatch },
       };
-      if (count > 1) return {
-        ok: false, summary: `oldText 在 ${jail.sandboxRelative} 中命中 ${count} 处，请提供更长上下文`,
-        error: { code: 'REPLACE_AMBIGUOUS', kind: 'invalid_args', message: `oldText 命中 ${count} 处（${matches.map(m => `line ${m.line}, col ${m.col}`).join('; ')}），拒绝模糊替换`, suggestion: NEXT_ACTION.ambiguous },
+      if (count > 1 || ambiguous) return {
+        ok: false, summary: `oldText 在 ${jail.sandboxRelative} 中${ambiguous ? '存在 CRLF/LF 两种形态（位置不唯一）' : `命中 ${count} 处`}，请提供更长上下文`,
+        error: { code: 'REPLACE_AMBIGUOUS', kind: 'invalid_args', message: ambiguous ? `oldText 存在 CRLF/LF 两种形态且共命中 ${count} 处，拒绝模糊替换` : `oldText 命中 ${count} 处（${matches.map(m => `line ${m.line}, col ${m.col}`).join('; ')}），拒绝模糊替换`, suggestion: NEXT_ACTION.ambiguous },
         // matches 是既有契约（命中次数），位置信息必须另开键，不改既有字段含义与类型。
         data: { matches: count, matchLocations: matches },
       };
@@ -241,7 +236,6 @@ export const fsWriteTool: ToolDefinition = {
       ctx.reportProgress('writing', `替换 ${jail.sandboxRelative}`);
       await mkdir(path.dirname(jail.absolutePath), { recursive: true });
       await writeFile(jail.absolutePath, next, 'utf8');
-      const { stat } = await import('node:fs/promises');
       const size = (await stat(jail.absolutePath)).size;
       return {
         ok: true,
@@ -265,6 +259,12 @@ export const fsWriteTool: ToolDefinition = {
           summary: newJail.message,
           error: { code: 'TOOL_SECURITY_DENIED', kind: 'security', message: newJail.message, retryable: false, suggestion: NEXT_ACTION.path },
         };
+      }
+      // rename 的目标同样是写入：范围锁必须同时校验 newPath，否则可以把授权范围内的
+      // 文件移动到范围外（scope=src/a，rename src/a/x → outside/x），凭空绕过写范围锁。
+      if (ctx.writeScope) {
+        const targetScope = writeScopeFor(newJail.sandboxRelative, ctx.writeScope.allow);
+        if (!targetScope.allowed) return gateRejectionOutcome(targetScope.reason);
       }
       // rename 的目标同样不能落在 git 执行面上（否则「挪进 .git/hooks」就是绕过）。
       const newGitSurface = gitExecutableSurfaceRejection(newJail.absolutePath);
@@ -335,7 +335,7 @@ export const fsWriteTool: ToolDefinition = {
         },
       };
     }
-    await rm(jail.absolutePath, { recursive: recursive && existsSync(jail.absolutePath) });
+    await rm(jail.absolutePath, { recursive });
     return {
       ok: true,
       summary: `已删除 ${jail.sandboxRelative}`,

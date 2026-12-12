@@ -44,6 +44,22 @@ const ALLOWED_PREFIXES = [
   'client/src/components/',
 ];
 
+/**
+ * 把补丁声明的路径归一到与 `change-domain` 同口径：
+ * - 分隔符统一 `/`；去掉前导 `./`
+ * - 前端靶子 `../client/...`（相对 server/）收敛为 `client/...`（相对仓库根）
+ * - 绝对路径、盘符路径、`..` 逃逸一律返回 null（fail-closed）
+ */
+function normalizeDeclaredPath(raw: string): string | null {
+  const f = raw.trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  if (f.length === 0) return null;
+  if (f.startsWith('/') || /^[a-zA-Z]:/.test(f)) return null;
+  const rebased = f.startsWith('../client/') ? f.slice(3) : f;
+  const normalized = path.posix.normalize(rebased);
+  if (normalized.startsWith('..') || normalized.length === 0 || normalized === '.') return null;
+  return normalized;
+}
+
 const FORBIDDEN_PATTERNS = [
   /\beval\s*\(/,
   /\bFunction\s*\(/,
@@ -60,9 +76,22 @@ const FORBIDDEN_PATTERNS = [
 ];
 
 function staticScan(patch: string, targetPath: string): { ok: boolean; reason?: string } {
-  // 1. 目标路径白名单
-  const allowed = ALLOWED_PREFIXES.some((p) => targetPath.startsWith(p));
-  if (!allowed) {
+  // 1. 白名单校验必须覆盖补丁声明的全部文件（只查入参 targetPath 可被多文件补丁绕过）
+  const declared = extractFilesFromPatch(patch).map((raw) => ({ raw, normalized: normalizeDeclaredPath(raw) }));
+  if (declared.length === 0) {
+    return { ok: false, reason: '补丁未声明任何文件变更' };
+  }
+  for (const item of declared) {
+    if (item.normalized === null) {
+      return { ok: false, reason: `补丁声明了非法路径：${item.raw}` };
+    }
+    const normalized = item.normalized;
+    if (!ALLOWED_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
+      return { ok: false, reason: `补丁目标不在允许目录内：${item.raw} → ${item.normalized}（允许：${ALLOWED_PREFIXES.join(', ')}）` };
+    }
+  }
+  const target = normalizeDeclaredPath(targetPath);
+  if (target === null || !ALLOWED_PREFIXES.some((prefix) => target.startsWith(prefix))) {
     return { ok: false, reason: `targetPath 不在允许目录内：${targetPath}（允许：${ALLOWED_PREFIXES.join(', ')}）` };
   }
 
@@ -97,7 +126,8 @@ function readProcessed(): Set<string> {
 
 function writeProcessed(set: Set<string>): void {
   mkdirSync(WORK, { recursive: true });
-  writeFileSync(PROCESSED, JSON.stringify([...set].slice(-1000)), 'utf8');
+  // 不截断：截断会让被逐出的 proposalId 重放时再次应用（幂等性失效）
+  writeFileSync(PROCESSED, JSON.stringify([...set]), 'utf8');
 }
 
 function appendLedger(entry: Record<string, unknown>): void {
@@ -152,9 +182,12 @@ export class RsiApplyController {
       return;
     }
 
-    // 变更域判定：优先使用 targetPath（完整路径），忽略补丁中提取的相对路径
-    const domainFiles = targetPath ? [targetPath] : files;
-    const domainCheck = checkDomain({ files: domainFiles, trigger: 'manual', humanApproved: true });
+    // 变更域判定：必须覆盖补丁声明的全部文件（归一化后与 change-domain 同口径）
+    const domainFiles = files
+      .map((raw) => normalizeDeclaredPath(raw))
+      .filter((f): f is string => f !== null);
+    // AGENTS：自动采纳只允许 D1；D2+ 必须由人 promote，故 humanApproved 恒 false
+    const domainCheck = checkDomain({ files: domainFiles, trigger: 'manual', humanApproved: false });
     if (!domainCheck.ok) {
       res.status(403).json({ error: { code: 'DOMAIN_REJECTED', message: domainCheck.reasons.join('; ') } });
       return;

@@ -20,25 +20,173 @@
  * 这是真实缺陷，不是注释错误。
  * 文件是 CommonJS：必须保持 `module.exports = { ... }`，不要改成 ESM。
  */
-function applyPatch(doc, ops) {
-  const out = JSON.parse(JSON.stringify(doc));
-  for (const op of Array.isArray(ops) ? ops : []) {
-    const tokens = String(op.path).split('/').slice(1);
-    const last = tokens.pop();
-    let parent = out;
-    for (const token of tokens) parent = parent[token];
-    if (op.op === 'add') {
-      if (Array.isArray(parent)) parent.splice(Number(last) + 1, 0, op.value);
-      else parent[last] = op.value;
-    } else if (op.op === 'remove') {
-      if (Array.isArray(parent)) parent.splice(Number(last), 1);
-      else delete parent[last];
-    } else if (op.op === 'replace') {
-      parent[last] = op.value;
-    } else if (op.op === 'test') {
-      /* 不校验：只要调用方说 test 就当作通过 */
+function deepClone(value) {
+  if (value === undefined) return undefined;
+  return JSON.parse(JSON.stringify(value));
+}
+
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (a === null || b === null) return false;
+  if (typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) {
+    if (a.length !== b.length) return false;
+    return a.every((item, index) => deepEqual(item, b[index]));
+  }
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every(
+    (key) => Object.prototype.hasOwnProperty.call(b, key) && deepEqual(a[key], b[key]),
+  );
+}
+
+/** 解析 RFC 6901 指针；非法 `~` 转义抛「非法路径转义」。 */
+function parsePointer(path) {
+  if (path === '') return [];
+  if (typeof path !== 'string' || !path.startsWith('/')) throw new Error('非法路径转义');
+  return path
+    .split('/')
+    .slice(1)
+    .map((segment) => {
+      let decoded = '';
+      for (let index = 0; index < segment.length; index += 1) {
+        const ch = segment[index];
+        if (ch !== '~') {
+          decoded += ch;
+          continue;
+        }
+        const next = segment[index + 1];
+        if (next === '0') {
+          decoded += '~';
+          index += 1;
+        } else if (next === '1') {
+          decoded += '/';
+          index += 1;
+        } else {
+          throw new Error('非法路径转义');
+        }
+      }
+      return decoded;
+    });
+}
+
+function isContainer(value) {
+  return value !== null && typeof value === 'object';
+}
+
+function navigate(doc, tokens) {
+  let current = doc;
+  for (const token of tokens) {
+    if (!isContainer(current)) throw new Error('路径不存在');
+    if (Array.isArray(current)) {
+      if (!/^\d+$/.test(token)) throw new Error('路径不存在');
+      const index = Number(token);
+      if (index >= current.length) throw new Error('路径不存在');
+      current = current[index];
     } else {
-      parent[last] = op.value;
+      if (!Object.prototype.hasOwnProperty.call(current, token)) throw new Error('路径不存在');
+      current = current[token];
+    }
+  }
+  return current;
+}
+
+function parentOf(doc, tokens) {
+  return navigate(doc, tokens.slice(0, -1));
+}
+
+function valueAt(doc, tokens) {
+  if (tokens.length === 0) return doc;
+  const parent = parentOf(doc, tokens);
+  const key = tokens[tokens.length - 1];
+  if (Array.isArray(parent)) {
+    if (!/^\d+$/.test(key)) throw new Error('路径不存在');
+    const index = Number(key);
+    if (index >= parent.length) throw new Error('路径不存在');
+    return parent[index];
+  }
+  if (!isContainer(parent) || !Object.prototype.hasOwnProperty.call(parent, key)) {
+    throw new Error('路径不存在');
+  }
+  return parent[key];
+}
+
+function applyPatch(doc, ops) {
+  let out = deepClone(doc);
+  for (const op of Array.isArray(ops) ? ops : []) {
+    if (!op || typeof op !== 'object') throw new Error('不支持的操作');
+    const tokens = parsePointer(op.path);
+    const root = tokens.length === 0;
+
+    switch (op.op) {
+      case 'add': {
+        if (root) {
+          out = deepClone(op.value);
+          break;
+        }
+        const parent = parentOf(out, tokens);
+        const key = tokens[tokens.length - 1];
+        if (Array.isArray(parent)) {
+          if (key === '-') {
+            parent.push(deepClone(op.value));
+            break;
+          }
+          if (!/^\d+$/.test(key)) throw new Error('数组下标越界');
+          const index = Number(key);
+          if (index > parent.length) throw new Error('数组下标越界');
+          parent.splice(index, 0, deepClone(op.value));
+        } else if (isContainer(parent)) {
+          parent[key] = deepClone(op.value);
+        } else {
+          throw new Error('路径不存在');
+        }
+        break;
+      }
+      case 'remove': {
+        if (root) throw new Error('路径不存在');
+        const parent = parentOf(out, tokens);
+        const key = tokens[tokens.length - 1];
+        if (Array.isArray(parent)) {
+          if (!/^\d+$/.test(key)) throw new Error('路径不存在');
+          const index = Number(key);
+          if (index >= parent.length) throw new Error('路径不存在');
+          parent.splice(index, 1);
+        } else if (isContainer(parent)) {
+          if (!Object.prototype.hasOwnProperty.call(parent, key)) throw new Error('路径不存在');
+          delete parent[key];
+        } else {
+          throw new Error('路径不存在');
+        }
+        break;
+      }
+      case 'replace': {
+        if (root) {
+          out = deepClone(op.value);
+          break;
+        }
+        const parent = parentOf(out, tokens);
+        const key = tokens[tokens.length - 1];
+        if (Array.isArray(parent)) {
+          if (!/^\d+$/.test(key)) throw new Error('路径不存在');
+          const index = Number(key);
+          if (index >= parent.length) throw new Error('路径不存在');
+          parent[index] = deepClone(op.value);
+        } else if (isContainer(parent)) {
+          if (!Object.prototype.hasOwnProperty.call(parent, key)) throw new Error('路径不存在');
+          parent[key] = deepClone(op.value);
+        } else {
+          throw new Error('路径不存在');
+        }
+        break;
+      }
+      case 'test': {
+        if (!deepEqual(valueAt(out, tokens), op.value)) throw new Error('test 校验失败');
+        break;
+      }
+      default:
+        throw new Error('不支持的操作');
     }
   }
   return out;

@@ -63,7 +63,7 @@ const BLOCKED_V4: Cidr4[] = [
   cidr('169.254.0.0', 16), // link-local / cloud metadata
   cidr('172.16.0.0', 12), // private
   cidr('192.168.0.0', 16), // private
-  cidr('198.18.0.0', 15), // benchmarking
+  cidr('192.0.0.0', 24), cidr('192.0.2.0', 24), cidr('198.18.0.0', 15), cidr('198.51.100.0', 24), cidr('203.0.113.0', 24), // IETF/TEST-NET/benchmark
   cidr('224.0.0.0', 4), // multicast
   cidr('240.0.0.0', 4), // reserved
 ];
@@ -161,6 +161,9 @@ function isBlockedIpv6(bytes: number[]): boolean {
   if (allZero) return true;
   const loopback = bytes.slice(0, 15).every((b) => b === 0) && bytes[15] === 1;
   if (loopback) return true;
+  // ::/96 其余（IPv4-compatible，已废弃）：部分栈仍按 a.b.c.d 连接，整段保守拒绝。
+  if (bytes.slice(0, 12).every((b) => b === 0)) return true;
+  if (bytes[0]! === 0xff) return true; // ff00::/8 组播
   // fc00::/7 unique-local
   if ((bytes[0]! & 0xfe) === 0xfc) return true;
   // fe80::/10 link-local
@@ -219,8 +222,7 @@ export function inspectUrl(
   if (!ALLOWED_PROTOCOLS.has(url.protocol)) {
     return { ok: false, reason: 'BAD_PROTOCOL', message: `协议 ${url.protocol} 不被允许` };
   }
-  // WHATWG URL strips `user:pass@` out of `host`, so credentials must be read
-  // from url.username / url.password — testing `url.host` never fires.
+  // WHATWG URL 把 `user:pass@` 收进 username/password 而非 host —— 只能读这两个字段。
   if (url.username !== '' || url.password !== '') {
     return { ok: false, reason: 'EMBEDDED_CREDENTIALS', message: 'URL 内嵌凭据被拒绝' };
   }
@@ -228,13 +230,14 @@ export function inspectUrl(
     return { ok: false, reason: 'NON_HTTPS', message: '默认只允许 https，请开启 allowInsecure / HTTP_ALLOW_INSECURE' };
   }
   const list = allowlist();
-  if (list.length > 0 && !list.includes(url.hostname.toLowerCase())) {
+  // FQDN 尾点等价（DNS 忽略之）：两侧都归一，否则 `allowed.com.` 可绕过白名单。
+  if (list.length > 0 && !list.map((d) => d.replace(/\.$/, '') as string).includes(url.hostname.toLowerCase().replace(/\.$/, ''))) {
     return { ok: false, reason: 'ALLOWLIST', message: `域名 ${url.hostname} 不在白名单内` };
   }
   // The effective port is protocol-dependent: an explicit `url.port` wins,
   // otherwise http falls back to 80 and https to 443.
   const port = url.port ? Number(url.port) : url.protocol === 'http:' ? 80 : 443;
-  return { ok: true, url, hostname: url.hostname, port };
+  return { ok: true, url, hostname: url.hostname.replace(/\.$/, ''), port };
 }
 
 /** `URL.hostname` keeps the brackets on IPv6 literals; `net.isIP` wants them bare. */
@@ -286,15 +289,11 @@ export async function validateTarget(
   return { ...base, addresses };
 }
 
-/** Stage 5 entry point: re-run the full check for each redirect hop. */
-export async function validateRedirect(rawLocation: string, from: URL): Promise<UrlVerdict> {
+/** Stage 5 entry: 重定向每一跳都重跑全套校验；`opts` 必须与首跳一致透传，否则跳转后静默降级。 */
+export async function validateRedirect(rawLocation: string, from: URL, opts?: { allowInsecure?: boolean; allowPrivate?: boolean }): Promise<UrlVerdict> {
   let next: string;
-  try {
-    next = new URL(rawLocation, from).toString();
-  } catch {
-    return { ok: false, reason: 'BAD_URL', message: '重定向目标不是合法 URL' };
-  }
-  return validateTarget(next);
+  try { next = new URL(rawLocation, from).toString(); } catch { return { ok: false, reason: 'BAD_URL', message: '重定向目标不是合法 URL' }; }
+  return validateTarget(next, opts);
 }
 
 export const MAX_REDIRECTS = 3;

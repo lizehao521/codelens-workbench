@@ -11,13 +11,19 @@
  * 文件是 CommonJS：必须保持 `module.exports = { ... }`，不要改成 ESM。
  */
 function mergeIntervals(list) {
-  const out = [];
-  for (const item of list) {
+  const items = Array.isArray(list) ? list : [];
+  const cleaned = [];
+  for (const item of items) {
     if (!Array.isArray(item) || item.length !== 2) continue;
     const [s, e] = item;
     if (!Number.isFinite(s) || !Number.isFinite(e) || s > e) continue;
+    cleaned.push([s, e]);
+  }
+  cleaned.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const out = [];
+  for (const [s, e] of cleaned) {
     const last = out[out.length - 1];
-    if (last && s < last[1]) last[1] = Math.max(last[1], e);
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
     else out.push([s, e]);
   }
   return out;

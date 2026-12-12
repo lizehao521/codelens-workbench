@@ -14,8 +14,18 @@
 function parseKV(input) {
   const out = {};
   for (const part of String(input).split(';')) {
-    const [k, v] = part.split('=');
-    out[k] = v;
+    if (part.trim() === '') continue;
+    const eq = part.indexOf('=');
+    let key;
+    let value;
+    if (eq === -1) {
+      key = part;
+      value = '';
+    } else {
+      key = part.slice(0, eq);
+      value = part.slice(eq + 1);
+    }
+    out[key.trim()] = value.trim();
   }
   return out;
 }

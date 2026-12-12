@@ -12,6 +12,22 @@ import type { ModelSyncService } from '../services/model-sync/model-sync.service
 import type { ProviderModelRepository } from '../repositories/provider-model.repository.js';
 import type { ProbeStatus } from '../types/index.js';
 
+/**
+ * DB 的 JSON 列可能被旧版/半写损坏；解析失败回退通配默认，
+ * 不让单行脏数据把整个 /providers 打成 500。
+ */
+function parseJsonStringArray(raw: string | null): string[] | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return null;
+    const values = parsed.filter((v): v is string => typeof v === 'string');
+    return values.length > 0 ? values : null;
+  } catch {
+    return null;
+  }
+}
+
 export class ProvidersController {
   constructor(
     private readonly capabilities: { list(): ProviderCapabilityRow[] },
@@ -30,9 +46,7 @@ export class ProvidersController {
         const baseCaps = row
           ? {
               nativeTools: row.supports_function_calling === 1,
-              toolChoiceValues: row.tool_choice_values_json
-                ? (JSON.parse(row.tool_choice_values_json) as string[])
-                : defaults.toolChoiceValues,
+              toolChoiceValues: parseJsonStringArray(row.tool_choice_values_json) ?? defaults.toolChoiceValues,
               contextWindow: row.context_window ?? defaults.contextWindow,
               retainReasoningContent: row.retain_reasoning_content === 1,
               requireToolStreamFlag: row.require_tool_stream_flag === 1,

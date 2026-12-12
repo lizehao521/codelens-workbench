@@ -5,6 +5,7 @@
  * 从 tool-forge.tool.ts 拆出，避免单文件超棘轮上限；所有函数仍只服务 tool.forge 一族。
  */
 import { mkdir, readFile, writeFile, appendFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { ToolExecutionContext, ToolOutcome } from '../../types/tool.js';
 import type { ForgeSpec } from './tool-forge.tool.js';
@@ -115,6 +116,12 @@ async function runPromotion(
     await writeFile(testPath, testCode, 'utf8');
 
     // 2. 强制跑测试：仅有 package.json 的项目沙箱才执行门禁
+    //
+    // 审查 NEW4 · FIND-09：这条门禁的开关是「沙箱里有没有 package.json」，而被审查对象
+    // 自己就能删掉它 → 门禁事实上可绕过。直接改 fail-closed 会打断
+    // tests/tool-forge.test.ts 的既有判据（D4，人所有；未跑=UNEXEC），所以本轮只把
+    // 「绕过」从**静默**变成**可审计**：跳过时写 tool_promote_gate_skipped 事件。
+    // 真正的 fail-closed 需要人改判据后 promote。
     let hasPackageJson = false;
     try {
       await readFile(path.join(ctx.sandboxRoot, 'package.json'), 'utf8');
@@ -122,13 +129,24 @@ async function runPromotion(
     } catch {
       hasPackageJson = false;
     }
-    if (hasPackageJson) {
+    // 跑测试必须用项目根里的本地 vitest；缺失时不去网上拉依赖（离线/不可重复），
+    // 按「门禁不可执行」记账后继续走原有语义。
+    const vitestBin = path.join(ctx.sandboxRoot, 'node_modules', 'vitest', 'vitest.mjs');
+    const gateRunnable = hasPackageJson && existsSync(vitestBin);
+    if (hasPackageJson && !gateRunnable) {
+      await appendEvent(ctx, 'tool_promote_gate_skipped', { name, reason: 'local vitest missing' });
+    }
+    if (gateRunnable) {
       try {
-        const { execSync } = await import('node:child_process');
-        execSync('npx vitest run ' + testPath, {
+        const { execFileSync } = await import('node:child_process');
+        // execFileSync（不是 execSync）：不经 shell。路径含空格（Windows 常见）不会被
+        // 拼断成多个参数，也不存在「参数被 shell 解释」的注入面 —— 旧写法是
+        // `execSync('npx vitest run ' + testPath)`。
+        execFileSync(process.execPath, [vitestBin, 'run', testPath], {
           cwd: ctx.sandboxRoot,
           stdio: 'pipe',
           timeout: 60000,
+          windowsHide: true,
         });
       } catch (testError) {
         await rm(testPath, { force: true });
@@ -158,9 +176,30 @@ async function runPromotion(
     await writeFile(libraryPath(ctx, name), `${JSON.stringify(spec, null, 2)}\n`, 'utf8');
     await appendEvent(ctx, 'tool_promoted', { name, version: nextVersion });
     return { ok: true, promoted: true, nextVersion };
-  } catch {
-    return { ok: true, promoted: false, nextVersion: '' };
+  } catch (e) {
+    // 旧实现：`catch { return { ok: true, promoted: false, nextVersion: '' } }`
+    // —— 磁盘满/权限拒绝/序列化失败全部被折叠成「成功但没晋升」，与上面那条
+    // 「测试不通过」的 ok:false 自相矛盾。闸门失败必须是失败，且要能被调用方读到原因。
+    return {
+      ok: false,
+      outcome: {
+        ok: false,
+        summary: '晋升失败：' + (e instanceof Error ? e.message : String(e)).slice(0, 200),
+        error: { code: 'TOOL_PROMOTE_FAILED', kind: 'internal', message: 'promotion failed' },
+      },
+    };
   }
 }
 
 export { scopeDir, libraryDir, defPath, libraryPath, appendEvent, runPromotion };
+/*
+ * ── 测试运行备注（RSI 审查 NEW4 增补）──────────────────────────────────────
+ * 测试目的：钉死「晋升必须过测试闸」与「晋升失败不得被折叠成成功」两条不变式：
+ *           · 生成的测试跑不过 → ok:false + TOOL_PROMOTE_TEST_FAILED；
+ *           · 任何内部异常（磁盘/权限/序列化）→ ok:false + TOOL_PROMOTE_FAILED（旧实现是 ok:true）；
+ *           · 门禁不可执行（缺 package.json 或本地 vitest）→ 允许晋升，但必须落
+ *             tool_promote_gate_skipped 审计事件（把"静默绕过"变成"可查绕过"）。
+ * 运行方式（仓库根）：cd server && node node_modules/vitest/vitest.mjs run tests/tool-forge.test.ts
+ * 预期结果：19 条用例全绿；其中 recycle 用例断言 data.promoted === true。
+ * 关联判据（人所有，勿私改）：tests/tool-forge.test.ts、tests/propose-d1-target.test.ts。
+ */

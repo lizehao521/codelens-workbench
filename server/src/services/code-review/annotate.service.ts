@@ -120,7 +120,7 @@ export class AnnotateService {
     ];
     try {
       const r = await this.adapter.chat(
-        { baseUrl: this.creds.baseUrl, apiKey: this.creds.apiKey, model: this.creds.model, messages, temperature: 0, maxTokens: 4096, stream: false },
+        { baseUrl: this.creds.baseUrl, apiKey: this.creds.apiKey, model: this.creds.model, messages, temperature: 0, maxTokens: 8192, stream: false },
         CAPS,
         signal,
       );

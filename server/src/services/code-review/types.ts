@@ -18,6 +18,14 @@ export interface QualityIssue {
   severity: Severity;
   description: string;
   suggestion?: string;
+  /**
+   * 问题来源：静态检查器（缺省）或对抗审查员提出的争议。
+   *
+   * 引入原因：对抗争议原先只进 `adversaryRecord.disputes`，不进 `issues`，
+   * 于是「主审查员零问题 + 对抗 5 条争议」对外表现为 `issues: []`，
+   * 调用方按 `issues` 判读必然误判为「零问题」。来源字段让合并后的清单仍可分辨出处。
+   */
+  source?: 'static' | 'adversary';
 }
 
 /** 维度覆盖：每维度「通过」/「已禁用」或问题列表。 */

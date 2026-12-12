@@ -36,11 +36,14 @@ export const useWarningStore = create<WarningState>((set) => ({
 
     set((state) => {
       const newWarnings = [...state.warnings, newWarning];
-      // LRU 淘汰：超过最大数量时移除最旧的
-      if (newWarnings.length > state.maxWarnings) {
-        newWarnings.shift();
-      }
-      return { warnings: newWarnings };
+      // LRU 淘汰：超过上限时**按溢出量**一次裁掉最旧的若干条。
+      // 原实现只 shift() 一次：maxWarnings 若被调小、或一次性批量注入，
+      // 单次淘汰后仍超限（当前常量 100 下不可达，但语义是错的）。
+      const limit = Number.isFinite(state.maxWarnings) && state.maxWarnings > 0
+        ? Math.trunc(state.maxWarnings)
+        : MAX_WARNINGS;
+      const overflow = newWarnings.length - limit;
+      return { warnings: overflow > 0 ? newWarnings.slice(overflow) : newWarnings };
     });
   },
 

@@ -93,38 +93,70 @@ function renderFileObservation(input: ObservationInput, file: FilePayload, maxTo
     return header;
   }
 
-  const buildNote = (lastLine: number, consumed: number): string => {
+  /**
+   * 续读提示。
+   *
+   * `headClipped` 为真时**不能**给「请从第 X+1 行续读」了事：本函数只会在首行放不下时
+   * 把首行裁成残片（下面的 fallback 分支），此时第 X 行**没有读完**，而 fs.read 没有
+   * 字符偏移参数（schema 只有 lineStart/lineEnd/maxBytes/keyword），直接跳 X+1 会让
+   * 模型永远看不到该行剩余部分，且它不会意识到自己缺了东西——静默丢数据。
+   * 所以这里的契约是：**只要丢了字节，就必须说出来，并说清补救路径**。
+   */
+  const buildNote = (lastLine: number, consumed: number, headClipped: boolean): string => {
     const nextLine = lastLine + 1;
     const totalHint = totalLines !== undefined ? `，全文共 ${totalLines} 行` : '';
+    if (headClipped) {
+      return (
+        `\n（结果已截断：第 ${startLine} 行过长，本次只返回该行前 ${headPieceChars} 字符` +
+        `（原行 ${headOriginalChars} 字符），**该行未读完**${totalHint}。` +
+        `本次给到第 ${startLine}-${lastLine} 行共 ${consumed} 行；fs.read 无字符偏移参数，` +
+        `续读只能从第 ${nextLine} 行开始——第 ${startLine} 行的剩余内容请用 code.search 的 keyword 定位，` +
+        `或让产出方缩小结果范围后重跑）`
+      );
+    }
     return (
       `\n（结果已截断：本次返回第 ${startLine}-${lastLine} 行，共 ${consumed} 行${totalHint}。` +
-      `继续读取请用 fs.read 并传 lineStart=${nextLine}，不要重跑原工具，也不要读 .artifacts 归档）`
+      `继续读取请用 fs.read 并传 lineStart=${nextLine}，不要重跑原工具；` +
+      `文件内容按上面的行号续读即可，不要读 .artifacts 归档——那是结果的 JSON 快照，行号与原文不对齐）`
     );
   };
 
   const worstLastLine = startLine + rawLines.length;
-  const reserve = estimateTextTokens(buildNote(worstLastLine, rawLines.length));
+  const reserve = estimateTextTokens(buildNote(worstLastLine, rawLines.length, false));
   const bodyBudget = maxTokens - reserve;
+  /** 首行被裁时用于提示的真实字符数（未裁则为 0）。 */
+  let headPieceChars = 0;
+  let headOriginalChars = 0;
 
   const body: string[] = [];
+  // 累积而非每行 `body.join('\n')` 重拼：旧写法每加一行都把整段重新拼一次再估一次，
+  // 是 O(n²) 的字符搬运（n 虽被 token 预算兜住，但没有理由留着）。
+  let bodyText = '';
   let lastLine = startLine - 1;
   for (let i = 0; i < rawLines.length; i += 1) {
     const lineNo = startLine + i;
     const rendered = `${lineNo}\t${rawLines[i] ?? ''}`;
-    const candidate = body.length === 0 ? rendered : `${body.join('\n')}\n${rendered}`;
+    const candidate = bodyText === '' ? rendered : `${bodyText}\n${rendered}`;
     const tokens = estimateTextTokens(`${header}\n${candidate}`);
     if (tokens > bodyBudget) break;
     body.push(rendered);
+    bodyText = candidate;
     lastLine = lineNo;
   }
 
+  // 首行整行都放不下：只能给残片。这是「丢字节」的唯一合法出口，必须记账。
   if (body.length === 0) {
     const prefix = `${header}\n${startLine}\t`;
     const room = Math.max(0, bodyBudget - estimateTextTokens(prefix));
-    const piece = clipToTokenBudget(rawLines[0] ?? '', room);
+    const original = rawLines[0] ?? '';
+    const piece = clipToTokenBudget(original, room);
     body.push(`${startLine}\t${piece}`);
+    bodyText = `${startLine}\t${piece}`;
     lastLine = startLine;
+    headOriginalChars = original.length;
+    headPieceChars = piece.length;
   }
+  const headClipped = headOriginalChars > headPieceChars;
 
   const consumed = body.length;
   const moreInPayload = consumed < rawLines.length;
@@ -134,17 +166,21 @@ function renderFileObservation(input: ObservationInput, file: FilePayload, maxTo
     file.truncated === true ||
     (totalLines !== undefined && file.lines?.returned !== undefined && file.lines.returned < totalLines);
 
-  if (!moreInPayload && !moreInFile) {
-    return `${header}\n${body.join('\n')}`;
+  // headClipped 必须参与这个判定：单行大 payload（压缩 JSON、minified bundle）没有
+  // 「后续行」，moreInPayload / moreInFile 都为假，旧写法于是**连截断提示都不给**，
+  // 模型拿到半截内容却以为完整——静默丢数据。
+  if (!moreInPayload && !moreInFile && !headClipped) {
+    return `${header}\n${bodyText}`;
   }
 
-  let note = buildNote(lastLine, consumed);
-  let text = `${header}\n${body.join('\n')}${note}`;
+  let note = buildNote(lastLine, consumed, headClipped);
+  let text = `${header}\n${bodyText}${note}`;
   while (estimateTextTokens(text) > maxTokens && body.length > 1) {
     body.pop();
     lastLine -= 1;
-    note = buildNote(lastLine, body.length);
-    text = `${header}\n${body.join('\n')}${note}`;
+    bodyText = body.join('\n');
+    note = buildNote(lastLine, body.length, headClipped);
+    text = `${header}\n${bodyText}${note}`;
   }
 
   return text;
@@ -178,7 +214,12 @@ export function sanitizeUntrustedText(text: string): string {
   const noAnsi = text
     .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u0080-\u009f]/g, '');
-  return noAnsi.replace(/<{2,3}\s*\/?\s*(?:END_)?UNTRUSTED_TOOL_OUTPUT\s*>{0,3}/gi, '[neutralized-boundary]');
+  // 先中和旧的 <<<UNTRUSTED...>>> 形式。
+  const oldForm = noAnsi.replace(/<{2,3}\s*\/?\s*(?:END_)?UNTRUSTED_TOOL_OUTPUT\s*>{0,3}/gi, '[neutralized-boundary]');
+  // 当前边界是行首的 [neutralized-boundary]（开/闭均可能是整行）。
+  // 只处理行首 token：文件/文本里的行内同名词保留（既有用例契约），
+  // 但整行或 tool= 开头会被替换，避免内容提前闭合/伪造观察头。
+  return oldForm.replace(/^[ \t]*\[neutralized-boundary\](?=[ \t]*(?:tool=|$))/gm, '[neutralized-boundary-token]');
 }
 
 export function wrapUntrustedObservation(input: ObservationInput, body: string): string {
@@ -201,9 +242,15 @@ function renderObservationBody(input: ObservationInput, maxTokens: number): stri
   if (!observationData) return `工具 ${toolName} 执行成功：${summary}`;
 
   const observationClipped = observationData.length < serialized.length;
+  // 归档是 `serializeToolData(data)` 的 JSON 快照：换行被转义成字面量、整体只有一行，
+  // 行号与原始文件完全不对齐。旧提示让人「用 fs.read 配 lineStart/lineEnd 续读」，
+  // 等于把模型引向一个必然失败的动作（拿到的只是 JSON 片段），且与文件类观察里
+  // 「不要读 .artifacts 归档」的指令正面冲突。这里的口径统一为：
+  //   - 归档 = 需要细节时的**检索目标**，用 keyword 定位，不按行号读；
+  //   - 想拿原始文件内容，就用 fs.read 重读源文件（不是读归档）。
   const note = observationClipped
     ? artifactPath
-      ? `\n（结果已截断：仅返回前段约 ${observationData.length} 字符，完整内容已存 ${artifactPath}，共 ${serialized.length} 字符。需要后续部分请用 fs.read 分段读该文件（配 lineStart/lineEnd 或 keyword 参数），不要重跑原工具）`
+      ? `\n（结果已截断：仅返回前段约 ${observationData.length} 字符，完整结果共 ${serialized.length} 字符，已存 ${artifactPath}。该文件是结果的 JSON 快照——换行已转义、行号与原始文件不对齐，请用 fs.read 配 keyword 检索它，不要按 lineStart/lineEnd 当原文读；要原始文件内容请直接重读源文件，不要重跑本工具）`
       : `\n（结果已截断：仅返回前段约 ${observationData.length} 字符，且归档失败，完整内容不可用；请用更小的范围参数重跑本工具）`
     : '';
 

@@ -14,7 +14,7 @@ import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import type { ToolRegistry } from '../tools/registry.service.js';
 import type { McpConfigStore, McpServerConfig } from './mcp-config.store.js';
-import { adaptMcpTool } from './mcp-tool-adapter.js';
+import { adaptMcpTool, dedupeMcpCanonicalNames } from './mcp-tool-adapter.js';
 
 export type McpStatus = 'disconnected' | 'connecting' | 'connected' | 'failed';
 
@@ -42,8 +42,6 @@ interface LiveServer {
   capabilities: McpCapabilities;
   toolCache: McpToolCacheEntry[];
   heartbeatTimer?: ReturnType<typeof setInterval>;
-  reconnectTimer?: ReturnType<typeof setTimeout>;
-  reconnectAttempts: number;
   lastHeartbeat: number;
 }
 
@@ -51,6 +49,9 @@ export class McpManagerService {
   private readonly live = new Map<string, LiveServer>();
   /** A23-A-1：同一 serverId 的并发 connect 串行化，避免重复 spawn 导致子进程泄漏。 */
   private readonly connecting = new Map<string, Promise<{ status: McpStatus; tools: string[]; error?: string }>>();
+  /** 重连计时器与尝试次数独立于 live：初始连接失败时 live 还不存在，旧实现因此永不重试。 */
+  private readonly reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly reconnectAttemptCounts = new Map<string, number>();
 
   // Heartbeat configuration
   private readonly heartbeatIntervalMs: number;
@@ -92,6 +93,9 @@ export class McpManagerService {
   async connect(serverId: string): Promise<{ status: McpStatus; tools: string[]; error?: string }> {
     const inFlight = this.connecting.get(serverId);
     if (inFlight) return inFlight;
+    // 显式 connect 视为人工重试：取消后台退避、重置尝试计数。
+    this.#clearReconnect(serverId);
+    this.reconnectAttemptCounts.delete(serverId);
     const task = this.#connectOnce(serverId);
     this.connecting.set(serverId, task);
     try {
@@ -136,14 +140,11 @@ export class McpManagerService {
           // Conflicts found — abort connection, don't register any tools
           throw new Error(`工具名冲突：${conflictMsgs.join('；')}`);
         }
+        // 折叠撞名（get-issue / get issue）必须消歧：注册走 overwrite:true 会静默覆盖。
+        const canonicalByTool = dedupeMcpCanonicalNames(serverId, toolNames);
         for (const tool of listed.tools) {
-          toolCache.push({
-            name: tool.name,
-            description: tool.description,
-            inputSchema: tool.inputSchema,
-            annotations: tool.annotations,
-          });
-          const def = adaptMcpTool(serverId, tool, this);
+          toolCache.push({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema, annotations: tool.annotations });
+          const def = adaptMcpTool(serverId, tool, this, undefined, canonicalByTool.get(tool.name));
           if (def) {
             this.registry.register(def, { overwrite: true });
             tools.push(def.name);
@@ -157,11 +158,11 @@ export class McpManagerService {
         tools,
         capabilities,
         toolCache,
-        reconnectAttempts: 0,
         lastHeartbeat: Date.now(),
       };
       this.live.set(serverId, liveServer);
       transport = undefined; // ownership transferred
+      this.reconnectAttemptCounts.delete(serverId);
 
       // Start heartbeat
       this.#startHeartbeat(serverId);
@@ -173,9 +174,10 @@ export class McpManagerService {
       }
       this.registry.unregisterByMcpServer(serverId);
       const message = err instanceof Error ? err.message : String(err);
-      // Schedule auto-reconnect if server is enabled
+      // Schedule auto-reconnect if server is enabled（不依赖 live 是否存在：
+      // 初始连接失败时 live 还没建立，旧实现因此直接 return、永不重试）。
       if (config.enabled) {
-        this.#scheduleReconnect(serverId, 0);
+        this.#scheduleReconnect(serverId);
       }
       return { status: 'failed', tools: [], error: message.slice(0, 300) };
     }
@@ -210,17 +212,17 @@ export class McpManagerService {
       try {
         await current.client.ping();
         current.lastHeartbeat = Date.now();
-        // Reset reconnect attempts on successful heartbeat
-        current.reconnectAttempts = 0;
+        // 心跳恢复成功：清零退避计数，避免一次抖动后永久停在失败阈值上。
+        this.reconnectAttemptCounts.delete(serverId);
       } catch {
-        // Heartbeat failed — stop heartbeat and trigger reconnect
+        // 心跳失败：必须先把僵死的 live 清掉再重连。旧实现只停表、保留 live，
+        // 退避到点后 #connectOnce 看到 live 还在就返回 connected，实际从未重连，
+        // 工具调用永久打向已死客户端。
         this.#stopHeartbeat(serverId);
-        if (current.reconnectAttempts < this.maxReconnectAttempts) {
-          this.#scheduleReconnect(serverId, current.reconnectAttempts);
-        } else {
-          // Max retries exceeded — mark as failed
-          void this.#markFailed(serverId, '心跳丢失，超过最大重试次数');
-        }
+        void (async () => {
+          await this.#dropLive(serverId);
+          this.#scheduleReconnect(serverId);
+        })();
       }
     }, this.heartbeatIntervalMs);
 
@@ -237,60 +239,52 @@ export class McpManagerService {
     }
   }
 
-  /** Schedules a reconnect with exponential backoff. */
-  #scheduleReconnect(serverId: string, attempt: number): void {
+  /** 取消并移除某 server 的待执行重连计时器。 */
+  #clearReconnect(serverId: string): void {
+    const timer = this.reconnectTimers.get(serverId);
+    if (timer) { clearTimeout(timer); this.reconnectTimers.delete(serverId); }
+  }
+
+  /** 清掉不可用的 live：先摘表、注销工具，再 best-effort 关闭客户端。 */
+  async #dropLive(serverId: string): Promise<void> {
     const live = this.live.get(serverId);
-    if (!live) return;
+    this.#stopHeartbeat(serverId);
+    if (!live) { this.registry.unregisterByMcpServer(serverId); return; }
+    this.live.delete(serverId); this.registry.unregisterByMcpServer(serverId);
+    try { await live.client.close(); } catch { /* best-effort */ }
+  }
 
+  /** Schedules a reconnect with exponential backoff（不依赖 live 是否存在）。 */
+  #scheduleReconnect(serverId: string): void {
+    if (this.reconnectTimers.has(serverId)) return;
+    const config = this.store.get(serverId);
+    if (!config?.enabled) return;
+    const attempt = this.reconnectAttemptCounts.get(serverId) ?? 0;
+    if (attempt >= this.maxReconnectAttempts) {
+      void this.#markFailed(serverId, '重连超过最大重试次数');
+      return;
+    }
     const delay = Math.min(1000 * Math.pow(2, attempt), this.maxReconnectDelayMs);
-    const timer = setTimeout(async () => {
-      const current = this.live.get(serverId);
-      if (!current) return; // already cleaned up
-      current.reconnectAttempts = attempt + 1;
-      await this.#connectOnce(serverId);
+    const timer = setTimeout(() => {
+      this.reconnectTimers.delete(serverId);
+      this.reconnectAttemptCounts.set(serverId, attempt + 1);
+      void this.#connectOnce(serverId);
     }, delay);
-
     if (timer.unref) timer.unref();
-    live.reconnectTimer = timer;
+    this.reconnectTimers.set(serverId, timer);
   }
 
   /** Marks a server as failed and cleans up. */
-  async #markFailed(serverId: string, error: string): Promise<void> {
-    const live = this.live.get(serverId);
-    if (live) {
-      this.#stopHeartbeat(serverId);
-      if (live.reconnectTimer) {
-        clearTimeout(live.reconnectTimer);
-        live.reconnectTimer = undefined;
-      }
-      try { await live.client.close(); } catch { /* best-effort */ }
-      this.live.delete(serverId);
-    }
-    this.registry.unregisterByMcpServer(serverId);
-    // Update config with last error if needed
-    const config = this.store.get(serverId);
-    if (config) {
-      this.store.patch(serverId, { /* lastError not in config schema */ });
-    }
+  async #markFailed(serverId: string, _error: string): Promise<void> {
+    this.#clearReconnect(serverId);
+    this.reconnectAttemptCounts.delete(serverId);
+    await this.#dropLive(serverId);
   }
 
   /** Disconnects and unregisters the server's tools (they vanish for the model). */
   async disconnect(serverId: string): Promise<{ status: McpStatus; tools: string[] }> {
-    const live = this.live.get(serverId);
-    if (live) {
-      this.#stopHeartbeat(serverId);
-      if (live.reconnectTimer) {
-        clearTimeout(live.reconnectTimer);
-        live.reconnectTimer = undefined;
-      }
-      try {
-        await live.client.close();
-      } catch {
-        // transport teardown is best-effort
-      }
-      this.live.delete(serverId);
-    }
-    this.registry.unregisterByMcpServer(serverId);
+    this.#clearReconnect(serverId); this.reconnectAttemptCounts.delete(serverId);
+    await this.#dropLive(serverId);
     return { status: 'disconnected', tools: [] };
   }
 
@@ -319,6 +313,8 @@ export class McpManagerService {
 
   /** Closes every live client (process shutdown). */
   async closeAll(): Promise<void> {
+    for (const serverId of [...this.reconnectTimers.keys()]) this.#clearReconnect(serverId);
+    this.reconnectAttemptCounts.clear();
     for (const serverId of [...this.live.keys()]) {
       await this.disconnect(serverId);
     }
@@ -329,9 +325,9 @@ export class McpManagerService {
     return this.live.get(serverId)?.lastHeartbeat ?? null;
   }
 
-  /** Gets the reconnect attempt count for a server. */
+  /** Gets the reconnect attempt count for a server（含已断连、等待退避的状态）。 */
   reconnectAttempts(serverId: string): number {
-    return this.live.get(serverId)?.reconnectAttempts ?? 0;
+    return this.reconnectAttemptCounts.get(serverId) ?? 0;
   }
 }
 
@@ -356,3 +352,4 @@ function scrubEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   }
   return out;
 }
+    

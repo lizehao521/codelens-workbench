@@ -22,15 +22,15 @@ function parseMetricLines(report) {
   const out = [];
   if (typeof report !== 'string') return out;
 
-  // 缺陷：只认半角冒号，且指标名贪婪到行尾 —— 真实报告用的全角「：」一条都抓不到，
-  // 尾巴也会把 better 字段吃掉。修法见 src/services/rsi/rsi-bridge.service.ts。
-  const metricLine = /^\s*·\s+(.+)\s*:\s*([\d.]+)\s*→\s*([\d.]+)\s*（变好=(\w+)）/;
+  // 同时兼容全角「：」与半角 ":"；指标名不含空白，尾巴在「（变好=…）」之后一律忽略。
+  const metricLine =
+    /^\s*·\s*([^\s：:]+)\s*[：:]\s*(-?\d+(?:\.\d+)?)\s*→\s*(-?\d+(?:\.\d+)?)\s*[（(]\s*变好\s*=\s*(true|false)\s*[）)]/;
 
   for (const line of report.split(/\r?\n/)) {
     const m = line.match(metricLine);
-    if (m && m[1] !== undefined) {
+    if (m) {
       out.push({
-        metric: m[1].trim(),
+        metric: m[1],
         before: Number(m[2]),
         after: Number(m[3]),
         better: m[4] === 'true',

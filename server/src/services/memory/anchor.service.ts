@@ -24,16 +24,16 @@ export class AnchorService {
   private readonly db: Db;
 
   constructor(db?: Db) {
-    this.db = _db;
+    this.db = db ?? _db;
   }
 
   async storeAnchors(anchors: InsertAnchorInput[]): Promise<number> {
     if (anchors.length === 0) return 0;
-    const stmt = _db.raw.prepare(`
+    const stmt = this.db.raw.prepare(`
       INSERT INTO anchors (session_id, source_type, slug, title, content, file_path, line_start, line_end, metadata_json, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    _db.transaction(() => {
+    this.db.transaction(() => {
       const now = Date.now();
       for (const a of anchors) {
         stmt.run(
@@ -59,6 +59,8 @@ export class AnchorService {
 
   searchAnchors(options: SearchAnchorsOptions): AnchorRow[] {
     const { sessionId, query, slugPrefix, sourceType, limit = 50 } = options;
+    // limit 来自调用方/环境，NaN/负数/超大值都不能进 SQL
+    const safeLimit = Number.isFinite(limit) ? Math.min(Math.max(Math.trunc(limit), 1), 500) : 50;
     let sql = 'SELECT * FROM anchors WHERE session_id = ?';
     const params: (string | number)[] = [sessionId];
 
@@ -76,17 +78,17 @@ export class AnchorService {
       params.push(q, q);
     }
     sql += ' ORDER BY created_at DESC LIMIT ?';
-    params.push(limit);
+    params.push(safeLimit);
 
-    return _db.raw.prepare(sql).all(...params) as unknown as AnchorRow[];
+    return this.db.raw.prepare(sql).all(...params) as unknown as AnchorRow[];
   }
 
   getBySlug(sessionId: string, slug: string): AnchorRow | undefined {
-    return _db.raw.prepare('SELECT * FROM anchors WHERE session_id = ? AND slug = ?').get(sessionId, slug as string) as AnchorRow | undefined;
+    return this.db.raw.prepare('SELECT * FROM anchors WHERE session_id = ? AND slug = ?').get(sessionId, slug as string) as AnchorRow | undefined;
   }
 
   async deleteBySession(sessionId: string): Promise<number> {
-    const result = _db.raw.prepare('DELETE FROM anchors WHERE session_id = ?').run(sessionId);
+    const result = this.db.raw.prepare('DELETE FROM anchors WHERE session_id = ?').run(sessionId);
     return Number(result.changes);
   }
 

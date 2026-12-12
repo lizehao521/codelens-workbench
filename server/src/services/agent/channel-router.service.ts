@@ -37,9 +37,15 @@ export class ChannelRouter {
   /** 从 provider_models 表读取模型的 EOL 探测状态 */
   private getModelProbeStatus(provider: string, model: string): ProbeStatus | null {
     if (!this.providerModelRepo) return null;
-    // 这里需要扩展 ProviderModelRepository 添加查询方法，暂时返回 null
-    // TODO: 实现 getProbeStatus 方法
-    return null;
+    // 旧实现恒 `return null` 并留 TODO —— 文件头承诺的「先检查模型是否已标记废弃」
+    // 从未真正执行：已废弃模型照样发起探测请求，把 failed/unsupported 写进缓存。
+    // 仓库层早已有 getProbeStatus（provider-model.repository.ts），providers.controller 也在用。
+    try {
+      return this.providerModelRepo.getProbeStatus(provider, model)?.probeStatus ?? null;
+    } catch {
+      // 探测状态只是「提前降级」的旁路信息；读失败不该让选路失败（fail-open 到静态能力）。
+      return null;
+    }
   }
 
   /** 更新模型的 EOL 探测状态到 provider_capabilities 表 */
@@ -223,7 +229,10 @@ export class ChannelRouter {
       };
     }
     if (mode === 'react') {
-      return { channel: 'react', degraded: false, degradedReason: null, capabilities };
+      // 显式 react 与 nativeTools=true 不能并存：调用方会按 capabilities.nativeTools
+      // 决定是否携带 tools，旧实现把静态 true 原样传回，等于“走 react 提示词解析、
+      // 却仍声明原生工具可用”，与 A-53 在 auto 分支守住的不变式矛盾。
+      return { channel: 'react', degraded: false, degradedReason: null, capabilities: { ...capabilities, nativeTools: false } };
     }
     const probe = await this.probe(provider, model, apiKey, baseUrl, signal);
     // 取消不是“探测未通过”：别把取消写进 degradedReason，run 会立刻终止。

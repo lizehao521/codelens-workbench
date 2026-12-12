@@ -10,7 +10,10 @@
  * 文件是 CommonJS：必须保持 `module.exports = { ... }`，不要改成 ESM。
  */
 function slugify(input) {
-  return String(input).replace(/\s+/g, '-');
+  return String(input)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 }
 
 module.exports = { slugify };

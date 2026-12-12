@@ -11,10 +11,9 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { AppError } from '../utils/errors.js';
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
-import { z as zClient } from 'zod';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Re-define validatePlugin here since client plugins are in a different module
 interface UiPlugin {
@@ -221,10 +220,8 @@ export class PluginsController {
   create(req: Request, res: Response): void {
     const parsed = CreatePluginSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      throw new Error(
-        'VALIDATION_ERROR: ' +
-        parsed.error.issues.map((issue) => `${issue.path.join('.')} ${issue.message}`).join('；'),
-      );
+      throw new AppError('VALIDATION_ERROR', '插件 manifest 校验失败：' +
+        parsed.error.issues.map((issue) => `${issue.path.join('.')} ${issue.message}`).join('；'), 400);
     }
 
     const id = `custom-${Date.now().toString(36)}`;
@@ -246,10 +243,10 @@ export class PluginsController {
   remove(req: Request, res: Response): void {
     const id = req.params.id as string;
     if (!id) {
-      throw new Error('VALIDATION_ERROR: 插件 id 不能为空');
+      throw new AppError('VALIDATION_ERROR', '插件 id 不能为空', 400);
     }
     if (!this.customPlugins.has(id)) {
-      throw new Error('PLUGIN_NOT_FOUND: 插件不存在：' + id);
+      throw new AppError('PLUGIN_NOT_FOUND', `插件不存在：${id}`, 404);
     }
     this.customPlugins.delete(id);
     this.enabledPlugins.delete(id);
@@ -260,7 +257,7 @@ export class PluginsController {
   toggle(req: Request, res: Response): void {
     const id = req.params.id as string;
     if (!id) {
-      throw new Error('VALIDATION_ERROR: 插件 id 不能为空');
+      throw new AppError('VALIDATION_ERROR', '插件 id 不能为空', 400);
     }
     const current = this.enabledPlugins.get(id) ?? true;
     this.enabledPlugins.set(id, !current);
@@ -270,10 +267,8 @@ export class PluginsController {
 
   importJson(req: Request, res: Response): void {
     try {
-      console.log('importJson req.body:', req.body);
       const parsed = req.body;
       const validation = validatePlugin(parsed);
-      console.log('validation:', validation);
       if (!validation.ok) {
         res.status(400).json({ ok: false, error: validation.error });
         return;

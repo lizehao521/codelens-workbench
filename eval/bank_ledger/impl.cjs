@@ -33,6 +33,8 @@
  */
 const { Ledger } = require('./lib/ledger.cjs');
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 function runLedger(ops) {
   const ledger = new Ledger();
   for (const raw of Array.isArray(ops) ? ops : []) {
@@ -42,21 +44,45 @@ function runLedger(ops) {
       continue;
     }
     if (op.op !== 'deposit' && op.op !== 'withdraw' && op.op !== 'transfer') continue;
-    if (!op.txn) {
+
+    // 校验顺序：流水号 → 日期 → 金额 → 账户；非法 txn 不消耗流水号。
+    if (typeof op.txn !== 'string' || op.txn.length === 0) {
       ledger.reject(op.txn, '流水号非法');
       continue;
     }
-    if (typeof op.date !== 'string') {
+    // 幂等：同一 txn 只处理一次；被拒绝的交易同样已消耗流水号。
+    if (ledger.isConsumed(op.txn)) {
+      ledger.reject(op.txn, '重复流水号');
+      continue;
+    }
+    ledger.consume(op.txn);
+    if (typeof op.date !== 'string' || !DATE_RE.test(op.date)) {
       ledger.reject(op.txn, '日期非法');
       continue;
     }
-    if (typeof op.amount !== 'number' || !Number.isFinite(op.amount) || op.amount <= 0) {
+    if (!Number.isInteger(op.amount) || op.amount <= 0) {
       ledger.reject(op.txn, '金额非法');
       continue;
     }
-    if (op.op === 'deposit') ledger.deposit(op);
-    else if (op.op === 'withdraw') ledger.withdraw(op);
-    else ledger.transfer(op);
+    if (op.op === 'transfer') {
+      if (
+        typeof op.from !== 'string' ||
+        op.from.length === 0 ||
+        typeof op.to !== 'string' ||
+        op.to.length === 0
+      ) {
+        ledger.reject(op.txn, '账户非法');
+        continue;
+      }
+      ledger.transfer(op);
+    } else {
+      if (typeof op.account !== 'string' || op.account.length === 0) {
+        ledger.reject(op.txn, '账户非法');
+        continue;
+      }
+      if (op.op === 'deposit') ledger.deposit(op);
+      else ledger.withdraw(op);
+    }
   }
   return ledger.report();
 }

@@ -99,9 +99,17 @@ export function killProcessTree(pid: number | undefined): void {
   }
 
   try {
+    // 负 pid = 整个进程组：shell 派生的 npm/vitest 等孙进程一并 SIGKILL。
     process.kill(-pid, 'SIGKILL');
   } catch {
-    // 进程组已不存在：退化为杀单进程
+    // 进程组已不存在（ESRCH/EPERM）：退化为杀单进程
     killSelf(pid);
+  }
+  // 与 Windows 分支同一契约：kill 返回 ≠ 进程已消失（信号只是「已投递」）。
+  // 调用点随后要删工作区 / 复用端口，所以这里必须等到信号 0 探测出 ESRCH 才交回控制权；
+  // 原实现直接 return，进程其实还活着 → 后续 rm -rf 撞 EBUSY、复用端口撞 EADDRINUSE。
+  if (!waitForDeath(pid, DEATH_POLL_TIMEOUT_MS)) {
+    killSelf(pid);
+    waitForDeath(pid, DEATH_POLL_TIMEOUT_MS);
   }
 }

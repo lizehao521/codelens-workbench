@@ -17,8 +17,12 @@ import { spawn } from 'node:child_process';
 import { buildCleanEnv } from './spawn-env.js';
 import { killProcessTree } from './process-tree.js';
 import type { ToolDefinition, ToolOutcome } from '../../types/tool.js';
+import { formatVerifyFailure, packageNameOf, refuseSpawn, resolvePackageDir, type VerifyPackage } from './verify-package-dir.js';
 
-export type VerifyPackage = 'server' | 'client' | 'root';
+// 包目录解析已抽到 verify-package-dir.ts（行数棘轮：本文件 ≤300 行），
+// re-export 保持既有 import 面不变：tests/self-upgrade/agent-verify.test.ts 直接 import 本文件。
+export { resolvePackageDir };
+export type { VerifyPackage };
 
 export interface VerifyEntry {
   name: string;
@@ -66,19 +70,12 @@ export function parseVerifyPlan(pkg: unknown): { entries: VerifyEntry[]; error?:
   return { entries };
 }
 
-/** 包名 → 目录。只认三个固定名字，避免把任意路径变成可执行 cwd。 */
-export function resolvePackageDir(kind: VerifyPackage, sandboxRoot: string): string {
-  if (kind === 'server') return sandboxRoot;
-  const parent = path.resolve(sandboxRoot, '..');
-  if (kind === 'client') {
-    const beside = path.join(parent, 'client');
-    return existsSync(path.join(beside, 'package.json')) ? beside : path.join(sandboxRoot, 'client');
-  }
-  return existsSync(path.join(parent, 'package.json')) ? parent : sandboxRoot;
-}
+// 包目录解析（含 name 取证与沙箱内判据）见 verify-package-dir.ts。
 
 function runOne(entry: VerifyEntry, cwd: string, timeoutMs: number): Promise<VerifyCheckResult> {
   const started = Date.now();
+  // NEW13：`shell:true` 的唯一拼接点，脚本名必须在此再判一次（防注入不押在上游正则上）。
+  if (!SCRIPT_NAME.test(entry.name)) return Promise.resolve(refuseSpawn(entry));
   return new Promise((resolve) => {
     const child = spawn(`npm run ${entry.name}`, {
       cwd,
@@ -86,6 +83,10 @@ function runOne(entry: VerifyEntry, cwd: string, timeoutMs: number): Promise<Ver
       env: buildCleanEnv(),
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
+      // 独立进程组：POSIX 下 killProcessTree 走 `kill(-pid)`，没有 detached 就只是
+      // 一个「不存在的进程组」→ ESRCH → 静默退化成只杀直接子进程，npm 拉起的
+      // node/tsc 孙进程会残留。Windows 侧由 taskkill /T /F 覆盖，不需要 detached。
+      detached: process.platform !== 'win32',
     });
     let buf = '';
     const append = (d: Buffer): void => {
@@ -258,7 +259,11 @@ export const agentVerifyTool: ToolDefinition = {
     const sum = summarizeResults(results);
     const data = {
       package: pkg,
+      // 证据链：回执必须能回答「跑的是哪份 package.json、它声明了什么」。
+      // 少了这两个字段，「解析错包」只能靠人比对源码才发现（见文件头 resolvePackageDir 注释）。
+      packageName: packageNameOf(dir),
       directory: dir,
+      verify: plan.entries.map((e) => e.name),
       passed: sum.passed,
       failed: sum.failed,
       total: sum.total,
@@ -278,10 +283,18 @@ export const agentVerifyTool: ToolDefinition = {
       error: {
         code: 'VERIFY_FAILED',
         kind: 'internal',
-        message: `以下脚本未通过：${failedNames}`,
+        message: formatVerifyFailure(sum.failedChecks, results),
         retryable: false,
       },
       data,
     };
   },
 };
+/*
+ * ── 测试运行备注（RSI 审查 NEW3 增补）──
+ * 目的：钉住「闸门不退化」——只跑 verify 声明的脚本；仓库根作沙箱根时 server 必须解析到 `server/`；
+ *      回执带 packageName / directory / verify 三项读数，自证「跑的是哪份声明」。
+ * 运行：cd server && node node_modules/vitest/vitest.mjs run tests/self-upgrade/agent-verify.test.ts
+ * 预期：11/11 通过（本轮实测）；三种沙箱根约定（仓库根 / server 目录 / 父目录）均解析到正确包。
+ * 回归：改包名必须同步 EXPECTED_PACKAGE_NAMES，否则回落到「沙箱内有 verify」的次优判据。
+ */

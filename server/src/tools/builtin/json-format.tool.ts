@@ -30,7 +30,11 @@ function resolvePointer(doc: unknown, pointer: string): { found: boolean; value?
 function sortKeysDeep(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeysDeep);
   if (value !== null && typeof value === 'object') {
-    const sorted: Record<string, unknown> = {};
+    // null 原型：JSON.parse 能产出 **own** 的 `__proto__` 键，而 `{}` 接收后
+    // `sorted[key] = …` 会命中原型 setter —— 该键被吞掉（sort-keys 静默丢数据），
+    // 结果对象的原型还会被换成用户数据。`utils/digest.ts` 的 canonicalizeArgs
+    // 已用同一手法修过同类缺陷，两处必须一致：一处修了、一处没修，缺口就还在。
+    const sorted: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const key of Object.keys(value as Record<string, unknown>).sort()) {
       sorted[key] = sortKeysDeep((value as Record<string, unknown>)[key]);
     }
@@ -122,3 +126,21 @@ export const jsonFormatTool: ToolDefinition = {
     };
   },
 };
+/*
+ * ── 测试运行备注（T1 回归面）────────────────────────────────────────────
+ * 测试目的：`sort-keys` 必须保真 —— 排序只改键序，不得改键集/值/原型。
+ *   重点两条：① 含 own `__proto__` 键的文档排序后该键仍在且值不变；
+ *   ② 排序结果的对象原型仍是 Object.prototype（或 null），不被用户数据替换。
+ * 运行方式（仓库根，不需要起服务；两种等价）：
+ *   1) 全套件：cd server && npm run test:acceptance
+ *   2) 单文件：cd server && npx vitest run tests/self-upgrade/json-pointer-array-index.test.ts
+ *   3) 临时探针：cd server && node --experimental-strip-types --input-type=module -e "
+ *        const {jsonFormatTool}=await import('./src/tools/builtin/json-format.tool.ts');
+ *        console.log(await jsonFormatTool.handler({input:'{\"__proto__\":{\"x\":1},\"a\":2}',mode:'sort-keys'}));"
+ * 预期结果：
+ *   - 输出 `{"__proto__":{"x":1},"a":2}` 的排序形态（`__proto__` 在 `a` 之前）；
+ *   - `( {} ).x === undefined`（未污染全局原型）；
+ *   - `ok:true`、`bytes` 等于输出字节数；若键被吞，用例必须红，不能退化成「少一个键但 ok」。
+ * 覆盖现状：现有 `tests/self-upgrade/json-pointer-array-index.test.ts` 只测 Pointer，
+ *   未覆盖 sort-keys 的键集保真 —— 本条备注即该缺口的登记点（补测需人，`tests/` 属 D4）。
+ */

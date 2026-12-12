@@ -52,7 +52,13 @@ export class ApprovalDedupService {
 
     const dirs = new Set<string>();
     for (const item of effect.items) {
-      const abs = path.resolve(item.path);
+      // effect.items 里的路径来自工具展示层，可能是沙箱相对路径；必须以
+      // sandboxRoot 为基准解析。旧实现 path.resolve(item.path) 会以服务进程
+      // cwd 为基准，导致（a）相对路径去重整体失效，或（b）cwd 恰在沙箱内时
+      // 把不同真实目录折叠成同一个 key，复用错授权。
+      const abs = path.isAbsolute(item.path)
+        ? path.resolve(item.path)
+        : path.resolve(ctx.sandboxRoot, item.path);
       if (isSensitivePath(abs)) return null;
       const inside =
         isInside(ctx.sandboxRoot, abs) ||

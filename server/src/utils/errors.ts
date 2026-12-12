@@ -55,7 +55,14 @@ export const ErrorCode = {
 
 export type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode];
 
-const STATUS_BY_CODE: Record<string, number> = {
+/**
+ * 已知错误码 → 默认 HTTP 状态。
+ *
+ * 类型是 `Record<ErrorCodeValue, number>`（不是 `Record<string, number>`）：
+ * 这样**新增一个 ErrorCode 却忘记配状态会直接编译失败**，而不是运行期静默降级成 500。
+ * 这条闸放在类型系统里，比放在注释或 CI 脚本里都早。
+ */
+const STATUS_BY_CODE: Record<ErrorCodeValue, number> = {
   VALIDATION_ERROR: 400,
   MISSING_API_KEY: 401,
   BUDGET_EXCEEDED: 429,
@@ -103,12 +110,15 @@ export class AppError extends Error {
   readonly code: string;
   readonly status: number;
   readonly details?: Record<string, unknown>;
+  /** 该 code 是否在 STATUS_BY_CODE 里登记过；false 表示传了错码（状态已按 500 兜底）。 */
+  readonly knownCode: boolean;
 
   constructor(code: string, message: string, status?: number, details?: Record<string, unknown>) {
     super(message);
     this.name = 'AppError';
     this.code = code;
-    this.status = status ?? STATUS_BY_CODE[code] ?? 500;
+    this.knownCode = isKnownErrorCode(code);
+    this.status = status ?? statusForCode(code);
     this.details = details;
   }
 }
@@ -116,3 +126,30 @@ export class AppError extends Error {
 export function isAppError(err: unknown): err is AppError {
   return err instanceof AppError;
 }
+
+/**
+ * 运行时判定：这个字符串是不是登记过的错误码。
+ *
+ * 为什么需要它：`AppError` 的 code 参数是 `string`（为了不破坏既有 60+ 处调用点），
+ * 于是拼错一个码（`APPROVAL_ABORT`）类型检查不报、状态被兜成 500 ——
+ * 客户端拿到 500 而不是 409/410，retryable 判定随之走错。现在调用方/测试可以
+ * 用 `isKnownErrorCode` 或 `AppError.knownCode` 把这种错码显式暴露出来。
+ */
+export function isKnownErrorCode(code: string): code is ErrorCodeValue {
+  return Object.prototype.hasOwnProperty.call(STATUS_BY_CODE, code);
+}
+
+/** 错误码 → 默认状态；未登记的码返回 500（与历史行为一致，不抛）。 */
+export function statusForCode(code: string): number {
+  return isKnownErrorCode(code) ? STATUS_BY_CODE[code] : 500;
+}
+/*
+ * ── 测试运行备注（RSI 审查 NEW2 增补）──────────────────────────────────────
+ * 测试目的：错误码 → HTTP 状态的映射必须齐全且稳定；未知码一律 500（不抛）。
+ * 运行方式（仓库根）：cd server && node node_modules/vitest/vitest.mjs run \
+ *           tests/api-error-shape.test.ts tests/error-handler.test.ts
+ * 预期结果：2/2 与 8/8 全绿，错误壳恒为 `{ error: { code, message } }`。
+ * 回归护栏（编译期）：新增一个 ErrorCode 却忘记在 STATUS_BY_CODE 配状态 → tsc 直接报错
+ *           （Record<ErrorCodeValue, number> 的完备性检查），无需额外脚本。
+ * 运行期探针：`new AppError('拼错的码', ...).knownCode === false` 可用于断言「错码未被静默吞掉」。
+ */

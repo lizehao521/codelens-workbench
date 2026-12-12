@@ -8,16 +8,28 @@
  *   - days 按插入顺序返回，没有按日期升序。
  * 这些缺陷都要跨多笔操作、或跨到结算日才能暴露。
  */
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 class Ledger {
   constructor() {
     this.balances = new Map();
     this.applied = [];
     this.rejected = [];
     this.days = new Map();
+    this.consumedTxns = new Set();
+    this.settledDates = new Set();
   }
 
   reject(txn, reason) {
     this.rejected.push({ txn: typeof txn === 'string' ? txn : '', reason });
+  }
+
+  isConsumed(txn) {
+    return this.consumedTxns.has(txn);
+  }
+
+  consume(txn) {
+    this.consumedTxns.add(txn);
   }
 
   balanceOf(account) {
@@ -38,10 +50,6 @@ class Ledger {
   }
 
   deposit(op) {
-    if (this.applied.indexOf(op.txn) !== -1) {
-      this.reject(op.txn, '重复流水号');
-      return;
-    }
     this.add(op.account, op.amount);
     const entry = this.day(op.date);
     entry.net += op.amount;
@@ -50,10 +58,6 @@ class Ledger {
   }
 
   withdraw(op) {
-    if (this.applied.indexOf(op.txn) !== -1) {
-      this.reject(op.txn, '重复流水号');
-      return;
-    }
     if (this.balanceOf(op.account) < op.amount) {
       this.reject(op.txn, '余额不足');
       return;
@@ -66,8 +70,8 @@ class Ledger {
   }
 
   transfer(op) {
-    if (this.applied.indexOf(op.txn) !== -1) {
-      this.reject(op.txn, '重复流水号');
+    if (op.from === op.to) {
+      this.reject(op.txn, '转出转入相同');
       return;
     }
     if (this.balanceOf(op.from) < op.amount) {
@@ -77,20 +81,30 @@ class Ledger {
     this.add(op.from, -op.amount);
     this.add(op.to, op.amount);
     const entry = this.day(op.date);
-    entry.net -= op.amount;
+    // 转账双边在同一日抵销，净额为 0；count 记一笔交易。
+    entry.net += -op.amount + op.amount;
     entry.count += 1;
     this.applied.push(op.txn);
   }
 
   settle(op) {
-    if (typeof op.rateBps !== 'number' || op.rateBps < 0) {
+    if (typeof op.date !== 'string' || !DATE_RE.test(op.date)) {
+      this.reject('', '日期非法');
+      return;
+    }
+    if (!Number.isInteger(op.rateBps) || op.rateBps < 0 || op.rateBps > 10000) {
       this.reject('', '利率非法');
       return;
     }
+    if (this.settledDates.has(op.date)) {
+      this.reject('', '重复结息');
+      return;
+    }
+    this.settledDates.add(op.date);
     for (const account of this.balances.keys()) {
       const balance = this.balanceOf(account);
       if (balance <= 0) continue;
-      const interest = Math.round((balance * op.rateBps) / 10000);
+      const interest = Math.floor((balance * op.rateBps) / 10000);
       if (interest <= 0) continue;
       this.add(account, interest);
       const entry = this.day(op.date);
@@ -106,7 +120,9 @@ class Ledger {
       balances,
       applied: this.applied.slice(),
       rejected: this.rejected.slice(),
-      days: [...this.days.values()],
+      days: [...this.days.values()].sort((a, b) =>
+        a.date < b.date ? -1 : a.date > b.date ? 1 : 0,
+      ),
     };
   }
 }

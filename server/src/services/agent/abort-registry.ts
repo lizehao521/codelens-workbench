@@ -25,7 +25,10 @@ export class AbortRegistry {
 
   register(sessionId: string): AbortController {
     const existing = this.entries.get(sessionId);
-    if (existing) return existing.controller;
+    // 已中止的旧控制器不能复用：abortAndWait 超时后调用方按契约继续处理新请求，
+    // 若这里把旧的 aborted controller 交回去，新 run 的 signal 一开始就是中止态，
+    // 会在第一次检查时被秒取消（用户看到“刚发起就中止”）。
+    if (existing && !existing.controller.signal.aborted) return existing.controller;
     const controller = new AbortController();
     let notifyDone!: () => void;
     const done = new Promise<void>((resolve) => {
@@ -79,13 +82,18 @@ export class AbortRegistry {
   }
 
   /** Marks the owning run as finished; idempotent, wakes abortAndWait. */
-  markDone(sessionId: string): void {
-    this.entries.get(sessionId)?.notifyDone();
+  markDone(sessionId: string, controller?: AbortController): void {
+    const entry = this.entries.get(sessionId);
+    // 超时后新 run 已经换了控制器：旧 run 的收尾不得把新 run 标记为完成。
+    if (!entry || (controller && entry.controller !== controller)) return;
+    entry.notifyDone();
   }
 
-  release(sessionId: string): void {
+  release(sessionId: string, controller?: AbortController): void {
     const entry = this.entries.get(sessionId);
     if (!entry) return;
+    // 同上：旧 run 的 release 不能删掉新 run 的 entry（否则新 run 失去 abort 通道）。
+    if (controller && entry.controller !== controller) return;
     entry.notifyDone(); // a release also means the run is over
     this.entries.delete(sessionId);
   }

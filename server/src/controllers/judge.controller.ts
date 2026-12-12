@@ -361,12 +361,12 @@ function redactContext(snapshot: JudgeRunContextSnapshot | null): unknown {
     },
     semantic: semantic
       ? {
-          assessorId: semantic.assessorId,
-          goalChars: semantic.evidence.charCount?.goal ?? semantic.evidence.goal.length,
-          answerChars: semantic.evidence.charCount?.finalAnswer ?? semantic.evidence.finalAnswer.length,
-          assistantTurns: semantic.evidence.assistantTurns,
-          toolSummary: semantic.evidence.toolSummary,
-          finishReason: semantic.evidence.finishReason,
+          assessorId: semantic.assessorId ?? null, // P-12：强转快照不校验，历史行可能缺 evidence；逐层可选，缺即 null。
+          goalChars: semantic.evidence?.charCount?.goal ?? semantic.evidence?.goal?.length ?? null,
+          answerChars: semantic.evidence?.charCount?.finalAnswer ?? semantic.evidence?.finalAnswer?.length ?? null,
+          assistantTurns: semantic.evidence?.assistantTurns ?? null,
+          toolSummary: semantic.evidence?.toolSummary ?? null,
+          finishReason: semantic.evidence?.finishReason ?? null,
         }
       : null,
   };

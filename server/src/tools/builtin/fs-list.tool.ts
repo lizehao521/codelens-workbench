@@ -1,6 +1,6 @@
 /** fs.list — sandboxed directory listing (non-recursive by default). */
 
-import { readdir, stat } from 'node:fs/promises';
+import { opendir, stat } from 'node:fs/promises';
 import type { ToolDefinition } from '../../types/tool.js';
 import { resolveInSandboxAsync } from './path-jail.js';
 
@@ -82,44 +82,54 @@ export const fsListTool: ToolDefinition = {
         break;
       }
       const { dir, prefix, depth } = queue.shift()!;
-      let dirEntries;
+      let dirHandle;
       try {
-        dirEntries = await readdir(dir, { withFileTypes: true });
+        dirHandle = await opendir(dir);
       } catch {
         continue;
       }
-      for (const entry of dirEntries) {
-        if (entries.length >= maxEntries) {
-          complete = false;
-          break;
-        }
-        const name = prefix ? `${prefix}/${entry.name}` : entry.name;
-        // 软链只报「有这个东西」，绝不跟进去：跟进去会泄露沙箱外目标的
-        // sizeBytes / 目录内子条目（sizeBytes 恒 null，type 恒 other）。
-        if (entry.isSymbolicLink()) {
-          entries.push({ name, type: 'other', sizeBytes: null });
-          continue;
-        }
-        const abs = `${dir}/${entry.name}`;
-        try {
-          const s = await stat(abs);
-          entries.push({
-            name,
-            type: s.isDirectory() ? 'dir' : s.isFile() ? 'file' : 'other',
-            sizeBytes: s.isFile() ? s.size : null,
-          });
-          if (s.isDirectory() && args.recursive === true) {
-            if (depth < 6) {
-              queue.push({ dir: abs, prefix: name, depth: depth + 1 });
-            } else {
-              // 达到递归深度硬上限，更深目录无法展开：必须显式标记结果不完整，
-              // 否则深层条目被静默丢弃，调用方会误以为列表完整（complete=true）。
-              complete = false;
-            }
+      try {
+        // 用 opendir 逐条读取而不是 readdir 一次性返回整个数组：百万级条目目录
+        // 会在 maxEntries 生效前先被 readdir 装进内存（与 fs.read 同因）。
+        for await (const entry of dirHandle) {
+          if (entries.length >= maxEntries) {
+            complete = false;
+            break;
           }
-        } catch {
-          entries.push({ name, type: 'other', sizeBytes: null });
+          const name = prefix ? `${prefix}/${entry.name}` : entry.name;
+          // 软链只报「有这个东西」，绝不跟进去：跟进去会泄露沙箱外目标的
+          // sizeBytes / 目录内子条目（sizeBytes 恒 null，type 恒 other）。
+          if (entry.isSymbolicLink()) {
+            entries.push({ name, type: 'other', sizeBytes: null });
+            continue;
+          }
+          const abs = `${dir}/${entry.name}`;
+          try {
+            const s = await stat(abs);
+            entries.push({
+              name,
+              type: s.isDirectory() ? 'dir' : s.isFile() ? 'file' : 'other',
+              sizeBytes: s.isFile() ? s.size : null,
+            });
+            if (s.isDirectory() && args.recursive === true) {
+              if (depth < 6) {
+                queue.push({ dir: abs, prefix: name, depth: depth + 1 });
+              } else {
+                // 达到递归深度硬上限，更深目录无法展开：必须显式标记结果不完整，
+                // 否则深层条目被静默丢弃，调用方会误以为列表完整（complete=true）。
+                complete = false;
+              }
+            }
+          } catch {
+            entries.push({ name, type: 'other', sizeBytes: null });
+          }
         }
+      } catch {
+        // 迭代中途 IO 失败（权限/设备错误）不应让整个列表失败：标记不完整，
+        // 已读到的条目仍然返回。
+        complete = false;
+      } finally {
+        await dirHandle.close().catch(() => {});
       }
     }
 

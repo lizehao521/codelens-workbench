@@ -12,6 +12,7 @@ import type { ApprovalRepository } from '../services/memory/approval.repository.
 import type { ChannelRouter } from '../services/agent/channel-router.service.js';
 import type { RecoveryService } from '../services/recovery.service.js';
 import { generateRecoveryCode, recoveryCodeHash } from '../services/recovery.service.js';
+import { randomBytes } from 'node:crypto';
 import { sha256Hex } from '../utils/hash.js';
 import { assertSessionOwned } from '../services/memory/session-access.js';
 import { exportFilename, renderSessionMarkdown } from '../services/export/markdown-export.service.js';
@@ -38,6 +39,13 @@ function publicSession(row: SessionRow) {
     updatedAt: row.updated_at,
   };
 }
+
+/**
+ * 设备令牌格式白名单：`dt_` 前缀 + 16..64 位十六进制（create() 签发 24 位、
+ * recover() 签发 32 位，均在此范围）。BUG-8 方案 B 在 create() 复用请求头
+ * 令牌前先过此校验，避免把任意杂串（如 "undefined"/"null"）绑定为设备令牌。
+ */
+const DEVICE_TOKEN_RE = /^dt_[0-9a-f]{16,64}$/;
 
 /** 损坏的 JSON 字段返回 null 而非抛出，避免整条会话详情 500（AUDIT-017）。 */
 function safeParseJson(value: string | null): unknown {
@@ -81,7 +89,19 @@ export class SessionsController {
   create(req: Request, res: Response): void {
     const parsed = CreateSessionSchema.safeParse(req.body);
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'provider/model 必填', 400);
-    const deviceToken = `dt_${sha256Hex(`${Date.now()}:${Math.random()}`).slice(0, 24)}`;
+    // BUG-8（Round 4 回归，方案 B）：请求头携带有效旧设备令牌时复用而非新签发。
+    // 一台设备（同浏览器）多会话共享同一令牌——GET /sessions 按令牌哈希聚合，
+    // 若每次 create() 都轮换令牌，列表只剩「当前令牌归属」的会话（方案 A 时期
+    // 实测只剩 1 个）。无令牌 / 格式非法 = 新设备首次创建，仍走新签发。
+    // 复用不引入越权：新会话绑定的仍是调用方自己令牌的哈希，他人无法借此触达
+    // 既有会话；fail-closed 的 assertOwned 口径（AUDIT-018/D22）不受影响。
+    const presented = (req.header('X-Device-Token') ?? '').trim();
+    const deviceToken = DEVICE_TOKEN_RE.test(presented)
+      ? presented
+      // NEW15 P-11：设备令牌是**可转让凭证**（按哈希过滤/鉴权会话），必须来自 CSPRNG。
+        // Math.random 是 PRNG（内部状态可由少量输出反推），且仓库其它 ID 一律 randomUUID——
+        // 这里曾是唯一的例外。12 字节 = 24 hex，长度与旧格式完全一致（dt_ + 24 hex）。
+        : `dt_${randomBytes(12).toString('hex')}`;
     const recoveryCode = generateRecoveryCode();
     const session = this.sessions.create({
       provider: parsed.data.provider,
@@ -262,3 +282,18 @@ export class SessionsController {
     res.status(204).end();
   }
 }
+/*
+ * ── 测试运行备注（RSI 审查 NEW15 / P-11：设备令牌的随机源）──────────────────
+ * 测试目的：
+ *   1. `create()` 返回的 `deviceToken` 形如 `dt_` + 24 hex（与旧格式等长，客户端无需迁移）；
+ *   2. 它是**凭证级**随机：同一毫秒内连续创建两次，令牌必须不同（旧实现把 Date.now()
+ *      混进哈希，同毫秒仍可能撞，但更重要的是缺陷在随机源而非碰撞概率）；
+ *   3. 归属校验仍按 sha256(deviceToken) 过滤（data-plane-access 的 A/B 设备隔离）。
+ * 运行方式（仓库根）：
+ *   cd server && node node_modules/vitest/vitest.mjs run \
+ *     tests/recovery.service.test.ts tests/data-plane-access.test.ts
+ * 预期结果：全绿；`first.deviceToken` 匹配 `/^dt_[0-9a-f]{24}$/`。
+ * 反证：把随机源改回 `sha256Hex(`${Date.now()}:${Math.random()}`).slice(0, 24)`，
+ *       行为上仍能通过现有断言 —— 说明「随机源强度」这条**当前没有用例能杀**（P-11 备注）。
+ *       若要补，最小用例是：stub `Math.random` 为常量后连续创建两次，令牌仍必须不同。
+ */

@@ -35,8 +35,10 @@ function baseType(node: Record<string, unknown>): z.ZodType {
       if (typeof node.maximum === 'number') schema = schema.max(node.maximum);
       if (Array.isArray(node.enum)) {
         const literals = node.enum.filter((v): v is number => typeof v === 'number');
+        // 旧实现把 base schema 并进 union（z.union([z.number(), 0, 1, 2])），
+        // 等于「任意数字都合法」，枚举形同虚设。这里只允许枚举字面量。
         if (literals.length > 0) {
-          return z.union([schema, ...literals.map((v) => z.literal(v))]);
+          return z.union(literals.map((v) => z.literal(v)) as [z.ZodLiteral<number>, ...z.ZodLiteral<number>[]]);
         }
       }
       return schema;
@@ -51,8 +53,14 @@ function baseType(node: Record<string, unknown>): z.ZodType {
     }
     case 'object': {
       const properties = (node.properties ?? {}) as Record<string, Record<string, unknown>>;
+      const required = new Set(
+        Array.isArray(node.required) ? node.required.filter((k): k is string => typeof k === 'string') : [],
+      );
       const shape: Record<string, z.ZodType> = {};
-      for (const [key, child] of Object.entries(properties)) shape[key] = baseType(child);
+      for (const [key, child] of Object.entries(properties)) {
+        const compiled = baseType(child);
+        shape[key] = required.has(key) ? compiled : compiled.optional();
+      }
       const strict = node.additionalProperties === false;
       return strict ? z.strictObject(shape) : z.object(shape).loose();
     }

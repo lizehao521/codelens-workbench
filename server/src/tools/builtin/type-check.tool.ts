@@ -204,6 +204,8 @@ export const typeCheckTool: ToolDefinition = {
       env: buildCleanEnv('development'),
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
+      // 与 test.run 同一契约：POSIX 下要让 `kill(-pid)` 有意义，子进程必须先自成进程组。
+      detached: process.platform !== 'win32',
     });
 
     let stderr = '';

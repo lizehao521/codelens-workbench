@@ -6,9 +6,11 @@ export function formatDuration(ms: number | undefined): string {
   if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '—';
   if (ms < 1000) return `${Math.round(ms)}ms`;
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
-  const m = Math.floor(ms / 60_000);
-  const s = Math.round((ms % 60_000) / 1000);
-  return `${m}m ${s}s`;
+  const minutes = Math.floor(ms / 60_000);
+  let seconds = Math.round((ms % 60_000) / 1000);
+  let carriedMinutes = minutes;
+  if (seconds === 60) { seconds = 0; carriedMinutes += 1; } // 119.6s 不能再输出 1m 60s
+  return `${carriedMinutes}m ${seconds}s`;
 }
 
 /**
@@ -19,7 +21,9 @@ export function formatRelativeOffset(startedAt: number | undefined, baseAt: numb
   if (typeof startedAt !== 'number') return '—';
   const diff = startedAt - baseAt;
   if (!Number.isFinite(diff)) return '—';
-  return `+${(diff / 1000).toFixed(1)}s`;
+  const seconds = diff / 1000;
+  // 负差值必须显负号，不能出现 "+-1.2s"
+  return `${seconds < 0 ? '-' : '+'}${Math.abs(seconds).toFixed(1)}s`;
 }
 
 /** 令牌剩余倒计时：>60s → 4:32；≤60s → 0:42 */

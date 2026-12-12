@@ -104,3 +104,107 @@ export function estimateAssistantTokens(
     estimateTextTokens(toolCallsJson ?? '')
   );
 }
+/**
+ * BUGFIX2-B：上下文**硬限**。75% 是「该压缩了」的软阈值，80% 是「再不动手就要被
+ * 上游 400」的硬边界。压缩自检失败（模型吐不出九段式小标题）时不再整体回退，
+ * 而是先把窗口抢回来：截断超大工具输出 → 从最旧开始丢弃已总结过的工具往返。
+ * 只有瘦身之后仍然越界，才允许中止**本轮**并提示拆小任务。
+ */
+export const CONTEXT_HARD_LIMIT = 0.8;
+
+/** 单条工具输出超过这个体积就先头尾保留式截断（完整结果本来就在产物里）。 */
+export const TOOL_OUTPUT_TRUNCATE_TOKENS = 800;
+
+/** 硬限瘦身时可自由改写的消息形状（与 UpstreamMessage 结构兼容）。 */
+export interface BudgetableMessage {
+  role: string;
+  content: string;
+  tool_calls?: unknown;
+  tool_call_id?: string;
+}
+
+/**
+ * 头尾保留式截断：开头是命令与结论，结尾是错误码和统计，中间的大段日志最没用。
+ * 字符窗口按「1 字符 ≈ 1 token」的保守口径换算（中文正好相等，英文只会更省），
+ * 所以截断后的估算一定不超过 `maxTokens`。
+ */
+export function truncateTextToTokens(text: string, maxTokens: number): string {
+  if (maxTokens <= 0) return '';
+  const original = estimateTextTokens(text);
+  if (original <= maxTokens) return text;
+  const budget = Math.max(2, Math.floor(maxTokens * 0.9)); // 留出标记自身的开销
+  const headChars = Math.max(1, Math.floor(budget * 0.6));
+  const tailChars = Math.max(1, budget - headChars);
+  const marker = `\n…[已截断：原约 ${original} token，保留首尾]…\n`;
+  return `${text.slice(0, headChars)}${marker}${text.slice(-tailChars)}`;
+}
+
+export interface ContextBudgetResult<T> {
+  messages: T[];
+  estimatedTokens: number;
+  /** 被截断的工具输出条数。 */
+  truncatedOutputs: number;
+  /** 被整组丢弃的工具往返（assistant tool_calls + 其结果）组数。 */
+  droppedToolGroups: number;
+}
+
+/**
+ * 把消息列表压到 `limitTokens` 以内，返回**新数组**，不改入参。
+ * 顺序是无损 → 有损：先截断超大工具输出，再从最旧开始丢弃工具往返组。
+ * 配对不变式：assistant 的 tool_calls 必须和它的 tool 结果同生共死 ——
+ * 只丢其中一半会造出「有 tool_calls 没有结果」的请求，上游直接 400。
+ */
+export function applyContextBudget<T extends BudgetableMessage>(
+  input: T[],
+  limitTokens: number,
+  options: { keepTail?: number; truncateAt?: number } = {},
+): ContextBudgetResult<T> {
+  const keepTail = Math.max(0, options.keepTail ?? 8);
+  const truncateAt = Math.max(1, options.truncateAt ?? TOOL_OUTPUT_TRUNCATE_TOKENS);
+  let truncatedOutputs = 0;
+
+  // 阶段 1：截断超大工具输出。最近 keepTail 条原样保留 —— 下一轮还要接着用。
+  const tailStart = Math.max(0, input.length - keepTail);
+  let messages: T[] = input.map((message, index) => {
+    if (index >= tailStart || message.role !== 'tool') return message;
+    if (estimateTextTokens(message.content) <= truncateAt) return message;
+    truncatedOutputs += 1;
+    return { ...message, content: truncateTextToTokens(message.content, truncateAt) };
+  });
+
+  // 阶段 2：从最旧的工具往返组开始丢弃。system 与压缩摘要锚点（前两条）永不丢。
+  let droppedToolGroups = 0;
+  const guardFrom = Math.min(2, messages.length);
+  let estimatedTokens = estimateMessagesTokens(messages);
+  while (estimatedTokens > limitTokens) {
+    const range = oldestToolExchange(messages, guardFrom, Math.max(0, messages.length - keepTail));
+    if (!range) break;
+    messages = [...messages.slice(0, range.start), ...messages.slice(range.end)];
+    droppedToolGroups += 1;
+    estimatedTokens = estimateMessagesTokens(messages);
+  }
+
+  return { messages, estimatedTokens, truncatedOutputs, droppedToolGroups };
+}
+
+/** 最旧的「assistant tool_calls + 紧随其后的 tool 结果」整组区间；没有则 null。 */
+function oldestToolExchange(
+  messages: BudgetableMessage[],
+  from: number,
+  to: number,
+): { start: number; end: number } | null {
+  for (let start = Math.max(0, from); start < to; start += 1) {
+    const calls = messages[start]?.tool_calls;
+    if (!Array.isArray(calls) || calls.length === 0) continue;
+    let end = start + 1;
+    while (end < to && messages[end]?.role === 'tool') end += 1;
+    // 结果被 keepTail 挡住就不动这一组（宁可少丢，也不能拆散配对）。
+    if (end === start + 1) continue;
+    // 组的结果恰好跨过 keepTail 边界时，上面的循环会停在 to，只删掉 assistant
+    // 而把尾部 tool 结果留在上下文里 —— 正是「有 tool 结果没有 tool_calls」的
+    // 400 请求。整组不能完整移除就跳过，继续找更旧的组。
+    if (end === to && messages[end]?.role === 'tool') continue;
+    return { start, end };
+  }
+  return null;
+}

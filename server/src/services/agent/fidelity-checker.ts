@@ -59,7 +59,7 @@ function countMatches(text: string, pattern: RegExp): number {
  */
 function headsALine(text: string, section: string): boolean {
   const escaped = section.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const pattern = new RegExp(`^[\\s#>*\\-\\d.、~]*[【\\[]?\\s*${escaped}`, 'm');
+  const pattern = new RegExp(`^[\\s#>*\\-\\d.、~]*[【\\[]?\\s*${escaped}(?=[\\s:：\\-—【】\\[\\]（(）*#]|$)`, 'm');
   return pattern.test(text);
 }
 
@@ -106,12 +106,28 @@ export function buildCompactionPrompt(missing?: string[]): string {
     '每段 1-3 句话，保留所有文件路径、数字结论与未解决事项。',
   ];
   if (missing && missing.length > 0) {
-    base.push(
-      '',
-      '【上一轮自检未通过，缺失段落】',
-      ...missing.map((m) => `- ${m}`),
-      '请在本次摘要中补全上述缺失段落，其余段落保持完整。',
-    );
+    // BUGFIX2-C：重试反馈的拼接。缺失段落和证据缺口是两种指令，必须分块下发：
+    // 把「文件路径证据」混进「缺失段落」清单，模型会照着编一个同名小标题当第十段，
+    // 真缺的段落仍然缺；证据缺口要的是「把内容补回来」，不是「补标题」。
+    const sectionSet = new Set<string>(SUMMARY_SECTIONS);
+    const missingSections = missing.filter((item) => sectionSet.has(item));
+    const missingEvidence = missing.filter((item) => !sectionSet.has(item));
+    if (missingSections.length > 0) {
+      base.push(
+        '',
+        '【上一轮自检未通过，缺失段落】',
+        ...missingSections.map((m) => `- ${m}`),
+        '请在本次摘要中补全上述缺失段落，其余段落保持完整。',
+      );
+    }
+    if (missingEvidence.length > 0) {
+      base.push(
+        '',
+        '【上一轮自检未通过，缺失证据】',
+        ...missingEvidence.map((m) => `- ${m}`),
+        '请把对话里的文件路径与数字结论原样抄回对应段落（不要新建小标题，也不要编造）。',
+      );
+    }
   }
   return base.join('\n');
 }

@@ -25,6 +25,16 @@ export interface ManagementGuardOptions {
   adminToken?: string;
   /** 覆盖 loopback 判定（测试注入用）。 */
   isLoopback?: (req: Request) => boolean;
+  /**
+   * 渠道令牌：与管理员令牌**并列**生效的附加凭据，供既有的机器对机器链路
+   * （如 Minis 远程推送 apply/verify）使用，不必复用人的 ADMIN_TOKEN。
+   *
+   * 语义变化（有意的、fail-closed 方向）：
+   *  - 只要配置了任一渠道令牌，该中间件就不再走「本机免密」分支，
+   *    loopback 请求同样必须带令牌；
+   *  - 未配置任何令牌时行为与改造前完全一致（仅 loopback）。
+   */
+  channelTokens?: readonly string[];
 }
 
 /** 实际 TCP 对端是否为回环地址（不信任 X-Forwarded-For）。 */
@@ -53,14 +63,29 @@ function extractAdminToken(req: Request): string {
   return match ? match[1]!.trim() : '';
 }
 
+/**
+ * 逐令牌恒定时间比较，任一命中即放行。
+ *
+ * 刻意不用 `||` 短路：短路会让「命中的是第几个令牌」通过比较次数泄露出去，
+ * 而渠道令牌通常比人令牌弱，泄露顺序等于泄露强度。
+ */
+function matchesAnyToken(provided: string, adminToken: string, channelTokens: readonly string[]): boolean {
+  let matched = adminToken.length > 0 ? safeTokenEquals(provided, adminToken) : false;
+  for (const token of channelTokens) {
+    if (safeTokenEquals(provided, token)) matched = true;
+  }
+  return matched;
+}
+
 export function managementGuard(options: ManagementGuardOptions = {}): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction) => {
     const adminToken = (options.adminToken ?? readAdminToken()).trim();
+    const channelTokens = (options.channelTokens ?? []).map((t) => t.trim()).filter((t) => t.length > 0);
     const loopback = options.isLoopback ?? isLoopbackRequest;
 
-    if (adminToken.length > 0) {
+    if (adminToken.length > 0 || channelTokens.length > 0) {
       const provided = extractAdminToken(req);
-      if (provided.length > 0 && safeTokenEquals(provided, adminToken)) {
+      if (provided.length > 0 && matchesAnyToken(provided, adminToken, channelTokens)) {
         next();
         return;
       }

@@ -20,7 +20,8 @@ export const LIMITS: Record<string, ModelLimits> = {
 };
 
 export function limitsFor(providerId: string): ModelLimits {
-  return LIMITS[providerId] ?? LIMITS.custom!;
+  // 与 capabilitiesFor 同因：任意 provider 字符串不得沿 Object.prototype 取值。
+  return Object.hasOwn(LIMITS, providerId) ? LIMITS[providerId]! : LIMITS.custom!;
 }
 
 export const CAPABILITIES: Record<string, ProviderCapabilities> = {
@@ -99,5 +100,10 @@ export const CAPABILITIES: Record<string, ProviderCapabilities> = {
 };
 
 export function capabilitiesFor(providerId: string): ProviderCapabilities {
-  return CAPABILITIES[providerId] ?? CAPABILITIES.custom!;
+  // 不能用 CAPABILITIES[providerId] 直接判空：provider 来自请求体，任意字符串
+  // 都可能命中 Object.prototype（'toString'/'constructor'/'__proto__'），
+  // 返回函数或原型对象，后续读取 nativeTools/contextWindow 得到 undefined。
+  return Object.hasOwn(CAPABILITIES, providerId)
+    ? CAPABILITIES[providerId]!
+    : CAPABILITIES.custom!;
 }

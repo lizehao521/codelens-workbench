@@ -95,6 +95,7 @@ function serializeResult(data: unknown): string {
     if (Array.isArray(record.content)) {
       const parts = record.content
         .map((c) => {
+          if (c === null || c === undefined) return ''; // MCP content[] 允许 null 占位，null.text 会抛
           if (typeof c === 'string') return c;
           const item = c as Record<string, unknown>;
           return typeof item.text === 'string' ? item.text : JSON.stringify(item, null, 2);
@@ -191,7 +192,7 @@ export const useToolCallStore = create<ToolCallState>((set, get) => ({
         ...(meta.artifactPath ? { artifactPath: meta.artifactPath } : {}),
         ...(payload.resultId ? { resultId: payload.resultId } : {}),
         ...(payload.truncated ? { truncated: true } : {}),
-        ...(payload.error ? { error: payload.error } : {}),
+        ...(payload.error ? { error: payload.error } : succeeded ? { error: undefined } : {}), // 成功清旧错
         ...(retried ? { retrySucceededAfter: prev.retryCount } : {}),
       };
       return { byId: { ...state.byId, [payload.callId]: next } };
@@ -272,7 +273,6 @@ export const useToolCallStore = create<ToolCallState>((set, get) => ({
     if (!call) return false;
     return call.retryCount < MAX_RETRY_PER_CALL;
   },
-
   markRetry: (callId) =>
     set((state) => {
       const prev = state.byId[callId];

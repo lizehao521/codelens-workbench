@@ -1,5 +1,6 @@
 // ContextOccupancyBar —— 上下文占用条（AC-11）：顶部常驻，>75% 琥珀、>88% 警示
 // 数据源：runStore.meta（服务端估算）；无 meta 时按本地消息 token 兜底估算。
+// BUG-3 修复：有消息的会话不再显示 0 —— 本地兜底按字符数估算（≈ 4 字符/token）。
 
 import { useMemo } from 'react';
 import { useRunStore } from '../../stores/runStore';
@@ -9,14 +10,24 @@ import { cn } from '../../lib/cn';
 
 const AMBER_THRESHOLD = 75;
 const RED_THRESHOLD = 88;
+const CHARS_PER_TOKEN = 4; // 粗略估算：英文 ~4 字符/token，中文 ~1.5-2 字符/token，取保守值
+
+function estimateTokensFromMessages(messages: { content: string; tokens?: number }[]): number {
+  return messages.reduce((acc, m) => {
+    if (m.tokens && m.tokens > 0) return acc + m.tokens;
+    // 无 token 或 token=0 时，按内容字符数估算
+    const chars = (m.content ?? '').length;
+    return acc + Math.ceil(chars / CHARS_PER_TOKEN);
+  }, 0);
+}
 
 export function ContextOccupancyBar() {
   const meta = useRunStore((s) => s.meta);
   const messages = useServerSessionStore((s) => s.messages);
 
-  // 本地兜底：meta 未到（首轮前）时用消息 token 之和
+  // 本地兜底：meta 未到（首轮前）时用消息 token 之和；若消息有内容但 token=0，按字符估算
   const localTokens = useMemo(
-    () => messages.reduce((acc, m) => acc + (m.tokens ?? 0), 0),
+    () => estimateTokensFromMessages(messages),
     [messages],
   );
 
