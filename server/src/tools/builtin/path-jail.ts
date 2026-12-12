@@ -297,7 +297,7 @@ function tryAllowedDirsSync(candidate: string, forWrite: boolean, allowedDirs: s
       realTarget = dirResolved;
     }
     const v = computeVerdict(realSandboxRoot(dir), realTarget, forWrite);
-    if (v.ok) return v;
+    if (v.ok) return hardlinkRejectionSync(realTarget) ?? v;
   }
   return null;
 }
@@ -322,7 +322,7 @@ async function tryAllowedDirsAsync(
     // 判决根必须 realpath（与主路径同口径）：dir 本身是软链或 8.3 短名时，
     // 拿未解析的 dir 去 relative 会得出以 '..' 开头的相对路径 → 合法写入被误拒。
     const v = computeVerdict(await realSandboxRootAsync(dir, fs), realTarget, forWrite);
-    if (v.ok) return v;
+    if (v.ok) return (await hardlinkRejection(realTarget)) ?? v;
   }
   return null;
 }
