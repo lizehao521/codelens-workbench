@@ -8,6 +8,11 @@
  *
  * Go 解析顺序：GO_BIN 环境变量 → PATH 中的 go → 常见安装位置（含 ~/sdk/go）。
  * 产物写到 os.tmpdir()，不进仓库；通过 KRSI_BIN_PATH 注入给 conformance 与 bridge。
+ *
+ * G2 三态（NEW20）：
+ *   宽松（默认）  环境不可用 → `KRSI_RESULT=SKIP` + exit 0，回执 skipped=true，不算通过；
+ *   严格（KRSI_STRICT=1 或 --strict）环境不可用 → `KRSI_RESULT=FAIL` + exit 1，CI 必须红。
+ * 代码/编译/一致性失败永远 exit 非 0，绝不伪装成 SKIP。
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -18,6 +23,17 @@ import { fileURLToPath } from 'node:url';
 const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const isWin = process.platform === 'win32';
 const goExe = isWin ? 'go.exe' : 'go';
+const strict = process.env.KRSI_STRICT === '1' || process.argv.includes('--strict');
+
+function unavailable(reason, detail) {
+  console.error(`[krsi] ${detail}`);
+  if (strict) {
+    console.log(`KRSI_RESULT=FAIL reason=${reason} strict=1`);
+    process.exit(1);
+  }
+  console.log(`KRSI_RESULT=SKIP reason=${reason}`);
+  process.exit(0);
+}
 
 function resolveGo() {
   if (process.env.GO_BIN && existsSync(process.env.GO_BIN)) return process.env.GO_BIN;
@@ -33,10 +49,7 @@ function resolveGo() {
 }
 
 const go = resolveGo();
-if (!go) {
-  console.error('[krsi] 找不到 Go：请把 <GOROOT>/bin 加入 PATH，或设置 GO_BIN=/path/to/go');
-  process.exit(2);
-}
+if (!go) unavailable('no-go', '找不到 Go：请把 <GOROOT>/bin 加入 PATH，或设置 GO_BIN=/path/to/go');
 
 // Go 需要一个可写的 build cache。受控环境（CI / Agent 运行时）常常没有
 // LOCALAPPDATA 或 HOME，此时 go 会直接拒绝编译，验收链就会红在环境而不是代码上。
@@ -52,11 +65,11 @@ const build = spawnSync(go, ['build', '-C', 'krsi', '-o', binary, '.'], {
   stdio: 'inherit',
   env: goEnv,
 });
-if (build.error) {
-  console.error(`[krsi] 编译启动失败：${build.error.message}`);
-  process.exit(2);
+if (build.error) unavailable('go-build-spawn', `编译启动失败：${build.error.message}`);
+if (build.status !== 0) {
+  console.log('KRSI_RESULT=FAIL reason=go-build');
+  process.exit(build.status ?? 1);
 }
-if (build.status !== 0) process.exit(build.status ?? 1);
 console.log(`[krsi] 已编译：${binary}`);
 
 const run = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/krsi-conformance.ts'], {
@@ -64,8 +77,7 @@ const run = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/krsi-confor
   stdio: 'inherit',
   env: { ...process.env, KRSI_BIN_PATH: binary },
 });
-if (run.error) {
-  console.error(`[krsi] conformance 启动失败：${run.error.message}`);
-  process.exit(2);
-}
-process.exit(run.status ?? 1);
+if (run.error) unavailable('krsi-run-spawn', `conformance 启动失败：${run.error.message}`);
+const status = run.status ?? 1;
+console.log(status === 0 ? 'KRSI_RESULT=PASS' : 'KRSI_RESULT=FAIL reason=conformance');
+process.exit(status);

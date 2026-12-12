@@ -527,7 +527,7 @@ export class ToolExecutor {
         });
         continue;
       }
-      return this.recordFailure(toolCall, outcome, durationMs);
+      return this.recordFailure(toolCall, outcome, durationMs, definition);
     }
   }
 
@@ -686,51 +686,45 @@ export class ToolExecutor {
     return (await this.writeArtifact(relPath, serialized)) ? relPath : null;
   }
 
-  private recordFailure(toolCall: ToolCallRow, outcome: ToolOutcome, durationMs: number): ExecutionOutcome {
+  private async recordFailure(
+    toolCall: ToolCallRow,
+    outcome: ToolOutcome,
+    durationMs: number,
+    definition: ToolDefinition,
+  ): Promise<ExecutionOutcome> {
     const kind = outcome.error?.kind ?? 'internal';
     const status = kind === 'timeout' ? 'timeout' : 'failed';
     const serialized = outcome.data === undefined ? '' : JSON.stringify(outcome.data);
+    const truncated = serialized.length > INLINE_PREVIEW_CHARS;
+    const artifactPath = await this.maybeWriteArtifact(toolCall, serialized, truncated);
     const result = this.deps.toolResults.insert({
       toolCallId: toolCall.id,
       inlinePreview: serialized.slice(0, INLINE_PREVIEW_CHARS) || null,
-      artifactPath: null,
-      bytes: Buffer.byteLength(serialized, 'utf8'),
-      truncated: false,
-      sha256: sha256Of(serialized),
+      artifactPath, bytes: Buffer.byteLength(serialized, 'utf8'), truncated, sha256: sha256Of(serialized),
     });
     this.deps.toolCalls.markFinished(toolCall.id, {
-      status,
-      errorKind: kind,
-      errorMsg: outcome.error?.message ?? outcome.summary,
-      resultRef: result.id,
-      resultSummary: outcome.summary,
+      status, errorKind: kind, errorMsg: outcome.error?.message ?? outcome.summary,
+      resultRef: result.id, resultSummary: outcome.summary,
     });
     this.deps.sse.emit('tool_result', {
-      callId: toolCall.call_id,
-      name: toolCall.tool_name,
-      status,
-      summary: outcome.summary,
-      data: outcome.data ?? null,
-      truncated: false,
-      durationMs,
-      resultId: result.id,
+      callId: toolCall.call_id, name: toolCall.tool_name, status, summary: outcome.summary,
+      data: outcome.data ?? null, truncated, durationMs, resultId: result.id,
       error: {
-        code: outcome.error?.code ?? 'TOOL_FAILED',
-        kind,
-        message: outcome.error?.message ?? outcome.summary,
-        suggestion: outcome.error?.suggestion,
+        code: outcome.error?.code ?? 'TOOL_FAILED', kind,
+        message: outcome.error?.message ?? outcome.summary, suggestion: outcome.error?.suggestion,
         retryable: outcome.error?.retryable ?? false,
       },
     });
-    const suggestion = outcome.error?.suggestion ? `建议：${outcome.error.suggestion}` : '';
+    // G1 第二层：失败 observation 与成功路径共用 renderToolObservation 的
+    // token 预算与 sanitizeUntrustedText 消毒边界，不再手拼 error.message。
+    const observation = renderToolObservation({
+      toolName: toolCall.tool_name, source: definition.source, summary: outcome.summary,
+      status: 'failed', error: outcome.error, data: outcome.data, serialized, artifactPath,
+      maxResultChars: definition.maxResultChars,
+    });
     return {
-      callId: toolCall.call_id,
-      toolCallId: toolCall.id,
-      toolName: toolCall.tool_name,
-      status,
-      summary: outcome.summary,
-      observation: `工具 ${toolCall.tool_name} 执行失败（${kind}）：${outcome.error?.message ?? outcome.summary}${suggestion ? `\n${suggestion}` : ''}`,
-      errorKind: kind,
+      callId: toolCall.call_id, toolCallId: toolCall.id, toolName: toolCall.tool_name,
+      status, summary: outcome.summary, observation, errorKind: kind,
     };
   }
 

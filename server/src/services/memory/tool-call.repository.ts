@@ -22,6 +22,8 @@ export interface ToolCallRow {
   iteration: number;
   args_json: string;
   args_digest: string | null;
+  /** S-5：模型原始字节（仅当 repairJson 改写过时非 NULL）。 */
+  args_repaired_from: string | null;
   status: ToolCallStatus;
   error_kind: string | null;
   error_msg: string | null;
@@ -49,6 +51,7 @@ export interface InsertToolCallInput {
   iteration: number;
   argsJson: string;
   argsDigest: string;
+  argsRepairedFrom?: string | null;
 }
 
 const MAX_ARGS_CHARS = 8192;
@@ -77,6 +80,7 @@ export class ToolCallRepository {
           ? `${input.argsJson.slice(0, MAX_ARGS_CHARS)}…[truncated]`
           : input.argsJson,
       args_digest: input.argsDigest,
+      args_repaired_from: input.argsRepairedFrom ?? null,
       status: 'pending',
       error_kind: null,
       error_msg: null,
@@ -92,13 +96,13 @@ export class ToolCallRepository {
       `INSERT INTO tool_calls
          (id, session_id, message_id, call_id, tool_name, tool_wire_name, display_name,
           category, source, risk, approval_mode, channel, iteration, args_json, args_digest,
-          status, error_kind, error_msg, result_ref, result_summary, truncated,
+          args_repaired_from, status, error_kind, error_msg, result_ref, result_summary, truncated,
           started_at, ended_at, duration_ms, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, NULL, 0, NULL, NULL, 0, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, NULL, 0, NULL, NULL, 0, ?)`,
       [
         row.id, row.session_id, row.message_id, row.call_id, row.tool_name, row.tool_wire_name,
         row.display_name, row.category, row.source, row.risk, row.approval_mode, row.channel,
-        row.iteration, row.args_json, row.args_digest, row.created_at,
+        row.iteration, row.args_json, row.args_digest, row.args_repaired_from, row.created_at,
       ],
     );
     return row;
@@ -119,6 +123,14 @@ export class ToolCallRepository {
     return this.db.all<ToolCallRow>(
       'SELECT * FROM tool_calls WHERE session_id = ? ORDER BY created_at ASC',
       [sessionId],
+    );
+  }
+
+  /** S-3：终局统计只需本次 run 的行；时间下界交给 SQL，禁止全表回传后再过滤。 */
+  listBySessionSince(sessionId: string, sinceCreatedAt: number): ToolCallRow[] {
+    return this.db.all<ToolCallRow>(
+      'SELECT * FROM tool_calls WHERE session_id = ? AND created_at >= ? ORDER BY created_at ASC',
+      [sessionId, sinceCreatedAt],
     );
   }
 

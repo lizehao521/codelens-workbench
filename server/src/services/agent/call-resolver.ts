@@ -69,7 +69,7 @@ export class CallResolver {
         const rawArgs = call.rawArguments || '{}';
         const repairResult = repairJson(rawArgs);
         if (repairResult.ok && repairResult.repaired) {
-          call.arguments = repairResult.value as Record<string, unknown>;
+          call.argsRepairedFrom = rawArgs; call.arguments = repairResult.value as Record<string, unknown>;
           call.rawArguments = JSON.stringify(repairResult.value);
         } else {
           const repaired = repairResult.repaired;
@@ -308,7 +308,7 @@ export class CallResolver {
           channel,
           iteration,
           argsJson: JSON.stringify(gate.args),
-          argsDigest: digest,
+          argsDigest: digest, argsRepairedFrom: call.argsRepairedFrom ?? null,
         });
         this.deps.toolCalls.markFinished(row.id, {
           status: 'failed',
@@ -441,7 +441,7 @@ export class CallResolver {
       channel,
       iteration,
       argsJson: JSON.stringify(call.arguments),
-      argsDigest: argsDigest(call.arguments),
+      argsDigest: argsDigest(call.arguments), argsRepairedFrom: call.argsRepairedFrom ?? null,
     });
     this.deps.toolCalls.markFinished(row.id, { status: 'failed', errorKind, errorMsg });
     return row;

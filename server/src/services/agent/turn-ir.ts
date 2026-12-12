@@ -12,6 +12,8 @@ export interface ToolCallIR {
   name: string;
   arguments: Record<string, unknown>;
   rawArguments: string;
+  /** S-5：若 repairJson 改写过参数，这里保存模型原始字节（未改写则 undefined）。 */
+  argsRepairedFrom?: string;
   channel: 'native' | 'react';
   parseError?: NormalizedToolCall['parseError'];
 }
