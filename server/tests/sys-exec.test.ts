@@ -234,6 +234,23 @@ describe('sys.exec · E2 cwd 越界', () => {
   });
 });
 
+describe('sys.exec · E3a 中止先于 spawn', () => {
+  it('signal 在 handler 启动前已 aborted，spawn 后仍会杀掉子进程', { timeout: 30_000 }, async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const localCtx = { ...ctx, signal: controller.signal };
+    const r = await sysExecTool.handler(
+      { command: 'node', args: ['-e', 'setTimeout(() => {}, 60000)'] },
+      localCtx,
+    );
+    expect(r.ok).toBe(false);
+    expect(r.error?.code).toBe('TOOL_ABORTED');
+    const pid = r.data?.pid;
+    expect(typeof pid).toBe('number');
+    expect(await waitPidGone(pid as number)).toBe(true);
+  });
+});
+
 describe('sys.exec · E3 超时杀进程', () => {
   it(
     'node 挂起 60s + 超时 200ms → timeout，且该 pid 已不存在',
