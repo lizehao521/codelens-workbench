@@ -141,6 +141,21 @@ describe('path-jail async（AUDIT-036）', () => {
     expect(existsSpy).toHaveBeenCalled();
   });
 
+  it('D31b：allowDirs 绝对路径分支同样拒绝硬链接（同步 + 异步）', async () => {
+    const authorized = path.join(path.dirname(sandbox), 'authorized');
+    mkdirSync(authorized, { recursive: true });
+    const link = path.join(authorized, 'hardlink-secret.txt');
+    rmSync(link, { force: true });
+    linkSync(path.join(outside, 'secret.txt'), link);
+    const syncVerdict = resolveInSandbox(sandbox, link, false, [authorized]);
+    expect(syncVerdict.ok).toBe(false);
+    if (!syncVerdict.ok) expect(syncVerdict.message).toContain('硬链接');
+    const asyncVerdict = await resolveInSandboxAsync(sandbox, link, false, undefined, [authorized]);
+    expect(asyncVerdict.ok).toBe(false);
+    if (!asyncVerdict.ok) expect(asyncVerdict.message).toContain('硬链接');
+    rmSync(link, { force: true });
+  });
+
   it('D31：指向沙箱外的硬链接被拒绝（同步 + 异步）', async () => {
     const link = path.join(sandbox, 'hardlink-secret.txt');
     rmSync(link, { force: true });
