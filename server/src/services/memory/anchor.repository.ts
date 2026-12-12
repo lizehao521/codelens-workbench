@@ -2,6 +2,7 @@
 
 import type { Db } from '../../repositories/db.js';
 import { newUuid } from '../../utils/hash.js';
+import { escapeRegExp } from '../../utils/regex-safety.js';
 
 export interface AnchorRow {
   id: string;
@@ -178,7 +179,7 @@ export class AnchorRepository {
       let score = 0;
       for (const term of terms) {
         const termLower = term.toLowerCase();
-        const matches = (window.match(new RegExp(termLower, 'g')) ?? []).length;
+        const matches = (window.match(new RegExp(escapeRegExp(termLower), 'g')) ?? []).length;
         score += matches;
       }
       if (score > bestScore) {

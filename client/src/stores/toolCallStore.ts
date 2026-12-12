@@ -136,8 +136,8 @@ export const useToolCallStore = create<ToolCallState>((set, get) => ({
         risk: payload.risk,
         approvalMode: payload.approvalMode,
         arguments: payload.arguments,
-        // 无审批即执行：收到 tool_call 即视为已开始
-        status: payload.approvalMode === 'none' ? 'running' : 'pending',
+        // 无审批即执行；重复事件沿用 prev.status，避免终态被打回初始态
+        status: prev?.status ?? (payload.approvalMode === 'none' ? 'running' : 'pending'),
         iteration: payload.iteration,
         startedAt: prev?.startedAt ?? now,
         ...(prev?.summary ? { summary: prev.summary } : {}),

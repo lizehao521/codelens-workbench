@@ -4,9 +4,13 @@ import { z } from 'zod';
 import { isAllowedMcpCommand } from './mcp-command.js';
 
 // command 的 shell 元字符拒绝 + 解释器/LOLBin 拒绝 + 运行时白名单，见 mcp-command.ts。
-// 边界匹配而不是整键相等：GITHUB_TOKEN / OPENAI_API_KEY / MY_SECRET_VALUE 都必须拒，
-// 但 TOKENIZERS_PARALLELISM 这类含 token 子串的无害键不能被误杀。
-const SENSITIVE_ENV_KEY_RE = /(^|[_-])(api[_-]?key|token|secret|password|authorization|cookie)($|[_-])/i;
+// 子串命中即拒 + 显式无害词白名单：安全优先，宁可误杀，不可放行。
+// 旧版用 (^|[_-])...($|[_-]) 边界匹配，导致 SECRETKEY / mytoken / GH_TOKEN123 /
+// COOKIEVAL 等无分隔符键名被放行，密钥可明文落盘 mcp-servers.json。
+const SENSITIVE_ENV_KEY_RE = /api[_-]?key|token|secret|password|authorization|cookie/i;
+const HARMLESS_KEY_ALLOWLIST = /^(TOKENIZERS_PARALLELISM)$/i;
+const isSensitiveEnvKey = (key: string): boolean =>
+  SENSITIVE_ENV_KEY_RE.test(key) && !HARMLESS_KEY_ALLOWLIST.test(key);
 
 /**
  * env 键名拒密：Create 与 Patch 必须共用同一条规则。
@@ -15,7 +19,7 @@ const SENSITIVE_ENV_KEY_RE = /(^|[_-])(api[_-]?key|token|secret|password|authori
  */
 const mcpEnvSchema = z
   .record(z.string(), z.string().max(512))
-  .refine((env) => Object.keys(env).every((key) => !SENSITIVE_ENV_KEY_RE.test(key)), {
+  .refine((env) => Object.keys(env).every((key) => !isSensitiveEnvKey(key)), {
     message: 'env 键名不得包含 apiKey/token/secret/password/authorization/cookie',
   });
 
