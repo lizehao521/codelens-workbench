@@ -52,6 +52,15 @@ export function saveDeviceToken(token: string, sessionId?: string | null): void 
   saveMapping(mapping);
 }
 
+/** BUG-4：删除会话时清除该会话的专属令牌映射，避免 localStorage 中令牌只增不减。
+ * 只删每会话键；_legacy 兜底令牌（方案 B 多会话共享）保留，不影响其它会话。 */
+export function deleteDeviceTokenForSession(id: string): void {
+  const mapping = loadMapping();
+  if (!(id in mapping)) return;
+  delete mapping[id];
+  saveMapping(mapping);
+}
+
 /** 本设备已知的全部设备令牌（_legacy + 每会话映射值），去重后返回。
  * BUG-8：服务端列表按单一令牌哈希过滤，方案 A 时期的「每会话独立令牌」
  * 使一次查询只剩 1 个会话；loadList 用这里返回的每个令牌各查一次再合并。 */

@@ -17,6 +17,7 @@ import { ApiError } from '../services/api-http';
 import { useToolCallStore } from './toolCallStore';
 import { useUiStore } from './uiStore';
 import {
+  deleteDeviceTokenForSession,
   loadActiveSessionId,
   loadAllDeviceTokens,
   loadDeviceToken,
@@ -171,6 +172,8 @@ export const useServerSessionStore = create<ServerSessionState>((set, get) => ({
   removeOnServer: async (id) => {
     detailSeq++; // E4-F1：删除会话同样作废在途详情
     await deleteSession(id, get().deviceToken);
+    // BUG-4：服务端删除成功后，一并清理本设备该会话的令牌映射（否则 localStorage 只增不减）
+    deleteDeviceTokenForSession(id);
     const rest = get().sessions.filter((s) => s.id !== id);
     const wasActive = get().activeSessionId === id;
     const nextActive = rest[0]?.id ?? null;
