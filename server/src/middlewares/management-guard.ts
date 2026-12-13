@@ -46,7 +46,7 @@ function extractAdminToken(req: Request): string {
   const header = req.header(ADMIN_HEADER)?.trim();
   if (header) return header;
   const authorization = req.header('authorization')?.trim() ?? '';
-  const match = /^Bearer\\s+(.+)$/i.exec(authorization);
+  const match = /^Bearer\s+(.+)$/i.exec(authorization);
   return match ? match[1]!.trim() : '';
 }
 
