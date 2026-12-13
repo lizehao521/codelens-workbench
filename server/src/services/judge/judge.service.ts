@@ -14,9 +14,7 @@ import type { ToolCallRepository } from '../memory/tool-call.repository.js';
 import { JudgeRepository, type JudgeRunRow, type LessonEffectiveness } from '../../repositories/judge.repository.js';
 import { L0_CRITERIA, resolveThresholds, type L0Thresholds } from './criteria.js';
 import { runCanary, type CanaryOutcome } from './canary.js';
-import { runToolDisciplineGates } from './tool-discipline.js';
-import { evalPassRateGate } from './eval-rate.js';
-import { buildSemanticEvidence, type SemanticAssessor, type SemanticEvidence } from './semantic.js';
+import type { SemanticAssessor, SemanticEvidence } from './semantic.js';
 import { summarize } from './summarize.js';
 import { encodeSnapshot } from './snapshot-codec.js';
 import {
@@ -107,6 +105,7 @@ export interface JudgeSelfCheck {
   totalRuns: number;
 }
 
+import { runTower } from './judge.tower.js';
 import {
   buildContext,
   collectEvidence,
@@ -120,8 +119,6 @@ import {
   clampLimit,
   clampTimeout,
   hostOf,
-  unwiredL2,
-  unwiredL3,
 } from './judge.contract.js';
 import type {
   DeepKeySource,
@@ -220,41 +217,14 @@ export class JudgeService {
       ? collectSemanticEvidence(this.deps, sessionId, evidence)
       : null;
 
-    // ── L1 金丝雀先跑：判据没资格时，后面跑出来的绿一律作废 ────────────────
-    const canary = runCanary(thresholds, L0_CRITERIA, this.deps.semantic);
-    const l0Trusted = canary.verdict.status === 'pass';
-
-    const l0 = L0_CRITERIA.map((fn) => fn(evidence, thresholds)).map((v) => {
-      if (l0Trusted) return v;
-      // 判据本身不可信 → 结论无意义，诚实标注为未执行。
-      return {
-        ...v,
-        status: 'unexec' as const,
-        detail: `L0 判据未通过金丝雀自证，本结论作废：${v.detail ?? ''}`.trim(),
-      };
+    const tower = runTower({
+      thresholds,
+      evidence,
+      semanticEvidence,
+      semantic: this.deps.semantic,
+      profiles,
     });
-
-    const l2: CriterionVerdict =
-      this.deps.semantic && semanticEvidence ? this.deps.semantic.assess(semanticEvidence) : unwiredL2();
-
-    // L3：核对「声称完成」与「工具证据」是否一致。没有回答文本时如实报 unexec。
-    const l3 = semanticEvidence
-      ? adversarialClaimEvidence(evidence, semanticEvidence)
-      : unwiredL3();
-
-    const discipline = runToolDisciplineGates(evidence);
-    // 代码修复族的目标读数：只在「本轮真跑过 eval.run」时产出，
-    // 否则不产出判据（见 eval-rate.ts 的说明），避免污染无关会话的覆盖率。
-    const evalRate = evalPassRateGate(evidence);
-    const verdicts: CriterionVerdict[] = [
-      ...l0,
-      canary.verdict,
-      ...discipline,
-      ...(evalRate ? [evalRate] : []),
-      l2,
-      l3,
-    ];
-    const summary = summarize(verdicts, profiles);
+    const { canary, discipline, evalRate, verdicts, summary } = tower;
 
     // 复算所需的证据摘要：超限时只留 digest，但 digest 本身照样算全量，
     // 这样「证据漂移」还能被检测到。
