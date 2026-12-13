@@ -67,11 +67,8 @@ export const CHANGE_DOMAINS: readonly ChangeDomain[] = [
     match: [
       /^tests\//, /^krsi\//, /^src\/services\/judge\//, /^src\/services\/rsi\//, /^src\/services\/eval\//,
       /^scripts\//, /^self-upgrade\//, /^vitest\.config\./,
-      // 判据同样是尺子：client/tests/**、client 下任意 *.test.ts(x)，
-      // 以及 src/ 下任意 *.test.ts（后端判据）。NEW25 R25-01：此前只覆盖前端，
-      // 导致 src/tools/**、src/services/** 下的判据文件漏到 D1/D2，可被自动迭代改写。
-      /^client\/tests\//, /^client\/\S*\.test\.tsx?$/,
-      /^src\/\S*\.test\.ts$/,
+      // 判据同样是尺子：client/tests/**、client 与 src 下任意 *.test.ts(x)（NEW25 R25-01）
+      /^client\/tests\//, /^client\/\S*\.test\.tsx?$/, /^src\/\S*\.test\.ts$/,
     ],
     requiresHumanApproval: true,
     maxFiles: 0,

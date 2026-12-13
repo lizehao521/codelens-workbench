@@ -2,17 +2,12 @@
  * P4′ 对抗与防假绿——威胁分类、负向判据强制、skip/exclude/断言弱化检测。
  *
  * 设计原则：
- * 1. 复用 L3 red-team 的 ClaimKind / ADVERSARIAL_CRITERION，不重造声明-证据匹配。
+ * 1. 声明-证据匹配沿用 L3 red-team 的判据口径，不重造；本文件不直接依赖其导出。
  * 2. 所有检测函数为纯函数，输入为字符串/结构，不读真实库、不用真实凭据。
  * 3. 高风险能力缺负向判据即不通过；skip/exclude/断言弱化可检测。
  */
 
-import {
-  ADVERSARIAL_CRITERION,
-  type ClaimKind,
-  extractClaims,
-} from '../judge/red-team.js';
-import type { EvidenceLevel } from './cross-generation-contract.js';
+// 本文件为纯函数集合，不依赖 red-team 的导出（NEW29 / R25-04 删除 4 个未使用导入）。
 
 // ---------------------------------------------------------------------------
 // 威胁分类模型
