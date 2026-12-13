@@ -107,6 +107,12 @@ export interface JudgeSelfCheck {
   totalRuns: number;
 }
 
+import {
+  buildContext,
+  collectEvidence,
+  collectSemanticEvidence,
+  currentEvidenceDigest,
+} from './judge.evidence.js';
 // ── 常量与纯函数已抽到 judge.contract.ts（NEW27 / R25-02 第一刀）─────────────
 import {
   MAX_SNAPSHOT_APPROVALS,
@@ -208,10 +214,10 @@ export class JudgeService {
    */
   judge(sessionId: string, runtime: JudgeRuntimeContext): JudgeRunResult {
     const thresholds = resolveThresholds(this.thresholdsProvider?.() ?? null);
-    const evidence = this.collectEvidence(sessionId, runtime);
+    const evidence = collectEvidence(this.deps, sessionId, runtime);
     const profiles = this.layerProfiles();
     const semanticEvidence = this.deps.semantic
-      ? this.collectSemanticEvidence(sessionId, evidence)
+      ? collectSemanticEvidence(this.deps, sessionId, evidence)
       : null;
 
     // ── L1 金丝雀先跑：判据没资格时，后面跑出来的绿一律作废 ────────────────
@@ -267,7 +273,7 @@ export class JudgeService {
       total: summary.total,
       // 快照压缩后再入库：证据原文不能砍（砍了 L2 就废），但也不能按原文存。
       contextJson: encodeSnapshot(
-        this.buildContext(runtime, {
+        buildContext(this.deps, runtime, {
           profiles,
           summary,
           thresholds,
@@ -309,7 +315,7 @@ export class JudgeService {
     }
     const snapshot = parseContextSnapshot(row.context_json);
     const recordedVerdicts = this.repo.listVerdicts(runId);
-    const currentDigest = this.currentEvidenceDigest(row.session_id, snapshot);
+    const currentDigest = currentEvidenceDigest(this.deps, row.session_id, snapshot);
     return replayRun({
       runId,
       row,
@@ -873,207 +879,11 @@ export class JudgeService {
    * ctx.finishReason）；结构化副本放进 context 子对象，避免「兼容」变成
    * 「字段含义看运气」。
    */
-  private buildContext(
-    runtime: JudgeRuntimeContext,
-    input: {
-      profiles: LayerProfile[];
-      summary: JudgeSummary;
-      thresholds: L0Thresholds;
-      canary: CanaryOutcome;
-      evidence: JudgeEvidence;
-      evidenceDigest: string;
-      semantic: SemanticEvidence | null;
-      /** 依赖当前仓库/沙箱、无法用快照证据重算的判据结论（工具纪律闸、代码修复族读数）。 */
-      extraVerdicts: CriterionVerdict[];
-    },
-  ): JudgeRunContextSnapshot & JudgeRuntimeContext {
-    const { profiles, summary, thresholds, canary, evidence, evidenceDigest, semantic, extraVerdicts } =
-      input;
-    const truncate =
-      evidence.toolCalls.length > MAX_SNAPSHOT_TOOL_CALLS ||
-      evidence.approvals.length > MAX_SNAPSHOT_APPROVALS;
+  // buildContext 已抽到 judge.evidence.ts（NEW28 / R25-02 第二刀）
 
-    return {
-      // ── 兼容旧读取方（历史测试与前端直接读顶层字段） ──────────────────
-      ...runtime,
-      // ── 复算快照（v2） ────────────────────────────────────────────────
-      coverageVersion: COVERAGE_VERSION,
-      judgeVersion: {
-        rules: RULES_VERSION,
-        coverage: COVERAGE_VERSION,
-        assessor: this.deps.semantic?.id ?? null,
-      },
-      profiles,
-      unavailableLayers: summary.unavailableLayers,
-      towerCoverage: summary.towerCoverage,
-      towerExecuted: summary.towerExecuted,
-      towerTotal: summary.towerTotal,
-      layerCoverage: summary.layerCoverage,
-      thresholds,
-      context: {
-        finishReason: runtime.finishReason,
-        iteration: runtime.iteration,
-        tokenBudget: runtime.tokenBudget,
-        usage: runtime.usage,
-        circuitOpened: runtime.circuitOpened,
-        runStartedAt: generationStart(runtime.runStartedAt),
-      },
-      canary: {
-        status: canary.verdict.status,
-        goodScore: canary.goodScore,
-        badScore: canary.badScore,
-      },
-      evidence: truncate
-        ? {
-            digest: evidenceDigest,
-            truncated: true,
-            counts: { toolCalls: evidence.toolCalls.length, approvals: evidence.approvals.length },
-          }
-        : evidence,
-      extraVerdicts,
-      semantic: semantic ? { assessorId: this.deps.semantic?.id ?? 'rules.v1', evidence: semantic } : null,
-      evidenceDigest,
-      reasons: summary.reasons,
-      requiredGaps: summary.requiredGaps,
-      degraded: summary.degraded,
-    };
-  }
+  // collectEvidence / evidenceToolCalls 已抽到 judge.evidence.ts（NEW28 / R25-02 第二刀）
 
-  /** 从 τ 抽取判据所需的证据快照。只取判据用得到的字段，不搬整行。 */
-  private collectEvidence(sessionId: string, runtime: JudgeRuntimeContext): JudgeEvidence {
-    const toolCalls = this.evidenceToolCalls(sessionId, runtime.runStartedAt);
-
-    const approvals = this.deps.db.all<{ status: string; decision: string | null }>(
-      `SELECT status, decision FROM approvals WHERE session_id = ?`,
-      [sessionId],
-    );
-    const planAdmission = collectPlanAdmissionEvidence(this.deps.db, sessionId, runtime.runStartedAt);
-
-    return {
-      sessionId,
-      finishReason: runtime.finishReason,
-      iteration: runtime.iteration,
-      tokenBudget: runtime.tokenBudget,
-      ...(runtime.budgetKind ? { budgetKind: runtime.budgetKind, budgetLimit: runtime.budgetLimit, budgetUsed: runtime.budgetUsed } : {}),
-      usage: runtime.usage,
-      toolCalls,
-      approvals,
-      circuitOpened: runtime.circuitOpened,
-      ...(planAdmission ? { planAdmission } : {}),
-    };
-  }
-
-  /**
-   * tool_calls → 判据证据。额外并上命令执行的真实退出码。
-   *
-   * 为什么需要它：`sys.exec` 的 status=success 只表示「命令跑完了」，
-   * 非 0 退出码（测试失败、类型报错）同样落 success。判据要判「做成了事」，
-   * 就必须读退出码 —— 而退出码在 tool_results.inline_preview 的 JSON 里。
-   * 只为 sys.exec 的行做这次 join，避免给判据路径引入全表解析开销。
-   * 解析失败 / 预览被截断到没有 exitCode ⇒ 记 null（未知），判据回落到 status 口径。
-   */
-  private evidenceToolCalls(sessionId: string, runStartedAt?: number): JudgeEvidence['toolCalls'] {
-    const exitCodes = this.deps.db.all<{ tool_call_id: string; inline_preview: string | null }>(
-      `SELECT tr.tool_call_id AS tool_call_id, tr.inline_preview AS inline_preview
-         FROM tool_calls tc
-         JOIN tool_results tr ON tr.tool_call_id = tc.id
-        WHERE tc.session_id = ? AND tc.tool_name = 'sys.exec'`,
-      [sessionId],
-    );
-    const byToolCall = new Map<string, number | null>();
-    for (const row of exitCodes) {
-      const preview = row.inline_preview;
-      if (!preview) {
-        byToolCall.set(row.tool_call_id, null);
-        continue;
-      }
-      try {
-        const parsed = JSON.parse(preview) as { exitCode?: unknown };
-        byToolCall.set(
-          row.tool_call_id,
-          typeof parsed.exitCode === 'number' ? parsed.exitCode : null,
-        );
-      } catch {
-        byToolCall.set(row.tool_call_id, null);
-      }
-    }
-
-    const start = generationStart(runStartedAt);
-    return this.deps.toolCalls.listBySession(sessionId)
-      .filter((t) => start === undefined || t.created_at >= start)
-      .map((t) => ({
-        status: t.status as string,
-        display_name: t.display_name,
-        error_kind: t.error_kind,
-        // 非 exec 会话 digest 必须字节不变；含 exec 的 drift 是真实新增退出码。
-        exit_code: byToolCall.get(t.id) ?? undefined,
-      }));
-  }
-
-  /**
-   * 从 messages + tool_calls 装配 L2 输入。
-   *
-   * goal 只取**最后一条**非摘要用户消息，不拼接历史：
-   *  - 用户此刻要什么，最后一条说了算；历史诉求已被更近的诉求覆盖；
-   *  - 拼接会让长会话的目标无限膨胀并最终超长，把整条语义判据拖成不可判
-   *    （实测：十来轮对话就够 8000 字符）。
-   */
-  private collectSemanticEvidence(sessionId: string, evidence: JudgeEvidence): SemanticEvidence {
-    const goal = this.deps.db.get<{ content: string }>(
-      `SELECT content FROM messages
-       WHERE session_id = ? AND role = 'user' AND is_summary = 0
-       ORDER BY seq DESC LIMIT 1`,
-      [sessionId],
-    );
-    const turns = this.deps.db.get<{ n: number }>(
-      `SELECT COUNT(*) AS n FROM messages WHERE session_id = ? AND role = 'assistant'`,
-      [sessionId],
-    );
-    const lastAssistant = this.deps.db.get<{ content: string }>(
-      `SELECT content FROM messages
-       WHERE session_id = ? AND role = 'assistant'
-       ORDER BY seq DESC LIMIT 1`,
-      [sessionId],
-    );
-
-    return buildSemanticEvidence({
-      goal: goal?.content ?? '',
-      finalAnswer: lastAssistant?.content ?? '',
-      assistantTurns: turns?.n ?? 0,
-      toolCalls: evidence.toolCalls,
-      finishReason: evidence.finishReason,
-    });
-  }
-
-  /**
-   * DB 现况的 evidence digest。只用于「证据是否漂移」，
-   * finishReason 这类运行期元数据不在 DB 里，沿用快照值（若没有则 unknown）。
-   */
-  private currentEvidenceDigest(sessionId: string, snapshot: JudgeRunContextSnapshot | null): string {
-    // 必须与 collectEvidence 用同一份映射（含 exit_code），否则 exec 会话的
-    // digest 会与快照恒不相等，被判成「证据漂移」的假红。
-    const toolCalls = this.evidenceToolCalls(sessionId, snapshot?.context?.runStartedAt ?? undefined);
-    const approvals = this.deps.db.all<{ status: string; decision: string | null }>(
-      `SELECT status, decision FROM approvals WHERE session_id = ?`,
-      [sessionId],
-    );
-    const finishReason = snapshot?.context?.finishReason ?? snapshot?.finishReason ?? 'unknown';
-    const semantic = this.deps.semantic
-      ? semanticDigestPart(
-          this.collectSemanticEvidence(sessionId, {
-            sessionId,
-            finishReason,
-            iteration: 0,
-            tokenBudget: 0,
-            usage: { promptTokens: 0, completionTokens: 0 },
-            toolCalls,
-            approvals,
-            circuitOpened: false,
-          }),
-        )
-      : null;
-    return evidenceDigestOf({ toolCalls, approvals, semantic });
-  }
+  // collectSemanticEvidence / currentEvidenceDigest 已抽到 judge.evidence.ts（NEW28 / R25-02 第二刀）
 }
 
 // 兼容既有导入路径：定档逻辑住在 summarize.ts（judge 与 replay 共用同一份，
