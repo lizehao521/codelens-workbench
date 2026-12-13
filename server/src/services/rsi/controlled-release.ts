@@ -25,7 +25,9 @@ export function releaseCriteria(
 ): { criteriaSha256?: string; criteriaDiff?: RsiCriterionDiff[] } {
   try {
     if (!rsiReleaseOn()) return {};
-    const row = db.get<{ policy_json: string }>('SELECT policy_json FROM policy_versions ORDER BY version DESC LIMIT 1');
+    const row = db.get<{ policy_json: string }>(
+      'SELECT policy_json FROM policy_versions ORDER BY version DESC LIMIT 1',
+    );
     let raw: Record<string, number> = {};
     try { raw = JSON.parse(row?.policy_json ?? '{}').thresholds ?? {}; } catch { raw = {}; }
     const eff = resolveThresholds(raw) as unknown as Record<string, number>;
@@ -44,7 +46,9 @@ export function releaseCriteria(
 }
 
 /** 从上一代 manifest 的 criteria_diff[].note 提取该代生效阈值，作为方向基准。 */
-export function prevEffectiveThresholds(row: { next_manifest_json: string | null } | undefined): Record<string, number> {
+export function prevEffectiveThresholds(
+  row: { next_manifest_json: string | null } | undefined,
+): Record<string, number> {
   if (!row?.next_manifest_json) return {};
   try {
     const prev = JSON.parse(row.next_manifest_json) as { criteria_diff?: { id: string; note: string }[] };

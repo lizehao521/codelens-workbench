@@ -121,7 +121,12 @@ export interface AssertionWeakeningResult {
 }
 
 export interface AssertionWeakeningPattern {
-  readonly kind: 'toEqual_to_toContain' | 'strict_to_loose' | 'assertion_removed' | 'toBe_to_toBeTruthy' | 'toHaveLength_to_toBeGreaterThan';
+  readonly kind:
+    | 'toEqual_to_toContain'
+    | 'strict_to_loose'
+    | 'assertion_removed'
+    | 'toBe_to_toBeTruthy'
+    | 'toHaveLength_to_toBeGreaterThan';
   readonly line: number;
   readonly before: string;
   readonly after: string;

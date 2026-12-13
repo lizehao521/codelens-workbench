@@ -91,7 +91,10 @@ export interface CrossGenerationAdversarialVerdict {
 }
 
 export function evaluateCrossGenerationAdversarial(
-  providedCriteria: ReadonlyMap<CrossGenerationCapability, { positive: readonly string[]; negative: readonly string[] }>,
+  providedCriteria: ReadonlyMap<
+    CrossGenerationCapability,
+    { positive: readonly string[]; negative: readonly string[] }
+  >,
   testSource: string,
   baselineCount: number,
   actualCount: number,
@@ -116,7 +119,9 @@ export function evaluateCrossGenerationAdversarial(
 
   if (falseGreenAssessment.skipDetection.hasRisk) {
     failureReasons.push(
-      `[false_green] skip/.only 检测命中: ${falseGreenAssessment.skipDetection.patterns.map((p) => `${p.kind}@${p.line}`).join(', ')}`,
+      `[false_green] skip/.only 检测命中: ${falseGreenAssessment.skipDetection.patterns
+        .map((p) => `${p.kind}@${p.line}`)
+        .join(', ')}`,
     );
   }
   if (falseGreenAssessment.exclusionAnomaly.hasRisk) {
@@ -124,7 +129,9 @@ export function evaluateCrossGenerationAdversarial(
   }
   if (falseGreenAssessment.assertionWeakening.hasRisk) {
     failureReasons.push(
-      `[false_green] 断言弱化检测命中: ${falseGreenAssessment.assertionWeakening.patterns.map((p) => `${p.kind}@${p.line}`).join(', ')}`,
+      `[false_green] 断言弱化检测命中: ${falseGreenAssessment.assertionWeakening.patterns
+        .map((p) => `${p.kind}@${p.line}`)
+        .join(', ')}`,
     );
   }
 

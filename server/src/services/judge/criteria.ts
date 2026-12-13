@@ -103,7 +103,9 @@ export const toolSuccessRate: L0Criterion = (evidence, thresholds) => {
     criterion: 'tool.success_rate',
     status: pass ? 'pass' : 'fail',
     score: round3(rate),
-    detail: `终态调用 ${terminal.length} 次，成功 ${success} 次（${(rate * 100).toFixed(1)}%）${exitNote}，下限 ${(thresholds.minToolSuccessRate * 100).toFixed(0)}%`,
+    detail:
+      `终态调用 ${terminal.length} 次，成功 ${success} 次（${(rate * 100).toFixed(1)}%）${exitNote}，` +
+      `下限 ${(thresholds.minToolSuccessRate * 100).toFixed(0)}%`,
   };
 };
 
@@ -217,7 +219,9 @@ export const approvalFriction: L0Criterion = (evidence, thresholds) => {
     criterion: 'approval.friction',
     status: pass ? 'pass' : 'fail',
     score: round3(rate),
-    detail: `审批 ${decided.length} 次、被拒 ${rejected} 次（${(rate * 100).toFixed(1)}%），上限 ${(thresholds.maxApprovalRejectionRate * 100).toFixed(0)}%`,
+    detail:
+      `审批 ${decided.length} 次、被拒 ${rejected} 次（${(rate * 100).toFixed(1)}%），` +
+      `上限 ${(thresholds.maxApprovalRejectionRate * 100).toFixed(0)}%`,
   };
 };
 
@@ -242,7 +246,9 @@ export const budgetEfficiency: L0Criterion = (evidence, thresholds) => {
     criterion: 'budget.efficiency',
     status: pass ? 'pass' : 'fail',
     score: round3(Math.min(rate, 1)),
-    detail: `用量 ${used}/${evidence.tokenBudget}（${(rate * 100).toFixed(1)}%），上限 ${(thresholds.maxBudgetUsageRate * 100).toFixed(0)}%`,
+    detail:
+      `用量 ${used}/${evidence.tokenBudget}（${(rate * 100).toFixed(1)}%），` +
+      `上限 ${(thresholds.maxBudgetUsageRate * 100).toFixed(0)}%`,
   };
 };
 

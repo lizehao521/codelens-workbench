@@ -1,22 +1,22 @@
 // src/services/rsi/cross-generation-oscillation.ts
 /**
  * P3′ 震荡与回滚——固定窗口判决及最近快照选择
- * 
+ *
  * 窗口参数（显式声明）：
  * - WINDOW_SIZE = 6（固定窗口，覆盖 0.60/0.65 往返样例）
  * - THRESHOLD = 0.65（主指标跨越阈值）
  * - HYSTERESIS_BAND = 0.02（滞回带，防止边界抖动误判）
  * - MIN_SAMPLES = 4（最小样本数，低于此值回丢"样本不足"）
- * 
+ *
  * 修正说明（轮1 根因裁定）：
  * 原实现矛盾：0.66/0.67 落在 [0.63, 0.67] 滞回带内被视为 within，
  * 且 within 不更新 previousSide，导致 crossings 恒为 0。
- * 
+ *
  * 修正方案：采用"穿越阈值中值"判 side，而非带边界。
  * - value > threshold → above
  * - value < threshold → below
  * - value === threshold → 保持前一侧（或初始为 below）
- * 
+ *
  * 滞回带作用保留：仅在"离开带"时才计为有效跨越。
  * 即：从 above 到 below（或反之）时，必须满足：
  *   前一个 above 值 > threshold + hysteresisBand

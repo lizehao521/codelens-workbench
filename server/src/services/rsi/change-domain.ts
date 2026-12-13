@@ -101,9 +101,9 @@ export const CHANGE_DOMAINS: readonly ChangeDomain[] = [
     id: 'D2',
     label: '服务层（首次需人批）',
     match: [
-      /^src\/services\/(?!judge\/|rsi\/|eval\/)/, /^src\/controllers\//, /^src\/routes\/(?!index\.ts$)/, /^src\/providers\//,
-      // 前端服务层：hooks / lib / services / stores —— 组件靠它们，改错牵连多个界面
-      /^client\/src\/hooks\//, /^client\/src\/lib\//, /^client\/src\/services\//, /^client\/src\/stores\//,
+      /^src\/services\/(?!judge\/|rsi\/|eval\/)/, /^src\/controllers\//, /^src\/routes\/(?!index\.ts$)/,
+      /^src\/providers\//, /^client\/src\/hooks\//, /^client\/src\/lib\//, /^client\/src\/services\//,
+      /^client\/src\/stores\//, // 前端服务层：组件靠它们，改错牵连多个界面
     ],
     requiresHumanApproval: true,
     maxFiles: 8,

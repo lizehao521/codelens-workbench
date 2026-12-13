@@ -162,4 +162,3 @@ export function verifyAllCapabilities(
     return verifyNegativeCriteria(mapping.capability, input.positive, input.negative);
   });
 }
-
