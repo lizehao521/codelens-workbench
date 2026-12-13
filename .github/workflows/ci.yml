@@ -47,7 +47,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23.x'
-          cache-dependency-path: server/krsi/go.sum
+          cache-dependency-path: server/krsi/go.mod
       # 构建 /tmp/krsi，供后续 check:suite-floor 使用；严格模式下缺 Go 或构建失败必须阻断 CI。
       - run: npm run test:krsi:ci
       - run: npm run test:acceptance
