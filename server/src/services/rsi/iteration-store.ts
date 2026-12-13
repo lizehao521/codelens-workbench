@@ -58,31 +58,33 @@ export interface IterationRecord {
   version: string | null;
 }
 
-/** 账本层 → 六态。逐条注明依据，别改口径而不改注释。 */
+/** 账本 verdict 字段的直接映射：与 upgraded 同口径，免得真实升级被投影成 undecidable。 */
+const VERDICT_OVERRIDE: Record<string, RsiVerdict> = {
+  upgraded: 'improved',
+  // 人工确认的升级（围栏手动全绿后记 verified）
+  verified: 'improved',
+  halted: 'refused',
+};
+
+/** 账本 layer 字段 → 六态。逐条注明依据，别改口径而不改注释。 */
+const LAYER_VERDICT: Record<string, RsiVerdict> = {
+  // 服务没起来 / 上游空响应：本轮根本没被真正评估
+  infra: 'error',
+  // 尺子自己错（被改写 / 自证不过）：拒收，且必须停机
+  judge: 'refused',
+  // 没产出改动或没走完：不能判「没变好」
+  behavior: 'undecidable',
+  spec: 'undecidable',
+  budget: 'undecidable',
+  integration: 'not_improved',
+  implementation: 'not_improved',
+};
+
 function layerToVerdict(row: LedgerRow): RsiVerdict {
-  if (row.verdict === 'upgraded') return 'improved';
-  // 人工确认的升级（围栏手动全绿后记 verified）：与 upgraded 同口径，免得真实升级被投影成 undecidable
-  if (row.verdict === 'verified') return 'improved';
-  if (row.verdict === 'halted') return 'refused';
-  switch (row.layer) {
-    case 'infra':
-      // 服务没起来 / 上游空响应：本轮根本没被真正评估
-      return 'error';
-    case 'judge':
-      // 尺子自己错（被改写 / 自证不过）：拒收，且必须停机
-      return 'refused';
-    case 'behavior':
-    case 'spec':
-    case 'budget':
-      // 没产出改动或没走完：不能判「没变好」
-      return 'undecidable';
-    case 'integration':
-    case 'implementation':
-      return 'not_improved';
-    default:
-      // 分层机制上线前的老账：老实说不知道
-      return 'undecidable';
-  }
+  const byVerdict = row.verdict ? VERDICT_OVERRIDE[row.verdict] : undefined;
+  if (byVerdict) return byVerdict;
+  // 分层机制上线前的老账：老实说不知道
+  return (row.layer ? LAYER_VERDICT[row.layer] : undefined) ?? 'undecidable';
 }
 
 /**

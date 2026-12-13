@@ -93,6 +93,121 @@ function pickWinner(buckets: RunBucket[]): RunBucket {
   })[0]!;
 }
 
+/** 按 run 分桶（run_id 为空的快照单独一桶，仍参与 mixed 判定）。 */
+function bucketByRun(rows: readonly SnapshotRow[]): Map<string, RunBucket> {
+  const buckets = new Map<string, RunBucket>();
+  for (const row of rows) {
+    const key = row.run_id ?? NO_RUN;
+    const b = buckets.get(key) ?? { key, lastCreated: 0, rows: [] };
+    b.rows.push(row);
+    b.lastCreated = Math.max(b.lastCreated, row.created_at);
+    buckets.set(key, b);
+  }
+  return buckets;
+}
+
+interface SelectedDiffs {
+  chosen: Map<string, { row: SnapshotRow; diff: FileDiff }>;
+  missing: boolean;
+  binary: boolean;
+  perFileTruncated: boolean;
+}
+
+/**
+ * 同一 (step, path) 多次出现取 created_at 最大者（同时间取 id 较大者）。
+ * 活跃快照没有可用 diff ⇒ 覆盖不可证，整代不得 complete。
+ */
+function selectDiffs(winner: RunBucket): SelectedDiffs {
+  const chosen = new Map<string, { row: SnapshotRow; diff: FileDiff }>();
+  let missing = false;
+  let binary = false;
+  let perFileTruncated = false;
+  for (const row of winner.rows) {
+    const diffs = parseDiffs(row.diff_json);
+    if (diffs === null) {
+      if (row.status !== 'pruned') missing = true;
+      continue;
+    }
+    for (const d of diffs) {
+      if (d.diff.startsWith(BINARY_MARK)) binary = true;
+      if (d.diff.length >= PER_FILE_CAP) perFileTruncated = true;
+      const key = `${row.step ?? ''}|${d.path}`;
+      const prev = chosen.get(key);
+      if (!prev || row.created_at >= prev.row.created_at) chosen.set(key, { row, diff: d });
+    }
+  }
+  return { chosen, missing, binary, perFileTruncated };
+}
+
+interface Aggregate {
+  blocks: string[];
+  events: DiffEvent[];
+  changed: number;
+  truncated: boolean;
+}
+
+/** 逐字聚合：头部只放可机械解析的短字段；正文受 256 KiB 总预算约束。 */
+function buildAggregate(chosen: Map<string, { row: SnapshotRow; diff: FileDiff }>): Aggregate {
+  const blocks: string[] = [];
+  const events: DiffEvent[] = [];
+  let changed = 0;
+  let truncated = false;
+  let bytes = 0;
+  for (const { row, diff } of chosen.values()) {
+    const op = diff.operation === 'create' ? 'create' : 'write';
+    const header = `--- RSI-GEN path=${JSON.stringify(diff.path)} op=snapshot:${op} call=cp:${row.id}\n`;
+    const body = diff.diff.length > 0 ? `${diff.diff}\n` : '# snapshot:empty\n';
+    const add = Buffer.byteLength(header + body, 'utf8');
+    if (bytes + add > DIFF_LIMITS.aggregateBytes || events.length >= DIFF_LIMITS.maxEvents) {
+      truncated = true;
+      break;
+    }
+    blocks.push(header, body);
+    bytes += add;
+    changed += diff.added + diff.removed;
+    events.push({
+      callId: `cp:${row.id}`,
+      path: diff.path,
+      op,
+      plus: diff.added,
+      minus: diff.removed,
+      reconstructable: true,
+    });
+  }
+  return { blocks, events, changed, truncated };
+}
+
+interface SnapshotFlags {
+  mixed: boolean;
+  missing: boolean;
+  binary: boolean;
+  perFileTruncated: boolean;
+}
+
+/** 覆盖判定：expectedPaths 必须全部出现在快照里，且无任何降级标志。 */
+function isComplete(ctx: SnapshotCtx, paths: Set<string>, f: SnapshotFlags): boolean {
+  const expected = [...new Set(ctx.expectedPaths)];
+  const covered = expected.length > 0 && expected.every((p) => paths.has(p));
+  return (
+    covered &&
+    !f.mixed &&
+    !f.missing &&
+    !f.binary &&
+    !f.perFileTruncated &&
+    ctx.invalidArgsCount === 0
+  );
+}
+
+/** 降级标志 → 盲区标签。顺序固定，便于快照比对。 */
+function blindSpotsOf(f: SnapshotFlags): string[] {
+  const out: string[] = [];
+  if (f.mixed) out.push('mixed_runs');
+  if (f.missing) out.push('missing_diff');
+  if (f.binary) out.push('binary_or_large');
+  if (f.perFileTruncated) out.push('diff_truncated');
+  return out;
+}
+
 export function collectSnapshotEvidence(db: SnapshotDb, ctx: SnapshotCtx): DiffEvidence | null {
   try {
     if (typeof db?.all !== 'function') return null;
@@ -105,77 +220,19 @@ export function collectSnapshotEvidence(db: SnapshotDb, ctx: SnapshotCtx): DiffE
     );
     if (rows.length === 0) return null;
 
-    // 按 run 分桶（run_id 为空的快照单独一桶，仍参与 mixed 判定）。
-    const buckets = new Map<string, RunBucket>();
-    for (const row of rows) {
-      const key = row.run_id ?? NO_RUN;
-      const b = buckets.get(key) ?? { key, lastCreated: 0, rows: [] };
-      b.rows.push(row);
-      b.lastCreated = Math.max(b.lastCreated, row.created_at);
-      buckets.set(key, b);
-    }
+    const buckets = bucketByRun(rows);
     const mixed = buckets.size > 1;
     const winner = pickWinner([...buckets.values()]);
-
-    // 同一 (step, path) 多次出现取 created_at 最大者（同时间取 id 较大者）。
-    const chosen = new Map<string, { row: SnapshotRow; diff: FileDiff }>();
-    const blind = new Set<string>(ctx.blindSpots);
-    let missing = false;
-    let binary = false;
-    let perFileTruncated = false;
-    for (const row of winner.rows) {
-      const diffs = parseDiffs(row.diff_json);
-      if (diffs === null) {
-        // 活跃快照没有可用 diff：覆盖不可证，整代不得 complete。
-        if (row.status !== 'pruned') missing = true;
-        continue;
-      }
-      for (const d of diffs) {
-        if (d.diff.startsWith(BINARY_MARK)) binary = true;
-        if (d.diff.length >= PER_FILE_CAP) perFileTruncated = true;
-        const key = `${row.step ?? ''}|${d.path}`;
-        const prev = chosen.get(key);
-        if (!prev || row.created_at >= prev.row.created_at) chosen.set(key, { row, diff: d });
-      }
-    }
+    const { chosen, missing, binary, perFileTruncated } = selectDiffs(winner);
     if (chosen.size === 0) return null;
+    const blind = new Set<string>(ctx.blindSpots);
 
     const paths = new Set([...chosen.values()].map((c) => c.diff.path));
-    const expected = [...new Set(ctx.expectedPaths)];
-    const covered = expected.length > 0 && expected.every((p) => paths.has(p));
-    const complete = covered && !mixed && !missing && !binary && !perFileTruncated && ctx.invalidArgsCount === 0;
-    if (mixed) blind.add('mixed_runs');
-    if (missing) blind.add('missing_diff');
-    if (binary) blind.add('binary_or_large');
-    if (perFileTruncated) blind.add('diff_truncated');
+    const flags: SnapshotFlags = { mixed, missing, binary, perFileTruncated };
+    const complete = isComplete(ctx, paths, flags);
+    for (const spot of blindSpotsOf(flags)) blind.add(spot);
 
-    // 逐字聚合：头部只放可机械解析的短字段；正文受 256 KiB 总预算约束。
-    const blocks: string[] = [];
-    const events: DiffEvent[] = [];
-    let changed = 0;
-    let truncated = false;
-    let bytes = 0;
-    for (const { row, diff } of chosen.values()) {
-      const op = diff.operation === 'create' ? 'create' : 'write';
-      const header = `--- RSI-GEN path=${JSON.stringify(diff.path)} op=snapshot:${op} call=cp:${row.id}\n`;
-      const body = diff.diff.length > 0 ? `${diff.diff}\n` : '# snapshot:empty\n';
-      const add = Buffer.byteLength(header + body, 'utf8');
-      if (bytes + add > DIFF_LIMITS.aggregateBytes || events.length >= DIFF_LIMITS.maxEvents) {
-        truncated = true;
-        break;
-      }
-      blocks.push(header, body);
-      bytes += add;
-      changed += diff.added + diff.removed;
-      events.push({
-        callId: `cp:${row.id}`,
-        path: diff.path,
-        op,
-        plus: diff.added,
-        minus: diff.removed,
-        reconstructable: true,
-      });
-    }
+    const { blocks, events, changed, truncated } = buildAggregate(chosen);
 
     const aggregateText = blocks.join('');
     return {
