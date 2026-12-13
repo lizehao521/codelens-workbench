@@ -30,7 +30,11 @@ interface WriteArgsRow {
 }
 
 /** 从本轮 tool_calls 里取最后一条 fs.write 的 planItemId / operation。 */
-function lastWriteArgs(db: Db, sessionId: string, runStartedAt?: number): { requestedItemId: string | null; operation: string } | undefined {
+function lastWriteArgs(
+  db: Db,
+  sessionId: string,
+  runStartedAt?: number,
+): { requestedItemId: string | null; operation: string } | undefined {
   const start = generationStart(runStartedAt);
   const names = WRITE_TOOL_NAMES.map(() => '?').join(', ');
   const rows = db.all<WriteArgsRow>(

@@ -41,7 +41,9 @@ export function collectEvidence(
     finishReason: runtime.finishReason,
     iteration: runtime.iteration,
     tokenBudget: runtime.tokenBudget,
-    ...(runtime.budgetKind ? { budgetKind: runtime.budgetKind, budgetLimit: runtime.budgetLimit, budgetUsed: runtime.budgetUsed } : {}),
+    ...(runtime.budgetKind
+      ? { budgetKind: runtime.budgetKind, budgetLimit: runtime.budgetLimit, budgetUsed: runtime.budgetUsed }
+      : {}),
     usage: runtime.usage,
     toolCalls,
     approvals,

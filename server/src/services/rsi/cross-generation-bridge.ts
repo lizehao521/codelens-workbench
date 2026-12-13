@@ -94,7 +94,6 @@ export function evaluateCrossGenerationShadow(
   };
 }
 
-
 /**
  * 只读辅助：从 policy_rsi_runs 上一代审计行重建 RsiBridgeResult，供影子判决作 previous。
  * 列名来自 schema.ts policy_rsi_runs 真实定义；无 db / 无上一代 / 解析失败都返回 null。
@@ -247,7 +246,15 @@ export function recordShadowAudit({
       status: 'ok',
       detail: detail.length <= 500
         ? detail
-        : JSON.stringify({ state: shadow.state, verdict: shadow.verdict, source: shadow.source, reason: shadow.reason, hadPrevious: previous !== null, pg, cg }),
+        : JSON.stringify({
+            state: shadow.state,
+            verdict: shadow.verdict,
+            source: shadow.source,
+            reason: shadow.reason,
+            hadPrevious: previous !== null,
+            pg,
+            cg,
+          }),
     });
   } catch (err) {
     recordSpan(traceId, {

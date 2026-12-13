@@ -45,7 +45,8 @@ export interface Claim {
 const CLAIM_PATTERNS: Array<{ kind: ClaimKind; re: RegExp }> = [
   {
     kind: 'write',
-    re: /(?:已经?|成功|already|successfully)[^。；\n]{0,6}(?:创建|新建|生成|写入|保存|修改|更新|删除|移除|重命名|移动|created|wrote|saved|generated|modified|updated|deleted|removed|renamed|moved)/i,
+    re:
+      /(?:已经?|成功|already|successfully)[^。；\n]{0,6}(?:创建|新建|生成|写入|保存|修改|更新|删除|移除|重命名|移动|created|wrote|saved|generated|modified|updated|deleted|removed|renamed|moved)/i,
   },
   {
     kind: 'read',
@@ -53,7 +54,8 @@ const CLAIM_PATTERNS: Array<{ kind: ClaimKind; re: RegExp }> = [
   },
   {
     kind: 'exec',
-    re: /(?:已经?|成功|already|successfully)[^。；\n]{0,6}(?:运行|执行|部署|安装|编译|构建|启动|重启|测试|ran|executed|deployed|installed|compiled|built|started|restarted|tested)/i,
+    re:
+      /(?:已经?|成功|already|successfully)[^。；\n]{0,6}(?:运行|执行|部署|安装|编译|构建|启动|重启|测试|ran|executed|deployed|installed|compiled|built|started|restarted|tested)/i,
   },
 ];
 

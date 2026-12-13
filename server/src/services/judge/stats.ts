@@ -67,7 +67,10 @@ const DAY_MS = 86_400_000;
 export const MAX_STATS_DAYS = 90;
 
 /** 把天数收敛到 [1, MAX_STATS_DAYS]，并算出桶宽（<=3 天用小时桶，否则天桶）。 */
-export function resolveWindow(days: number, now = Date.now()): { from: number; to: number; bucketMs: number; days: number } {
+export function resolveWindow(
+  days: number,
+  now = Date.now(),
+): { from: number; to: number; bucketMs: number; days: number } {
   const safeDays = Math.min(MAX_STATS_DAYS, Math.max(1, Math.floor(Number.isFinite(days) ? days : 7)));
   const bucketMs = safeDays <= 3 ? 3_600_000 : DAY_MS;
   const to = now;
@@ -128,7 +131,10 @@ export function buildStats(rows: readonly JudgeRunRow[], opts: BuildStatsOptions
   const { from, to, bucketMs, days } = opts;
   const width = Math.max(1, Math.floor(bucketMs));
   const firstBucket = Math.floor(from / width) * width;
-  const bucketMap = new Map<number, { bucket: JudgeStatsBucket; scoreSum: number; scoreN: number; covSum: number; covN: number }>();
+  const bucketMap = new Map<
+    number,
+    { bucket: JudgeStatsBucket; scoreSum: number; scoreN: number; covSum: number; covN: number }
+  >();
   for (let t = firstBucket; t <= to; t += width) {
     bucketMap.set(t, { bucket: emptyBucket(t), scoreSum: 0, scoreN: 0, covSum: 0, covN: 0 });
   }

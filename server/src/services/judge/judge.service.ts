@@ -28,7 +28,13 @@ import {
   type JudgeRunContextSnapshot,
   type ReplayEvidenceSource,
 } from './replay.js';
-import { assessDeep, DEEP_ASSESSOR_ID, DEEP_CRITERION, type DeepAssessMeta, type DeepAssessOutcome } from './deep-assessor.js';
+import {
+  assessDeep,
+  DEEP_ASSESSOR_ID,
+  DEEP_CRITERION,
+  type DeepAssessMeta,
+  type DeepAssessOutcome,
+} from './deep-assessor.js';
 import { adversarialClaimEvidence } from './red-team.js';
 import {
   aggregateInsight,
@@ -424,7 +430,14 @@ export class JudgeService {
 
     const semantic = snapshot.semantic;
     if (!semantic) {
-      return { ...base, status: 'unexec', runId: null, deep: null, failure: 'original_not_eligible', reasons: ['original_not_eligible'] };
+      return {
+        ...base,
+        status: 'unexec',
+        runId: null,
+        deep: null,
+        failure: 'original_not_eligible',
+        reasons: ['original_not_eligible'],
+      };
     }
 
     // 证据被截断时无法深判：用片段去评判会得到看似合法、实则无据的结论。
@@ -486,11 +499,27 @@ export class JudgeService {
     }
 
     if (!providerId || !model) {
-      return { ...base, status: 'unexec', runId: null, deep: null, failure: 'not_configured', reason: 'no_provider_or_model', reasons: ['no_provider_or_model'] };
+      return {
+        ...base,
+        status: 'unexec',
+        runId: null,
+        deep: null,
+        failure: 'not_configured',
+        reason: 'no_provider_or_model',
+        reasons: ['no_provider_or_model'],
+      };
     }
     if (!baseUrl) {
       // sessions 表不存 baseUrl，custom 会话事后必然拿不到地址 —— 这是常态不是异常。
-      return { ...base, status: 'unexec', runId: null, deep: null, failure: 'not_configured', reason: 'custom_baseurl_unknown', reasons: ['custom_baseurl_unknown'] };
+      return {
+        ...base,
+        status: 'unexec',
+        runId: null,
+        deep: null,
+        failure: 'not_configured',
+        reason: 'custom_baseurl_unknown',
+        reasons: ['custom_baseurl_unknown'],
+      };
     }
 
     const fingerprint: DeepProviderFingerprint = {
