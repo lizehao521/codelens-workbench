@@ -46,23 +46,23 @@
 .cm-editor .cm-content .tok-namespace { color: var(--c-syntax-number) !important; }
 .cm-editor .cm-content .tok-propertyName { color: var(--c-syntax-number) !important; }
 .cm-editor .cm-content .tok-attributeName { color: var(--c-syntax-number) !important; }
-.cm-editor .cm-content .tok-variableName-2 { color: var(--c-syntax-number); }
-.cm-editor .cm-content .tok-unit { color: var(--c-syntax-number); }
-.cm-editor .cm-content .tok-literal { color: var(--c-syntax-number); }
-.cm-editor .cm-content .tok-labelName { color: var(--c-syntax-number); }
+.cm-editor .cm-content .tok-variableName-2 { color: var(--c-syntax-number) !important; }
+.cm-editor .cm-content .tok-unit { color: var(--c-syntax-number) !important; }
+.cm-editor .cm-content .tok-literal { color: var(--c-syntax-number) !important; }
+.cm-editor .cm-content .tok-labelName { color: var(--c-syntax-number) !important; }
 .cm-editor .cm-content .tok-className { color: var(--c-syntax-function) !important; }
-.cm-editor .cm-content .tok-definition { color: var(--c-syntax-function); }
-.cm-editor .cm-content .tok-heading { color: var(--c-syntax-function); font-weight: 600; }
+.cm-editor .cm-content .tok-definition { color: var(--c-syntax-function) !important; }
+.cm-editor .cm-content .tok-heading { color: var(--c-syntax-function) !important; font-weight: 600; }
 .cm-editor .cm-content .tok-tagName { color: var(--c-syntax-keyword) !important; }
 .cm-editor .cm-content .tok-attributeValue { color: var(--c-syntax-string) !important; }
-.cm-editor .cm-content .tok-regexp { color: var(--c-syntax-builtin); }
-.cm-editor .cm-content .tok-escape { color: var(--c-syntax-builtin); }
-.cm-editor .cm-content .tok-special { color: var(--c-syntax-builtin); }
-.cm-editor .cm-content .tok-operator { color: var(--c-text-secondary); }
-.cm-editor .cm-content .tok-punctuation { color: var(--c-text-secondary); }
-.cm-editor .cm-content .tok-typeOperator { color: var(--c-text-secondary); }
-.cm-editor .cm-content .tok-invalid { color: var(--c-danger); }
-.cm-editor .cm-content .tok-link { color: var(--c-accent); }
+.cm-editor .cm-content .tok-regexp { color: var(--c-syntax-builtin) !important; }
+.cm-editor .cm-content .tok-escape { color: var(--c-syntax-builtin) !important; }
+.cm-editor .cm-content .tok-special { color: var(--c-syntax-builtin) !important; }
+.cm-editor .cm-content .tok-operator { color: var(--c-text-secondary) !important; }
+.cm-editor .cm-content .tok-punctuation { color: var(--c-text-secondary) !important; }
+.cm-editor .cm-content .tok-typeOperator { color: var(--c-text-secondary) !important; }
+.cm-editor .cm-content .tok-invalid { color: var(--c-danger) !important; }
+.cm-editor .cm-content .tok-link { color: var(--c-accent) !important; }
 
 /* ── Toast 淡入（250ms + 标准缓动；reduced-motion 关闭） ── */
 @keyframes toast-in {

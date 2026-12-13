@@ -6,6 +6,9 @@ const DAY = 24 * HOUR;
 
 /** 相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前 / 具体日期 */
 export function formatRelativeTime(timestamp: number, now: number = Date.now()): string {
+  // 边界：NaN / ±Infinity 时间戳（上游 Number() 转换失败即产出 NaN）不得渲染成 NaN/NaN/NaN。
+  // 与 formatTokens 的 Number.isFinite 守卫保持同一纪律（NEW22 L-04）。
+  if (!Number.isFinite(timestamp)) return '—';
   const diff = Math.max(0, now - timestamp);
   if (diff < MINUTE) return '刚刚';
   if (diff < HOUR) return `${Math.floor(diff / MINUTE)} 分钟前`;
@@ -52,10 +55,15 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     textarea.style.position = 'fixed';
     textarea.style.opacity = '0';
     document.body.appendChild(textarea);
-    textarea.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return ok;
+    try {
+      textarea.select();
+      return document.execCommand('copy');
+    } finally {
+      // 边界：execCommand 在权限策略下会抛 NotAllowedError。旧实现把 removeChild 放在
+      // 它之后，抛错即跳过 → 每次失败都在 body 里泄漏一个 fixed/opacity:0 的 textarea，
+      // 且它持有 select() 后的选区会抢焦点。见 RSI 审查 NEW22 L-03。
+      textarea.remove();
+    }
   } catch {
     return false;
   }

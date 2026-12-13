@@ -6,12 +6,29 @@ const SESSION_TOKENS_KEY = 'codelens.sessionTokens.v1';
 const ACTIVE_SESSION_KEY = 'codelens.activeSession.v2';
 const LEGACY_DEVICE_TOKEN_KEY = 'codelens.deviceToken.v2';
 
+/**
+ * 形状守卫：localStorage 里的值可能是**合法 JSON 但不是对象**（`"null"` / `"[]"` / `"\"x\""` / `"123"`）。
+ * 旧实现直接 `return JSON.parse(raw)`，把 `any` 谎报成 `Record<string, string>`：
+ * 调用方 `mapping[sessionId]` 在 null 上抛 TypeError，而该调用发生在
+ * `serverSessionStore` 的 `create()` 初始化器里（不在任何 try 内）→ 整页白屏。
+ * 见 RSI 审查 NEW22 S-01 / L-01。
+ */
+function isTokenMap(value: unknown): value is Record<string, string> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  return Object.values(value).every((v) => typeof v === 'string');
+}
+
 function loadMapping(): Record<string, string> {
   try {
     const raw = localStorage.getItem(SESSION_TOKENS_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (isTokenMap(parsed)) return parsed;
+      // 形状不对：丢弃脏数据，落到下面的迁移/空表分支，绝不让非对象进入调用方。
+      localStorage.removeItem(SESSION_TOKENS_KEY);
+    }
   } catch {
-    /* 忽略解析错误 */
+    /* 解析失败同样走迁移分支 */
   }
   // 迁移：旧的单令牌若存在，作为兜底令牌保留（不指定 sessionId 时使用）
   try {

@@ -82,7 +82,9 @@
   --c-bg-primary: #FAFAFA;
   --c-bg-secondary: #FFFFFF;
   --c-bg-tertiary: #F0F0F0;
-  --c-bg-inset: #FFFFFF;
+  /* inset 必须比 surface 更内凹：深色块是 #0A0A0A / #030303 两级，浅色块旧值同为 #FFFFFF，
+     导致 bg-bg-inset 与父容器同色、层级只剩一条 border（NEW22 T-02）。 */
+  --c-bg-inset: #F4F4F5;
 
   --c-text-primary: #18181B;
   --c-text-secondary: #52525B;
@@ -125,7 +127,9 @@
   --c-glow-accent-strong: rgba(79, 70, 229, 0.18);
   --c-glow-accent-2: rgba(138, 85, 247, 0.08);
   --c-edge-light: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.06), transparent);
-  --c-shimmer: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.10), transparent);
+  /* 浅色背景是 #FAFAFA/#FFFFFF，白色光扫零对比 → 浅色主题必须用暗色光扫，
+     否则 .shimmer-sweep 的悬停光扫完全不可见（NEW22 T-01）。 */
+  --c-shimmer: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.06), transparent);
   --c-ambient-canvas:
     radial-gradient(60% 45% at 15% 0%, var(--c-glow-accent), transparent 70%),
     radial-gradient(50% 40% at 100% 100%, var(--c-glow-accent-2), transparent 70%),
