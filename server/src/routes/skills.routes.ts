@@ -12,11 +12,12 @@
 
 import { Router } from 'express';
 import type { SkillsController } from '../controllers/skills.controller.js';
+import { managementGuard } from '../middlewares/management-guard.js';
 
 export function createSkillsRoutes(deps: { skills: SkillsController }): Router {
   const router = Router();
   router.get('/skills', (req, res) => deps.skills.list(req, res));
-  router.post('/skills', (req, res) => deps.skills.create(req, res));
-  router.delete('/skills/:name', (req, res) => deps.skills.remove(req, res));
+  router.post('/skills', managementGuard(), (req, res) => deps.skills.create(req, res));
+  router.delete('/skills/:name', managementGuard(), (req, res) => deps.skills.remove(req, res));
   return router;
 }
