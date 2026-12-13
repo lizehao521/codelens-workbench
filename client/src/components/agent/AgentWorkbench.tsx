@@ -143,11 +143,11 @@ export function AgentWorkbench() {
 
       // AC-10 resume：本地同步回退（服务端也会 markSkippedFrom + deleteAfter）
       if (dropFromMessageId) removeLocalMessagesFrom(dropFromMessageId);
-
+      const baseSeq = useServerSessionStore.getState().messages.length; // NEW23 C-01/C-02：闭包快照已过期
       const now = Date.now();
       const userMessage: SessionMessageRow = {
         id: createId('msg'),
-        seq: messages.length + 1,
+        seq: baseSeq + 1,
         role: 'user',
         content: text,
         segments: [{ type: 'text', text }],
@@ -158,7 +158,7 @@ export function AgentWorkbench() {
       };
       const assistantMessage: SessionMessageRow = {
         id: createId('msg'),
-        seq: messages.length + 2,
+        seq: baseSeq + 2,
         role: 'assistant',
         content: '',
         segments: [],
@@ -170,7 +170,7 @@ export function AgentWorkbench() {
       appendLocalMessage(userMessage);
       appendLocalMessage(assistantMessage);
 
-      const isFirst = messages.length === 0;
+      const isFirst = baseSeq === 0;
       if (isFirst) {
         const title = text.split('\n')[0].trim().slice(0, 20) || '新会话';
         void renameOnServer(sessionId, title);

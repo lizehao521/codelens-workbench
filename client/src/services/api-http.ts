@@ -30,12 +30,27 @@ export class ApiError extends Error {
   status: number;
   /** 422 时携带被拒目录及原因（沙箱权限），便于前端高亮。 */
   rejected?: Array<{ dir: string; error: string }>;
-  constructor(code: string, message: string, status: number, rejected?: Array<{ dir: string; error: string }>) {
+  /**
+   * 服务端 `error.details` 的扁平上下文（NEW23 B-17）。
+   *
+   * 服务端 `AppError` 一直有 `details` 字段，但旧 `error-handler` 只序列化
+   * code/message，于是它永远到不了这里。现在两端打通：服务端只放行扁平标量
+   * 与标量数组（嵌套对象与密钥形态的键在出网前被丢弃），客户端原样收下。
+   */
+  details?: Record<string, unknown>;
+  constructor(
+    code: string,
+    message: string,
+    status: number,
+    rejected?: Array<{ dir: string; error: string }>,
+    details?: Record<string, unknown>,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
     this.status = status;
     this.rejected = rejected;
+    this.details = details;
   }
 }
 
@@ -73,7 +88,7 @@ export function redactSecrets<T>(value: T): T {
 export async function parseErrorResponse(res: Response): Promise<ApiError> {
   try {
     const raw = (await res.json()) as {
-      error?: { code?: string; message?: string } | string;
+      error?: { code?: string; message?: string; details?: Record<string, unknown> } | string;
       message?: string;
       rejected?: Array<{ dir: string; error: string }>;
     };
@@ -82,7 +97,12 @@ export async function parseErrorResponse(res: Response): Promise<ApiError> {
     if (data && typeof data.error === 'object' && data.error !== null) {
       const code = data.error.code ?? `HTTP_${res.status}`;
       const message = data.error.message ?? `请求失败（HTTP ${res.status}）`;
-      return new ApiError(code, message, res.status, data.rejected);
+      // NEW23 B-18：`rejected` 有两个来源 —— 旧端点的顶层字段（sandbox-permissions
+      // 手写 422 体）与新端点的 `error.details.rejected`（走统一错误壳）。两者都认，
+      // 这样服务端把形状 B 收敛掉时前端不需要同步改。
+      const details = data.error.details;
+      const rejected = data.rejected ?? (Array.isArray(details?.rejected) ? (details.rejected as Array<{ dir: string; error: string }>) : undefined);
+      return new ApiError(code, message, res.status, rejected, details);
     }
     const code = typeof data.error === 'string' ? data.error : `HTTP_${res.status}`;
     const message = data.message ?? `请求失败（HTTP ${res.status}）`;
@@ -106,6 +126,13 @@ export const REQUEST_TIMEOUT_MS = 60_000;
  */
 async function readJsonBody<T>(res: Response): Promise<T> {
   if (res.status === 204 || res.status === 205) return undefined as T;
+  // NEW23 F-02（= NEW22 G-08 的落盘修复）：本函数从 `res.json()` 改成 `res.text()`
+  // 之后，所有只实现 `json()` 的测试替身都失效了 —— 调用 `res.text()` 直接抛
+  // `TypeError: res.text is not a function`，`get()` 把它当请求失败，组件进错误态。
+  // 真实 `Response` 一定有 `text()`，所以这里只在替身上退回 `json()`，语义等价。
+  if (typeof res.text !== 'function') {
+    return (await (res as unknown as { json: () => Promise<T> }).json()) as T;
+  }
   const text = await res.text();
   if (text.trim().length === 0) return undefined as T;
   return JSON.parse(text) as T;

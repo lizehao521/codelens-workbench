@@ -30,7 +30,17 @@ export function sanitizeSettings(parsed: unknown): Settings {
     theme: THEME_MODES.includes(raw.theme as ThemeMode) ? (raw.theme as ThemeMode) : 'system',
   };
   if (typeof raw.customBaseUrl === 'string' && raw.customBaseUrl) {
-    out.customBaseUrl = raw.customBaseUrl;
+    // NEW23 L-02：旧实现接受任意字符串。localStorage 被写入 `javascript:` / `file:` /
+    // `data:` 后，该值会经 agent-request.ts 进入请求体，最终由服务端 providers 发起
+    // fetch —— 前端至少要把非 http(s) 挡在门外。非法 URL 直接丢弃，回落默认值。
+    try {
+      const parsed = new URL(raw.customBaseUrl);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        out.customBaseUrl = raw.customBaseUrl;
+      }
+    } catch {
+      // 不是合法 URL：丢弃，保持 DEFAULT_SETTINGS.customBaseUrl（空串）。
+    }
   }
   if (typeof raw.channelMode === 'string' && CHANNEL_MODES.includes(raw.channelMode)) {
     out.channelMode = raw.channelMode as Settings['channelMode'];
