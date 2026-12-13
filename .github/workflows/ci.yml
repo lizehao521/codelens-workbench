@@ -44,6 +44,9 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+      # 根目录 scripts/ 下的跨包契约脚本从仓库根解析 p-limit；安装 root lockfile，
+      # 不依赖 server/node_modules 的偶然解析行为。
+      - run: npm ci --prefix ..
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23.x'
