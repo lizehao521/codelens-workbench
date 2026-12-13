@@ -91,7 +91,7 @@ describe('管理面路由已挂 guard（接线判据）', () => {
   for (const file of routerWideGuardFiles) {
     it(`${file} 必须使用 managementGuard`, () => {
       const src = readFileSync(path.join(routesDir, file), 'utf8');
-      expect(src).toMatch(/managementGuard\(\)/);
+      expect(src).toMatch(/router\.use\(\s*managementGuard\(\)\s*\)/);
     });
   }
 
