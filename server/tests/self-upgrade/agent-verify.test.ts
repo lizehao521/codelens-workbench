@@ -114,7 +114,7 @@ describe('真实读数：退出码决定 ok，不看模型自述', () => {
       verify: ['ok', 'skip'],
       scripts: {
         ok: 'node -e "process.exit(0)"',
-        skip: 'node -e "console.log(\\'KRSI_RESULT=SKIP\\')"',
+        skip: 'node -e "process.stdout.write(String.fromCharCode(75,82,83,73,95,82,69,83,85,76,84,61,83,75,73,80))"',
       },
     });
     const out = await agentVerifyTool.handler({}, ctxFor(dir));
