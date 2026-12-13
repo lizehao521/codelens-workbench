@@ -16,6 +16,7 @@ import {
   parseVerifyPlan,
   resolvePackageDir,
   summarizeResults,
+  type VerifyCheckResult,
 } from '../../src/tools/builtin/agent-verify.tool.js';
 import type { ToolExecutionContext } from '../../src/types/tool.js';
 
@@ -139,8 +140,50 @@ describe('注册与声明', () => {
   });
 });
 
-describe('summarizeResults：空结果不算通过', () => {
+describe('summarizeResults：每一项都必须真实通过', () => {
+  const result = (name: string, overrides: Partial<VerifyCheckResult> = {}): VerifyCheckResult => ({
+    name,
+    script: 'vitest',
+    exitCode: 0,
+    passed: true,
+    timedOut: false,
+    skipped: false,
+    durationMs: 1,
+    tail: '',
+    ...overrides,
+  });
+
+  it('所有检查真实通过 → ok=true', () => {
+    const summary = summarizeResults([result('typecheck'), result('test')]);
+    expect(summary).toMatchObject({ ok: true, passed: 2, failed: 0, skipped: 0, total: 2 });
+  });
+
+  it('全部跳过 → ok=false，且不计为通过或失败', () => {
+    const summary = summarizeResults([
+      result('krsi', { passed: false, skipped: true }),
+      result('suite-floor', { passed: false, skipped: true }),
+    ]);
+    expect(summary).toMatchObject({ ok: false, passed: 0, failed: 0, skipped: 2, total: 2 });
+  });
+
+  it('一项通过、另一项跳过 → ok=false', () => {
+    const summary = summarizeResults([
+      result('typecheck'),
+      result('krsi', { passed: false, skipped: true }),
+    ]);
+    expect(summary).toMatchObject({ ok: false, passed: 1, failed: 0, skipped: 1, total: 2 });
+  });
+
+  it('包含失败项 → ok=false 并点名失败项', () => {
+    const summary = summarizeResults([
+      result('typecheck'),
+      result('test', { passed: false, exitCode: 1 }),
+    ]);
+    expect(summary).toMatchObject({ ok: false, passed: 1, failed: 1, skipped: 0, total: 2 });
+    expect(summary.failedChecks).toEqual(['test']);
+  });
+
   it('没有跑任何 check 时 ok=false', () => {
-    expect(summarizeResults([]).ok).toBe(false);
+    expect(summarizeResults([])).toMatchObject({ ok: false, passed: 0, failed: 0, skipped: 0, total: 0 });
   });
 });
