@@ -136,9 +136,10 @@ export function summarizeResults(results: VerifyCheckResult[]): {
 } {
   const failedChecks = results.filter((r) => !r.passed && !r.skipped).map((r) => r.name);
   const skippedChecks = results.filter((r) => r.skipped).map((r) => r.name);
+  const passed = results.filter((r) => r.passed && !r.skipped).length;
   return {
-    ok: results.length > 0 && failedChecks.length === 0 && results.some((r) => r.passed),
-    passed: results.length - failedChecks.length - skippedChecks.length,
+    ok: results.length > 0 && passed === results.length,
+    passed,
     failed: failedChecks.length,
     skipped: skippedChecks.length,
     total: results.length,
