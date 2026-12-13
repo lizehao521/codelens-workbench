@@ -7,10 +7,11 @@
 
 import { Router } from 'express';
 import type { PolicyController } from '../controllers/policy.controller.js';
+import { managementGuard } from '../middlewares/management-guard.js';
 
 export function createPolicyRoutes(controller: PolicyController): Router {
   const router = Router();
   router.get('/policy/versions', (req, res) => controller.listVersions(req, res));
-  router.post('/policy/rollback', (req, res) => controller.rollback(req, res));
+  router.post('/policy/rollback', managementGuard(), (req, res) => controller.rollback(req, res));
   return router;
 }
