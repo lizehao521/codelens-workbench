@@ -274,14 +274,21 @@ export const agentVerifyTool: ToolDefinition = {
     }
     const failedNames = sum.failedChecks.join('、');
     const skippedNames = sum.skippedChecks.join('、');
-    const skippedOnly = sum.failed === 0 && sum.skipped > 0;
+    const incomplete = sum.failed === 0 && sum.skipped > 0;
+    const skippedOnly = incomplete && sum.passed === 0;
     return {
       ok: false,
-      summary: skippedOnly ? `验证跳过 ${sum.skipped}/${sum.total}：${skippedNames}` : `验证失败 ${sum.failed}/${sum.total}：${failedNames}${sum.skipped ? `（跳过 ${sum.skipped}：${skippedNames}）` : ''}`,
+      summary: skippedOnly
+        ? `验证跳过 ${sum.skipped}/${sum.total}：${skippedNames}`
+        : incomplete
+          ? `验证未完整：通过 ${sum.passed}/${sum.total}，跳过 ${sum.skipped}：${skippedNames}`
+          : `验证失败 ${sum.failed}/${sum.total}：${failedNames}${sum.skipped ? `（跳过 ${sum.skipped}：${skippedNames}）` : ''}`,
       error: {
-        code: skippedOnly ? 'VERIFY_SKIPPED' : 'VERIFY_FAILED',
+        code: incomplete ? 'VERIFY_SKIPPED' : 'VERIFY_FAILED',
         kind: 'internal',
-        message: skippedOnly ? `全部 ${sum.skipped} 个验证脚本因环境不可用被跳过` : formatVerifyFailure(sum.failedChecks, results),
+        message: incomplete
+          ? `${skippedOnly ? '全部' : '有'} ${sum.skipped} 个验证脚本因环境不可用被跳过`
+          : formatVerifyFailure(sum.failedChecks, results),
         retryable: false,
       },
       data,
