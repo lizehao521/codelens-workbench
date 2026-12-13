@@ -1,11 +1,21 @@
 /**
- * 管理面管理员令牌（D27）。
+ * 管理面凭据（D27）。
  *
- * 为什么不放进 `config/env.ts`：该文件已顶到行数棘轮上限（只许缩不许涨），
- * 而管理面鉴权又是一个必须显式落地的配置项。这里用独立模块读取，语义与
- * `config/env.ts` 一致：取值 trim，空串 = 未配置（仅 loopback 可访问管理面）。
+ * 独立于 config/env.ts：管理凭据只在管理中间件中消费，不扩大主配置对象。
+ * 空的 ADMIN_TOKEN / ADMIN_CHANNEL_TOKENS 表示未配置；此时仅 loopback 免密。
  */
 
 export function readAdminToken(source: NodeJS.ProcessEnv = process.env): string {
   return (source.ADMIN_TOKEN ?? '').trim();
+}
+
+/**
+ * 显式配置的机器渠道令牌。逗号分隔，逐项 trim，空项忽略。
+ * 配置任一渠道令牌后，管理接口对 loopback 也要求携带令牌。
+ */
+export function readAdminChannelTokens(source: NodeJS.ProcessEnv = process.env): string[] {
+  return (source.ADMIN_CHANNEL_TOKENS ?? '')
+    .split(',')
+    .map((token) => token.trim())
+    .filter((token) => token.length > 0);
 }
