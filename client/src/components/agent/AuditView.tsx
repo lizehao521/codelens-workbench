@@ -25,7 +25,7 @@ import type { RunAuditFileDiff, RunAuditResponse } from '../../types';
 import { getRunAudit, resumeRun, rollbackRun } from '../../services/api';
 import { useRunStore } from '../../stores/runStore';
 import { cn } from '../../lib/cn';
-import { computeDiffWindow } from './audit-window';
+import { computeDiffWindow, deriveAuditFiles } from './audit-window';
 
 const ROW_HEIGHT = 18;
 const VIEWPORT_HEIGHT = 360;
@@ -160,8 +160,8 @@ export function AuditView({ runId }: Props) {
   const windowRange = computeDiffWindow(lines.length, scrollTop, VIEWPORT_HEIGHT, ROW_HEIGHT);
   const visible = lines.slice(windowRange.start, windowRange.end);
   const selectedFile: RunAuditFileDiff | null = data && selectedPath
-    ? data.steps.flatMap((s) => s.files).filter((f) => f.path === selectedPath).slice(-1)[0] ?? null
-    : null;
+    ? data.steps.flatMap((s) => s.files).filter((f) => f.path === selectedPath).slice(-1)[0] ?? null : null;
+  const auditFiles = useMemo(() => deriveAuditFiles(data), [data]);
 
   const restoreFocus = useCallback(() => {
     // 撤销按钮在 busy 期间 disabled，焦点会被浏览器丢到 BODY；
@@ -371,11 +371,11 @@ export function AuditView({ runId }: Props) {
         <div className="flex min-h-0 flex-1">
           {/* 文件树 */}
           <aside className="w-[220px] shrink-0 overflow-y-auto border-r border-border bg-bg-secondary p-2" aria-label="文件树">
-            {data.files.length === 0 ? (
+            {auditFiles.length === 0 ? (
               <p className="p-2 text-xs text-text-tertiary">本次 run 没有文件改动。</p>
             ) : (
               <FileTree
-                files={data.files}
+                files={auditFiles}
                 collapsed={collapsed}
                 onToggle={(dir) => setCollapsed((prev) => ({ ...prev, [dir]: !prev[dir] }))}
                 selected={selectedPath}

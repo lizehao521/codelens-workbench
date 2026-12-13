@@ -294,9 +294,9 @@ export const useToolCallStore = create<ToolCallState>((set, get) => ({
 
   markRetrySuccess: (callId) =>
     set((state) => {
-      const prev = state.byId[callId];
-      if (!prev) return state;
-      return { byId: { ...state.byId, [callId]: { ...prev, status: 'success' } } };
+      const prev = state.byId[callId]; if (!prev) return state;
+      // NEW23 S-03：成功即清旧错（与 :195 的 tool_result 成功路径同口径），否则卡片同时显示成功与错误原文。
+      return { byId: { ...state.byId, [callId]: { ...prev, status: 'success', error: undefined, progress: undefined } } };
     }),
 
   reset: () => set({ byId: {}, byMessage: {} }),

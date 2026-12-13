@@ -34,8 +34,6 @@ export function AppShell() {
   const setMobileTab = useUiStore((s) => s.setMobileTab);
   const recoveryCode = useUiStore((s) => s.recoveryCode);
   const hideRecoveryCode = useUiStore((s) => s.hideRecoveryCode);
-  const chatScrollNonce = useUiStore((s) => s.chatScrollNonce);
-
   // 全局快捷键：Esc 关抽屉；Ctrl/Cmd+K 新建会话（由侧栏处理，这里只做抽屉）
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -46,13 +44,10 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [setSidebarOpen, settingsOpen, sidebarOpen]);
 
-  // 切到「工具」Tab 时无需特殊处理；切到「对话」时列表自行锚底
-  useEffect(() => {
-    if (mobileTab === 'chat') {
-      // nonce 变化由列表内部 effect 消费；这里保持引用以触发依赖
-      void chatScrollNonce;
-    }
-  }, [mobileTab, chatScrollNonce]);
+  // NEW23 C-07：此处原有一段空转 useEffect —— `if (mobileTab === 'chat') { void chatScrollNonce; }`，
+  // 注释自称「保持引用以触发依赖」，但 `void expr;` 是纯 no-op，`chatScrollNonce` 的真实消费者
+  // 在消息列表内部。它唯一的作用是让 `chatScrollNonce` 这个 selector 订阅在 AppShell 里
+  // 多触发一次整壳 re-render。已删除，selector 一并移除。
 
   // 首次启动：从 .env.local（经 dev/preview 中间件）载入模型中转默认配置。
   // 静态部署下接口不存在 → 保持默认值，由设置页手动填写。

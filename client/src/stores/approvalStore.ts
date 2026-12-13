@@ -27,7 +27,7 @@ export interface ApprovalState {
   reset: () => void;
 }
 
-export const useApprovalStore = create<ApprovalState>((set, get) => ({
+export const useApprovalStore = create<ApprovalState>((set) => ({
   byCallId: {},
   grantedCount: 0,
 
@@ -75,12 +75,16 @@ export const useApprovalStore = create<ApprovalState>((set, get) => ({
     }),
 
   bumpMismatch: (callId) => {
-    const prev = get().byCallId[callId];
-    if (!prev) return 0;
-    const next = prev.mismatchCount + 1;
-    set((state) => ({
-      byCallId: { ...state.byCallId, [callId]: { ...prev, mismatchCount: next } },
-    }));
+    // NEW23 S-02：旧实现在 `set` 外用 `get()` 取 prev，再在 `set` 里展开它 ——
+    // 两次并发 bump（双击 / 同帧两个事件）都读到同一个 prev，后写覆盖前写，
+    // 熔断计数只 +1，3 次阈值被绕过。必须在 `set` 的 reducer 里读最新 state。
+    let next = 0;
+    set((state) => {
+      const prev = state.byCallId[callId];
+      if (!prev) return state;
+      next = prev.mismatchCount + 1;
+      return { byCallId: { ...state.byCallId, [callId]: { ...prev, mismatchCount: next } } };
+    });
     return next;
   },
 

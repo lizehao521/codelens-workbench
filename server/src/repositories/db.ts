@@ -92,6 +92,12 @@ export function createDb(filePath: string): Db {
       depth += 1;
       try {
         const result = fn();
+        // NEW23 B-09：类型上 `T` 可以是 Promise，但实现不等它 —— async 回调会在第一个
+        // await 处就 COMMIT，后续写入落在事务外且抛错不 ROLLBACK。当前 10 个调用点全是
+        // 同步箭头函数，所以这是「类型允许、实现不支持」的定时炸弹；这里把它变成立刻可红的错误。
+        if (result instanceof Promise) {
+          throw new Error('db.transaction() 不支持 async 回调：请在事务外 await，再同步写入');
+        }
         if (depth === 1) raw.exec('COMMIT');
         else raw.exec(`RELEASE ${savepoint}`);
         return result;
