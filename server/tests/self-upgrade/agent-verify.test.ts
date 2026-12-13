@@ -108,6 +108,24 @@ describe('真实读数：退出码决定 ok，不看模型自述', () => {
     expect((out.data as { failed: number }).failed).toBe(1);
   });
 
+  it('部分检查通过、部分因环境不可用跳过 → 整体未完成而非通过', async () => {
+    const dir = tempRoot({
+      name: 'mixed-skip',
+      verify: ['ok', 'skip'],
+      scripts: {
+        ok: 'node -e "process.exit(0)"',
+        skip: 'node -e "console.log(\\'KRSI_RESULT=SKIP\\')"',
+      },
+    });
+    const out = await agentVerifyTool.handler({}, ctxFor(dir));
+    expect(out.ok).toBe(false);
+    expect(out.error?.code).toBe('VERIFY_SKIPPED');
+    expect(out.summary).toContain('验证未完整');
+    expect(out.summary).toContain('通过 1/2');
+    expect((out.data as { passed: number; skipped: number }).passed).toBe(1);
+    expect((out.data as { passed: number; skipped: number }).skipped).toBe(1);
+  });
+
   it('只跑 checks 指定的脚本；未声明的名字拒收', async () => {
     const dir = tempRoot({
       name: 'select',
