@@ -87,6 +87,9 @@ export const useRunStore = create<RunState>((set) => ({
 
   applyStage: (stage) =>
     set((state) => {
+      // 单调守卫：上一轮的迟到 stage 帧（旧流在 beginRun 之后、新流首个 stage 之前到达）
+      // 不得改写本轮 runId，否则审计台会取到上一轮的 runId（NEW22 S-05）。
+      if (state.runId && stage.runId && stage.runId !== state.runId) return state;
       const nextHistory = [...state.stageHistory, stage].slice(-30);
       return { stage, runId: stage.runId ?? state.runId, stageHistory: nextHistory };
     }),
@@ -108,8 +111,10 @@ export const useRunStore = create<RunState>((set) => ({
       },
     }),
 
+  // acceptedAt 必须一并清空：它只在 beginRun/reset 里变，而正常 done 路径不调 reset，
+  // 任何以 acceptedAt 为基准的「已等待 N 秒」计时会在运行结束后继续累加（NEW22 S-07）。
   applyDone: (done, elapsedMs) =>
-    set({ streaming: false, run: { ...done, elapsedMs } }),
+    set({ streaming: false, acceptedAt: null, run: { ...done, elapsedMs } }),
 
   applyRunReport: (report) => set({ report, runId: report.runId }),
 
@@ -117,7 +122,7 @@ export const useRunStore = create<RunState>((set) => ({
 
   setResumeConflict: (resumeConflict) => set({ resumeConflict }),
 
-  failRun: (error) => set({ streaming: false, error }),
+  failRun: (error) => set({ streaming: false, acceptedAt: null, error }),
 
   reset: () =>
     set({
