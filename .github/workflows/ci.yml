@@ -44,6 +44,12 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache-dependency-path: server/krsi/go.sum
+      # 构建 /tmp/krsi，供后续 check:suite-floor 使用；严格模式下缺 Go 或构建失败必须阻断 CI。
+      - run: npm run test:krsi:ci
       - run: npm run test:acceptance
       - run: npm run check:mutation -- --min-score=80 --min-killed=90 --junit=mutation-report.xml
       - name: Upload mutation JUnit report
