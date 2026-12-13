@@ -272,23 +272,17 @@ export const agentVerifyTool: ToolDefinition = {
         data,
       };
     }
-    const failedNames = sum.failedChecks.join('、');
-    const skippedNames = sum.skippedChecks.join('、');
-    const incomplete = sum.failed === 0 && sum.skipped > 0;
-    const skippedOnly = incomplete && sum.passed === 0;
+    const failedNames = sum.failedChecks.join('、'), skippedNames = sum.skippedChecks.join('、');
+    const incomplete = sum.failed === 0 && sum.skipped > 0, skippedOnly = incomplete && sum.passed === 0;
     return {
       ok: false,
-      summary: skippedOnly
-        ? `验证跳过 ${sum.skipped}/${sum.total}：${skippedNames}`
-        : incomplete
-          ? `验证未完整：通过 ${sum.passed}/${sum.total}，跳过 ${sum.skipped}：${skippedNames}`
-          : `验证失败 ${sum.failed}/${sum.total}：${failedNames}${sum.skipped ? `（跳过 ${sum.skipped}：${skippedNames}）` : ''}`,
+      summary: incomplete
+        ? (skippedOnly ? `验证跳过 ${sum.skipped}/${sum.total}：${skippedNames}` : `验证未完整：通过 ${sum.passed}/${sum.total}，跳过 ${sum.skipped}：${skippedNames}`)
+        : `验证失败 ${sum.failed}/${sum.total}：${failedNames}${sum.skipped ? `（跳过 ${sum.skipped}：${skippedNames}）` : ''}`,
       error: {
         code: incomplete ? 'VERIFY_SKIPPED' : 'VERIFY_FAILED',
         kind: 'internal',
-        message: incomplete
-          ? `${skippedOnly ? '全部' : '有'} ${sum.skipped} 个验证脚本因环境不可用被跳过`
-          : formatVerifyFailure(sum.failedChecks, results),
+        message: incomplete ? `${skippedOnly ? '全部' : '有'} ${sum.skipped} 个验证脚本因环境不可用被跳过` : formatVerifyFailure(sum.failedChecks, results),
         retryable: false,
       },
       data,
