@@ -330,7 +330,7 @@ export const MUTATIONS = [
     id: 'sse-tail-unbounded',
     task: 'dispatch-budget-attribution',
     file: 'scripts/lib/sse-tail.mjs',
-    from: 'return head + sse.slice(-Math.min(RAW_TAIL, room));',
+    from: 'return `${head}${sse.slice(-rawLen)}`;',
     to: 'return `${head}${sse}`;',
     test: 'tests/self-upgrade/dispatch-budget-attribution.test.ts',
     why: '尾部不再受额度约束，整条 SSE 会灌进循环控制台（与 byte-slice-only 是同一决策点的两个相反失效方向）',
