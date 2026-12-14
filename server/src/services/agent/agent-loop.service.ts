@@ -13,7 +13,6 @@ import type { ToolDefinition } from '../../types/tool.js';
 import type { AgentFinishReason } from '../../types/agent-events.js';
 import type { Usage } from '../../types/index.js';
 import { ApprovalService } from './approval.service.js';
-import { ApprovalDedupService } from './approval-dedup.service.js';
 import { AbortRegistry } from './abort-registry.js';
 import { CallResolver } from './call-resolver.js';
 import { ChannelRouter, type Channel } from './channel-router.service.js';
@@ -24,11 +23,10 @@ import { CircuitBreaker } from './circuit-breaker.js';
 import { unverifiedExecutionClaim } from './final-answer-evidence.js';
 import { ContextManager } from './context-manager.service.js';
 import { LoopDetector } from './loop-detector.js';
-import { ConvergenceDetector, buildRoundSignature, digestToolArgs } from './convergence-detector.js';
+import { ConvergenceDetector, digestToolArgs } from './convergence-detector.js';
+import { checkConvergence, collectCircuitFeedback, insertAssistantToolCallMessage } from './agent-tool-round.js';
 import {
-  canRetry,
   checkTermination,
-  consumeRetry,
   createBudget,
   deriveTokenBudget,
   type BudgetHit, type BudgetState,
@@ -41,7 +39,6 @@ import { RunCancellation, describeCancel } from './run-cancel.js';
 import { buildSystemPrompt, buildRuntimeSections } from './system-prompt.js';
 import type { TaskKind } from './task-prompts.js';
 import { config } from '../../config/env.js';
-import { buildReverseIndex } from '../../utils/tool-name.js';
 import { argsDigest } from '../../utils/digest.js';
 import { estimateAssistantTokens, estimateTextTokens } from './token-estimator.js';
 import { runGateway } from '../tools/security-gateway.js';
@@ -693,31 +690,7 @@ export class AgentLoopService {
   }): Promise<{ terminated: boolean }> {
     const { sse, session, turn, budget, runId, channel, turnSignal, resolver, executor, breaker, detector, convergence, reportedCircuit, review, reviewCtx, traceId, usage, firstTokenMs } = p;
         // ── tool-call turn ─────────────────────────────────────────────────────
-        // usageJson 必须写：这一轮的上游账单此前被整段丢掉（只有最终答案轮写），
-        // 而一次 agent 运行里绝大多数是工具调用轮 —— 账单大面积静默丢失，
-        // `latestPromptUsage()` 读它给压缩判定托底，等于在残缺数据上做决策。
-        const toolCallsJson = JSON.stringify(
-          turn.toolCalls.map((call) => ({
-            id: call.id,
-            type: 'function',
-            function: { name: call.name, arguments: call.rawArguments || JSON.stringify(call.arguments) },
-          })),
-        );
-        const assistant = this.deps.messages.insert({
-          sessionId: session.id,
-          role: 'assistant',
-          content: turn.text,
-          reasoningContent: turn.reasoning || null,
-          toolCallsJson,
-          segmentsJson: JSON.stringify([
-            ...(turn.text ? [{ type: 'text', text: turn.text }] : []),
-            ...turn.toolCalls.map((call) => ({ type: 'tool', callId: call.id })),
-          ]),
-          usageJson: JSON.stringify(turn.usage),
-          // 体积口径要含推理与工具调用（二者同样占上下文、同样被重发计费）。
-          tokens: estimateAssistantTokens(turn.text, turn.reasoning, toolCallsJson),
-        });
-        this.deps.sessions.bumpCounters(session.id, 1, assistant.tokens);
+        const assistant = insertAssistantToolCallMessage(this.deps, session, turn);
 
         const resolved = await resolver.resolve(
           turn.toolCalls,
@@ -726,16 +699,10 @@ export class AgentLoopService {
           budget.iteration,
           channel,
         );
-        const observations: Array<{ callId: string; content: string }> = [];
-        for (const feedback of resolved.feedback) {
-          observations.push({ callId: feedback.callId, content: feedback.observation });
-        }
-        for (const toolName of resolved.circuitBlocked) {
-          if (reportedCircuit.has(toolName)) {
-            this.finish(sse, session, 'circuit_open', budget.iteration, usage, `工具 ${toolName} 已熔断，任务中止`, undefined, budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt);
-            return { terminated: true };
-          }
-          reportedCircuit.add(toolName);
+        const { observations, blockedToolName } = collectCircuitFeedback(resolved, reportedCircuit);
+        if (blockedToolName) {
+          this.finish(sse, session, 'circuit_open', budget.iteration, usage, `工具 ${blockedToolName} 已熔断，任务中止`, undefined, budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt);
+          return { terminated: true };
         }
         // AUDIT-003: the task-level cancellation source must reach every handler
         // (`ctx.signal`), or "stop" cannot cancel an already-approved write.
@@ -912,26 +879,17 @@ export class AgentLoopService {
         }
 
         // B：收敛判定 —— 只读 RunState 相邻轮差异，模型自述不参与。
-        if (this.deps.runState && config.agentConvergenceRounds > 0) {
-          const afterState = this.deps.runState.get(runId);
-          if (afterState) {
-            const verdict = convergence.record(
-              buildRoundSignature(afterState, toolOffset, fileOffset),
-            );
-            if (verdict.converged) {
-              this.finish(
-                sse,
-                session,
-                'converged',
-                budget.iteration,
-                usage,
-                `连续 ${config.agentConvergenceRounds} 轮无新增文件改动 / 证据 / 工具结果变化，我判断已到头`,
-                undefined,
-                budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt,
-              );
-              return { terminated: true };
-            }
-          }
+        const conv = checkConvergence({
+          runState: this.deps.runState,
+          runId,
+          convergence,
+          toolOffset,
+          fileOffset,
+          rounds: config.agentConvergenceRounds,
+        });
+        if (conv.converged) {
+          this.finish(sse, session, 'converged', budget.iteration, usage, conv.message, undefined, budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt);
+          return { terminated: true };
         }
     return { terminated: false };
   }
