@@ -60,3 +60,22 @@ describe('checkSecurityPattern · 不适用场景', () => {
     expect(issues).toEqual([]);
   });
 });
+describe('checkSecurityPattern · 敏感路径自指豁免', () => {
+  it('黑名单定义文件自身不报敏感路径（豁免生效）', async () => {
+    const content = "const SENSITIVE_BASENAMES = new Set(['.env', '.npmrc']);\n";
+    const issues = await checkSecurityPattern(file('src/services/tools/sensitive-path.ts', content), config);
+    expect(issues.filter((i) => i.description.includes('敏感路径'))).toEqual([]);
+  });
+
+  it('普通文件含 .env 字面量仍报敏感路径（豁免不扩散）', async () => {
+    const content = "const p = '.env';\n";
+    const issues = await checkSecurityPattern(file('src/services/tools/other.ts', content), config);
+    expect(issues.some((i) => i.description.includes('敏感路径'))).toBe(true);
+  });
+
+  it('Windows 反斜杠路径同样豁免（跨平台）', async () => {
+    const content = "const SENSITIVE_BASENAMES = new Set(['.env']);\n";
+    const issues = await checkSecurityPattern(file('src\\services\\tools\\sensitive-path.ts', content), config);
+    expect(issues.filter((i) => i.description.includes('敏感路径'))).toEqual([]);
+  });
+});

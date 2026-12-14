@@ -42,6 +42,13 @@ const RULES: readonly SecurityRule[] = [
 /** 字符串字面量正则（匹配引号内内容，供敏感路径扫描）。 */
 const STRING_LITERAL_RE = /(['"`])(?:\\.|(?!\1).)*\1/g;
 
+/**
+ * 黑名单定义文件自身：它的字符串字面量是「敏感路径模式」的数据，
+ * 不是「硬编码要访问的敏感路径」。扫它等于扫自己的数据源（自指误报）。
+ * 实测该文件会稳定产出 33 条假阻塞，把真实问题淹没。
+ */
+const SENSITIVE_PATTERN_DEFINITION = /(^|[\\/])tools[\\/]sensitive-path\.ts$/;
+
 /** 构造 QualityIssue（安全维度，阻塞）。 */
 function issue(file: ScannedFile, line: number, rule: string, message: string): QualityIssue {
   return { filePath: file.relativePath, line, dimension: '安全模式', severity: '阻塞', description: `[${rule}] ${message}` };
@@ -57,6 +64,7 @@ export async function checkSecurityPattern(file: ScannedFile, config: ReviewConf
   if (!TEXT_EXT.has(file.extension)) return [];
   const lines = file.content.split('\n');
   const issues: QualityIssue[] = [];
+  const isDefinition = SENSITIVE_PATTERN_DEFINITION.test(file.relativePath);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     for (const rule of RULES) {
@@ -64,7 +72,9 @@ export async function checkSecurityPattern(file: ScannedFile, config: ReviewConf
         issues.push(issue(file, i + 1, rule.name, rule.message));
       }
     }
-    // 复用 sensitive-path 概念：检测硬编码敏感路径字面量
+    // 复用 sensitive-path 概念：检测硬编码敏感路径字面量。
+    // 黑名单定义文件跳过——那是数据源，不是泄漏点。
+    if (isDefinition) continue;
     for (const m of line.matchAll(STRING_LITERAL_RE)) {
       const literal = m[0]!.slice(1, -1);
       if (isSensitivePath(literal)) {

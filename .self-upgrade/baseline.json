@@ -51,7 +51,7 @@
     "tests/code-review/merge.service.test.ts": "8be998d081d44f3dd1d84c5a11a2589399d03163bec1db20d596258124980a16",
     "tests/code-review/report.repository.test.ts": "573536b41b225f487c5f9252a6ae7d8ee4df7d86bf7a4f30c618f0859e7e950f",
     "tests/code-review/review.service.test.ts": "b548cf212916df5f900c02fc2d7394e4f82de98635e93f396b0e2a5afb5b1a06",
-    "tests/code-review/security-pattern.checker.test.ts": "8792ef211bd7b1cfed50a84b248b44561ffe31c4c185541394160e36382ee91a",
+    "tests/code-review/security-pattern.checker.test.ts": "08dba20b3ace72e48da78234afbc64957ec4b6a77b8fb193e94ebd05a5db1c5c",
     "tests/code-review/style.checker.test.ts": "2bba88fa09a208613a98ba96fd54260bbe406664e74ba1e7ae53c434a5a889ea",
     "tests/code-review/syntax.checker.test.ts": "7df3995aa5fd0d9ce4819b6ed2871f546342b94a48c598f4f239bd478a614d8c",
     "tests/code-review/type-safety.checker.test.ts": "ea49c6a96d8d4ce23cd8dbc706296cfb1797b939ad8a4af4ab4ec5bf4f0c77a1",
