@@ -306,7 +306,7 @@
     "src/services/judge/deep-assessor.ts": "677f40e4a48d31d6d63b11f099819946385731e9ec942f0f32f48d11d4fbf921",
     "src/services/judge/eval-rate.ts": "49c58be122682f63d0e3efc78e014765c0ccd3e66ae971d4f8757d213c378273",
     "src/services/judge/insight.ts": "25dcefddc8a4f4c9ac7c9f3ae7fbeaedad163fe3ec58abde12a7c50a2650fe7b",
-    "src/services/judge/judge.service.ts": "88296c627f3f266c7f7596928ff1753c430e7826d2077d807985615d71612329",
+    "src/services/judge/judge.service.ts": "3a7ea144d7a3157bb50cc52cf66f48d1e86c1b86023d61b55187cbf447854eb7",
     "src/services/judge/judge.tower.ts": "d05a9bdcf40608559fb24c143052519b3454f7ff0eb5367afaae10d5a897f530",
     "tests/self-upgrade/judge-tower-snapshot.test.ts": "6ad4b2e41cda0d08233456cb7807135bec5f80c5ac75484416e3b7f408988b3c",
     "src/services/judge/judge.evidence.ts": "a518d77109250b979622c04240a077aa396d8834cdaa347fbe70709fc1eec5bf",
@@ -526,7 +526,9 @@
     "scripts/verify-rsi-ledger.ts": "65718c9481ff3080aec6ab1a2aaffdc4cdbe991937e528b94687a4e975b8ef7e",
     "scripts/version-bump.ts": "7d42782e1bf45800879f5ed0d7ad743f787706304d47f9f4c8eddb1a23a5e0f6",
     "scripts/_merge_tasks.mjs": "3d4f876520da90a790f4f2e59bf91a3a1d92dbf795c9243be9fc8ce3163bf851",
-    "scripts/_promote_judges.mjs": "27b4ce594ac67bd2be424fd8f637245c142683ffaaa943f210b6833f6c07d844"
+    "scripts/_promote_judges.mjs": "27b4ce594ac67bd2be424fd8f637245c142683ffaaa943f210b6833f6c07d844",
+    "src/services/judge/judge.deep.ts": "582b400564254ef113579854b733c29512c9933eab0a8cb457b6b18449aefe89",
+    "tests/self-upgrade/judge-deep-snapshot.test.ts": "e2520229c55a7faa4c8b83d208bb5cdb8d1d8874dd61564a87469414239973de"
   },
   "preexistingDirty": []
 }
