@@ -114,7 +114,10 @@ describe('run() 接线', () => {
     const end = lines.findIndex((l, i) => i > start && /^  private /.test(l));
     const body = lines.slice(start, end).join('\n');
     expect(body).toContain("this.finish(sse, session, 'aborted'");
-    expect(body).toContain("this.finish(\n");
+    // Assert the three early-finish branches semantically; formatting may be single-line or multiline.
+    expect(body).toContain("this.finish(sse, session, 'circuit_open'");
+    expect(body).toContain("this.finish(sse, session, 'aborted'");
+    expect(body).toContain("this.finish(sse, session, 'converged'");
     expect((body.match(/return \{ terminated: true \};/g) ?? []).length).toBe(3);
     expect(body).toContain('return { terminated: false };');
   });
