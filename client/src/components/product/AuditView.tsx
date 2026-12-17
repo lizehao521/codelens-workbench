@@ -103,21 +103,26 @@ export function AuditView({ runId }: Props) {
   const runUndoRef = useRef<HTMLButtonElement | null>(null);
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  /** FIX: M-17 — load 请求代次守卫：runId 快速切换时旧 load 晚到不得覆盖新数据。 */
+  const loadSeqRef = useRef(0);
   /** 每次撤销结束 +1；配合 busy 提交后再归还焦点。 */
   const [focusEpoch, setFocusEpoch] = useState(0);
   const setResumeConflict = useRunStore((s) => s.setResumeConflict);
 
   const load = useCallback(async () => {
     if (!runId) return;
+    // FIX: M-17 — 捕获本次请求代次，响应到达时校验是否仍为最新。
+    const seq = ++loadSeqRef.current;
+    const stale = (): boolean => seq !== loadSeqRef.current;
     setLoading(true);
     setError(null);
     try {
       const next = await getRunAudit(runId);
-      setData(next);
+      if (!stale()) setData(next);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '审计数据加载失败');
+      if (!stale()) setError(err instanceof Error ? err.message : '审计数据加载失败');
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, [runId]);
 
@@ -143,10 +148,7 @@ export function AuditView({ runId }: Props) {
   }, [openStep]);
 
   const selectedPath = selected ?? data?.files[0]?.path ?? null;
-  const lines = useMemo(
-    () => (data && selectedPath ? linesForFile(data, selectedPath) : []),
-    [data, selectedPath],
-  );
+  const lines = useMemo(() => (data && selectedPath ? linesForFile(data, selectedPath) : []), [data, selectedPath]);
 
   useEffect(() => {
     if (lines.length === 0) return;
@@ -251,9 +253,8 @@ export function AuditView({ runId }: Props) {
       return;
     }
     if (event.key !== 'Tab' || !dialogRef.current) return;
-    const focusable = [...dialogRef.current.querySelectorAll<HTMLButtonElement>('button')].filter(
-      (node) => !node.disabled,
-    );
+    const focusable = [...dialogRef.current.querySelectorAll<HTMLButtonElement>('button')]
+      .filter((node) => !node.disabled);
     if (focusable.length === 0) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
@@ -296,8 +297,7 @@ export function AuditView({ runId }: Props) {
   return (
     <div
       className="flex min-h-0 flex-1 flex-col bg-bg-primary"
-      data-render-ms={renderMs ?? undefined}
-      data-visible-lines={Math.min(lines.length, VIEWPORT_HEIGHT / ROW_HEIGHT + 16)}
+      data-render-ms={renderMs ?? undefined} data-visible-lines={Math.min(lines.length, VIEWPORT_HEIGHT / ROW_HEIGHT + 16)}
     >
       <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
         <History size={14} className="text-accent" />

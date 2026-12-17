@@ -129,9 +129,7 @@ export interface EvolutionEngineConfig {
   };
 }
 
-// Runtime exports for module resolution
-export const EvolutionEngineConfig = {} as EvolutionEngineConfig;
-export const EvolutionCycleResult = {} as EvolutionCycleResult;
+// FIX(E-8): 移除 `{} as Interface` 值导出——接口只应作为类型导出，运行时值导出会让类型被误当成构造值。
 
 // ========== 进化引擎上下文 ==========
 

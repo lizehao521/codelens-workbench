@@ -29,6 +29,7 @@ import { postSyncVerifyTool } from './post-sync-verify.tool.js';
 import { codeReviewTool } from './code-review.tool.js';
 import { codeAnnotateTool } from './code-annotate.tool.js';
 import { codeMergeTool } from './code-merge.tool.js';
+import { baselineDriftCheckTool, baselineAuditLogTool } from './baseline-audit.tool.js';
 
 export const BUILTIN_TOOLS: readonly ToolDefinition[] = [
   httpRequestTool,
@@ -59,4 +60,6 @@ export const BUILTIN_TOOLS: readonly ToolDefinition[] = [
   codeReviewTool,
   codeAnnotateTool,
   codeMergeTool,
+  baselineDriftCheckTool,
+  baselineAuditLogTool,
 ];

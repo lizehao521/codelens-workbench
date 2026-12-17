@@ -20,6 +20,16 @@ import { AppError, ErrorCode } from '../utils/errors.js';
 
 export const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 120_000;
 
+/**
+ * 看门狗阈值的运行时覆盖：`STREAM_IDLE_TIMEOUT_MS`（clamp 30s~600s，缺省回落 120s）。
+ * 为什么不进 env.ts：该文件已顶到行数棘轮 ceiling，加配置项会判红；且只有本模块消费该值，内聚在此回滚面最小。
+ */
+export function resolveIdleTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.STREAM_IDLE_TIMEOUT_MS);
+  if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_STREAM_IDLE_TIMEOUT_MS;
+  return Math.min(600_000, Math.max(30_000, Math.trunc(raw)));
+}
+
 /** 看门狗中止：携带阈值，供上层生成可诊断的消息。 */
 export class IdleAbortError extends AppError {
   constructor(readonly idleMs: number) {

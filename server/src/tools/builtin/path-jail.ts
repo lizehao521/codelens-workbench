@@ -216,6 +216,18 @@ function within(child: string, parent: string): boolean {
   return c === p || c.startsWith(p.endsWith(path.sep) ? p : p + path.sep);
 }
 
+/**
+ * 盘根（`D:\`、`/`）：`dirname(p) === p`。
+ *
+ * 为什么单独判：`within(realDir, realTarget)` 是**传递**的 —— 授权目录的任意祖先都成立。
+ * 注释里的意图是「把整包当项目」（上一级），但实现允许一路上溯到盘根，
+ * 于是 `root: "D:\\"` 也能过闸，把整台机器的盘当项目根交给 test.run / type.check 当 cwd。
+ * 盘根没有任何合法用途，直接排除；非盘根的祖先仍按原意图放行。
+ */
+function isFilesystemRoot(p: string): boolean {
+  return path.dirname(p) === p;
+}
+
 export async function resolveProjectRoot(
   sandboxRoot: string,
   raw: string,
@@ -258,7 +270,8 @@ export async function resolveProjectRoot(
       continue;
     }
     // 授权目录本身，或它的上级 —— 前者是「就在这里跑」，后者是「把整包当项目」。
-    if (within(realTarget, realDir) || within(realDir, realTarget)) {
+    // 盘根除外：它是任意授权目录的祖先，放行等于把整盘当项目（见 isFilesystemRoot）。
+    if (within(realTarget, realDir) || (within(realDir, realTarget) && !isFilesystemRoot(realTarget))) {
       return { ok: true, absolutePath: realTarget };
     }
   }

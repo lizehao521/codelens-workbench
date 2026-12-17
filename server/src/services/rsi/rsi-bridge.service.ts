@@ -69,6 +69,8 @@ export class RsiBridgeService {
   private readonly producer: string;
   private readonly timeoutMs: number;
   private readonly rsiDir: string;
+  /** FIX: H-4 — per-session 串行闸，防止同会话连续测量轮 generation 竞态。 */
+  private readonly sessionLocks = new Map<string, Promise<unknown>>();
 
   constructor(private readonly deps: RsiBridgeDeps) {
     this.krsiPath = deps.krsiPath ?? DEFAULT_KRSI_PATH;
@@ -76,6 +78,17 @@ export class RsiBridgeService {
     this.producer = deps.producer ?? DEFAULT_PRODUCER;
     this.timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.rsiDir = path.join(this.dbDir, 'rsi');
+  }
+
+  /** FIX: H-4 — per-session 串行化，确保同会话的 compare 不会并发。 */
+  private async withSessionLock<T>(sessionId: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.sessionLocks.get(sessionId) ?? Promise.resolve();
+    const next = prev.then(fn);
+    this.sessionLocks.set(sessionId, next);
+    next.finally(() => {
+      if (this.sessionLocks.get(sessionId) === next) this.sessionLocks.delete(sessionId);
+    });
+    return next;
   }
 
   /** C3：查某次 judge run 的跨代四态判决（供单调门两阶段对账）。无记录返回 null。 */
@@ -104,6 +117,18 @@ export class RsiBridgeService {
     /** 影子判决 traceId，用于审计表关联。 */
     traceId: string | null = null,
   ): Promise<RsiBridgeResult> {
+    // FIX: H-4 — per-session 串行闸，防止同会话连续测量轮 generation 竞态
+    return this.withSessionLock(sessionId, () => this._compare(sessionId, _generationHint, runVerdicts, judgeRunId, samples, traceId));
+  }
+
+  async _compare(
+    sessionId: string,
+    _generationHint: number,
+    runVerdicts: CriterionVerdict[],
+    judgeRunId: number,
+    samples: number,
+    traceId: string | null,
+  ): Promise<RsiBridgeResult> {
     // ── 多样本均值：同一探针跑 N 次，读数取均值 ────────────────────────────
     // 单次作答的 goal_term_coverage 波动可达 ±0.03，直接把两次单样本相减
     // 等于拿掷骰子的结果判"进步"。N 次取均值把标准差压到 1/√N，
@@ -124,11 +149,8 @@ export class RsiBridgeService {
     const hasObjectiveScore = hasScoredObjective(effectiveVerdicts);
     if (!hasObjectiveScore) {
       return {
-        state: 'skipped',
-        exitCode: null,
+        state: 'skipped', exitCode: null, reportRaw: '', ledgerPath: '',
         reasons: ['探针未产生可测的目标读数（空回答或未执行），本代不计'],
-        reportRaw: '',
-        ledgerPath: '',
       };
     }
     // ── 自动决定 session-scoped generation ────────────────────────────────────
@@ -283,11 +305,8 @@ export class RsiBridgeService {
         : null;
       if (!prevManifest) {
         const skipped: RsiBridgeResult = {
-          state: 'skipped',
-          exitCode: null,
+          state: 'skipped', exitCode: null, reportRaw: '', ledgerPath,
           reasons: ['首次运行：无可对比的上一代 manifest'],
-          reportRaw: '',
-          ledgerPath,
         };
         // 首次运行也要把本代 manifest 落库：否则下一代取 prev 时读到 NULL，
         // 会退回「从 judge_runs 重建」，而重建取到的是**当前轮**的判决，
@@ -319,11 +338,8 @@ export class RsiBridgeService {
       return result;
     } catch (err) {
       const failed: RsiBridgeResult = {
-        state: 'error',
-        exitCode: null,
+        state: 'error', exitCode: null, reportRaw: '', ledgerPath,
         reasons: [err instanceof Error ? err.message : String(err)],
-        reportRaw: '',
-        ledgerPath,
       };
       // 即使是异常也记一笔 —— 否则"桥挂了"这件事在审计面上完全隐形
       try { this.recordRun(judgeRunId, sessionId, generation, failed, null, null, traceId); } catch { /* ignore */ }
@@ -566,18 +582,10 @@ export class RsiBridgeService {
       const anchorHash = createHash('sha256').update(anchorInput).digest('hex');
 
       const anchor = {
-        type: 'anchor' as const,
-        hash_version: 2,
-        generation,
-        anchor_hash: anchorHash,
-        prev_anchor_hash: prevAnchorHash,
-        manifest_hash: manifestHash,
-        prev_manifest_hash: prevManifestHash,
-        evidence_hash: evidenceHash,
-        verdict: result.state,
-        exit_code: result.exitCode,
-        timestamp: ts,
-        evidence,
+        type: 'anchor' as const, hash_version: 2, generation,
+        anchor_hash: anchorHash, prev_anchor_hash: prevAnchorHash, manifest_hash: manifestHash,
+        prev_manifest_hash: prevManifestHash, evidence_hash: evidenceHash,
+        verdict: result.state, exit_code: result.exitCode, timestamp: ts, evidence,
       };
       await appendFile(ledgerPath, JSON.stringify(anchor) + '\n');
     } catch {
@@ -597,11 +605,8 @@ export class RsiBridgeService {
     // 这里明确降级为 skipped：本代读数仍写入，只是不做代际对账。
     if (!existsSync(this.krsiPath)) {
       return {
-        state: 'skipped',
-        exitCode: null,
+        state: 'skipped', exitCode: null, reportRaw: '', ledgerPath,
         reasons: [`krsi 未安装：${this.krsiPath}（用 KRSI_BIN_PATH 指向已编译的二进制）`],
-        reportRaw: '',
-        ledgerPath,
       };
     }
     return new Promise<RsiBridgeResult>((resolve) => {
@@ -615,13 +620,8 @@ export class RsiBridgeService {
       proc.stdout.on('data', (d) => (stdout += d.toString()));
       proc.stderr.on('data', (d) => (stderr += d.toString()));
       proc.on('error', (err) => {
-        resolve({
-          state: 'error',
-          exitCode: null,
-          reasons: [`krsi spawn error: ${err.message}`],
-          reportRaw: stdout + (stderr ? `\n--- stderr ---\n${stderr}` : ''),
-          ledgerPath,
-        });
+        resolve({ state: 'error', exitCode: null, reasons: [`krsi spawn error: ${err.message}`],
+          reportRaw: stdout + (stderr ? `\n--- stderr ---\n${stderr}` : ''), ledgerPath });
       });
       proc.on('close', (code) => {
         // 尝试读报告文件（krsi 写到磁盘比 stdout 更完整）
@@ -747,21 +747,13 @@ export function averageVerdicts(sampleSets: CriterionVerdict[][]): CriterionVerd
     // 3 次里只有 1 次有读数就求均值，等于把测量噪声洗成成绩。
     const minValid = Math.ceil(sampleSets.length / 2);
     if (a.scores.length < minValid) {
-      return {
-        ...v,
-        status,
-        score: undefined,
-        detail: `${v.detail ?? ''}｜${a.scores.length}/${sampleSets.length} 次采样有读数（不足一半），样本不完整`.trim(),
-      };
+      return { ...v, status, score: undefined,
+        detail: `${v.detail ?? ''}｜${a.scores.length}/${sampleSets.length} 次采样有读数（不足一半），样本不完整`.trim() };
     }
 
     const avg = a.scores.reduce((x, y) => x + y, 0) / a.scores.length;
-    return {
-      ...v,
-      status,
-      score: Math.round(avg * 1000) / 1000,
-      detail: `${v.detail ?? ''}｜${a.scores.length}/${sampleSets.length} 次采样均值 ${avg.toFixed(3)}`.trim(),
-    };
+    return { ...v, status, score: Math.round(avg * 1000) / 1000,
+      detail: `${v.detail ?? ''}｜${a.scores.length}/${sampleSets.length} 次采样均值 ${avg.toFixed(3)}`.trim() };
   });
 }
 

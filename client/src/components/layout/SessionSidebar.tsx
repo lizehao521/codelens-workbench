@@ -1,7 +1,7 @@
 // 会话侧栏（v2.0）—— 服务端会话列表：新建 / 搜索 / 选择 / 删除 / 恢复码恢复 / 重生成恢复码
 // AC-05：跨浏览器恢复走 POST /sessions/recover；恢复码只明文一次（弹 RecoveryCodeModal）
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { KeyRound, MessageSquarePlus, RefreshCw, Search } from 'lucide-react';
 import type { ServerSession } from '../../types';
 import { useServerSessionStore } from '../../stores/serverSessionStore';
@@ -11,7 +11,7 @@ import { useApprovalStore } from '../../stores/approvalStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useUiStore } from '../../stores/uiStore';
 import { abortActiveRun } from '../../hooks/useAgentStream';
-import { recoverSession, regenerateRecoveryCode } from '../../services/api';
+import { recoverSession, regenerateRecoveryCode, searchSessions } from '../../services/api';
 import { SessionItem } from '../session/SessionItem';
 import { Modal } from '../common/Modal';
 import { cn } from '../../lib/cn';
@@ -44,6 +44,10 @@ export function SessionSidebar({ onNavigate, className }: SessionSidebarProps) {
   const [recoverError, setRecoverError] = useState<string | null>(null);
   /** 待确认删除的会话（删除不可撤销，二次确认后才真正发请求） */
   const [pendingDelete, setPendingDelete] = useState<ServerSession | null>(null);
+  /** 片4：跨会话检索（服务端摘要+正文命中）开关与结果。 */
+  const [crossSearch, setCrossSearch] = useState(false);
+  const [searchHits, setSearchHits] = useState<Array<Record<string, unknown>>>([]);
+  const [searching, setSearching] = useState(false);
 
   const sorted = useMemo(() => [...sessions].sort((a, b) => b.updatedAt - a.updatedAt), [sessions]);
 
@@ -55,6 +59,35 @@ export function SessionSidebar({ onNavigate, className }: SessionSidebarProps) {
       (s) => String(s.title ?? '').toLowerCase().includes(q) || String(s.model ?? '').toLowerCase().includes(q),
     );
   }, [sorted, query]);
+
+  // 片4：跨会话检索——开关打开且有查询词时走服务端（摘要命中优先），失败静默退回本地过滤。
+  useEffect(() => {
+    if (!crossSearch || !query.trim() || !deviceToken) {
+      setSearchHits([]);
+      setSearching(false);
+      return;
+    }
+    let alive = true;
+    setSearching(true);
+    searchSessions(query.trim(), deviceToken)
+      .then((data) => { if (alive) setSearchHits(data.items ?? []); })
+      .catch(() => { if (alive) setSearchHits([]); })
+      .finally(() => { if (alive) setSearching(false); });
+    return () => { alive = false; };
+  }, [crossSearch, query, deviceToken]);
+
+  /** 片4：按项目分组（无查询词时展示分组标题；有检索结果时直接列命中）。 */
+  const grouped = useMemo(() => {
+    if (crossSearch && query.trim()) return null; // 检索模式不分组，直接列命中
+    const groups = new Map<string, ServerSession[]>();
+    for (const s of filtered) {
+      const key = s.project ?? '默认';
+      const list = groups.get(key);
+      if (list) list.push(s);
+      else groups.set(key, [s]);
+    }
+    return [...groups.entries()].sort((a, b) => b[1][0].updatedAt - a[1][0].updatedAt);
+  }, [filtered, crossSearch, query]);
 
   const handleCreate = async (): Promise<void> => {
     if (abortActiveRun()) {
@@ -165,6 +198,23 @@ export function SessionSidebar({ onNavigate, className }: SessionSidebarProps) {
           />
         </div>
 
+        {/* 片4：跨会话检索开关——命中旧会话的摘要结论/正文，可直接跳回。 */}
+        <button
+          type="button"
+          onClick={() => setCrossSearch((v) => !v)}
+          aria-pressed={crossSearch}
+          title={crossSearch ? '关闭跨会话检索（仅本地过滤）' : '跨会话检索：摘要与正文命中（含旧会话结论）'}
+          className={cn(
+            'mt-1.5 flex w-full items-center gap-1.5 rounded-md border py-1.5 text-xs transition-colors duration-150',
+            crossSearch
+              ? 'border-accent bg-accent-subtle text-accent'
+              : 'border-border text-text-secondary hover:border-accent hover:text-accent',
+          )}
+        >
+          <Search size={12} />
+          {crossSearch ? '跨会话检索：开' : '跨会话检索（含旧结论）'}
+        </button>
+
         <button
           type="button"
           onClick={() => setRecoverOpen(true)}
@@ -193,6 +243,37 @@ export function SessionSidebar({ onNavigate, className }: SessionSidebarProps) {
 
         {listLoading && sessions.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-text-secondary">加载中…</p>
+        ) : crossSearch && query.trim() ? (
+          /* 片4：跨会话检索结果 */
+          searching && searchHits.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-text-secondary">检索中…</p>
+          ) : searchHits.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-text-secondary">
+              没有命中「{query.trim()}」的会话内容。
+            </p>
+          ) : (
+            <ul className="flex flex-col pb-2">
+              {searchHits.map((hit, i) => (
+                <li key={`${String(hit.sessionId)}-${i}`}>
+                  <button
+                    type="button"
+                    onClick={() => void handleSelect(String(hit.sessionId))}
+                    className="block w-full px-3 py-2 text-left transition-colors duration-150 hover:bg-bg-tertiary"
+                  >
+                    <span className="block truncate text-sm text-text-primary">
+                      {String(hit.title ?? '会话')}
+                      <span className="ml-1 text-[10px] text-text-tertiary">
+                        {String(hit.source) === 'summary' ? '摘要命中' : '正文命中'}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block truncate text-[11px] text-text-tertiary">
+                      {String(hit.snippet ?? '').slice(0, 72)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )
         ) : filtered.length === 0 ? (
           <div className="px-4 py-8 text-center">
             {sessions.length === 0 ? (
@@ -205,14 +286,21 @@ export function SessionSidebar({ onNavigate, className }: SessionSidebarProps) {
           </div>
         ) : (
           <ul className="flex flex-col pb-2">
-            {filtered.map((s) => (
-              <SessionItem
-                key={s.id}
-                session={s}
-                active={s.id === activeSessionId}
-                onSelect={() => void handleSelect(s.id)}
-                onDelete={() => setPendingDelete(s)}
-              />
+            {grouped?.map(([project, items]) => (
+              <div key={project}>
+                <div className="sticky top-0 z-10 bg-bg-primary px-3 pb-1 pt-2 text-[11px] font-medium text-text-tertiary">
+                  {project}
+                </div>
+                {items.map((s) => (
+                  <SessionItem
+                    key={s.id}
+                    session={s}
+                    active={s.id === activeSessionId}
+                    onSelect={() => void handleSelect(s.id)}
+                    onDelete={() => setPendingDelete(s)}
+                  />
+                ))}
+              </div>
             ))}
           </ul>
         )}

@@ -69,11 +69,12 @@ export async function collectAllGaps(ctx: GenerationContext): Promise<Gap[]> {
       strictMode: true,
       forbiddenPatterns: [],
     },
+    // FIX(E-4): 默认权重与文档声明 40/30/20/10 对齐（与 scorer.DEFAULT_WEIGHTS 同口径）。
     scoring: {
-      referenceTestsWeight: 50,
-      mutationKillWeight: 0,
-      bugReproductionWeight: 30,
-      staticAnalysisWeight: 20,
+      referenceTestsWeight: 40,
+      mutationKillWeight: 30,
+      bugReproductionWeight: 20,
+      staticAnalysisWeight: 10,
     },
     genePool: {
       enabled: true,
@@ -518,7 +519,15 @@ function makeHunkHeader(oldStart: number, oldCount: number, newStart: number, ne
   return `@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`;
 }
 
-function linesToHunk(oldLines: string[], newLines: string[], contextLines = 3): string[] {
+interface Hunk {
+  lines: string[];
+  oldStart: number;
+  oldCount: number;
+  newStart: number;
+  newCount: number;
+}
+
+function linesToHunk(oldLines: string[], newLines: string[], contextLines = 3): Hunk {
   let start = 0;
   while (start < oldLines.length && start < newLines.length && oldLines[start] === newLines[start]) {
     start++;
@@ -551,19 +560,30 @@ function linesToHunk(oldLines: string[], newLines: string[], contextLines = 3): 
     hunk.push('+' + newLines[i]);
   }
 
-  return hunk;
+  // FIX(E-7): 返回 hunk 实际起止/行数，供 buildUnifiedDiff 生成正确的 @@ 头。
+  return {
+    lines: hunk,
+    oldStart: contextStart + 1,
+    newStart: contextStart + 1,
+    oldCount: contextEndOld - contextStart,
+    newCount: contextEndNew - contextStart,
+  };
 }
 
 function buildUnifiedDiff(targetPath: string, oldContent: string, newContent: string): string {
   const oldLines = oldContent.split('\n');
   const newLines = newContent.split('\n');
-  const hunkLines = linesToHunk(oldLines, newLines);
-  if (hunkLines.length === 0) return '';
+  const hunk = linesToHunk(oldLines, newLines);
+  if (hunk.lines.length === 0) return '';
 
-  const oldCount = oldLines.length;
-  const newCount = newLines.length;
-
-  return makeDiffHeader(targetPath) + makeHunkHeader(1, oldCount, 1, newCount) + '\n' + hunkLines.join('\n') + '\n';
+  // FIX(E-7): 用 hunk 实际区段的起始与计数生成 @@ 头，不再误用整文件行数。
+  return (
+    makeDiffHeader(targetPath) +
+    makeHunkHeader(hunk.oldStart, hunk.oldCount, hunk.newStart, hunk.newCount) +
+    '\n' +
+    hunk.lines.join('\n') +
+    '\n'
+  );
 }
 
 function generateSubstitutePatch(targetPath: string, strategy: string, projectRoot: string): string {
@@ -720,7 +740,8 @@ export async function runGenerationPipeline(
   // 2. 对每个 Gap 应用所有策略
   const allCandidates: CandidateProposal[] = [];
   for (const gap of enrichedGaps) {
-    for (const strategy of STRATEGIES) {
+    // FIX(E-6): 使用调用方传入的 strategies 过滤，而非恒用全量常量。
+    for (const strategy of strategies) {
       const candidates = applyStrategy(gap, strategy, ctx);
       allCandidates.push(...candidates);
     }
@@ -763,11 +784,12 @@ export function createGenerationContext(
       strictMode: true,
       forbiddenPatterns: [],
     },
+    // FIX(E-4): 默认权重与文档声明 40/30/20/10 对齐（与 scorer.DEFAULT_WEIGHTS 同口径）。
     scoring: {
-      referenceTestsWeight: 50,
-      mutationKillWeight: 0,
-      bugReproductionWeight: 30,
-      staticAnalysisWeight: 20,
+      referenceTestsWeight: 40,
+      mutationKillWeight: 30,
+      bugReproductionWeight: 20,
+      staticAnalysisWeight: 10,
     },
     genePool: {
       enabled: true,

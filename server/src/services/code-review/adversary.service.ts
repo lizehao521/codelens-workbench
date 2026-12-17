@@ -74,12 +74,8 @@ export function computeCoverage(
   dimensions: Readonly<Record<ReviewDimension, boolean>>,
 ): ReviewDimensionCoverage {
   const c: ReviewDimensionCoverage = {
-    语法正确性: '通过',
-    类型安全: '通过',
-    代码风格: '通过',
-    安全模式: '通过',
-    死代码: '通过',
-    圈复杂度: '通过',
+    语法正确性: '通过', 类型安全: '通过', 代码风格: '通过',
+    安全模式: '通过', 死代码: '通过', 圈复杂度: '通过',
   };
   for (const dim of DIMENSIONS) {
     if (!dimensions[dim]) {
@@ -93,8 +89,8 @@ export function computeCoverage(
 }
 
 export class AdversaryService {
-  private readonly degraded: boolean;
-  private readonly challengerCreds: LlmCreds;
+  private readonly degraded: boolean; private readonly challengerCreds: LlmCreds;
+  private challengerDegraded = false; // FIX(M-11): challenger 故障降级标记，避免伪装成无争议收敛。
 
   constructor(
     private readonly config: ReviewConfig,
@@ -118,8 +114,13 @@ export class AdversaryService {
 
   /** 解析对抗审查员产出的争议焦点清单。 */
   private async parseDisputes(messages: UpstreamMessage[], signal: AbortSignal): Promise<Dispute[]> {
-    const c = await this.callChat(messages, signal, this.challengerCreds);
-    return parseJson<{ disputes?: Dispute[] }>(c)?.disputes ?? [];
+    // FIX(M-11): challenger 调用失败降级为无争议（不穿透 500），置降级标记 + 留痕。
+    try {
+      const c = await this.callChat(messages, signal, this.challengerCreds);
+      return parseJson<{ disputes?: Dispute[] }>(c)?.disputes ?? [];
+    } catch (err) {
+      this.challengerDegraded = true; console.warn('[adversary] challenger 调用/解析失败，本轮降级为无争议（unexec）', err); return [];
+    }
   }
 
   /** 构建裁决清单：按 index 映射主审查员回应到每个争议焦点。 */
@@ -139,10 +140,11 @@ export class AdversaryService {
     if (converged) ctx.reportProgress('adversary', '对抗收敛 ADVERSARY_CONVERGED');
     else if (actualRounds >= roundLimit) ctx.reportProgress('adversary', '轮次耗尽 ADVERSARY_ROUND_EXHAUSTED');
     if (this.degraded) ctx.reportProgress('adversary', '串行降级 ADVERSARY_SERIAL_DEGRADED');
+
   }
 
   private buildRecord(request: AdversaryRequest, actualRounds: number, converged: boolean, disputes: Dispute[], verdicts: Verdict[]): AdversaryRecord {
-    return { enabled: true, roundLimit: request.rounds, actualRounds, converged, degraded: this.degraded, disputes, verdicts };
+    return { enabled: true, roundLimit: request.rounds, actualRounds, converged, degraded: this.degraded || this.challengerDegraded, disputes, verdicts }; // FIX(M-11): 两种降级合并进审计
   }
 
   /**
@@ -205,7 +207,7 @@ export class AdversaryService {
 
   /** 对抗审查流程：主审查员报告 → 质疑 → 回应 → 复核 → 收敛/耗尽。 */
   async adversarialReview(request: AdversaryRequest, ctx: AdversaryExecutionContext): Promise<AdversaryResult> {
-    ctx.reportProgress('adversary', '开始对抗审查');
+    this.challengerDegraded = false; ctx.reportProgress('adversary', '开始对抗审查'); // FIX(M-11): 实例跨审查复用，进入前重置
     const files = await scanFiles(request.scope, request.granularity, ctx.sandboxRoot, ctx.allowedDirs, this.config);
     const sources = files.filter((f) => !f.skipReason);
     if (sources.length === 0) throw new AppError('VALIDATION_ERROR', 'ADVERSARY_NO_SOURCE: 无可用源码', 400);
@@ -244,7 +246,7 @@ export class AdversaryService {
     request: AdversaryRequest,
     ctx: AdversaryExecutionContext,
   ): Promise<AdversaryAnnotateResult> {
-    ctx.reportProgress('adversary', '开始对抗注释');
+    this.challengerDegraded = false; ctx.reportProgress('adversary', '开始对抗注释'); // FIX(M-11): 同上
     const files = await scanFiles(request.scope, request.granularity, ctx.sandboxRoot, ctx.allowedDirs, this.config);
     const sources = files.filter((f) => !f.skipReason);
     if (sources.length === 0) throw new AppError('VALIDATION_ERROR', 'ADVERSARY_NO_SOURCE: 无可用源码', 400);

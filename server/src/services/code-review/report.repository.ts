@@ -22,6 +22,19 @@ import type {
   Verdict,
 } from './types.js';
 
+/**
+ * FIX(M-12): DB JSON 列损坏时降级读取——解析失败记 warn 并返回 fallback，
+ * 避免整报告查询因单列脏数据直接 500（兼容存量脏数据）。
+ */
+function parseJsonOr<T>(raw: string, fallback: T, label: string): T {
+  try {
+    return JSON.parse(raw) as T;
+  } catch (err) {
+    console.warn(`[report.repository] ${label} JSON 解析失败，降级返回 fallback`, err);
+    return fallback;
+  }
+}
+
 // ── 行类型（DB 列 → 领域对象的中间表示）──
 
 interface ReviewReportRow {
@@ -88,8 +101,12 @@ export class ReportRepository {
       scope: row.scope,
       granularity: row.granularity,
       reviewedAt: row.reviewed_at,
-      issues: JSON.parse(row.issues) as QualityIssue[],
-      dimensionCoverage: JSON.parse(row.dimension_coverage) as ReviewDimensionCoverage,
+      issues: parseJsonOr<QualityIssue[]>(row.issues, [], 'review_reports.issues'),
+      dimensionCoverage: parseJsonOr<ReviewDimensionCoverage>(
+        row.dimension_coverage,
+        {} as ReviewDimensionCoverage,
+        'review_reports.dimension_coverage',
+      ),
     };
   }
 
@@ -130,8 +147,8 @@ export class ReportRepository {
       actualRounds: row.actual_rounds,
       converged: row.converged === 1,
       degraded: row.degraded === 1,
-      disputes: JSON.parse(row.disputes) as Dispute[],
-      verdicts: JSON.parse(row.verdicts) as Verdict[],
+      disputes: parseJsonOr<Dispute[]>(row.disputes, [], 'adversary_records.disputes'),
+      verdicts: parseJsonOr<Verdict[]>(row.verdicts, [], 'adversary_records.verdicts'),
     };
   }
 
@@ -170,7 +187,7 @@ export class ReportRepository {
       annotationCount: row.annotation_count,
       status: row.status as AnnotationStatus,
       confirmedBy: row.confirmed_by ?? '',
-      uninferrableLines: JSON.parse(row.uninferrable_lines) as number[],
+      uninferrableLines: parseJsonOr<number[]>(row.uninferrable_lines, [], 'annotation_results.uninferrable_lines'),
     };
   }
 

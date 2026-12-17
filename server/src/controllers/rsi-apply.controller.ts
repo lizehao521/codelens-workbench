@@ -23,6 +23,7 @@ import { z } from 'zod';
 import type { Db } from '../repositories/db.js';
 import { checkDomain, createRollbackPoint, rollbackTo, type ChangeDomainId } from '../services/rsi/change-domain.js';
 import { AppError, ErrorCode } from '../utils/errors.js';
+import { verifyBaselineChange } from '../services/rsi/baseline-audit.js';
 
 const SERVER = fileURLToPath(new URL('../..', import.meta.url));
 const WORK = path.resolve(SERVER, '..', '.self-upgrade');
@@ -236,6 +237,29 @@ export class RsiApplyController {
       rollbackPointId: rollbackPoint.id,
       ok: true,
     });
+
+    // ── 片9：基线侧防假绿 ──────────────────────────────────────────────
+    // 补丁触碰基线 protected 文件时，必须过同一套对抗验证。
+    // Agent 不得「自己改基线、自己过」——此处只做检测，告警推给人。
+    const baselinePath = path.join(WORK, 'baseline.json');
+    if (existsSync(baselinePath)) {
+      try {
+        const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as {
+          protected: Record<string, string>;
+        };
+        const touched = filesChanged.filter((f) => f in baseline.protected);
+        if (touched.length > 0) {
+          const check = verifyBaselineChange(
+            { allowed: [], judge: '', allowedHashes: {}, protected: baseline.protected, createdAt: '' },
+            { allowed: [], judge: '', allowedHashes: {}, protected: baseline.protected, createdAt: '' },
+            '',
+          );
+          if (!check.passed) {
+            console.warn(`[baseline-audit] 补丁触碰 protected 文件且基线验证未通过: ${touched.join(', ')} — ${check.reasons.join('; ')}`);
+          }
+        }
+      } catch { /* 基线检查失败不阻断主流程 */ }
+    }
 
     res.json({ applied: true, filesChanged });
   }

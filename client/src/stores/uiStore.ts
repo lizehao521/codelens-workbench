@@ -21,8 +21,8 @@ export interface AutoRecoveryState {
   loading: boolean;
 }
 
-/** 主视图：会话工作台 / 审计台（由左侧导航切换） */
-export type WorkspaceView = 'chat' | 'audit';
+/** 主视图：会话工作台 / 审计台 / 治理中心（双轨：产品线视图 + 内核线视图，由左侧导航切换） */
+export type WorkspaceView = 'chat' | 'audit' | 'governance';
 
 /** 能力面板：统一由 AppShell 挂载，导航与右栏都只负责“打开” */
 export type CapabilityModal = 'judge' | 'policy' | 'rsi' | 'rsi-live' | 'iteration' | 'sandbox' | 'skills' | 'evolution-product';

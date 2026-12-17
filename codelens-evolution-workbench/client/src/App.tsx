@@ -78,7 +78,8 @@ import { useEffect as useEff } from 'react';
 import type { Stage } from './types';
 function OrchestrationView() {
   const [stages, setStages] = useState<Stage[]>([]);
-  useEff(() => { api.stages().then(setStages).catch(() => {}); }, []);
+  // FIX(W-8a): 加载失败留痕，不再静默。
+  useEff(() => { api.stages().then(setStages).catch((err) => console.warn('[evo-ui] 编排状态加载失败', err)); }, []);
   return (
     <>
       <div className="page-head"><h1>编排状态机</h1><p>一轮对抗审计的六阶段流水线 · 所有轮次共用此状态机</p></div>

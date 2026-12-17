@@ -31,6 +31,7 @@ class FakeSessions {
       recovery_locked_until: null,
       summary: null,
       thinking_level: 1,
+      project: '默认',
       created_at: 1,
       updated_at: 1,
       ...overrides,

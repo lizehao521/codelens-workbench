@@ -74,13 +74,7 @@ export function rowToToolCallVM(row: SessionToolCallRow): ToolCallVM {
     ...(summary ? { resultKind: detectResultKind(summary) } : {}),
     ...(row.truncated ? { truncated: true } : {}),
     ...(errorMessage
-      ? {
-          error: {
-            code: row.errorKind ?? 'TOOL_FAILED',
-            kind: row.errorKind ?? undefined,
-            message: errorMessage,
-          },
-        }
+      ? { error: { code: row.errorKind ?? 'TOOL_FAILED', kind: row.errorKind ?? undefined, message: errorMessage } }
       : {}),
     retryCount: 0,
   };
@@ -273,6 +267,7 @@ export const useToolCallStore = create<ToolCallState>((set, get) => ({
     if (!call) return false;
     return call.retryCount < MAX_RETRY_PER_CALL;
   },
+  // FIX: M-16 — 重试时清旧 error，否则卡片同时显示"执行中"和旧错误原文。
   markRetry: (callId) =>
     set((state) => {
       const prev = state.byId[callId];
@@ -287,6 +282,7 @@ export const useToolCallStore = create<ToolCallState>((set, get) => ({
             progress: '正在重试…',
             endedAt: undefined,
             durationMs: undefined,
+            error: undefined,
           },
         },
       };

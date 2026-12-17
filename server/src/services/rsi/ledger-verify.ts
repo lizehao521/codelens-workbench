@@ -197,15 +197,7 @@ export function verifyLedger(input: VerifyInput): VerifyReport {
       code: 'ledger_empty',
       detail: '账本里没有任何 anchor 行，无链可验',
     });
-    return {
-      ok: false,
-      anchorCount: 0,
-      generations: [],
-      versions: [],
-      versionCounts,
-      undecidableByVersion: false,
-      problems,
-    };
+    return { ok: false, anchorCount: 0, generations: [], versions: [], versionCounts, undecidableByVersion: false, problems };
   }
 
   let prev: AnchorLine | null = null;
@@ -363,7 +355,10 @@ function verifyAnchorV2(line: AnchorLine, problems: VerifyProblem[]): void {
     if ((evidence.exit_code ?? null) !== (line.exit_code ?? null)) {
       conflicts.push(`exit_code=${String(evidence.exit_code)}`);
     }
-    if (sha256(JSON.stringify(evidence.next_manifest)) !== line.manifest_hash) {
+    // FIX: M-5 — next_manifest 可能为 undefined/null，与 prev_manifest 对称守卫
+    if (evidence.next_manifest == null) {
+      conflicts.push('next_manifest 缺失');
+    } else if (sha256(JSON.stringify(evidence.next_manifest)) !== line.manifest_hash) {
       conflicts.push('next_manifest 哈希不一致');
     }
     const prevManifestHash = evidence.prev_manifest == null

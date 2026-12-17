@@ -45,13 +45,13 @@ afterEach(() => {
 });
 
 describe('RunState + 汇报卡', () => {
-  it('context_full：汇报卡给出可读原因与建议，状态码仍与完成区分', () => {
+  it('context_full：汇报卡给出可读原因与建议，状态码仍与完成区分', async () => {
     const svc = new RunStateService(db);
     start(svc, 'run_ctx');
     svc.stage('run_ctx', 'connecting');
     const detail =
       '上下文已满：压缩自检未通过（缺：用户约束），任务已回退。建议：新建会话，或把任务拆小后重试';
-    const report = svc.finish('run_ctx', 'error', 'context_full', { promptTokens: 1200, completionTokens: 80 }, detail);
+    const report = await svc.finish('run_ctx', 'error', 'context_full', { promptTokens: 1200, completionTokens: 80 }, detail);
 
     expect(report).not.toBeNull();
     // 金丝雀：修复前 reason 为 null；这条断言会红。
@@ -68,21 +68,21 @@ describe('RunState + 汇报卡', () => {
     expect(report!.hasMaterialChange).toBe(true);
   });
 
-  it('#8-④ 对照：非 context_full 的 error 仍保留「异常终止」标签', () => {
+  it('#8-④ 对照：非 context_full 的 error 仍保留「异常终止」标签', async () => {
     const svc = new RunStateService(db);
     start(svc, 'run_err');
     svc.stage('run_err', 'connecting');
-    const report = svc.finish('run_err', 'error', 'error', { promptTokens: 100, completionTokens: 20 });
+    const report = await svc.finish('run_err', 'error', 'error', { promptTokens: 100, completionTokens: 20 });
     expect(report!.triggers).toContain('异常终止');
     expect(report!.triggers).not.toContain('上下文已满');
   });
 
-  it('场景 1 纯问答：无实质变化 → 不出卡', () => {
+  it('场景 1 纯问答：无实质变化 → 不出卡', async () => {
     const svc = new RunStateService(db);
     start(svc, 'run_qa');
     svc.stage('run_qa', 'connecting');
     svc.stage('run_qa', 'content', '回答 42');
-    const report = svc.finish('run_qa', 'ok', 'stop', { promptTokens: 120, completionTokens: 30 });
+    const report = await svc.finish('run_qa', 'ok', 'stop', { promptTokens: 120, completionTokens: 30 });
     expect(report).not.toBeNull();
     expect(report!.hasMaterialChange).toBe(false);
     expect(report!.triggers).toEqual([]);
@@ -90,17 +90,17 @@ describe('RunState + 汇报卡', () => {
     expect(report!.fileChangeCount).toBe(0);
   });
 
-  it('场景 2 只读极简：有工具调用但无实质变化 → 不出卡', () => {
+  it('场景 2 只读极简：有工具调用但无实质变化 → 不出卡', async () => {
     const svc = new RunStateService(db);
     start(svc, 'run_read');
     svc.tool('run_read', tool({ name: 'fs.list', effectReversible: true }));
-    const report = svc.finish('run_read', 'ok', 'stop', { promptTokens: 300, completionTokens: 40 });
+    const report = await svc.finish('run_read', 'ok', 'stop', { promptTokens: 300, completionTokens: 40 });
     expect(report!.hasMaterialChange).toBe(false);
     expect(report!.triggers).toEqual([]);
     expect(report!.toolCallCount).toBe(1);
   });
 
-  it('场景 3 写 + 审批 + 不可逆：完整卡，数字与状态逐项一致', () => {
+  it('场景 3 写 + 审批 + 不可逆：完整卡，数字与状态逐项一致', async () => {
     const svc = new RunStateService(db);
     start(svc, 'run_full');
     svc.stage('run_full', 'tool_call');
@@ -117,7 +117,7 @@ describe('RunState + 汇报卡', () => {
     });
     svc.error('run_full', { code: 'UPSTREAM_TIMEOUT', kind: 'degraded', message: '重试一次后成功', at: Date.now() });
     svc.cost('run_full', { reviewPromptTokens: 11, reviewCompletionTokens: 7 });
-    const report = svc.finish('run_full', 'ok', 'stop', { promptTokens: 2000, completionTokens: 500 });
+    const report = await svc.finish('run_full', 'ok', 'stop', { promptTokens: 2000, completionTokens: 500 });
 
     expect(report!.hasMaterialChange).toBe(true);
     expect(report!.triggers).toEqual(['文件改动', '不可逆操作', '审批', '错误/降级']);
@@ -141,10 +141,10 @@ describe('RunState + 汇报卡', () => {
     expect(svc.getReport('run_full')).toEqual(report);
   });
 
-  it('everyRun=true：没有实质变化也强制出卡', () => {
+  it('everyRun=true：没有实质变化也强制出卡', async () => {
     const svc = new RunStateService(db, { everyRun: true });
     start(svc, 'run_forced');
-    const report = svc.finish('run_forced', 'ok', 'stop', { promptTokens: 10, completionTokens: 2 });
+    const report = await svc.finish('run_forced', 'ok', 'stop', { promptTokens: 10, completionTokens: 2 });
     expect(report!.hasMaterialChange).toBe(true);
   });
 

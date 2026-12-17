@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { defaultSandboxRoot } from './default-sandbox-root.js';
+import { AGENT_SLICE_ENV_SCHEMA, mapAgentSliceConfig, parseBool, type AgentSliceConfig } from './env-agent-slice.js';
 import { FULLSTACK_ADAPT_SCHEMA, mapFullstackAdaptConfig, type FullstackAdaptConfig } from '../services/fullstack-adapt/config.js';
 import { POST_SYNC_VERIFY_SCHEMA, mapPostSyncVerifyConfig, type PostSyncVerifyConfig } from '../services/post-sync-verify/config.js';
 
@@ -175,12 +176,13 @@ const BASE_ENV_SCHEMA = {
   POLICY_INJECT_MAX_CHARS: z.coerce.number().int().min(0).default(480),
   /** 思考档位：0=直觉(单次生成)/1=推理(显式CoT)/2=深度(多轮自问自答)/3=专家(外部工具验证+多视角)。默认 1。 */
   THINKING_LEVEL: z.coerce.number().int().min(0).max(3).default(1),
+  ...AGENT_SLICE_ENV_SCHEMA, // 片4 召回 / 片6 降档（默认关闭；定义见 env-agent-slice.ts）
 } as const;
 
 /** 导出以供测试钉住默认值（C3：默认值也是判据，必须可被打红）。 */
 export const envSchema = z.object({ ...BASE_ENV_SCHEMA, ...FULLSTACK_ADAPT_SCHEMA, ...POST_SYNC_VERIFY_SCHEMA });
 
-export interface AppConfig extends FullstackAdaptConfig, PostSyncVerifyConfig {
+export interface AppConfig extends FullstackAdaptConfig, PostSyncVerifyConfig, AgentSliceConfig {
   port: number;
   /** 监听地址；默认 127.0.0.1（仅本机），需暴露时显式设 HOST=0.0.0.0。 */
   host: string;
@@ -292,6 +294,7 @@ export interface AppConfig extends FullstackAdaptConfig, PostSyncVerifyConfig {
   execToolMaxTimeoutMs: number;
   /** 思考档位：0=直觉/1=推理/2=深度/3=专家。默认 1。 */
   thinkingLevel: number;
+
 }
 
 function parseAllowedOrigins(raw: string): string[] {
@@ -325,15 +328,7 @@ function parseApiKeyPool(rawPool: string, singleKey: string): string[] {
   return [...new Set(ordered)];
 }
 
-function parseBool(raw: string): boolean {
-  return ['1', 'true', 'yes', 'on'].includes(raw.trim().toLowerCase());
-}
 
-/**
- * 当前模块所在目录。打包态（esbuild cjs bundle）import.meta.url 为空，
- * fileURLToPath 会抛错——此时返回 cwd 兜底（桌面态所有默认路径均已由 env
- * 覆盖，这里只需保证不抛错）。
- */
 function currentModuleDir(): string {
   try {
     return path.dirname(fileURLToPath(import.meta.url));
@@ -447,6 +442,7 @@ function buildConfig(source: NodeJS.ProcessEnv): AppConfig {
     execToolMaxTimeoutMs: positiveOr(env.EXEC_TOOL_MAX_TIMEOUT_MS, 300000),
     /** 思考档位：0=直觉/1=推理/2=深度/3=专家。默认 1。 */
     thinkingLevel: env.THINKING_LEVEL,
+    ...mapAgentSliceConfig(env), // 片4 召回与片6 降档：默认关闭，缺省不改变既有行为
     // ── fullstack-adapt 段（展开合并 FULLSTACK_ADAPT_SCHEMA，file-size 棘轮净增压在 config.ts 侧）──
     fullstackAdaptDimensions: mapFullstackAdaptConfig(env).fullstackAdaptDimensions,
     fullstackAdaptAdversaryRounds: mapFullstackAdaptConfig(env).fullstackAdaptAdversaryRounds,

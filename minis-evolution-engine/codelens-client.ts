@@ -337,16 +337,24 @@ export async function pushAndPollAll(
     const verifyResponse = await client.verify(p.proposalId, verifySuite);
     let verifyScore = 0;
     let regressed = false;
+    // FIX: [E-2] verifyResponse.ok=false 时 verdict 不能是 accepted
     if (verifyResponse.ok) {
       const verifyData = verifyResponse.data as VerifyResponse;
       verifyScore = verifyData.score;
       regressed = verifyData.regression;
     }
 
+    const verdict = !verifyResponse.ok
+      ? 'timeout'
+      : regressed ? 'rejected' : 'accepted';
+    const reason = !verifyResponse.ok
+      ? `验证失败: ${(verifyResponse.data as UnifiedError).error?.message ?? '未知错误'}`
+      : regressed ? `验收失败 (score: ${verifyScore}, regression: true)` : undefined;
+
     results.push({
       proposalId: p.proposalId,
-      verdict: regressed ? 'rejected' : 'accepted',
-      reason: regressed ? `验收失败 (score: ${verifyScore}, regression: true)` : undefined,
+      verdict,
+      reason,
       applied: true,
       verifyScore,
     });

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
-import { RsiDashboardModal } from '../src/components/agent/RsiDashboardModal';
+import { RsiDashboardModal } from '../src/components/kernel/RsiDashboardModal';
 import { getRsiOverview, getRsiRules } from '../src/services/api';
 import {
   criterionStatusPresentation,

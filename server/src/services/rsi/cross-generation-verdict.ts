@@ -98,7 +98,12 @@ export function evaluateCrossGenerationVerdict(
     assertEvidenceTransition(input.previous.evidence.level, input.next.evidence.level);
     evidenceTransition = evidenceSummary(input.previous.evidence.level, input.next.evidence.level);
   } catch (error: unknown) {
-    throw mapEvidenceError(error);
+    // FIX(M-3): 非法证据转移按合同返回 refused 数据，而不是抛异常——调用方无需额外 try/catch。
+    const mapped = mapEvidenceError(error);
+    return result('refused', mapped.message, guards, diagnostics, {
+      errorCode: mapped.code,
+      primary,
+    });
   }
 
   if (!primary.improved) {

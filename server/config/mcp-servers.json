@@ -1,3 +1,16 @@
 {
-  "servers": []
+  "servers": [
+    {
+      "id": "codelens-knowledge",
+      "name": "CodeLens 知识库检索",
+      "command": "node",
+      "args": [
+        "D:\\Data\\TeleAgent的工作空间\\codelens-workbench\\server\\mcp-servers\\codelens-knowledge-mcp.cjs"
+      ],
+      "env": {
+        "KB_FILE": "D:\\Data\\TeleAgent的工作空间\\codelens-workbench\\server\\data\\knowledge-base.json"
+      },
+      "enabled": true
+    }
+  ]
 }

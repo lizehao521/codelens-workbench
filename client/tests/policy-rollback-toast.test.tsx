@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { PolicyVersionsModal } from '../src/components/agent/PolicyVersionsModal';
+import { PolicyVersionsModal } from '../src/components/kernel/PolicyVersionsModal';
 import { useUiStore } from '../src/stores/uiStore';
 
 vi.mock('../src/services/api', async (importOriginal) => {

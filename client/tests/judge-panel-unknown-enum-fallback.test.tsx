@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   replayBadgeMeta,
   criterionStatusLabel,
-} from '../src/components/agent/JudgePanelModal';
+} from '../src/components/kernel/JudgePanelModal';
 
 describe('JudgePanelModal 未知枚举兜底', () => {
   it('已知复算结果文案与颜色保持不变', () => {

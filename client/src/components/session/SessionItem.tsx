@@ -13,7 +13,17 @@ interface SessionItemProps {
   onDelete: () => void;
 }
 
+/** 片4：摘要文本多行压成单行预览（首行优先）。 */
+function summaryPreview(summary: ServerSession['summary']): string | null {
+  if (!summary) return null;
+  // 蓝方审查 FIX：object 形态的 text 也兜底为字符串（坏数据不得崩渲染）。
+  const text = typeof summary === 'string' ? summary : String(summary.text ?? '');
+  const firstLine = text.split('\n').map((l) => l.trim()).find((l) => l.length > 0);
+  return firstLine ? firstLine.replace(/^[-*•]\s*/, '').slice(0, 60) : null;
+}
+
 export function SessionItem({ session, active, onSelect, onDelete }: SessionItemProps) {
+  const summaryLine = summaryPreview(session.summary);
   return (
     <li className="relative">
       {active && <span className="absolute inset-y-0 left-0 w-0.5 bg-accent" aria-hidden="true" />}
@@ -30,6 +40,11 @@ export function SessionItem({ session, active, onSelect, onDelete }: SessionItem
           aria-current={active ? 'true' : undefined}
         >
           <span className="block truncate text-sm text-text-primary">{session.title}</span>
+          {summaryLine && (
+            <span className="mt-0.5 block truncate text-[11px] text-text-tertiary">
+              📌 {summaryLine}
+            </span>
+          )}
           <span className="mt-0.5 block text-xs text-text-tertiary">
             {formatRelativeTime(session.updatedAt)} · {session.messageCount} 条消息
             {session.degraded && ' · 已降级'}

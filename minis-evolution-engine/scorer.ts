@@ -16,11 +16,12 @@ import type {
 
 // ========== 评分权重默认值 ==========
 
+// FIX(E-4): 与文件头文档声明对齐——参考测试 40% + 变异 30% + 缺陷 20% + 静态 10%。
 const DEFAULT_WEIGHTS = {
-  referenceTests: 50,
-  mutationKill: 0,
-  bugReproduction: 30,
-  staticAnalysis: 20,
+  referenceTests: 40,
+  mutationKill: 30,
+  bugReproduction: 20,
+  staticAnalysis: 10,
 } as const;
 
 // ========== 参考测试评分 ==========
@@ -249,7 +250,8 @@ export async function scoreCandidates(
     const mutationScore = Math.round(mutationResult.killRate * weights.mutationKill);
 
     // 3. 缺陷复现 (0-20)
-    const bugResult = await runBugReproduction(candidate as CandidateProposal, projectRoot, []);
+    // FIX: [E-3] 传 context.knownBugs 而非空数组，使缺陷复现评分生效
+    const bugResult = await runBugReproduction(candidate as CandidateProposal, projectRoot, knownBugs);
     const bugScore = bugResult.total > 0
       ? Math.round((bugResult.reproduced / bugResult.total) * weights.bugReproduction)
       : 0;
@@ -321,6 +323,17 @@ export async function runFullScoringPipeline(
   for (const file of allTargetFiles) {
     const result = await runStaticValidation([file], { config: config.staticValidation, projectRoot });
     staticValidationResults.set(file, result);
+  }
+
+  // FIX(E-5): patch 场景的 Map key 来自 patch 内文件名，与 candidate.targetPath 可能不一致；
+  // 读取前把首个 patch 文件的校验结果登记到 targetPath，避免 get 落空退回"默认通过"。
+  for (const candidate of candidates) {
+    if (!candidate.patch || staticValidationResults.has(candidate.targetPath)) continue;
+    const patchFile = extractFilesFromPatch(candidate.patch).find((f) => staticValidationResults.has(f));
+    if (patchFile) {
+      const result = staticValidationResults.get(patchFile);
+      if (result) staticValidationResults.set(candidate.targetPath, result);
+    }
   }
 
   return scoreCandidates(candidates, {

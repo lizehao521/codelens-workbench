@@ -35,9 +35,23 @@ function publicSession(row: SessionRow) {
     messageCount: row.message_count,
     totalTokens: row.total_tokens,
     thinkingLevel: row.thinking_level,
+    project: row.project,
+    summary: row.summary ? safeParseSummary(row.summary) : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+/** 摘要列是 JSON 文本（{ at, text }）；坏 JSON 降级为原文，绝不 500。 */
+function safeParseSummary(value: string | null): { at: number; text: string } | string | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value);
+    if (parsed && typeof parsed === 'object' && typeof parsed.text === 'string') return parsed;
+    return value;
+  } catch {
+    return value;
+  }
 }
 
 /**
@@ -76,7 +90,7 @@ export class SessionsController {
       return;
     }
     const deviceTokenHash = sha256Hex(deviceHeader);
-    const { items, total } = this.sessions.list(parsed.data.limit, parsed.data.offset, deviceTokenHash);
+    const { items, total } = this.sessions.list(parsed.data.limit, parsed.data.offset, deviceTokenHash, parsed.data.project ?? null);
     res.json({
       items: items.map(publicSession),
       total,
@@ -84,6 +98,42 @@ export class SessionsController {
       offset: parsed.data.offset,
       hasMore: parsed.data.offset + items.length < total,
     });
+  }
+
+  /**
+   * 片4 跨会话检索：GET /api/v1/sessions/search?q=...
+   * 设备作用域（fail-closed：无令牌返回空）；摘要命中优先于正文命中。
+   * 检索失败/无命中返回空数组——检索是增强项，绝不阻断。
+   */
+  search(req: Request, res: Response): void {
+    const q = String(req.query.q ?? '').trim();
+    if (!q) {
+      res.json({ items: [] });
+      return;
+    }
+    const deviceHeader = req.header('X-Device-Token');
+    if (!deviceHeader) {
+      res.json({ items: [] });
+      return;
+    }
+    const limit = Math.min(20, Math.max(1, Number(req.query.limit ?? 10) || 10));
+    const items = this.sessions.search(q, sha256Hex(deviceHeader), limit);
+    res.json({ items });
+  }
+
+  /**
+   * 片4 手动摘要：POST /api/v1/sessions/:id/summary
+   * 规则式重生成（零 LLM 成本）；已有摘要时覆盖。与 detail/patch 同构的设备归属校验。
+   */
+  refreshSummary(req: Request, res: Response): void {
+    const params = SessionIdParamSchema.safeParse(req.params);
+    if (!params.success) throw new AppError('VALIDATION_ERROR', 'sessionId 不合法', 400);
+    const session = this.sessions.get(params.data.id);
+    if (!session) throw new AppError('SESSION_NOT_FOUND', '会话不存在或已被删除', 404);
+    this.assertOwned(session, req);
+    this.sessions.maybeUpdateSummary(params.data.id, 1, true); // everyN=1 + force：手动触发不受阈值限制，如实覆盖旧摘要
+    const updated = this.sessions.get(params.data.id);
+    res.json({ summary: updated?.summary ?? null });
   }
 
   create(req: Request, res: Response): void {

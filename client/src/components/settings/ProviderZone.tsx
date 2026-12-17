@@ -1,7 +1,5 @@
 // 设置分区 ① —— Provider + Key + 能力面板 + 探测（AC-01）
 // 模型选择 / 能力标签 / 调用限制 / 能力开关 由 ModelCapabilityPanel 自动获取并渲染。
-// 探测策略：服务端无独立探测端点（契约冻结 22 个），改用最小 agent 流触发通道路由探测，
-// 读 meta.channel 回填；supported → native，否则 react 并在运行卡标注「提示词解析模式」。
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TriangleAlert, CircleCheck, CircleX, Eye, EyeOff, Loader, RefreshCw, Server, Globe } from 'lucide-react';
@@ -13,6 +11,7 @@ import { openAgentStream, parseAgentSSE } from '../../services/stream';
 import { fetchRelayLocalConfig, fetchRelayModels } from '../../lib/relay';
 import { Dropdown, Field } from './FormControls';
 import { ModelCapabilityPanel } from './ModelCapabilityPanel';
+import { OrchestrationEntry } from '../product/OrchestrationEntry';
 import { useModelMarket, type SyncStatus } from '../../hooks/useModelMarket';
 import { cn } from '../../lib/cn';
 import { clearStoredApiKey } from '../../lib/storage';
@@ -355,6 +354,7 @@ export function ProviderZone() {
 
       {/* 模型能力面板：模型选择 + 能力标签 + 调用限制 + 能力开关 + 状态 */}
       <ModelCapabilityPanel locked={trialLocked} customModelIds={isCustom ? relayModels : undefined} />
+      <OrchestrationEntry />
 
       <Field label="API Key" hint="默认仅本次会话有效、不写入磁盘；勾选「记住」才会保存到本浏览器 localStorage">
         <div className="flex items-center gap-1.5">

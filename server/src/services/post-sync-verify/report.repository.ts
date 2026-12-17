@@ -12,6 +12,19 @@
 import type { Db } from '../../repositories/db.js';
 import type { VerifyRecord, TrackingItem, VerificationRecord } from './types.js';
 
+/**
+ * FIX(M-12): DB JSON 列损坏时降级读取——解析失败记 warn 并返回 fallback，
+ * 避免验证记录查询因单列脏数据直接 500（与 code-review 仓储同口径）。
+ */
+function parseJsonOr<T>(raw: string, fallback: T, label: string): T {
+  try {
+    return JSON.parse(raw) as T;
+  } catch (err) {
+    console.warn(`[verify.repository] ${label} JSON 解析失败，降级返回 fallback`, err);
+    return fallback;
+  }
+}
+
 // ── 行类型（DB 列 → 领域对象的中间表示）──
 
 interface VerifyRecordRow {
@@ -50,8 +63,8 @@ export class VerifyRepository {
       verifyId: row.id,
       verifiedAt: row.verified_at,
       range: row.range as VerifyRecord['range'],
-      completedRecords: JSON.parse(row.completed_records) as VerificationRecord[],
-      trackingRecords: JSON.parse(row.tracking_records) as TrackingItem[],
+      completedRecords: parseJsonOr<VerificationRecord[]>(row.completed_records, [], 'verify_records.completed_records'),
+      trackingRecords: parseJsonOr<TrackingItem[]>(row.tracking_records, [], 'verify_records.tracking_records'),
     };
   }
 }

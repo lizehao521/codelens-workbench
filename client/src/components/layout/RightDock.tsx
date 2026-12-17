@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from 'lucide-react';
-import { RunInspector } from '../agent/RunInspector';
+import { RunInspector } from '../product/RunInspector';
 import { PluginDock } from '../../plugins/PluginDock';
 import { listCheckpoints, listTraces, type CheckpointSummary, type TraceSummary } from '../../services/api';
 import { useAsyncData } from '../../hooks/useAsyncData';

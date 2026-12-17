@@ -17,6 +17,7 @@ interface ChartState {
 /** Worker 代理：一次请求一个 option，返回 Promise。 */
 function createWorkerProxy(): {
   compute: (kind: ChartKind, data: unknown, theme: string) => Promise<EChartsCoreOption>;
+  dispose: () => void;
 } | null {
   if (typeof Worker === 'undefined' || typeof URL === 'undefined') return null;
   let worker: Worker | null = null;
@@ -58,6 +59,14 @@ function createWorkerProxy(): {
         w.postMessage({ id, type: kind, data, theme } as never);
       });
     },
+    // FIX: M-18 — 暴露 dispose 供组件卸载时终止 Worker，防止孤儿 Worker 累积。
+    dispose: () => {
+      if (worker) {
+        worker.terminate();
+        worker = null;
+      }
+      pending.clear();
+    },
   };
 }
 
@@ -95,6 +104,12 @@ export function useChartData(kind: ChartKind, data: JudgeStats | RsiPassSeries |
     // 依赖变化/卸载时让在途结果失效，避免旧数据晚到覆盖新图表或卸载后 setState。
     return () => { seqRef.current += 1; };
   }, [compute]);
+
+  // FIX: M-18 — 仅卸载时终止 Worker（依赖变化时复用，不重建）。
+  useEffect(() => {
+    return () => { proxyRef.current?.dispose(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return state;
 }

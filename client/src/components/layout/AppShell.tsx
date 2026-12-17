@@ -4,9 +4,9 @@
 
 import { useEffect, useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
-import { AgentWorkbench } from '../agent/AgentWorkbench';
-import { AutoRecoveryModal } from '../agent/AutoRecoveryModal';
-import { RecoveryCodeModal } from '../agent/RecoveryCodeModal';
+import { AgentWorkbench } from '../product/AgentWorkbench';
+import { AutoRecoveryModal } from '../product/AutoRecoveryModal';
+import { RecoveryCodeModal } from '../product/RecoveryCodeModal';
 import { SettingsModal } from '../settings/SettingsModal';
 import { TopBar } from './TopBar';
 import { SessionSidebar } from './SessionSidebar';

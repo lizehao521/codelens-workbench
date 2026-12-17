@@ -16,20 +16,21 @@ import {
 } from './cross-generation-verdict.fixture.js';
 
 describe('cross-generation evidence anti-regression', () => {
-  it('rejects evidence regression from full_suite_passed to designed', () => {
-    expect(() =>
-      evaluateCrossGenerationVerdict(
-        input({ previousLevel: 'full_suite_passed', nextLevel: 'designed' }),
-      ),
-    ).toThrowError(expect.objectContaining({ code: 'EVIDENCE_REGRESSION' }));
+  // FIX(M-3): 非法证据转移的契约从 throw 改为返回 refused 数据（调用方无需额外 try/catch）。
+  it('refuses evidence regression from full_suite_passed to designed', () => {
+    const verdict = evaluateCrossGenerationVerdict(
+      input({ previousLevel: 'full_suite_passed', nextLevel: 'designed' }),
+    );
+    expect(verdict.verdict).toBe('refused');
+    expect(verdict.errorCode).toBe('EVIDENCE_REGRESSION');
   });
 
-  it('rejects skipped evidence levels even when the primary improves', () => {
-    expect(() =>
-      evaluateCrossGenerationVerdict(
-        input({ previousLevel: 'designed', nextLevel: 'targeted_passed' }),
-      ),
-    ).toThrowError(expect.objectContaining({ code: 'EVIDENCE_LEVEL_SKIPPED' }));
+  it('refuses skipped evidence levels even when the primary improves', () => {
+    const verdict = evaluateCrossGenerationVerdict(
+      input({ previousLevel: 'designed', nextLevel: 'targeted_passed' }),
+    );
+    expect(verdict.verdict).toBe('refused');
+    expect(verdict.errorCode).toBe('EVIDENCE_LEVEL_SKIPPED');
   });
 
   it('uses the shared evidence transition contract for adjacent upgrades', () => {

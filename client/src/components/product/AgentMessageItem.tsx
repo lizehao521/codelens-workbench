@@ -112,9 +112,7 @@ function AssistantSegments({
 
   return (
     <div className="space-y-1.5">
-      {message.reasoningText && (
-        <ReasoningBlock text={message.reasoningText} streaming={reasoningActive} />
-      )}
+      {message.reasoningText && <ReasoningBlock text={message.reasoningText} streaming={reasoningActive} />}
       {waiting && <WaitingHint />}
       {groups.map((group, gi) => {
         if (group.kind === 'text') {
@@ -308,6 +306,7 @@ function StreamingCursor() {
 function ReasoningBlock({ text, streaming }: { text: string; streaming: boolean }) {
   // 流式期默认展开（让等待有内容可看）；结束后默认折叠，避免长推理挤占正文。
   const [override, setOverride] = useState<boolean | null>(null);
+  const fromReasoner = useRunStore((s) => (s.report?.slotCost?.reasoner?.calls ?? 0) > 0); // spec §5.5.1.3
   const open = override ?? streaming;
   return (
     <div className="rounded-md border border-border-subtle bg-bg-inset">
@@ -318,7 +317,8 @@ function ReasoningBlock({ text, streaming }: { text: string; streaming: boolean 
         className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left text-xs text-text-tertiary"
       >
         {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-        <span>{streaming ? '思考中…' : '思考过程'}</span>
+        <span>{streaming ? '思考中…' : '思考过程'} ·{' '}
+          {fromReasoner ? '由思考模型产出（若启用）' : '由执行模型产出'}</span>
         {streaming && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" aria-hidden="true" />}
       </button>
       {open && (

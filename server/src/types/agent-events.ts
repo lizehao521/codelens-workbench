@@ -200,7 +200,33 @@ export type AgentRunStage =
    * 已提高 max_tokens 重试。与 upstream_empty 区分：这不是上游故障。
    */
   | 'budget_adapted'
+  /** A：修饰槽正在生成任务书（在首个执行轮之前）。 */
+  | 'refining'
+  /** C：思考槽正在生成规划（在首个执行轮之前）。 */
+  | 'planning'
   | 'aborted';
+
+/**
+ * 槽位降级事件（A/C 共用）：每发生一次降级发一帧。
+ * 缺失的槽位不会发；同一 run 内多槽位降级各发各的，互不覆盖。
+ */
+export interface SseSlotDegradedPayload {
+  runId: string;
+  slot: 'refine' | 'reasoner';
+  reason:
+    | 'timeout'
+    | 'upstream_error'
+    | 'invalid_json'
+    | 'schema_invalid'
+    | 'empty'
+    | 'circuit_open'
+    | 'missing_slot_key'
+    | 'slot_unavailable_in_trial';
+  stage: 'refine' | 'plan' | 'reflect';
+  /** 可读原因（不含密钥）。 */
+  detail: string;
+  at: number;
+}
 
 export interface SseStagePayload {
   /** 本次 run 的标识（与 sessionId 无关，重试会换新 runId）。 */
@@ -229,6 +255,7 @@ export interface AgentEventMap {
   review_result: SseReviewResultPayload;
   sandbox_grant_required: SseSandboxGrantRequiredPayload;
   run_report: SseRunReportPayload;
+  slot_degraded: SseSlotDegradedPayload;
   context_notice: SseContextNoticePayload;
   done: SseDonePayload;
   error: SseErrorPayload;
@@ -261,6 +288,7 @@ export const AGENT_EVENT_NAMES: readonly AgentEventName[] = [
   'review_result',
   'sandbox_grant_required',
   'run_report',
+  'slot_degraded',
   'context_notice',
   'done',
   'error',

@@ -8,6 +8,8 @@ import { countUnsuccessful, useToolCallStore } from '../../stores/toolCallStore'
 import { fmtTokens, formatDuration } from '../../lib/tool-format';
 import { visibleTriggers } from '../../lib/run-report-view';
 import { cn } from '../../lib/cn';
+import { ModelStageBar } from './ModelStageBar';
+import { SlotCostTable } from './SlotCostTable';
 
 export function RunInspector() {
   const meta = useRunStore((s) => s.meta);
@@ -24,6 +26,9 @@ export function RunInspector() {
         {!meta && !run && !error && stages.length === 0 && (
           <p className="text-xs text-text-tertiary">任务开始后，这里显示阶段、成本与风险。</p>
         )}
+
+        {/* C：模型阶段条 —— 只在启用槽位时出现，未启用段省略 */}
+        <ModelStageBar />
 
         {/* F：阶段序列 —— 一眼看出「它现在在干什么」 */}
         <section className="mb-4" aria-live="polite" aria-label="阶段序列">
@@ -94,13 +99,12 @@ export function RunInspector() {
             {typeof run.firstTokenMs === 'number' && (
               <Row label="首 token" value={formatDuration(run.firstTokenMs)} mono />
             )}
-            {run.usage && (
-              <Row
-                label="Token"
-                value={`${fmtTokens(run.usage.promptTokens)} 入 / ${fmtTokens(run.usage.completionTokens)} 出`}
-                mono
-              />
-            )}
+            {/* C：成本三列 —— 单槽/无槽时自动退化为原单行 Token 展示 */}
+            <SlotCostTable
+              executor={run.usage}
+              refine={report?.slotCost?.refine}
+              reasoner={report?.slotCost?.reasoner}
+            />
           </section>
         )}
 

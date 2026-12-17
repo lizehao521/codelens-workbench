@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseAgentSSE } from '../src/services/stream';
-import { AgentMessageItem } from '../src/components/agent/AgentMessageItem';
+import { AgentMessageItem } from '../src/components/product/AgentMessageItem';
 import { useRunStore } from '../src/stores/runStore';
 import type { SessionMessageRow } from '../src/types';
 

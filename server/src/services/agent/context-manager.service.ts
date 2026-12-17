@@ -4,6 +4,7 @@ import type { MessageRepository, MessageRow } from '../memory/message.repository
 import type { SseWriter } from './sse-writer.js';
 import { estimateMessagesTokens, estimateTextTokens, latestPromptUsage, occupancyRatio, applyContextBudget, CONTEXT_HARD_LIMIT } from './token-estimator.js';
 import { buildCompactionPrompt, checkFidelity } from './fidelity-checker.js';
+import { SessionMutex } from './session-mutex.js';
 import type { UpstreamMessage } from '../../types/index.js';
 
 export const COMPACTION_THRESHOLD = 0.75;
@@ -48,10 +49,16 @@ export function rowsToUpstreamMessages(rows: MessageRow[]): UpstreamMessage[] {
     }
     if (row.role === 'assistant') {
       // A32-C-2：畸形 tool_calls_json（DB 外部篡改/旧版本残留）不得抛错崩溃整个 buildView。
+      // FIX: M-4 — JSON.parse 后校验数组，非数组（对象/字符串/null）记日志并跳过
       let toolCalls: UpstreamMessage['tool_calls'] | undefined;
       if (row.tool_calls_json) {
         try {
-          toolCalls = JSON.parse(row.tool_calls_json) as UpstreamMessage['tool_calls'];
+          const parsed = JSON.parse(row.tool_calls_json);
+          if (Array.isArray(parsed)) {
+            toolCalls = parsed as UpstreamMessage['tool_calls'];
+          } else {
+            console.warn('[context-manager] tool_calls_json 非数组，已跳过:', typeof parsed);
+          }
         } catch {
           toolCalls = undefined; // 丢弃畸形片段，保留文本消息
         }
@@ -91,6 +98,8 @@ function resolveViewAnchor(rows: MessageRow[]): { anchorMessage: UpstreamMessage
   return { anchorMessage: anchorIdx >= 0 ? { role: 'user', content: rows[anchorIdx]!.content } : null, live };
 }
 export class ContextManager {
+  private readonly sessionMutex = new SessionMutex(); // FIX(M-9): per-session 写链互斥
+
   constructor(private readonly deps: CompactionDeps) {}
 
   /**
@@ -101,13 +110,11 @@ export class ContextManager {
    * request; they count toward occupancy (P1-3c). Pass undefined for channels
    * whose catalogue already lives inside the system prompt (ReAct).
    */
-  async buildView(
-    sessionId: string,
-    provider: string,
-    model: string,
-    systemPrompt: string,
-    tools?: unknown,
-  ): Promise<ContextView> {
+  async buildView(sessionId: string, provider: string, model: string, systemPrompt: string, tools?: unknown): Promise<ContextView> {
+    return this.sessionMutex.run(sessionId, () => this.buildViewLocked(sessionId, provider, model, systemPrompt, tools)); // FIX(M-9): 同 session 串行
+  }
+
+  private async buildViewLocked(sessionId: string, provider: string, model: string, systemPrompt: string, tools?: unknown): Promise<ContextView> {
     const rows = this.deps.messages.listBySession(sessionId);
     const contextWindow = this.deps.resolveContextWindow(provider, model);
 
@@ -205,17 +212,10 @@ export class ContextManager {
     }
 
     return {
-      messages,
-      estimatedTokens: estimated,
-      contextWindow,
+      messages, estimatedTokens: estimated, contextWindow,
       occupancy: occupancyRatio(estimated, contextWindow),
-      compacted,
-      compactionFailed,
-      contextPressure,
-      resumeHint,
-      truncatedToolOutputs,
-      droppedToolGroups,
-      overBudget,
+      compacted, compactionFailed, contextPressure, resumeHint,
+      truncatedToolOutputs, droppedToolGroups, overBudget,
     };
   }
 

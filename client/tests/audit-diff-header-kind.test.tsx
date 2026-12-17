@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyDiffLine } from '../src/components/agent/AuditView.js';
+import { classifyDiffLine } from '../src/components/product/AuditView.js';
 
 describe('AuditView diff 行分类', () => {
   it('统一 diff 的文件头/元信息不得被着色为增删', () => {

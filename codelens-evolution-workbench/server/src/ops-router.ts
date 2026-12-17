@@ -82,15 +82,23 @@ opsRouter.post('/import-verdict', (req, res) => {
   if (!full) { res.status(400).json({ error: 'invalid or missing verdict file' }); return; }
   const parsed = parseVerdict(readFileSync(full, 'utf8'));
   const roundId = file.replace(/^codelens-/, '').replace(/-verdict\.md$/, '').toUpperCase();
-  // 入库：新轮次 + findings + 流水线事件（幂等：先删同 id 再插）
+  // FIX: [W-3] 用事务包裹多步写入，防止中途崩溃导致数据不一致
   const insert = db.prepare('INSERT OR REPLACE INTO rounds (id,title,phase,date,layer,summary,real_bugs,promoted,commit_hash,status,source_file,candidates) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
   const realBugs = parsed.counts['真 bug'] ?? 0;
-  insert.run(roundId, parsed.title, '对抗裁决', new Date().toISOString().slice(0, 10), 'L2 编排能力层',
-    `从 ${file} 自动解析入库`, realBugs, 0, parsed.commitHashes[0] ?? null, 'landed', file, null);
   const delF = db.prepare('DELETE FROM findings WHERE round_id = ?');
   const insF = db.prepare('INSERT INTO findings (id,round_id,side,severity,summary,verdict,detail) VALUES (?,?,?,?,?,?,?)');
-  delF.run(roundId);
-  for (const f of parsed.findings) insF.run(`${roundId}-${f.id}`, roundId, f.side, f.severity, f.summary, f.kind, f.verdict);
+  db.exec('BEGIN');
+  try {
+    insert.run(roundId, parsed.title, '对抗裁决', new Date().toISOString().slice(0, 10), 'L2 编排能力层',
+      `从 ${file} 自动解析入库`, realBugs, 0, parsed.commitHashes[0] ?? null, 'landed', file, null);
+    delF.run(roundId);
+    for (const f of parsed.findings) insF.run(`${roundId}-${f.id}`, roundId, f.side, f.severity, f.summary, f.kind, f.verdict);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    res.status(500).json({ error: `import failed: ${e instanceof Error ? e.message : String(e)}` });
+    return;
+  }
   res.json({ ok: true, roundId, imported: parsed.findings.length, counts: parsed.counts });
 });
 
@@ -131,5 +139,12 @@ opsRouter.post('/candidates/:id/status', (req, res) => {
   res.json({ ok: true, id, status });
 });
 
-// 开发用：重新 seed（不对外暴露危险操作）
-opsRouter.post('/reseed', (_req, res) => { seed(db); res.json({ ok: true }); });
+// 开发用：重新 seed（需认证，与 app.ts 同口径）
+opsRouter.post('/reseed', (req, res) => {
+  // FIX: [W-1] reseed 认证
+  const token = process.env.WORKBENCH_RESEED_TOKEN ?? '';
+  if (!token) { res.status(403).json({ error: 'reseed disabled: set WORKBENCH_RESEED_TOKEN to enable' }); return; }
+  if (req.headers['x-workbench-token'] !== token) { res.status(401).json({ error: 'unauthorized' }); return; }
+  seed(db);
+  res.json({ ok: true });
+});

@@ -15,6 +15,10 @@ export type RunStageName =
   | 'tool_call'
   | 'approval'
   | 'file_change'
+  /** A：修饰槽生成任务书（在首个执行轮之前）。 */
+  | 'refining'
+  /** C：思考槽生成规划（在首个执行轮之前）。 */
+  | 'planning'
   | 'done'
   | 'upstream_error'
   | 'upstream_timeout'
@@ -114,6 +118,53 @@ export interface RunCostRecord {
   reviewPromptTokens: number;
   reviewCompletionTokens: number;
   durationMs: number;
+  /**
+   * 修饰槽（Refine）用量。与执行模型用量分开记账：槽位调用不参与执行 token 预算，
+   * 否则「多一个模型」会悄悄挤占任务本身的预算。缺省全 0 表示未启用。
+   */
+  refinePromptTokens: number;
+  refineCompletionTokens: number;
+  refineCalls: number;
+  refineDurationMs: number;
+  /** 思考槽（Reasoner）用量，同样与执行用量分开记账。 */
+  reasonerPromptTokens: number;
+  reasonerCompletionTokens: number;
+  reasonerCalls: number;
+  reasonerDurationMs: number;
+  /** 本 run 的思考槽是否发生过降级（含熔断短路；无调用也可能为 true）。 */
+  reasonerDegraded: boolean;
+}
+
+/** 槽位降级事实（run 级，可多槽位并存）。 */
+export interface RunDegradedSlotRecord {
+  slot: 'refine' | 'reasoner';
+  reason: string;
+}
+
+/** 片4：本 run 的跨会话召回注入事实（发生过召回才出现）。 */
+export interface RunRecallRecord {
+  /** 实际注入的命中条数。 */
+  hits: number;
+  /** 注入正文的总字符数（受 maxChars 约束）。 */
+  chars: number;
+  /** 实际注入的命中来源会话 id（已排除当前会话）。 */
+  sessionIds: string[];
+  /** 是否发生检索故障（区分「检索为空」与「检索瘫痪」）。 */
+  failed: boolean;
+}
+
+/** 片6：一次思考档位降档事实（按 step 去重后落盘）。 */
+export interface RunThinkingDowngradeRecord {
+  /** 触发时执行到的轮次（与工具记录同口径）。 */
+  atStep: number;
+  /** 降档前档位。 */
+  from: number;
+  /** 降档后档位（单调递减，最低 0）。 */
+  to: number;
+  /** 触发时的 used/tokenBudget（用于复盘阈值是否合适）。 */
+  ratio: number;
+  /** 人类可读原因（预算比例、阈值）。 */
+  reason: string;
 }
 
 export interface RunStateData {
@@ -138,6 +189,12 @@ export interface RunStateData {
   budgetAdjustments: RunBudgetAdjustmentRecord[];
   /** A：收尾截止点；正常完成时也为完整记录（unfinished 为空）。 */
   cutoff: RunCutoffRecord | null;
+  /** A：本 run 发生过的槽位降级（旧数据可缺省）。 */
+  degradedSlots?: RunDegradedSlotRecord[];
+  /** 片4：本 run 的召回注入结果（关闭时为缺省，保证零回归）。 */
+  recall?: RunRecallRecord;
+  /** 片6：本 run 发生过的思考降档（按 step 去重；关闭时为缺省）。 */
+  downgrades?: RunThinkingDowngradeRecord[];
 }
 
 export type RunOutcome = 'completed' | 'budget_exhausted' | 'aborted' | 'error' | 'converged' | 'max_iterations';
@@ -171,4 +228,19 @@ export interface RunReport {
   summary: string;
   /** A：自适应 token 预算扩展历史（旧报告可能缺省）。 */
   budgetAdjustments?: RunBudgetAdjustmentRecord[];
+  /**
+   * 分槽成本（R-2：**仅在启用任一槽位时输出**）。
+   * 缺省单模型路径不写该字段，保证 run_report 与改动前逐字节可比。
+   */
+  slotCost?: {
+    refine?: { promptTokens: number; completionTokens: number; calls: number; durationMs: number };
+    reasoner?: { promptTokens: number; completionTokens: number; calls: number; durationMs: number; degraded: boolean };
+    execute: { promptTokens: number; completionTokens: number };
+  };
+  /** 本 run 的槽位降级证据（有降级才输出）。 */
+  degradedSlots?: RunDegradedSlotRecord[];
+  /** 片4：召回注入证据（仅召回开启且实际处理过才输出）。 */
+  recall?: RunRecallRecord;
+  /** 片6：思考降档证据（仅发生降档才输出；键序固定在 recall 之后）。 */
+  downgrades?: RunThinkingDowngradeRecord[];
 }

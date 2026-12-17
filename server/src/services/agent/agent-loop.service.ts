@@ -52,12 +52,20 @@ import type { SandboxGrantService } from '../tools/sandbox-grant.service.js';
 import type { ReviewService } from './review.service.js';
 import type { ReviewContext } from './review.service.js';
 import { buildReviewFacts } from './review-facts.js';
-import { budgetKindEvidence } from './budget-kind-evidence.js';
+import { maybeDepositLesson } from './agent-lesson-deposit.js';
+import { handleTurnCatch } from './agent-turn-catch.js';
+import { finishRun } from './agent-finish.js';
 import { prepareRun, type PreparedRun } from './run-assembly.js';
 import type { RunStateService } from './run-state.service.js';
 import { cleanupForgedTools } from '../tools/forged-tool-lifecycle.js';
+import { runReasonerSlot } from './run-reasoner-slot.js';
+import { runRecallSlot } from './run-recall-slot.js';
+import { decideThinkingDowngrade } from './budget-downgrade.js';
+import { SlotCircuitBreaker } from './slot-circuit-breaker.js';
+import { readSlotSettings } from './slot-config.js';
 import type { ReviewFacts } from '../../types/tool.js';
 import { recordShadowAudit } from '../rsi/cross-generation-bridge.js';
+import { runRefineSlot } from './run-slots.js';
 
 export interface AgentRunRequest {
   sessionId?: string;
@@ -85,6 +93,15 @@ export interface AgentRunRequest {
   overrideArguments?: Record<string, unknown>;
   /** 思考档位：0=直觉/1=推理/2=深度/3=专家。优先级：请求级 > 会话级 > 全局默认(THINKING_LEVEL)。 */
   thinkingLevel?: 0 | 1 | 2 | 3;
+  /** 修饰槽（A 刀）：可选、成对；缺省 = 不启用修饰，单模型直跑（零额外调用）。 */
+  refineProvider?: string;
+  refineModel?: string;
+  /** 思考槽（C 刀）：可选、成对；缺省 = 跟随执行模型，不产生独立调用。 */
+  reasonerProvider?: string;
+  reasonerModel?: string;
+  /** 思考槽扩展（v1.1）：跨 Provider 时自带 Base URL 与密钥，与执行模型解耦。 */
+  reasonerBaseUrl?: string;
+  reasonerApiKey?: string;
   /** 写范围锁（scope lock）：本次 run 允许写的沙箱内相对路径前缀。缺省 = 不限制。 */
   writeScope?: { allow: string[] };
 }
@@ -248,6 +265,14 @@ export class AgentLoopService {
   private readonly measureSampleCounts = new Map<string, number>();
   /** 汇报卡每个 run 只发一次（finish 可能被多个出口调用）。 */
   private readonly reportedRuns = new Set<string>();
+  /**
+   * C 刀：思考槽熔断器。进程内共享，key 含 sessionId —— 同一会话的连续失败
+   * 才会触发冷却，不会把另一个会话的正常调用一起短路；重启即清空（可 revert）。
+   */
+  private readonly slotBreaker = (() => {
+    const s = readSlotSettings();
+    return new SlotCircuitBreaker({ threshold: s.circuitThreshold, cooldownMs: s.circuitCooldownMs });
+  })();
 
   constructor(private readonly deps: AgentLoopDeps) {
     this.approvalService = deps.approvalService;
@@ -478,6 +503,8 @@ export class AgentLoopService {
         );
         return;
       }
+      // FIX: H-1 — 异常路径兜底 finish，避免 RunState 永久停留 running
+      this.deps.runState?.finish(runId, 'error', null, usage);
       throw err;
     } finally {
       // 任何出口都必须交还会话槽位，否则后续请求会先空等 35s 再被秒退（AUDIT-004）。
@@ -491,13 +518,65 @@ export class AgentLoopService {
     
     // ── 三层配置融合：请求级 > 会话级 > 环境变量 > 默认值(1) ──
     const resolvedThinkingLevel = req.thinkingLevel ?? session.thinking_level ?? config.thinkingLevel;
-    // Clamp to valid range
-    const thinkingLevel = Math.max(0, Math.min(3, resolvedThinkingLevel)) as 0 | 1 | 2 | 3;
+    // Clamp to valid range（片6：改为 let —— 预算降档只改本 run 内存值，不回写会话）
+    let thinkingLevel = Math.max(0, Math.min(3, resolvedThinkingLevel)) as 0 | 1 | 2 | 3;
     
     // S-7（NEW19）：落库必须是 clamp 后的值。此前存原值（传 9 → DB=9），下次读回越界值；
     // 前端/审计看到 9，只有本函数内被夹住 —— 「内存里合法、证据面非法」。
+    // 片6（C-6.4）：这里**只**处理 clamp 值；预算降档不回写 sessions，避免档位漂移。
     if (req.thinkingLevel !== undefined && thinkingLevel !== session.thinking_level) {
       this.deps.sessions.patch(session.id, { thinkingLevel });
+    }
+
+    // ── A：Refine 槽位（可选；缺省不产生任何调用）────────────────────────────
+    // 编排细节全部在 run-slots.ts：主循环只拿「任务书段」，不碰提示词与解析（R-3）。
+    // 放在 runLoop 开头：此处刚解析出本 run 的 thinkingLevel，且尚未进入 turn 循环。
+    const briefSection = await runRefineSlot({
+      adapter: this.deps.adapter, sse, runId, message: req.message, provider: req.provider,
+      customBaseUrl: req.customBaseUrl, refineProvider: req.refineProvider, refineModel: req.refineModel,
+      apiKey, isFallback, thinkingLevel, signal: turnSignal,
+      providerBaseUrl: this.deps.providerBaseUrl, runState: this.deps.runState,
+      traceId, recordSpan: (span) => this.recordSpan(traceId, span),
+    });
+    // ── C：Reasoner 槽位（可选；未配置 = 不产生任何调用，规划由执行模型自行完成）──────
+    // 放在 Refine 之后、首个执行轮之前：先有任务书，再基于它做规划。
+    const planSection = await runReasonerSlot({
+      adapter: this.deps.adapter, sse, runId, sessionId: session!.id, message: req.message, provider: req.provider,
+      customBaseUrl: req.customBaseUrl, reasonerProvider: req.reasonerProvider, reasonerModel: req.reasonerModel,
+      reasonerBaseUrl: req.reasonerBaseUrl, reasonerApiKey: req.reasonerApiKey,
+      apiKey, isFallback, thinkingLevel, signal: turnSignal,
+      providerBaseUrl: this.deps.providerBaseUrl, runState: this.deps.runState,
+      traceId, breaker: this.slotBreaker, recordSpan: (span) => this.recordSpan(traceId, span),
+    });
+
+    // ── 片4：跨会话召回（可选；缺省关闭 = 不检索/不注入/不留证）── 唯一读 config 的点，纯模块只吃显式入参
+    const recall = runRecallSlot({
+      enabled: config.agentRecallEnabled,
+      sessions: this.deps.sessions,
+      query: { message: req.message, mode: config.agentRecallQueryMode,
+        maxKeywords: config.agentRecallMaxKeywords },
+      deviceTokenHash: session.device_token_hash,
+      excludeSessionId: session.id,
+      maxHits: config.agentRecallMaxHits,
+      maxChars: config.agentRecallMaxChars,
+    });
+    if (config.agentRecallEnabled) {
+      // span 恒定留痕（含零命中）：零命中不进 report，唯 trace 能证明「确实开启且查过」。
+      this.recordSpan(traceId, {
+        kind: 'update',
+        name: 'recall_slot',
+        status: recall.failed ? 'error' : 'ok',
+        detail: `enabled=true; mode=${recall.mode}; kw=${recall.keywordCount}; hits=${recall.hits}; failed=${recall.failed}`,
+      });
+      // 仅「命中」或「检索失败」才进 report（零命中与关闭同形）；只落事实，不进 errors。
+      if (recall.hits > 0 || recall.failed) {
+        void this.deps.runState?.recallInjected(runId, {
+          hits: recall.hits,
+          chars: recall.chars,
+          sessionIds: recall.sessionIds,
+          failed: recall.failed,
+        });
+      }
     }
 
       let channel: Channel = decision.channel;
@@ -559,6 +638,14 @@ export class AgentLoopService {
         this.deps.judge.recordInjections(session.id, injection.version, injection.lessons);
       }
       const policyForPrompt = injection ? { ...injection.policy, lessons: injection.lessons } : undefined;
+      // 任务书是 run 级常量：有才拼、无则原样（不得多出空白行/空段）。
+      const systemPromptBase = this.withWorkspace(
+        buildSystemPrompt(req.taskKind, policyForPrompt, req.executionMode, this.deps.skillLibrary, req.message),
+        this.deps.sandboxRoot,
+      );
+      // 任务书/规划/召回段均为 run 级常量：有才拼、无则原样；三者全空时 join 恰为 base。
+      const promptParts = [systemPromptBase, briefSection, planSection, recall.section].filter(Boolean);
+      const systemPrompt = promptParts.join('\n\n');
 
       // ── main loop ────────────────────────────────────────────────────────────
       let maxTokens = req.maxTokens;
@@ -582,7 +669,7 @@ export class AgentLoopService {
           session.id,
           req.provider,
           req.model,
-          this.withWorkspace(buildSystemPrompt(req.taskKind, policyForPrompt, req.executionMode, this.deps.skillLibrary, req.message), this.deps.sandboxRoot),
+          systemPrompt,
           channel === 'native' ? providerTools : renderToolCatalogue(toolDefs),
         );
         // BUGFIX2-A/B：压缩自检失败不再整体回退（旧逻辑在这里直接 finish
@@ -602,6 +689,36 @@ export class AgentLoopService {
             budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt,
           );
           return;
+        }
+        // ── 片6：预算自动降档（可选；缺省关闭 = 完全不判定）──
+        // 放在 overBudget 后、iteration++ 前：本轮确定会执行才降档；atStep 与工具同口径。
+        if (config.agentBudgetDowngradeEnabled) {
+          const usedExec = usage.promptTokens + usage.completionTokens; // 只用执行 usage（DL-08：槽位已分账）
+          const next = decideThinkingDowngrade({
+            enabled: true,
+            ratio: config.agentBudgetDowngradeRatio,
+            used: usedExec,
+            tokenBudget: budget.tokenBudget,
+            current: thinkingLevel,
+          });
+          if (next !== null) {
+            const ratio = budget.tokenBudget > 0 ? usedExec / budget.tokenBudget : 0;
+            const atStep = budget.iteration + 1;
+            void this.deps.runState?.budgetDowngrade(runId, {
+              atStep,
+              from: thinkingLevel,
+              to: next,
+              ratio,
+              reason: `预算使用 ${Math.round(ratio * 100)}% ≥ ${Math.round(config.agentBudgetDowngradeRatio * 100)}%，思考档位下调一档`,
+            });
+            this.recordSpan(traceId, {
+              kind: 'update',
+              name: 'thinking_downgrade',
+              status: 'ok',
+              detail: `step=${atStep}; ${thinkingLevel}->${next}; ratio=${ratio.toFixed(2)}`,
+            });
+            thinkingLevel = next;
+          }
         }
         budget.iteration += 1;
 
@@ -653,15 +770,19 @@ export class AgentLoopService {
   }): void {
     cleanupForgedTools(p.session.id, this.deps.sandboxRoot);
     p.runCancel?.dispose();
-    this.deps.abortRegistry.release(p.session.id, p.controller);
+    // FIX: M-6 — activeTraces.delete 必须在 release() 之前，否则新 run 启动后
+    // 旧 run finally 删掉新 run 的 traceId，观测数据丢失
     if (p.traceId) {
       this.deps.trace?.endTrace(p.traceId, p.traceStatus);
       this.activeTraces.delete(p.session.id);
     }
+    this.deps.abortRegistry.release(p.session.id, p.controller);
     // A-01：兜底 Key 用量统一在此记账（含上游中途失败已恢复的部分用量，P0-1）。
     if (p.isFallback && this.deps.fallbackBudget) {
       this.deps.fallbackBudget.recordUsage(p.clientIp, p.usage.promptTokens + p.usage.completionTokens);
     }
+    // FIX: M-7 — 释放 approval writers Map 引用，防止泄漏
+    this.approvalService.detachWriter(p.session.id);
   }
 
   /**
@@ -878,6 +999,12 @@ export class AgentLoopService {
           return { terminated: true };
         }
 
+        // FIX: M-1 — 收敛判定前检查 budget.aborted，中止任务不得误报为"收敛"
+        if (budget.aborted) {
+          this.finish(sse, session, 'aborted', budget.iteration, usage, '任务已被用户中止', undefined, budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt);
+          return { terminated: true };
+        }
+
         // B：收敛判定 —— 只读 RunState 相邻轮差异，模型自述不参与。
         const conv = checkConvergence({
           runState: this.deps.runState,
@@ -888,7 +1015,10 @@ export class AgentLoopService {
           rounds: config.agentConvergenceRounds,
         });
         if (conv.converged) {
-          this.finish(sse, session, 'converged', budget.iteration, usage, conv.message, undefined, budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt);
+          this.finish(
+            sse, session, 'converged', budget.iteration, usage, conv.message, undefined,
+            budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt,
+          );
           return { terminated: true };
         }
     return { terminated: false };
@@ -1034,14 +1164,11 @@ export class AgentLoopService {
         budget.iteration -= 1;
         return { kind: 'degraded', reason: '上游拒绝 tools 参数，已自动切换提示词解析模式' };
       }
-      const message = err instanceof Error ? err.message : String(err);
-      // S-2（NEW19）：分类结果决定 retryable，不能只嗅探中文「超时」。取结构化 name/code 与文案的并集。
-      const timeout = /超时|timeout|ETIMEDOUT|UND_ERR_(?:HEADERS|BODY|CONNECT)_TIMEOUT/i.test(
-        `${(err as { name?: string }).name ?? ''} ${(err as { code?: string }).code ?? ''} ${message}`);
-      const code = timeout ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_ERROR';
-      sse.emitStage(code === 'UPSTREAM_TIMEOUT' ? 'upstream_timeout' : 'upstream_error', message);
-      sse.emit('error', { code, message, retryable: code === 'UPSTREAM_TIMEOUT' });
-      this.closeFailedRun(sse, session, code, message, budget, usage, firstTokenMs());
+      // 纯分类外提到 agent-turn-catch.ts（方案 A）；发帧、落库与降级判定仍留在本方法。
+      const cls = handleTurnCatch({ err });
+      sse.emitStage(cls.stage, cls.message);
+      sse.emit('error', { code: cls.code, message: cls.message, retryable: cls.retryable });
+      this.closeFailedRun(sse, session, cls.code, cls.message, budget, usage, firstTokenMs());
       return { kind: 'terminated', error: true };
     }
 
@@ -1237,68 +1364,37 @@ export class AgentLoopService {
     /** false = 只收口 DB/RunState（错误分支已单独发 error 帧），不再补 done 帧。 */
     emitTerminal = true,
   ): void {
-    // P-17：normalEnd 只算一次。此前它在同一个函数里出现两份（一份决定 DB status、
-    // 一份决定标题生成），新增一种「正常收尾」原因时若只改一处，就会出现
-    // status=ok 但不生成标题、或反之的分叉——这正是本仓其它地方反复警告的「两处各管一半」。
-    const normalEnd =
-      finishReason === 'stop' ||
-      finishReason === 'max_iterations' ||
-      finishReason === 'budget_exhausted' ||
-      finishReason === 'converged';
     // 本任务 forge 的义肢在 Judge/汇报之前回收；能力库 .codelens 不动。
     cleanupForgedTools(session.id, this.deps.sandboxRoot);
-    // ── RunState 收尾 + 主动汇报卡 ──────────────────────────────────────────
-    // 默认只在有实质变化（文件改动/不可逆/审批/错误/成本超阈值）时出卡；
-    // 纯问答 no-tools 不插卡。RUN_REPORT_EVERY=1 时才每轮必报。
-    const runId = sse.runId;
-    if (runId && this.deps.runState && !this.reportedRuns.has(runId)) {
-      this.reportedRuns.add(runId);
-      // 预算触顶 / 收敛判定是「正常收尾但未完成」，不是异常：DB status 保持 ok，
-      // 由 report.outcome + statusCode 区分（A-3：不得把预算耗尽记成完成或 error）。
-      const status: 'ok' | 'error' | 'aborted' =
-        finishReason === 'aborted' ? 'aborted' : normalEnd ? 'ok' : 'error';
-      this.deps.runState.stage(runId, finishReason === 'aborted' ? 'aborted' : 'done', detail ?? null);
-      const report = this.deps.runState.finish(runId, status, finishReason, usage, detail ?? null);
-      if (report && report.hasMaterialChange) {
-        sse.emit('run_report', report);
-      }
-      // 保留策略：按 20 run / 200 MB 先到先淘汰；失败不阻断。
-      if (this.deps.checkpoint) {
-        void this.deps.checkpoint.prune().catch(() => {
-          /* 淘汰失败不影响主流程 */
-        });
-      }
-    }
-    // 会话标题自动生成：首轮正常完成后，若标题仍为默认值，则基于首条用户消息生成。
-    if (normalEnd && session.title === '新会话') {
-      this.deps.sessions.generateTitleFromFirstMessage(session.id);
-    }
-    // 强化内核闭环：先由 Judge 产出结构化判决 r，再由 Update 消费 r 生成 π 增量。
-    this.maybeDepositLesson(session, finishReason, iteration, usage, tokenBudget ?? 0, budgetHit, runStartedAt);
-    // 用完即清：同一 session 下一轮可能是测量轮（rsiMeasure=true）。
-    this.nonMeasureSessions.delete(session.id);
-    this.measureSampleCounts.delete(session.id);
-    // P1-2 watchdog: no approval park may outlive its task. Anything still
-    // parked at this point is stale (its loop is gone) — settle it so no
-    // executor awaits a decision that can never arrive.
-    this.approvalService.abortSession(session.id);
-    if (detail) {
-      sse.emit('delta', { text: `\n\n【${detail}】` });
-    }
-    // 阶段终局：done 在 done 事件之前发，前端可先收状态再收统计。
-    if (!emitTerminal) return;
-    sse.emitStage('done', detail ?? null);
-    // D10：done.toolCallCount 是「本次 run」的调用数，不是整个会话的累计值。
-    const runCalls = runStartedAt ? this.deps.toolCalls.listBySessionSince(session.id, runStartedAt) : this.deps.toolCalls.listBySession(session.id);
-    sse.emit('done', {
+    finishRun(
+      {
+        sse,
+        session,
+        deps: {
+          runState: this.deps.runState,
+          checkpoint: this.deps.checkpoint,
+          sessions: this.deps.sessions,
+          toolCalls: this.deps.toolCalls,
+        },
+        approvalService: this.approvalService,
+        reportedRuns: this.reportedRuns,
+        nonMeasureSessions: this.nonMeasureSessions,
+        measureSampleCounts: this.measureSampleCounts,
+        maybeDepositLesson: (s, reason, it, u, budget, hit, started) =>
+          this.maybeDepositLesson(s, reason, it, u, budget, hit, started),
+        detail,
+        messageId,
+        tokenBudget,
+        firstTokenMs,
+        budgetHit,
+        runStartedAt,
+        emitTerminal,
+        traceId: this.activeTraces.get(session.id) ?? null,
+      },
       finishReason,
       iteration,
-      toolCallCount: runCalls.length,
       usage,
-      tokenBudget: tokenBudget ?? 0,
-      messageId: messageId ?? '',
-      firstTokenMs: firstTokenMs ?? null,
-    });
+    );
   }
 
   /**
@@ -1317,72 +1413,27 @@ export class AgentLoopService {
     budgetHit?: BudgetHit,
     runStartedAt?: number,
   ): void {
-    if (!this.deps.policy) return;
-
-    if (this.deps.judge) {
-      const judge = this.deps.judge;
-      const policy = this.deps.policy;
-      const traceId = this.activeTraces.get(session.id);
-      try {
-        const run = judge.judge(session.id, {
-          finishReason,
-          iteration,
-          tokenBudget,
-          ...(budgetHit ? budgetKindEvidence(budgetHit) : {}),
-          usage,
-          // 熔断是本系统唯一以 circuit_open 收尾的路径；其它终止原因下
-          // 即使中途开过路，对最终判决也没有额外信息量。
-          circuitOpened: finishReason === 'circuit_open',
-          runStartedAt,
-        });
-        // 判决 span：判决是「这次任务到底算不算数」的答案，必须落在轨迹上。
-        this.recordSpan(traceId, {
-          kind: 'judge',
-          name: `判决 #${run.runId ?? 0}`,
-          status: run.verdict === 'fail' ? 'error' : 'ok',
-          detail: `verdict=${run.verdict} score=${run.score}`,
-        });
-        const nextPolicy = this.deps.monotonicGate ? (this.deps.monotonicGate(policy, run, run.runId ?? 0) as import('../../repositories/policy.repository.js').Policy | null) : policy.applyFromJudge(run, run.runId ?? 0); // A-121 单调门（可选，未注入则原样）
-        // 更新 span：只有真的改写了 π 才算一次 update（applyFromJudge 返回 null 表示没改）。
-        if (nextPolicy) {
-          this.recordSpan(traceId, {
-            kind: 'update',
-            name: `策略更新（判决 #${run.runId ?? 0}）`,
-            status: 'ok',
-            detail: `更新后经验共 ${nextPolicy.lessons.length} 条`,
-          });
-        }
-        // ── RSI 旁路对账（L1 机械桥）─────────────────────────────────────────
-        // 双轨并存：不阻断现有闭环，只在 Update 跑完之后再补一次跨代对比。
-        // RSI bridge 自己 catch 所有异常返回 error/skipped；这里再套一层 try，
-        // 确保 bridge 故障不会把 Judge/Update 这步也拖下水。
-        // 干活轮（rsiMeasure=false）只学习、不测量：跳过跨代对账，
-        // 让固定探针轮成为唯一的代际读数来源（避免开发噪声进 RSI）。
-        if (!this.nonMeasureSessions.has(session.id)) {
-          void this.runRsiBridge(session.id, run, traceId ?? null);
-        }
-      } catch (err) {
-        // 判决与更新是旁路能力：它失败不应连累任务收尾与用户可见结果。
-        // 但绝不静默 —— 留下可诊断的告警，且自证面板的 totalRuns 能看出它没在跑。
-        console.warn('[judge] 判决/更新失败，本次不产生 π 增量:', err instanceof Error ? err.message : err);
-      }
-      return;
-    }
-
-    // ── 回退路径：未接入判据塔时的历史行为 ────────────────────────────────
-    const corrective = this.deps.toolCalls
-      .listBySession(session.id)
-      .filter((t) => t.status === 'failed' || t.status === 'rejected' || t.status === 'timeout');
-    if (corrective.length === 0) return;
-    const names = [...new Set(corrective.map((t) => t.display_name))].slice(0, 5).join('、');
-    this.deps.policy.applyUpdate(
-      {
-        addLessons: [
-          `过往任务中以下工具执行未成功（${names}），再次使用前请先核对参数、沙箱路径与安全策略，避免重复失败。`,
-        ],
+    maybeDepositLesson({
+      deps: {
+        policy: this.deps.policy,
+        judge: this.deps.judge,
+        monotonicGate: this.deps.monotonicGate,
+        toolCalls: this.deps.toolCalls,
       },
-      `tool_outcome:${corrective.length}:${finishReason}`,
-    );
+      callbacks: {
+        activeTraces: this.activeTraces,
+        nonMeasureSessions: this.nonMeasureSessions,
+        recordSpan: (traceId, span) => this.recordSpan(traceId, span),
+        runRsiBridge: (sessionId, run, traceId) => this.runRsiBridge(sessionId, run, traceId),
+      },
+      session,
+      finishReason,
+      iteration,
+      usage,
+      tokenBudget,
+      budgetHit,
+      runStartedAt,
+    });
   }
 
   /**

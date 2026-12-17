@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { ToolCallCard } from '../src/components/agent/ToolCallCard';
+import { ToolCallCard } from '../src/components/product/ToolCallCard';
 import { useToolCallStore } from '../src/stores/toolCallStore';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

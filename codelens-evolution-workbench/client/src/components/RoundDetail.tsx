@@ -12,7 +12,8 @@ const verdictColor: Record<string, string> = {
 
 export default function RoundDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [d, setD] = useState<RD | null>(null);
-  useEffect(() => { api.round(id).then(setD).catch(() => {}); }, [id]);
+  // FIX(W-8a): 加载失败不再静默吞掉——至少留痕，避免用户只看到永不结束的"加载中"。
+  useEffect(() => { api.round(id).then(setD).catch((err) => console.warn('[evo-ui] 轮次详情加载失败', err)); }, [id]);
   if (!d) return <div className="loading">加载轮次详情…</div>;
   const r = d.round;
   return (
@@ -54,7 +55,8 @@ export default function RoundDetail({ id, onBack }: { id: string; onBack: () => 
         <table><thead><tr><th>探针组</th><th>PASS</th><th>总数</th><th>通过率</th></tr></thead><tbody>
           {d.probes.map((p, i) => (
             <tr key={i}><td>{p.name}</td><td style={{ color: 'var(--green)' }}>{p.pass}</td><td>{p.total}</td>
-              <td><div className="bar-track" style={{ maxWidth: 160 }}><div className="bar-fill" style={{ width: `${(p.pass / p.total) * 100}%`, background: 'var(--green)' }} /></div></td></tr>
+              {/* FIX: [W-7] p.total===0 时 (p.pass/p.total)*100 为 NaN，加守卫 */}
+              <td><div className="bar-track" style={{ maxWidth: 160 }}><div className="bar-fill" style={{ width: `${p.total > 0 ? (p.pass / p.total) * 100 : 0}%`, background: 'var(--green)' }} /></div></td></tr>
           ))}
         </tbody></table>
       </div>}

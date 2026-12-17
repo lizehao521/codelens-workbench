@@ -188,7 +188,7 @@ describe('C · RunResumeService', () => {
     await write('a.txt', 'v2');
     expect((await resume.precheck('run_fix')).status).toBe('ok');
 
-    const report = runs.finish('run_fix', 'ok', 'stop', { promptTokens: 10, completionTokens: 2 });
+    const report = await runs.finish('run_fix', 'ok', 'stop', { promptTokens: 10, completionTokens: 2 });
     expect(report).not.toBeNull();
     expect(report!.outcome).toBe('completed');
   });

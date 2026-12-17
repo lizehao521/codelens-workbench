@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   summary                TEXT,
   thinking_level         INTEGER NOT NULL DEFAULT 1
                                 CHECK (thinking_level IN (0, 1, 2, 3)),
+  project                TEXT    NOT NULL DEFAULT '默认',
   created_at             INTEGER NOT NULL,
   updated_at             INTEGER NOT NULL
 );
@@ -764,6 +765,19 @@ export function applyMigrations(db: MigrationDb): number[] {
   // 018: tool_calls.args_repaired_from（S-5 修复原文留痕）
   const tcCols = db.all<{ name: string }>('PRAGMA table_info(tool_calls)'); if (tcCols.length > 0 && !tcCols.some((c) => c.name === 'args_repaired_from')) db.exec('ALTER TABLE tool_calls ADD COLUMN args_repaired_from TEXT');
   const v18 = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM schema_migrations WHERE version = 18'); if ((v18?.n ?? 0) === 0) { db.run(`INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (18, '018-tool-call-args-repaired', ?)`, [Date.now()]); applied.push(18); }
+
+  // 019: sessions.project —— 片4 知识管理：会话归档/项目分组维度
+  // 旧库 CREATE IF NOT EXISTS 不补列，必须显式 ADD（默认值让既有会话归入「默认」组）。
+  const sessCols19 = db.all<{ name: string }>('PRAGMA table_info(sessions)');
+  if (sessCols19.length > 0 && !sessCols19.some((c) => c.name === 'project')) {
+    db.exec("ALTER TABLE sessions ADD COLUMN project TEXT NOT NULL DEFAULT '默认'");
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_project ON sessions(project, updated_at DESC)');
+  const v19 = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM schema_migrations WHERE version = 19');
+  if ((v19?.n ?? 0) === 0) {
+    db.run(`INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (19, '019-session-project', ?)`, [Date.now()]);
+    applied.push(19);
+  }
 
   return applied;
 }

@@ -241,30 +241,34 @@ export class JudgeService {
       semantic: semanticEvidence ? semanticDigestPart(semanticEvidence) : null,
     });
 
-    const runId = this.repo.insertRun({
-      sessionId,
-      verdict: summary.verdict,
-      score: summary.score,
-      coverage: summary.coverage,
-      executed: summary.executed,
-      total: summary.total,
-      // 快照压缩后再入库：证据原文不能砍（砍了 L2 就废），但也不能按原文存。
-      contextJson: encodeSnapshot(
-        buildContext(this.deps, runtime, {
-          profiles,
-          summary,
-          thresholds,
-          canary,
-          evidence,
-          evidenceDigest,
-          semantic: semanticEvidence,
-          // 这两组判据读的是「当前仓库 / 当前沙箱」，不是本轮证据；
-          // 必须随快照落库，复算时照抄，否则历史判决会随代码漂移而变心。
-          extraVerdicts: [...discipline, ...(evalRate ? [evalRate] : [])],
-        }),
-      ),
+    // FIX: M-10 — 规则路径 insertRun + insertVerdicts 用事务包裹，与深判路径事务语义一致
+    const runId = this.deps.db.transaction(() => {
+      const id = this.repo.insertRun({
+        sessionId,
+        verdict: summary.verdict,
+        score: summary.score,
+        coverage: summary.coverage,
+        executed: summary.executed,
+        total: summary.total,
+        // 快照压缩后再入库：证据原文不能砍（砍了 L2 就废），但也不能按原文存。
+        contextJson: encodeSnapshot(
+          buildContext(this.deps, runtime, {
+            profiles,
+            summary,
+            thresholds,
+            canary,
+            evidence,
+            evidenceDigest,
+            semantic: semanticEvidence,
+            // 这两组判据读的是「当前仓库 / 当前沙箱」，不是本轮证据；
+            // 必须随快照落库，复算时照抄，否则历史判决会随代码漂移而变心。
+            extraVerdicts: [...discipline, ...(evalRate ? [evalRate] : [])],
+          }),
+        ),
+      });
+      this.repo.insertVerdicts(id, sessionId, verdicts);
+      return id;
     });
-    this.repo.insertVerdicts(runId, sessionId, verdicts);
 
     return { sessionId, runId, ...summary, verdicts };
   }

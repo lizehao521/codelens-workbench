@@ -92,7 +92,7 @@ describe('迭代闸门的展示逻辑', { timeout: 20_000 }, () => {
     // 用路径而不是 URL：某些沙箱的 fs shim 不接受 URL 对象，会抛
     // "The URL must be of scheme file" —— 那是读取方式的问题，不是组件没接线。
     const src = readFileSync(
-      path.join(process.cwd(), 'src', 'components', 'agent', 'RsiIterationGate.tsx'),
+      path.join(process.cwd(), 'src', 'components', 'kernel', 'RsiIterationGate.tsx'),
       'utf8',
     );
     expect(src).toContain("from '../../lib/iteration-gate-view'");
@@ -108,7 +108,7 @@ describe('迭代闸门的展示逻辑', { timeout: 20_000 }, () => {
 
   it('金丝雀：面板必须自己轮询，不能只给人看一份快照', () => {
     const src = readFileSync(
-      path.join(process.cwd(), 'src', 'components', 'agent', 'RsiIterationGate.tsx'),
+      path.join(process.cwd(), 'src', 'components', 'kernel', 'RsiIterationGate.tsx'),
       'utf8',
     );
     expect(src).toMatch(/setInterval\(/);

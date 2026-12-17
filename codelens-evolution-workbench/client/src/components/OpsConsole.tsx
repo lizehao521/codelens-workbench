@@ -20,9 +20,10 @@ export default function OpsConsole() {
   const [taskBook, setTaskBook] = useState('');
 
   const load = () => {
-    api.opsHealth().then(setHealth).catch(() => {});
-    api.agentRuns().then(setRuns).catch(() => {});
-    api.candidates().then(setCands).catch(() => {});
+    // FIX(W-8a): 三路加载失败均留痕，不再静默。
+    api.opsHealth().then(setHealth).catch((err) => console.warn('[evo-ui] 运维健康加载失败', err));
+    api.agentRuns().then(setRuns).catch((err) => console.warn('[evo-ui] Agent 运行记录加载失败', err));
+    api.candidates().then(setCands).catch((err) => console.warn('[evo-ui] 候选列表加载失败', err));
   };
   useEffect(load, []);
 

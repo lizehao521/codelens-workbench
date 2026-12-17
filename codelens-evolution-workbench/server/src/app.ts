@@ -13,6 +13,20 @@ createSchema(db);
 const count = (db.prepare('SELECT COUNT(*) AS n FROM rounds').get() as { n: number }).n;
 if (count === 0) seed(db);
 
+// FIX: [W-1] reseed 认证令牌（未配置时禁用 reseed，防止未授权重置）
+const RESEED_TOKEN = process.env.WORKBENCH_RESEED_TOKEN ?? '';
+function checkReseedAuth(req: express.Request, res: express.Response): boolean {
+  if (!RESEED_TOKEN) {
+    res.status(403).json({ error: 'reseed disabled: set WORKBENCH_RESEED_TOKEN to enable' });
+    return false;
+  }
+  if (req.headers['x-workbench-token'] !== RESEED_TOKEN) {
+    res.status(401).json({ error: 'unauthorized' });
+    return false;
+  }
+  return true;
+}
+
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -72,8 +86,9 @@ app.get('/api/decisions', (_req, res) => {
   res.json(rows('SELECT * FROM decisions'));
 });
 
-// 重新 seed（开发用）
-app.post('/api/reseed', (_req, res) => {
+// 重新 seed（开发用，需认证）
+app.post('/api/reseed', (req, res) => {
+  if (!checkReseedAuth(req, res)) return;
   seed(db);
   res.json({ ok: true });
 });
@@ -81,6 +96,18 @@ app.post('/api/reseed', (_req, res) => {
 // L2 可操作 API（派单/探针/裁决解析/候选流转）
 app.use('/api/ops', opsRouter);
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`CodeLens Evolution Workbench API listening on http://0.0.0.0:${PORT}`);
+// FIX: [W-4] graceful shutdown — 关闭 db 连接
+process.on('SIGINT', () => {
+  console.log('\n[SIGINT] closing db...');
+  db.close();
+  process.exit(0);
+});
+process.on('SIGTERM', () => {
+  console.log('\n[SIGTERM] closing db...');
+  db.close();
+  process.exit(0);
+});
+
+app.listen(PORT, '127.0.0.1', () => {
+  console.log(`CodeLens Evolution Workbench API listening on http://127.0.0.1:${PORT}`);
 });

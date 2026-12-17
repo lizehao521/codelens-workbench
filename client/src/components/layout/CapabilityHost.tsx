@@ -2,12 +2,12 @@
 // 左导航与右栏只写 uiStore.activeModal，避免同一面板被挂两遍、状态各一份。
 
 import { useEffect } from 'react';
-import { JudgePanelModal } from '../agent/JudgePanelModal';
-import { PolicyVersionsModal } from '../agent/PolicyVersionsModal';
-import { RsiDashboardModal } from '../agent/RsiDashboardModal';
-import { RsiSelfIterationDashboard } from '../agent/RsiSelfIterationDashboard';
-import { RsiIterationGate } from '../agent/RsiIterationGate';
-import { EvolutionProductPanel } from '../agent/EvolutionProductPanel';
+import { JudgePanelModal } from '../kernel/JudgePanelModal';
+import { PolicyVersionsModal } from '../kernel/PolicyVersionsModal';
+import { RsiDashboardModal } from '../kernel/RsiDashboardModal';
+import { RsiSelfIterationDashboard } from '../kernel/RsiSelfIterationDashboard';
+import { RsiIterationGate } from '../kernel/RsiIterationGate';
+import { EvolutionProductPanel } from '../kernel/EvolutionProductPanel';
 import { SandboxPermissionModal } from '../settings/SandboxPermissionModal';
 import { ToolSkillModal } from './ToolSkillModal';
 import { Modal } from '../common/Modal';

@@ -623,11 +623,9 @@ export class OpenAICompatibleAdapter {
       );
     } finally {
       if (timeoutHandle) clearTimeout(timeoutHandle);
-      // 注意：**不能**在这里 removeEventListener。postOnce 只等到响应头就返回，
-      // 之后 streamChat 还要读 body；外部 abort 发生在流式中途时，正是靠这个监听
-      // 把本地 controller 中止掉，才能断开 body / 释放上游连接（R5 实测：
-      // 提前解绑会让流式中止退化成“等上游自己结束”）。
-      // 监听挂在 run 级 signal 上，run 结束整个 signal 即被回收，最多每轮一个。
+      // FIX(M-8): 非流式请求返回前摘除 run 级 abort 监听，避免"轮换×重试×探测"叠加泄漏；
+      // 流式请求必须保留监听（R5 实测：提前解绑会让流式中止退化成等上游自己结束）。
+      if (body.stream !== true && signal) signal.removeEventListener('abort', onExternalAbort);
     }
   }
 

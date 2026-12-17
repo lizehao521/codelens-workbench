@@ -9,7 +9,8 @@ export default function DuelBoard() {
   useEffect(() => {
     api.duels()
       .then(setDuels)
-      .catch(() => {})
+      // FIX(W-8a): 加载失败留痕，不再静默。
+      .catch((err) => console.warn('[evo-ui] 对决列表加载失败', err))
       .finally(() => setLoading(false));
   }, []);
 

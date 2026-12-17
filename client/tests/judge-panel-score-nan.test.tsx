@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { JudgePanelModal } from '../src/components/agent/JudgePanelModal';
+import { JudgePanelModal } from '../src/components/kernel/JudgePanelModal';
 
 vi.mock('../src/services/api', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();

@@ -15,6 +15,8 @@ import {
 } from '../services/api';
 import { ApiError } from '../services/api-http';
 import { useToolCallStore } from './toolCallStore';
+import { useComposerStore } from './composerStore';
+import { normalizeThinkingLevel } from '../types/orchestration';
 import { useUiStore } from './uiStore';
 import {
   deleteDeviceTokenForSession,
@@ -57,6 +59,11 @@ export interface ServerSessionState {
 
 /** E2：详情请求代次——并发 selectSession 时只认最后一次，过期响应丢弃。 */
 let detailSeq = 0;
+
+/** FIX: H-3 — 递增 detailSeq 作废在途的 selectSession/reconcileAfterRun，防止新 run 启动后旧 reconcile 覆盖本地消息。 */
+export function bumpDetailSeq(): void {
+  detailSeq++;
+}
 
 export const useServerSessionStore = create<ServerSessionState>((set, get) => ({
   sessions: [],
@@ -127,6 +134,11 @@ export const useServerSessionStore = create<ServerSessionState>((set, get) => ({
           : get().sessions,
         detailLoading: false,
       });
+      // B 刀：会话切换后把后端 thinking_level 同步进输入区 store，不残留上一会话选择；
+      // 后端未返回或值异常时 normalizeThinkingLevel 回退默认档 1，不阻断会话恢复。
+      if (detail.session) {
+        useComposerStore.getState().setThinkingLevel(normalizeThinkingLevel(detail.session.thinkingLevel));
+      }
     } catch (err) {
       if (reqId !== detailSeq) return; // E2：过期失败不再覆盖新会话状态
       const isAccessDenied = err instanceof ApiError && err.code === 'SESSION_ACCESS_DENIED';
@@ -135,9 +147,11 @@ export const useServerSessionStore = create<ServerSessionState>((set, get) => ({
         useUiStore.getState().startAutoRecovery(id);
       }
       saveActiveSessionId(prevPersisted); // X1（E4-B-F3 闭环）：失败回退持久指针
+      // FIX: M-14 — 失败路径同样回滚内存 activeSessionId，否则内存与持久化值脱节。
       // 失败也清空工具存储：残留的上个会话卡片会错挂到新会话的消息上
       useToolCallStore.getState().reset();
       set({
+        activeSessionId: prevPersisted,
         messages: [], // E4-F2：失败不留上个会话的消息（避免与清空的工具卡错配）
         detailLoading: false,
         lastError: err instanceof Error ? err.message : '会话详情加载失败',
@@ -186,7 +200,8 @@ export const useServerSessionStore = create<ServerSessionState>((set, get) => ({
       deviceToken: state.activeSessionId === id ? nextToken : state.deviceToken,
     }));
     if (wasActive) useToolCallStore.getState().reset();
-    saveActiveSessionId(nextActive);
+    // FIX: M-15 — 仅当删除的是活跃会话时才写入持久指针，否则篡改非活跃会话的活跃指针。
+    if (wasActive) saveActiveSessionId(nextActive);
     if (nextActive) await get().selectSession(nextActive);
   },
 

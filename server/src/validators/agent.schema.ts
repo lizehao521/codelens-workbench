@@ -73,12 +73,75 @@ export const AgentRequestSchema = z.object({
   maxTokens: z.number().int().min(64).max(1_048_576).default(2048),
   /** 思考档位：0=直觉(单次生成)/1=推理(显式CoT)/2=深度(多轮自问自答)/3=专家(外部工具验证+多视角)。默认取全局 THINKING_LEVEL。 */
   thinkingLevel: z.number().int().min(0).max(3).optional(),
+  /**
+   * 修饰槽（A 刀）：由哪个模型把用户请求整理成任务书。
+   * 可选且**必须成对**；缺省 = 不启用修饰（单模型直跑，零额外调用）。
+   */
+  refineProvider: z.string().trim().min(1).max(64).optional(),
+  refineModel: z.string().trim().min(1).max(128).optional(),
+  /**
+   * 思考槽（C 刀）：由哪个模型负责规划/反思。
+   * 可选且**必须成对**；缺省 = 跟随执行模型（不产生独立调用，零额外开销）。
+   */
+  reasonerProvider: z.string().trim().min(1).max(64).optional(),
+  reasonerModel: z.string().trim().min(1).max(128).optional(),
+  /**
+   * 思考槽扩展（v1.1）：跨 Provider 时思考槽自带 Base URL 与密钥，
+   * 与执行模型完全解耦。全部可选；缺省沿用 v1 行为（同 Provider 复用执行密钥）。
+   * Base URL 复用 customBaseUrl 的安全判据（http(s) 且不指向云元数据地址）。
+   */
+  reasonerBaseUrl: z
+    .string()
+    .trim()
+    .min(1)
+    .max(512)
+    .refine(isSafeCustomBaseUrl, 'reasonerBaseUrl 必须是 http(s) 且不能指向云元数据地址')
+    .optional(),
+  reasonerApiKey: z.string().min(1).max(512).optional(),
   /** 写范围锁（scope lock）：本次 run 允许写的沙箱内相对路径前缀列表。缺省 = 不限制（自由对话）；一旦声明，fs.write 目标必须落在某个前缀内，否则被写闸拒绝。 */
   writeScope: z.object({ allow: z.array(z.string().min(1).max(512)).max(64) }).optional(),
   // AC-10 intervention fields: single-step retry (callId only) and run-from-step
   // (callId + overrideArguments). Both reuse the same loop — no second engine.
   resumeFromCallId: z.string().min(1).max(128).optional(),
   overrideArguments: z.record(z.string(), z.unknown()).optional(),
+}).superRefine((value, ctx) => {
+  // 闸门-1 的请求侧判据：槽位字段成对。只给一半意味着「想启用但配置不完整」，
+  // 静默忽略会让用户以为槽位已生效——必须 400，且指出缺的是哪个字段。
+  // 两个槽位独立校验：一个槽位缺字段不应掩盖另一个槽位的问题。
+  const hasRefineProvider = value.refineProvider !== undefined;
+  if (hasRefineProvider !== (value.refineModel !== undefined)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'refineProvider 与 refineModel 必须成对出现',
+      path: hasRefineProvider ? ['refineModel'] : ['refineProvider'],
+    });
+  }
+  const hasReasonerProvider = value.reasonerProvider !== undefined;
+  if (hasReasonerProvider !== (value.reasonerModel !== undefined)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'reasonerProvider 与 reasonerModel 必须成对出现',
+      path: hasReasonerProvider ? ['reasonerModel'] : ['reasonerProvider'],
+    });
+  }
+  // v1.1 扩展三元组：apiKey / baseUrl 只能依附于已声明的槽位。
+  // 单独出现 = 用户以为生效、实际被 resolveSlot 忽略（它只看 slotProvider/slotModel，
+  // 见 slot-config.ts:124 的 `if (!slotProvider || !slotModel) return { mode: 'disabled' }`）。
+  // 与 provider/model 的「成对」纪律同源：静默忽略比报错更贵。
+  if (value.reasonerApiKey !== undefined && !hasReasonerProvider) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'reasonerApiKey 必须与 reasonerProvider/reasonerModel 同时出现',
+      path: ['reasonerApiKey'],
+    });
+  }
+  if (value.reasonerBaseUrl !== undefined && !hasReasonerProvider) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'reasonerBaseUrl 必须与 reasonerProvider/reasonerModel 同时出现',
+      path: ['reasonerBaseUrl'],
+    });
+  }
 });
 
 export type AgentRequestInput = z.infer<typeof AgentRequestSchema>;

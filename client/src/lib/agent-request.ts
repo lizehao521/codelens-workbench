@@ -30,6 +30,9 @@ export function buildAgentStreamRequest(
   if (settings.apiKey.trim()) request.apiKey = settings.apiKey.trim();
   // 自定义 Provider 的 Base URL 必须随请求透传——服务端 resolveBaseUrl 仅认请求内的值。
   if (settings.customBaseUrl?.trim()) request.customBaseUrl = settings.customBaseUrl.trim();
+  // 思考深度档位：B 刀恒带所选档（缺省时后端 resolve 后同为 1，Provider 侧零差异）。
+  // undefined 不写出 key —— 与 A/C 刀可选槽位的“缺省省略”写法保持一致。
+  if (patch?.thinkingLevel !== undefined) request.thinkingLevel = patch.thinkingLevel;
   return { ...request, ...patch };
 }
 

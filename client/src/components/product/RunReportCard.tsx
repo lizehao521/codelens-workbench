@@ -102,6 +102,34 @@ export function RunReportCard() {
           </span>
         </span>
       </div>
+      {/* 片6：分槽成本（Refine/Reasoner/Execute 各自 token 与调用数；仅启用槽位时出现）。 */}
+      {report.slotCost && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-border pt-1.5 text-[11px]">
+          <span className="text-text-tertiary">分槽成本：</span>
+          {report.slotCost.refine && (
+            <span className="rounded bg-bg-primary px-1.5 py-0.5">
+            修饰 {fmt(report.slotCost.refine.promptTokens + report.slotCost.refine.completionTokens)} tok · {report.slotCost.refine.calls ?? 0} 次
+          </span>
+          )}
+          {report.slotCost.reasoner && (
+            <span className="rounded bg-bg-primary px-1.5 py-0.5">
+            思考 {fmt(report.slotCost.reasoner.promptTokens + report.slotCost.reasoner.completionTokens)} tok · {report.slotCost.reasoner.calls ?? 0} 次
+            {report.slotCost.reasoner.degraded && <span className="text-warning"> · 降级</span>}
+          </span>
+          )}
+          {report.slotCost.execute && (
+            <span className="rounded bg-bg-primary px-1.5 py-0.5">
+            执行 {fmt(report.slotCost.execute.promptTokens + report.slotCost.execute.completionTokens)} tok
+          </span>
+          )}
+        </div>
+      )}
+      {/* 片6：槽位降级事实（与触发器「错误/降级」互补的结构化证据）。 */}
+      {report.degradedSlots && report.degradedSlots.length > 0 && (
+        <div className="mt-1 text-[11px] text-warning">
+          槽位降级：{report.degradedSlots.map((d) => `${d.slot}（${d.reason}）`).join('、')}
+        </div>
+      )}
     </div>
   );
 }

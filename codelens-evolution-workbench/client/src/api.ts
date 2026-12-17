@@ -1,19 +1,35 @@
 import type { Overview, Round, RoundDetail, Duel, ProbeCase, Decision, Stage, AgentRun, PipelineEvent, CandidateModule, OpsHealth, ParsedVerdict } from './types';
 
 const BASE = '';
+const FETCH_TIMEOUT_MS = 15_000;
 
 async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`);
-  if (!res.ok) throw new Error(`API ${path} -> ${res.status}`);
-  return res.json() as Promise<T>;
+  // FIX: [W-6] fetch 加超时，防止服务端挂起时前端永久等待
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${BASE}${path}`, { signal: controller.signal });
+    if (!res.ok) throw new Error(`API ${path} -> ${res.status}`);
+    return await res.json() as Promise<T>;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 async function post<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}),
-  });
-  const data = await res.json() as T & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? `API ${path} -> ${res.status}`);
-  return data;
+  // FIX: [W-6] fetch 加超时
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${BASE}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}),
+      signal: controller.signal,
+    });
+    const data = await res.json() as T & { error?: string };
+    if (!res.ok) throw new Error(data.error ?? `API ${path} -> ${res.status}`);
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export const api = {

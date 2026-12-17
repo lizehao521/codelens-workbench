@@ -21,14 +21,18 @@ export const PatchSessionSchema = z
     provider: z.string().min(1).max(64).optional(),
     model: z.string().min(1).max(128).optional(),
     thinkingLevel: z.number().int().min(0).max(3).optional(),
+    /** 片4：归档分组维度（空串归一为「默认」）。 */
+    project: z.string().trim().max(64).optional(),
   })
-  .refine((value) => value.title !== undefined || value.provider !== undefined || value.model !== undefined || value.thinkingLevel !== undefined, {
-    message: '至少提供一个字段：title / provider / model / thinkingLevel',
+  .refine((value) => value.title !== undefined || value.provider !== undefined || value.model !== undefined || value.thinkingLevel !== undefined || value.project !== undefined, {
+    message: '至少提供一个字段：title / provider / model / thinkingLevel / project',
   });
 
 export const SessionListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
+  /** 片4：按项目分组过滤（空/未传 = 全部）。 */
+  project: z.string().trim().max(64).optional(),
 });
 
 export const SessionIdParamSchema = z.object({

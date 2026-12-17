@@ -4,9 +4,11 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import {
+import { createError } from './types.js';
+import type {
   EvolutionEngineConfig,
   Gap,
   CandidateProposal,
@@ -14,7 +16,6 @@ import {
   EvolutionCycleResult,
   StaticValidationResult,
   UnifiedError,
-  createError,
   GenerationContext,
 } from './types.js';
 import { runGenerationPipeline, collectAllGaps, createGenerationContext } from './proposal-generator.js';
@@ -43,11 +44,12 @@ function getDefaultConfig(): EvolutionEngineConfig {
         'fs.write', 'fs.read', 'net.', 'http.', 'https.',
       ],
     },
+    // FIX(E-4): 默认权重与文档声明 40/30/20/10 对齐（与 scorer.DEFAULT_WEIGHTS 同口径）。
     scoring: {
-      referenceTestsWeight: 50,
-      mutationKillWeight: 0,
-      bugReproductionWeight: 30,
-      staticAnalysisWeight: 20,
+      referenceTestsWeight: 40,
+      mutationKillWeight: 30,
+      bugReproductionWeight: 20,
+      staticAnalysisWeight: 10,
     },
     genePool: {
       enabled: true,
@@ -292,26 +294,45 @@ function extractFilesFromPatch(patch: string): string[] {
 
 // ========== CLI 入口 ==========
 
+/**
+ * FIX(E-3): 从 --known-bugs 指定的 JSON 文件加载已知缺陷清单。
+ * 之前 CLI 入口只传 { config }，导致 knownBugs 在端到端评分中恒为空数组。
+ */
+function loadKnownBugs(file: string | undefined): KnownBug[] | undefined {
+  if (!file) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    return Array.isArray(parsed) ? (parsed as KnownBug[]) : undefined;
+  } catch (err) {
+    console.warn(`[minis] --known-bugs 读取失败：${file}`, err);
+    return undefined;
+  }
+}
+
 export async function runFromCLI(args: string[]): Promise<void> {
   const config: Partial<EvolutionEngineConfig> = {};
+  let knownBugsFile: string | undefined;
 
   // 解析参数
+  // FIX: [E-1] CLI 参数写入 config 变量而非 getDefaultConfig() 临时对象
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--url' && args[i + 1]) {
-      getDefaultConfig().codeLensUrl = args[++i];
+      config.codeLensUrl = args[++i];
     } else if (arg === '--key' && args[i + 1]) {
-      getDefaultConfig().apiKey = args[++i];
+      config.apiKey = args[++i];
     } else if (arg === '--once') {
       // 单次运行模式
     } else if (arg === '--top-k' && args[i + 1]) {
-      getDefaultConfig().topK = parseInt(args[++i], 10);
+      config.topK = parseInt(args[++i], 10);
     } else if (arg === '--min-score' && args[i + 1]) {
-      getDefaultConfig().minScoreThreshold = parseInt(args[++i], 10);
+      config.minScoreThreshold = parseInt(args[++i], 10);
+    } else if (arg === '--known-bugs' && args[i + 1]) {
+      knownBugsFile = args[++i];
     }
   }
 
-  const engine = new EvolutionEngine({ config: getDefaultConfig() });
+  const engine = new EvolutionEngine({ config, knownBugs: loadKnownBugs(knownBugsFile) });
   await engine.initialize();
   const result = await engine.runCycle();
 
@@ -329,7 +350,8 @@ export async function runFromCLI(args: string[]): Promise<void> {
 
 // ========== 导出 ==========
 
-export { EvolutionEngineConfig, EvolutionCycleResult } from './types.js';
+// FIX(E-8): 接口仅类型导出，不再作为运行时值 re-export。
+export type { EvolutionEngineConfig, EvolutionCycleResult } from './types.js';
 export { createGenePool, GenePool } from './gene-pool.js';
 export { CodeLensClient } from './codelens-client.js';
 export { runStaticValidation } from './static-validator.js';

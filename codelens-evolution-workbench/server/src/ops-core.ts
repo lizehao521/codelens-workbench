@@ -23,17 +23,23 @@ export interface ParsedVerdict {
   counts: Record<string, number>;
 }
 
-const KIND_ORDER: VerdictKind[] = ['真 bug', '修复', '驳回', '设计确认', '误报', '降级观察', '对抗真 finding', '观察', '已记录'];
+// FIX(W-5): 与 classifyVerdict 规则优先级同步——驳回先于修复、对抗真 finding 先于降级观察、误报独立成类。
+const KIND_ORDER: VerdictKind[] = ['真 bug', '驳回', '误报', '修复', '设计确认', '对抗真 finding', '降级观察', '观察', '已记录'];
 
-/** 判定裁决文本属于哪一类（按优先级：真 bug > 修复 > 驳回 > ...）。 */
+/** 判定裁决文本属于哪一类（按优先级：真 bug > 驳回 > 误报 > 修复 > ...）。 */
 export function classifyVerdict(text: string): VerdictKind | '未分类' {
   const rules: [VerdictKind, RegExp][] = [
-    ['真 bug', /真\s*bug|确认真\s*bug|已修复.*真/],
+    // FIX(W-5): 去掉 /已修复.*真/，并锚定行首，避免"误报：不是真 bug"这类否定句被吞成真 bug。
+    ['真 bug', /^(?:\*\*?)?真\s*bug|^确认真\s*bug|真\s*bug[：:]/],
+    // FIX(W-5): 驳回不再吞"误报"，独立 kind '误报' 才能命中。
+    ['驳回', /驳回/],
+    ['误报', /误报/],
+    // FIX(W-5): 修复规则后移，避免"驳回：已修复说法不成立"被先判成修复。
     ['修复', /^\*\*?修复|已修复|修复[：:]/],
-    ['驳回', /驳回|误报/],
     ['设计确认', /设计确认|已记录权衡|架构决定|结案.*维持现状/],
-    ['降级观察', /降级观察|观察项|待排期|待授权/],
+    // FIX(W-5): 对抗真 finding 先于降级观察（"对抗真 finding，列为观察项"应按对抗类命中）。
     ['对抗真 finding', /对抗真\s*finding/],
+    ['降级观察', /降级观察|观察项|待排期|待授权/],
     ['观察', /观察/],
     ['已记录', /已记录|写真确认/],
   ];
@@ -128,8 +134,11 @@ const SAFE_TASK_RE = /^[\w./-]+\.md$/;
 /** 派单任务书路径白名单：只允许工作区/artifact 下的 .md 文件。 */
 export function isSafeTaskFile(path: string, roots: string[]): boolean {
   if (!SAFE_TASK_RE.test(path)) return false;
+  const normalized = path.replace(/\\/g, '/');
+  // FIX(W-2): 拒绝 .. 穿越，并按目录分隔符边界比较——封堵 /workspace-evil 这类同前缀目录绕过。
+  if (normalized.includes('..')) return false;
   return roots.some(root => {
-    const normalized = path.replace(/\\/g, '/');
-    return normalized.startsWith(root.replace(/\\/g, '/')) || !normalized.includes('..');
+    const base = root.replace(/\\/g, '/').replace(/\/+$/, '');
+    return normalized.startsWith(`${base}/`);
   });
 }

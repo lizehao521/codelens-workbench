@@ -5,7 +5,8 @@ import type { ProbeCase } from '../types';
 export default function ProbePipeline() {
   const [cases, setCases] = useState<ProbeCase[]>([]);
   const [filter, setFilter] = useState('全部');
-  useEffect(() => { api.probeCases().then(setCases).catch(() => {}); }, []);
+  // FIX(W-8a): 加载失败留痕，不再静默。
+  useEffect(() => { api.probeCases().then(setCases).catch((err) => console.warn('[evo-ui] 探针用例加载失败', err)); }, []);
   const categories = ['全部', ...Array.from(new Set(cases.map(c => c.category)))];
   const shown = filter === '全部' ? cases : cases.filter(c => c.category === filter);
   const passed = cases.filter(c => c.status === 'pass').length;

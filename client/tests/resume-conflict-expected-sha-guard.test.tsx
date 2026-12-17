@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
-import { ResumeConflictCard } from '../src/components/agent/ResumeConflictCard';
+import { ResumeConflictCard } from '../src/components/product/ResumeConflictCard';
 import { useRunStore } from '../src/stores/runStore';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

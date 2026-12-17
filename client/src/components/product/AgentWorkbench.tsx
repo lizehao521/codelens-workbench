@@ -21,6 +21,9 @@ import { RunReportCard } from './RunReportCard';
 import { ResumeConflictCard } from './ResumeConflictCard';
 import { AuditView } from './AuditView';
 import { SandboxGrantBar } from './SandboxGrantBar';
+import { OrchestrationEntry } from './OrchestrationEntry';
+import { GovernanceCenterView } from '../kernel/GovernanceCenterView';
+import { withOrchestration } from '../../stores/orchestrationStore';
 import { cn } from '../../lib/cn';
 const SUGGESTIONS = [
   '用计算工具算 (1234.5*87)/13，并说明每一步',
@@ -28,7 +31,6 @@ const SUGGESTIONS = [
   '生成一个 UUID 并格式化为 JSON',
 ];
 
-// 任务模式选择器选项：自动（缺省，模型自定）+ 四类核心能力
 const TASK_MODE_OPTIONS: Array<{ value: Task | null; label: string }> = [
   { value: null, label: '自动' },
   ...TASK_MODES.map((m) => ({ value: m.value, label: m.label })),
@@ -103,11 +105,8 @@ export function AgentWorkbench() {
   const errorBar = sessionError ? { code: 'CONFIG_ERROR', message: sessionError } : error;
   const errorGuidance = errorBar ? guidanceFor(errorBar.code, errorBar.message) : null;
 
-  const buildRequest = useCallback(
-    (message: string, sessionId: string, patch?: Partial<AgentStreamRequest>): AgentStreamRequest =>
-      buildAgentStreamRequest(settings, message, sessionId, patch),
-    [settings],
-  );
+  const buildRequest = useCallback((message: string, sessionId: string, patch?: Partial<AgentStreamRequest>) =>
+    buildAgentStreamRequest(settings, message, sessionId, withOrchestration(patch)), [settings]);
 
   /** 确保有会话：无则先创建（恢复码由 AppShell 统一弹示） */
   const ensureSession = useCallback(async (): Promise<string | null> => {
@@ -193,7 +192,7 @@ export function AgentWorkbench() {
 
   const handleSend = useCallback(
     (text: string) => {
-      void runTask(text, { taskKind: taskKind ?? undefined, executionMode: useComposerStore.getState().executionMode });
+      void runTask(text, { taskKind: taskKind ?? undefined, executionMode: useComposerStore.getState().executionMode, thinkingLevel: useComposerStore.getState().thinkingLevel });
     },
     [runTask, taskKind],
   );
@@ -228,7 +227,9 @@ export function AgentWorkbench() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-bg-primary">
-      {workspaceView === 'audit' ? (
+      {workspaceView === 'governance' ? (
+        <GovernanceCenterView />
+      ) : workspaceView === 'audit' ? (
         <AuditView runId={runId} />
       ) : (
         <>
@@ -300,6 +301,8 @@ export function AgentWorkbench() {
               {opt.label}
             </button>
           ))}
+
+          <OrchestrationEntry compact />
         </div>
       </div>
 

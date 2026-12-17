@@ -31,7 +31,7 @@
     "check:rsi-tick": "node ../scripts/rsi-tick.mjs",
     "test:krsi": "node scripts/run-krsi-conformance.mjs",
     "test:candidates": "vitest run --config vitest.candidates.config.ts",
-    "test:candidates:json": "vitest run --config vitest.candidates.config.ts --reporter=json --outputFile=tmp/cand-report.json",
+    "test:candidates:json": "vitest run --config vitest.candidates.config.ts --reporter=json --outputFile=tmp/cand-report.json && node scripts/summarize-candidates.mjs --ratchet",
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke-real.mjs",
     "rsi:propose": "tsx scripts/seed-agent-loop.ts 1 --propose",
@@ -45,7 +45,9 @@
     "check:terminal-returns": "node scripts/check-terminal-return-paths.mjs",
     "check:self-upgrade": "node scripts/check-self-upgrade.mjs",
     "test:krsi:ci": "node scripts/run-krsi-conformance.mjs --strict",
-    "test:candidates:report": "node scripts/summarize-candidates.mjs"
+    "test:candidates:report": "node scripts/summarize-candidates.mjs",
+    "check:candidates-ratchet": "node scripts/summarize-candidates.mjs --ratchet",
+    "check:candidates-baseline": "node scripts/summarize-candidates.mjs --write-baseline"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.3.1",

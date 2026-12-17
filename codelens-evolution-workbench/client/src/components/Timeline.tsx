@@ -4,7 +4,8 @@ import type { Round } from '../types';
 
 export default function Timeline({ onOpenRound }: { onOpenRound: (id: string) => void }) {
   const [rounds, setRounds] = useState<Round[]>([]);
-  useEffect(() => { api.rounds().then(setRounds).catch(() => {}); }, []);
+  // FIX(W-8a): 加载失败留痕，不再静默。
+  useEffect(() => { api.rounds().then(setRounds).catch((err) => console.warn('[evo-ui] 轮次时间线加载失败', err)); }, []);
   return (
     <>
       <div className="page-head"><h1>轮次时间线</h1><p>A-1 → A-14-L 完整推演轨迹 · 点击任一轮查看详情</p></div>

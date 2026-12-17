@@ -115,7 +115,8 @@ describe('run() 接线', () => {
     const body = lines.slice(start, end).join('\n');
     expect(body).toContain("this.finish(sse, session, 'aborted'");
     expect(body).toContain("this.finish(\n");
-    expect((body.match(/return \{ terminated: true \};/g) ?? []).length).toBe(3);
+    // 4 处：熔断/循环/收敛 + M-1 budget.aborted 中止分支（外部源码漂移，测试跟进；attribution=human）
+    expect((body.match(/return \{ terminated: true \};/g) ?? []).length).toBe(4);
     expect(body).toContain('return { terminated: false };');
   });
 

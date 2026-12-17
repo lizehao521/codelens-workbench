@@ -8,12 +8,16 @@ export function createSessionsRoutes(controller: SessionsController): Router {
   router.get('/sessions', (req, res) => controller.list(req, res));
   router.post('/sessions', (req, res) => controller.create(req, res));
   router.post('/sessions/recover', (req, res) => controller.recover(req, res));
+  // 片4：跨会话检索——必须注册在 '/sessions/:id' 之前，否则 :id 会吃掉 'search'。
+  router.get('/sessions/search', (req, res) => controller.search(req, res));
   router.post('/sessions/:id/recovery-code', (req, res) => controller.regenerateRecoveryCode(req, res));
   router.get('/sessions/:id', (req, res) => controller.detail(req, res));
   router.get('/sessions/:id/usage', (req, res) => controller.usage(req, res));
   // P1-2: must be registered BEFORE '/sessions/:id' would not conflict (different path
   // suffix), but keep it explicit and after detail for readability.
   router.get('/sessions/:id/export.md', (req, res) => controller.exportMarkdown(req, res));
+  // 片4：手动摘要刷新（覆盖式重生成）。
+  router.post('/sessions/:id/summary', (req, res) => controller.refreshSummary(req, res));
   router.patch('/sessions/:id', (req, res) => controller.patch(req, res));
   router.delete('/sessions/:id', (req, res) => controller.remove(req, res));
   return router;

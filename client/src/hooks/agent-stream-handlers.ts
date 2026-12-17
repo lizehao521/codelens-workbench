@@ -111,6 +111,12 @@ export function createAgentStreamHandlers(ctx: AgentStreamHandlerContext): Agent
       // 因此不因 settled 丢弃，只写 runStore 展示。
       useRunStore.getState().applyRunReport(data);
     },
+    onSlotDegraded: (data) => {
+      // 降级帧出现在 run 早期（精炼阶段），正常不会被 settle 丢弃；
+      // 但若流已切走（accept=false），写进当前 runStore 会张冠李戴。
+      if (!accept()) return;
+      useRunStore.getState().applySlotDegraded(data);
+    },
     onContextNotice: (data) => {
       if (!accept()) return;
       const notice: ContextNotice = { id: createId('notice'), ...data };

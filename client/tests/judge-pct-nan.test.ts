@@ -1,6 +1,6 @@
 // Round 24（全栈·前端）：pct 对非有限数不得泄漏 NaN%/Infinity%。
 import { describe, expect, it } from 'vitest';
-import { pct } from '../src/components/agent/judge-run-badges';
+import { pct } from '../src/components/kernel/judge-run-badges';
 
 describe('pct 非有限数防御', () => {
   it('正常比例仍按百分比四舍五入', () => {

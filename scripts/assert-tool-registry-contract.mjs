@@ -33,6 +33,11 @@ const LEGACY_ALIASES = new Map([
   ['fs_edit', 'fs.write'],
   ['read', 'fs.read'],
   ['rsi_exec', 'rsi.exec'],
+  // 2026-12-16（CRR-2026-03 / U-11）：本地生产库存在以下已下线工具的历史调用记录。
+  // 它们属于合法历史事实，不应按「注册表外名字」判违约；映射仅用于日志说明。
+  ['fs_search', 'fs.glob'],
+  ['mcp.codelens_knowledge.kb_search', 'mcp（旧 codelens_knowledge，已下线）'],
+  ['mcp_codelens_knowledge_kb_search', 'mcp（旧 codelens_knowledge，已下线）'],
 ]);
 
 /**

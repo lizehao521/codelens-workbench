@@ -9,19 +9,20 @@
 
 import type { Db } from '../../repositories/db.js';
 import { budgetUnfinished } from './run-budget-copy.js';
+import { buildRunReport } from './run-state-report.js';
 import type {
   RunApprovalRecord,
   RunBudgetAdjustmentRecord,
   RunBudgetRecord,
   RunCostRecord,
   RunCutoffRecord,
+  RunDegradedSlotRecord,
   RunErrorRecord,
   RunFileChangeRecord,
-  RunOutcome,
-  RunReport,
+  RunRecallRecord, RunReport,
   RunStageName,
   RunStateData,
-  RunToolRecord,
+  RunThinkingDowngradeRecord, RunToolRecord,
 } from '../../types/run-state.js';
 
 export interface RunStateStartInput {
@@ -55,34 +56,21 @@ const DEFAULT_STATE = (input: RunStateStartInput): RunStateData => ({
   fileChanges: [],
   errors: [],
   cost: {
-    promptTokens: 0,
-    completionTokens: 0,
-    reviewPromptTokens: 0,
-    reviewCompletionTokens: 0,
-    durationMs: 0,
+    promptTokens: 0, completionTokens: 0, reviewPromptTokens: 0, reviewCompletionTokens: 0, durationMs: 0,
+    refinePromptTokens: 0, refineCompletionTokens: 0, refineCalls: 0, refineDurationMs: 0,
+    reasonerPromptTokens: 0, reasonerCompletionTokens: 0, reasonerCalls: 0, reasonerDurationMs: 0,
+    reasonerDegraded: false,
   },
   budget: null,
   budgetAdjustments: [],
   cutoff: null,
 });
 
-const BUDGET_LABEL: Record<RunBudgetRecord['kind'], string> = {
-  iterations: '迭代轮数预算',
-  tool_calls: '工具调用预算',
-  tokens: 'token 预算',
-  wall_clock: '墙钟预算',
-};
-
-const BUDGET_STATUS_CODE: Record<RunBudgetRecord['kind'], string> = {
-  iterations: 'RUN_BUDGET_ITERATIONS',
-  tool_calls: 'RUN_BUDGET_TOOL_CALLS',
-  tokens: 'RUN_BUDGET_TOKENS',
-  wall_clock: 'RUN_BUDGET_WALL_CLOCK',
-};
 
 export class RunStateService {
   private readonly everyRun: boolean;
   private readonly costTokenThreshold: number;
+
 
   constructor(
     private readonly db: Db,
@@ -90,6 +78,22 @@ export class RunStateService {
   ) {
     this.everyRun = opts.everyRun === true;
     this.costTokenThreshold = opts.costTokenThreshold ?? 8000;
+  }
+
+  /**
+   * H-2 FIX: read-modify-write 的串行化入口。
+   *
+   * 为什么是同步执行而不是 Promise 链：读侧（get / list / getReport）是同步 API，
+   * 若写操作挂在微任务队列里，`finish()` 之后立刻查询仍会读到旧的 `running` ——
+   * 这条语义裂缝会被「收尾后马上取报告」的真实路径踩中（run-state.test 13 例）。
+   * DB 写本身同步，单线程调用顺序已保证串行；返回 Promise 仅为兼容既有 await 调用方。
+   */
+  private enqueueWrite<T>(_runId: string, fn: () => T): Promise<T> {
+    try {
+      return Promise.resolve(fn());
+    } catch (err) {
+      return Promise.reject(err);
+    }
   }
 
   start(input: RunStateStartInput): RunStateData {
@@ -108,7 +112,9 @@ export class RunStateService {
     if (!row) return null;
     try {
       return JSON.parse(row.state_json) as RunStateData;
-    } catch {
+    } catch (err) {
+      // FIX(H-2): 解析失败不再静默——留痕后降级 null（read-modify-write 守卫仍会阻止脏写）。
+      console.warn(`[run-state] state_json 解析失败，runId=${runId}`, err);
       return null;
     }
   }
@@ -126,71 +132,142 @@ export class RunStateService {
     );
   }
 
-  stage(runId: string, stage: RunStageName, detail: string | null = null): void {
-    const state = this.read(runId);
-    if (!state) return;
-    const now = Date.now();
-    state.stages.push({ stage, at: now, elapsedMs: now - state.startedAt, detail });
-    this.write(state);
+  stage(runId: string, stage: RunStageName, detail: string | null = null): Promise<void> {
+    // FIX: H-2 — 走写队列串行化
+    return this.enqueueWrite(runId, () => {
+      const state = this.read(runId);
+      if (!state) return;
+      const now = Date.now();
+      state.stages.push({ stage, at: now, elapsedMs: now - state.startedAt, detail });
+      this.write(state);
+    });
   }
 
-  tool(runId: string, record: RunToolRecord): void {
-    const state = this.read(runId);
-    if (!state) return;
-    state.tools.push(record);
-    this.write(state);
+  tool(runId: string, record: RunToolRecord): Promise<void> {
+    // FIX: H-2 — 走写队列串行化
+    return this.enqueueWrite(runId, () => {
+      const state = this.read(runId);
+      if (!state) return;
+      state.tools.push(record);
+      this.write(state);
+    });
   }
 
-  approval(runId: string, record: RunApprovalRecord): void {
-    const state = this.read(runId);
-    if (!state) return;
-    state.approvals.push(record);
-    this.write(state);
+  approval(runId: string, record: RunApprovalRecord): Promise<void> {
+    // FIX: H-2 — 走写队列串行化
+    return this.enqueueWrite(runId, () => {
+      const state = this.read(runId);
+      if (!state) return;
+      state.approvals.push(record);
+      this.write(state);
+    });
   }
 
-  fileChange(runId: string, record: RunFileChangeRecord): void {
-    const state = this.read(runId);
-    if (!state) return;
-    state.fileChanges.push(record);
-    this.write(state);
+  fileChange(runId: string, record: RunFileChangeRecord): Promise<void> {
+    // FIX: H-2 — 走写队列串行化
+    return this.enqueueWrite(runId, () => {
+      const state = this.read(runId);
+      if (!state) return;
+      state.fileChanges.push(record);
+      this.write(state);
+    });
   }
 
-  error(runId: string, record: RunErrorRecord): void {
-    const state = this.read(runId);
-    if (!state) return;
-    state.errors.push(record);
-    this.write(state);
+  error(runId: string, record: RunErrorRecord): Promise<void> {
+    // FIX: H-2 — 走写队列串行化
+    return this.enqueueWrite(runId, () => {
+      const state = this.read(runId);
+      if (!state) return;
+      state.errors.push(record);
+      this.write(state);
+    });
   }
 
-  cost(runId: string, cost: Partial<RunCostRecord>): void {
-    const state = this.read(runId);
-    if (!state) return;
-    state.cost = { ...state.cost, ...cost };
-    this.write(state);
+  cost(runId: string, cost: Partial<RunCostRecord>): Promise<void> {
+    // FIX: H-2 — 走写队列串行化
+    return this.enqueueWrite(runId, () => {
+      const state = this.read(runId);
+      if (!state) return;
+      state.cost = { ...state.cost, ...cost };
+      this.write(state);
+    });
   }
 
-  addReviewCost(runId: string, promptTokens: number, completionTokens: number): void {
-    const state = this.read(runId);
-    if (!state) return;
-    state.cost.reviewPromptTokens += promptTokens;
-    state.cost.reviewCompletionTokens += completionTokens;
-    this.write(state);
+  addReviewCost(runId: string, promptTokens: number, completionTokens: number): Promise<void> {
+    // FIX: H-2 — 走写队列串行化
+    return this.enqueueWrite(runId, () => {
+      const state = this.read(runId);
+      if (!state) return;
+      state.cost.reviewPromptTokens += promptTokens;
+      state.cost.reviewCompletionTokens += completionTokens;
+      this.write(state);
+    });
   }
 
   /** A：记录触顶的那一道预算（先于 finish 调用，保证 cutoff 能读到）。 */
-  budget(runId: string, record: RunBudgetRecord): void {
-    const state = this.read(runId);
-    if (!state) return;
-    state.budget = record;
-    this.write(state);
+  budget(runId: string, record: RunBudgetRecord): Promise<void> {
+    // FIX: H-2 — 走写队列串行化
+    return this.enqueueWrite(runId, () => {
+      const state = this.read(runId);
+      if (!state) return;
+      state.budget = record;
+      this.write(state);
+    });
   }
 
   /** A：记录一次自适应 token 预算扩展；旧 state 缺字段时就地补空数组。 */
-  budgetAdjustment(runId: string, record: RunBudgetAdjustmentRecord): void {
-    const state = this.read(runId);
-    if (!state) return;
-    (state.budgetAdjustments ??= []).push(record);
-    this.write(state);
+  budgetAdjustment(runId: string, record: RunBudgetAdjustmentRecord): Promise<void> {
+    // FIX: H-2 — 走写队列串行化
+    return this.enqueueWrite(runId, () => {
+      const state = this.read(runId);
+      if (!state) return;
+      (state.budgetAdjustments ??= []).push(record);
+      this.write(state);
+    });
+  }
+
+  /**
+   * A：记录一次槽位降级。
+   *
+   * 同时写两处，缺一不可：
+   *  - `degradedSlots`：报告层的结构化证据（run_report.degradedSlots）；
+   *  - `errors`：复用既有「错误/降级」触发器 —— 即使前端不认识 slot_degraded，
+   *    RunReportCard 也会因此多一条「错误/降级」，降级不会被静默吞掉。
+   */
+  slotDegraded(runId: string, record: RunDegradedSlotRecord & { detail: string }): Promise<void> {
+    return this.enqueueWrite(runId, () => {
+      const state = this.read(runId);
+      if (!state) return;
+      (state.degradedSlots ??= []).push({ slot: record.slot, reason: record.reason });
+      state.errors.push({
+        code: `SLOT_${record.slot.toUpperCase()}_DEGRADED`,
+        kind: 'degraded',
+        message: record.detail,
+        at: Date.now(),
+      });
+      this.write(state);
+    });
+  }
+
+  /** 片4：记录召回注入结果（只读增强项，不进 errors，避免改变 triggers 出卡）。 */
+  recallInjected(runId: string, record: RunRecallRecord): Promise<void> {
+    return this.enqueueWrite(runId, () => {
+      const state = this.read(runId);
+      if (!state) return;
+      state.recall = record;
+      this.write(state);
+    });
+  }
+
+  /** 片6：记录思考降档，按 (runId, step) 去重（重试同一步只留首条，避免降档次数失真）。 */
+  budgetDowngrade(runId: string, record: RunThinkingDowngradeRecord): Promise<void> {
+    return this.enqueueWrite(runId, () => {
+      const state = this.read(runId);
+      if (!state) return;
+      const list = (state.downgrades ??= []);
+      if (!list.some((d) => d.atStep === record.atStep)) list.push(record);
+      this.write(state);
+    });
   }
 
   /**
@@ -203,122 +280,38 @@ export class RunStateService {
     usage: { promptTokens: number; completionTokens: number },
     /** 收尾原因的可读细节（如 context_full 的压缩自检失败项）；仅用于报告 reason 兜底。 */
     detail?: string | null,
-  ): RunReport | null {
-    const state = this.read(runId);
-    if (!state) return null;
-    const endedAt = Date.now();
-    state.endedAt = endedAt;
-    state.status = status;
-    state.finishReason = finishReason;
-    state.cost.promptTokens = usage.promptTokens;
-    state.cost.completionTokens = usage.completionTokens;
-    state.cost.durationMs = endedAt - state.startedAt;
+  ): Promise<RunReport | null> {
+    // FIX: H-2 — 走写队列串行化，避免与并发写链丢失更新
+    return this.enqueueWrite(runId, () => {
+      const state = this.read(runId);
+      if (!state) return null;
+      const endedAt = Date.now();
+      state.endedAt = endedAt;
+      state.status = status;
+      state.finishReason = finishReason;
+      state.cost.promptTokens = usage.promptTokens;
+      state.cost.completionTokens = usage.completionTokens;
+      state.cost.durationMs = endedAt - state.startedAt;
 
-    // A：收尾截止点 —— 从 RunState 自身事实推导，不另起统计。
-    const budget = state.budget;
-    const cutoff: RunCutoffRecord = {
-      lastStage: state.stages[state.stages.length - 1]?.stage ?? null,
-      completedToolCalls: state.tools.length,
-      completedFileChanges: state.fileChanges.length,
-      unfinished: budget ? budgetUnfinished(budget) : state.finishReason === 'max_iterations' ? ['达到最大轮次上限，后续步骤未执行'] : [],
-    };
-    state.cutoff = cutoff;
+      // A：收尾截止点 —— 从 RunState 自身事实推导，不另起统计。
+      const budget = state.budget;
+      const cutoff: RunCutoffRecord = {
+        lastStage: state.stages[state.stages.length - 1]?.stage ?? null,
+        completedToolCalls: state.tools.length,
+        completedFileChanges: state.fileChanges.length,
+        unfinished: budget ? budgetUnfinished(budget) : state.finishReason === 'max_iterations' ? ['达到最大轮次上限，后续步骤未执行'] : [],
+      };
+      state.cutoff = cutoff;
 
-    const report = this.buildReport(state, detail);
-    this.write(state, status, report);
-    return report;
+      const report = this.buildReport(state, detail);
+      this.write(state, status, report);
+      return report;
+    });
   }
 
-  /** A：终态码与完成态严格分离（预算耗尽不得冒充完成）。 */
-  private resolveOutcome(state: RunStateData): { outcome: RunOutcome; statusCode: string } {
-    if (state.budget) {
-      return { outcome: 'budget_exhausted', statusCode: BUDGET_STATUS_CODE[state.budget.kind] };
-    }
-    if (state.finishReason === 'max_iterations') return { outcome: 'max_iterations', statusCode: 'RUN_MAX_ITERATIONS' };
-    if (state.finishReason === 'converged') return { outcome: 'converged', statusCode: 'RUN_CONVERGED' };
-    if (state.finishReason === 'aborted') return { outcome: 'aborted', statusCode: 'RUN_ABORTED' };
-    if (state.status === 'error') return { outcome: 'error', statusCode: 'RUN_ERROR' };
-    return { outcome: 'completed', statusCode: 'RUN_COMPLETED' };
-  }
-
-  /** A：预算耗尽时的一句话原因（哪道预算、第几步、已做什么、没做什么）。 */
-  private budgetReason(state: RunStateData, budget: RunBudgetRecord): string {
-    const done: string[] = [];
-    if (state.tools.length > 0) done.push(`已完成 ${state.tools.length} 次工具调用`);
-    if (state.fileChanges.length > 0) {
-      done.push(`改动 ${new Set(state.fileChanges.map((f) => f.path)).size} 个文件`);
-    }
-    if (done.length === 0) done.push('未产生工具调用与文件改动');
-    const unit = budget.kind === 'wall_clock' ? 'ms' : budget.kind === 'tokens' ? 'token' : '次';
-    const todo = state.cutoff?.unfinished.length ? state.cutoff.unfinished.join('、') : '后续步骤未执行';
-    return `${BUDGET_LABEL[budget.kind]}在第 ${budget.atStep} 步触发（${budget.used}/${budget.limit} ${unit}）；已做：${done.join('、')}；未做：${todo}`;
-  }
-
+  /** 报告构建已抽到 run-state-report.ts；保留薄委托以兼容既有调用点。 */
   buildReport(state: RunStateData, detail?: string | null): RunReport {
-    const triggers: string[] = [];
-    const irreversibleCount = state.tools.filter((t) => t.effectReversible === false).length;
-    const totalTokens = state.cost.promptTokens + state.cost.completionTokens + state.cost.reviewPromptTokens + state.cost.reviewCompletionTokens;
-
-    if (state.fileChanges.length > 0) triggers.push('文件改动');
-    if (irreversibleCount > 0) triggers.push('不可逆操作');
-    if (state.approvals.length > 0) triggers.push('审批');
-    if (state.errors.length > 0) triggers.push('错误/降级');
-    if (state.status === 'error' || state.status === 'aborted') {
-      // context_full 的 reason 已经写明「上下文已满…安全回退」，再挂通用「异常终止」
-      // 会在同一张卡上出现互相冲突的措辞。换成同义但准确的标签，且保持 triggers
-      // 非空 —— 否则 hasMaterialChange 变 false，汇报卡反而整个不显示。
-      triggers.push(state.finishReason === 'context_full' ? '上下文已满' : '异常终止');
-    }
-    if (state.finishReason === 'converged') triggers.push('收敛判定');
-
-    const hasMaterialChange = this.everyRun || triggers.length > 0;
-    const { outcome, statusCode } = this.resolveOutcome(state);
-    const reason = state.budget
-      ? this.budgetReason(state, state.budget)
-      : state.finishReason === 'converged'
-        ? '连续多轮无新增文件改动 / 证据 / 工具结果变化，我判断已到头'
-        : state.finishReason === 'context_full'
-          ? detail?.trim() ||
-            '上下文已满：压缩自检未通过，任务已安全回退（未把超窗对话继续发给模型）。建议：新建会话，或把任务拆小后重试'
-          : state.finishReason === 'max_iterations'
-            ? detail?.trim() || '达到最大轮次上限，后续步骤未执行'
-            : null;
-    const notDone = state.cutoff?.unfinished ?? [];
-    const durationMs = state.cost.durationMs;
-    const seconds = (durationMs / 1000).toFixed(1);
-    const parts: string[] = [];
-    if (state.fileChanges.length > 0) {
-      const files = new Set(state.fileChanges.map((f) => f.path)).size;
-      parts.push(`改动 ${files} 个文件（${state.fileChanges.length} 次写入）`);
-    }
-    if (irreversibleCount > 0) parts.push(`不可逆操作 ${irreversibleCount} 次`);
-    if (state.approvals.length > 0) parts.push(`审批 ${state.approvals.length} 次`);
-    if (state.errors.length > 0) parts.push(`错误/降级 ${state.errors.length} 次`);
-    if (state.tools.length > 0) parts.push(`工具调用 ${state.tools.length} 次`);
-    parts.push(`耗时 ${seconds}s`);
-    parts.push(`token ${totalTokens}（复核 ${state.cost.reviewPromptTokens + state.cost.reviewCompletionTokens}）`);
-    return {
-      runId: state.runId,
-      sessionId: state.sessionId,
-      outcome,
-      statusCode,
-      reason,
-      notDone,
-      hasMaterialChange,
-      triggers,
-      finishReason: state.finishReason,
-      budget: state.budget,
-      fileChangeCount: new Set(state.fileChanges.map((f) => f.path)).size,
-      irreversibleCount,
-      approvalCount: state.approvals.length,
-      errorCount: state.errors.length,
-      toolCallCount: state.tools.length,
-      promptTokens: state.cost.promptTokens,
-      completionTokens: state.cost.completionTokens,
-      durationMs,
-      summary: parts.join('；'),
-      budgetAdjustments: state.budgetAdjustments ?? [],
-    };
+    return buildRunReport(state, { everyRun: this.everyRun, detail });
   }
 
   get(runId: string): RunStateData | null {

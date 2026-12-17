@@ -1,0 +1,2734 @@
+{
+  "entries": [
+    {
+      "id": "backlog-mxpm48nk-b85y",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpm48nk-e3vmeh",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797394230956,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpm51nv-iridhy",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797394268559,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpm527f-v200hm",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797394269260,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpm90wf-1pxerk",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797394454187,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpm91gv-ex3lyw",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797394454931,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpmasen-bnun27",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797394536492,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpmikrk-ur1uvw",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797394899834,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpmilae-rhmhht",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797394900519,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpmkipf-btlpep",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797394990469,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpmrn5y-w1jkn8",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797395322848,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpmt01x-hl2vak",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797395386207,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpmt0ne-h4ea2n",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797395386984,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpn15zn-mfyyti",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797395767147,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpn1vua-zfgrkg",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797395800641,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpn1wq4-31kwti",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797395801803,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxptdg1w-v3n6g0",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797406417751,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpte52q-tqn696",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797406450175,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpte5qz-o5uo0m",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797406451062,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpw3673-gfh59o",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797410977281,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpw3n1p-qxtyxd",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797410999057,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpw3npv-lfptbf",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797410999980,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpw6yb9-itydce",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797411153682,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpw7456-oh14rp",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797411161216,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpw74sy-c3mzk8",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797411162096,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpwf8ei-yvob8h",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797411540006,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpwfq31-uaq1bl",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797411562880,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpwfqtu-nx123m",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797411563861,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpwncgm-c53kgs",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797411918524,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpwnhf2-fjwpoa",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797411924922,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpwni3y-zl5bxx",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797411925826,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpz101u-r4doby",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797415914825,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpz1int-gqv4op",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797415938843,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpz1jlr-9dszwg",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797415940170,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpz50y6-uky5je",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797416102640,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpz5b14-8d1m2m",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797416115689,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpz5boy-fpb5q2",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797416116542,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpzczkl-1qtymr",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797416474060,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpzdk1e-6q5btm",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797416500614,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpzdksn-3ixxuf",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797416501584,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpzgllp-d393nw",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797416642617,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpzh0c3-3b8zeu",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797416661710,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxpzh10c-lm3hka",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797416662535,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxqe5kc5-9wjdhp",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797441322002,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxqwpi9w-rc92qd",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797472485539,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        },
+        {
+          "id": "defect-mxqwyzl3-zfuj0q",
+          "source": "rejected_tool",
+          "severity": "low",
+          "symptom": "工具 fs.write 被安全网关拒绝",
+          "location": "fs.write",
+          "evidence": "not_found",
+          "agentActionable": false,
+          "at": 1797472927877,
+          "dedupKey": "rejected_tool:fs.write:not_found"
+        }
+      ],
+      "createdAt": 1797394230992,
+      "updatedAt": 1797472927914
+    },
+    {
+      "id": "backlog-mxpm4gs7-qlcx",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpm4gs6-epycak",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797394241496,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpm4hl6-18y7l9",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797394242528,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpmb2ee-xiwrmy",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797394549447,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpmb3ch-ehr6px",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797394550667,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpmkjcq-nl0ekj",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797394990879,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpmkkan-dw2arn",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797394992516,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpmry7f-af3o01",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797395337161,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpmrz9e-gntwby",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797395338525,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpn1gc4-6dh169",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797395780560,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpn1h3d-gwf3w2",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797395781546,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxptdzmg-f2p8ec",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797406443115,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpte0mz-1lct1i",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797406444438,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpw3fg3-dkqw53",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797410989258,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpw3gap-071cxd",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797410990354,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpw72lg-xvedcx",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797411159206,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpw73l7-q1wdpl",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797411160495,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpwfdja-s16r7m",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797411546656,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpwfega-1xpmn3",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797411547801,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpwngcb-u5kcen",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797411923527,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpwnha9-kwj6f5",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797411924747,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpz147l-avhsxb",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797415920229,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpz14wy-o9wj0d",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797415921113,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpz4h9h-lqskx2",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797416077100,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpz4hy6-swkucn",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797416078023,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpz5gvs-0swxpm",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797416123267,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpz5hub-fxigz2",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797416124540,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpzd7bh-rk1fmh",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797416484110,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpzd8gm-18z9sc",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797416485587,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpzgrkj-e8ybpx",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797416650338,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        },
+        {
+          "id": "defect-mxpzgsj6-awc6pu",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型返回空内容",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型返回空内容",
+          "agentActionable": false,
+          "at": 1797416651590,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型返回空内容"
+        }
+      ],
+      "createdAt": 1797394241527,
+      "updatedAt": 1797416651635
+    },
+    {
+      "id": "backlog-mxpm4gs7-79lj",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpm4gs6-y0zm4g",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797394241433,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpm4hl6-j4lym2",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797394242435,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpmb2ee-o3ltoq",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797394549384,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpmb3ch-xfaiso",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797394550428,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpmkjcq-nvjjpk",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797394990799,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpmkkan-xmlnak",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797394992423,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpmry7f-6g6z1m",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797395337097,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpmrz9e-4kqafm",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797395338431,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpn1gc4-khj3bl",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797395780486,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpn1h3d-t9rcr0",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797395781462,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxptdzmg-9syrox",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797406443033,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpte0mz-zm3aie",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797406444256,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpw3fg3-4e55yj",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797410989159,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpw3gap-6cv1nh",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797410990234,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpw72lg-nlnrbs",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797411159097,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpw73l7-58nclh",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797411160329,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpwfdja-zpb1cr",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797411546588,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpwfega-s42nlx",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797411547667,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpwngcb-5kgvsm",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797411923437,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpwnha9-djn9es",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797411924607,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpz147l-e5lp3j",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797415920063,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpz14wy-f9owzk",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797415920945,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpz4h9h-33kh91",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797416077043,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpz4hy6-o9yd2t",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797416077932,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpz5gvs-lfv7qn",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797416123185,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpz5hub-ibb72d",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797416124428,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpzd7bh-k7r8rn",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797416483877,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpzd8gm-cx4baz",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797416485441,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpzgrkk-lha5fx",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797416650265,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        },
+        {
+          "id": "defect-mxpzgsj6-dd4mk6",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: empty",
+          "location": "reasoner",
+          "evidence": "empty",
+          "agentActionable": false,
+          "at": 1797416651423,
+          "dedupKey": "degraded_slot:reasoner:empty"
+        }
+      ],
+      "createdAt": 1797394241527,
+      "updatedAt": 1797416651635
+    },
+    {
+      "id": "backlog-mxpm4hl7-2yvz",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpm4hl6-t9gdlp",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797394242505,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpm4zdk-swdipa",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797394265586,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpmb3cg-ccc1yw",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797394550613,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpmbf0k-gcfol2",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797394565797,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpmkkan-cx6y49",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797394992484,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpml5zt-8r83cj",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797395020657,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpmrz9e-joes3u",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797395338501,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpmsir2-9y2r6q",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797395363791,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpn1h3d-jh83q5",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797395781521,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpn1uzz-z3uivf",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797395799519,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpte0mz-3fqvwb",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797406444375,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxptebp1-guc7a5",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797406458768,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpw3gap-oddp0d",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797410990324,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpw3oqy-9am2q7",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797411001293,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpw73l7-rgn7i8",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797411160408,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpw7819-qc2se2",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797411166236,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpwfega-fdttbc",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797411547765,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpwfn6r-swj64l",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797411559152,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpwnha9-vgsm03",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797411924680,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpwnjvk-m8l8fc",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797411928074,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpz14wy-7fokyc",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797415921080,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpz1jov-ggsl51",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797415940280,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpz4hy6-t7azwb",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797416077996,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpz574c-giaamc",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797416110611,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpz5hub-7d2qg9",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797416124518,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpzd8gm-oeq6ov",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797416485545,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpzdbd5-zuah98",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797416489281,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpzgsj6-qcb2tq",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797416651526,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        },
+        {
+          "id": "defect-mxpzgzkk-uyfztt",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 不是合法 JSON：这不是 JSON",
+          "location": "run",
+          "evidence": "SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON",
+          "agentActionable": false,
+          "at": 1797416660733,
+          "dedupKey": "error:run:SLOT_REFINE_DEGRADED: 不是合法 JSON：这不是 JSON"
+        }
+      ],
+      "createdAt": 1797394242571,
+      "updatedAt": 1797416660760
+    },
+    {
+      "id": "backlog-mxpm4hl7-kwht",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpm4hl6-rinaa0",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797394242435,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpm4zdl-klor9g",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797394265521,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpmb3ch-13b7wm",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797394550428,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpmbf0k-uox8nv",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797394565729,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpmkkan-2a2nsv",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797394992423,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpml5zu-xp130y",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797395020606,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpmrz9e-dqpm97",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797395338431,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpmsir2-q1difu",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797395363708,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpn1h3d-lsez31",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797395781462,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpn1uzz-vbhb5j",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797395799444,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpte0mz-rgy0qc",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797406444256,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxptebp5-yk5f1q",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797406458681,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpw3gap-q8uax3",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797410990234,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpw3oqy-j235ne",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797411001204,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpw73l7-n42l8j",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797411160329,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpw781a-kukbnj",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797411166144,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpwfega-w0yzfm",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797411547667,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpwfn6r-nyn1xk",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797411559008,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpwnha9-y525wa",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797411924607,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpwnjvk-np3tbk",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797411927950,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpz14wy-oopzba",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797415920945,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpz1jov-9j1krk",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797415940148,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpz4hy6-lj3b3f",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797416077932,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpz574c-1jj42k",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797416110424,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpz5hub-cvcm46",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797416124428,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpzd8gm-g3zc56",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797416485441,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpzdbd5-6isody",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797416489116,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpzgsj6-gkejvt",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797416651423,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        },
+        {
+          "id": "defect-mxpzgzkl-1z7iit",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 refine 降级: invalid_json",
+          "location": "refine",
+          "evidence": "invalid_json",
+          "agentActionable": false,
+          "at": 1797416660577,
+          "dedupKey": "degraded_slot:refine:invalid_json"
+        }
+      ],
+      "createdAt": 1797394242571,
+      "updatedAt": 1797416660760
+    },
+    {
+      "id": "backlog-mxpm4z3c-70bs",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpm4z3b-lu2d0o",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:12012）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:12012）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797394265248,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:12012）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPS"
+        }
+      ],
+      "createdAt": 1797394265256,
+      "updatedAt": 1797394265256
+    },
+    {
+      "id": "backlog-mxpm5a1m-kzrq",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpm5a1m-oj2itc",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797394279450,
+          "dedupKey": "uncaught:process:2"
+        },
+        {
+          "id": "defect-mxpmbcf8-mptlyw",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797394562468,
+          "dedupKey": "uncaught:process:2"
+        },
+        {
+          "id": "defect-mxpml536-jzsjme",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797395019522,
+          "dedupKey": "uncaught:process:2"
+        },
+        {
+          "id": "defect-mxpmsw9d-d2rpst",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797395381329,
+          "dedupKey": "uncaught:process:2"
+        },
+        {
+          "id": "defect-mxpn1z47-5qkbk7",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797395804935,
+          "dedupKey": "uncaught:process:2"
+        },
+        {
+          "id": "defect-mxpteld7-ku1xm7",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797406471339,
+          "dedupKey": "uncaught:process:2"
+        },
+        {
+          "id": "defect-mxpw3shg-earhpt",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797411006196,
+          "dedupKey": "uncaught:process:2"
+        },
+        {
+          "id": "defect-mxpw7dae-o6doxd",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797411173126,
+          "dedupKey": "uncaught:process:2"
+        },
+        {
+          "id": "defect-mxpwfsj5-wmkebd",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797411566129,
+          "dedupKey": "uncaught:process:2"
+        },
+        {
+          "id": "defect-mxpwnq8w-nnaola",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797411936416,
+          "dedupKey": "uncaught:process:2"
+        },
+        {
+          "id": "defect-mxpz1lwg-mzx1j6",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797415943200,
+          "dedupKey": "uncaught:process:2"
+        },
+        {
+          "id": "defect-mxpz5g02-smcirs",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797416122178,
+          "dedupKey": "uncaught:process:2"
+        },
+        {
+          "id": "defect-mxpzdhsg-tvhlc3",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797416497744,
+          "dedupKey": "uncaught:process:2"
+        },
+        {
+          "id": "defect-mxpzh4ug-ldahhy",
+          "source": "uncaught",
+          "severity": "critical",
+          "symptom": "进程级致命错误 2 次",
+          "location": "process",
+          "evidence": "uncaught=2",
+          "agentActionable": false,
+          "at": 1797416667592,
+          "dedupKey": "uncaught:process:2"
+        }
+      ],
+      "createdAt": 1797394279450,
+      "updatedAt": 1797416667598
+    },
+    {
+      "id": "backlog-mxpmbjvq-go2z",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpmbjvp-q4ri3s",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:12681）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:12681）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797394572130,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:12681）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPS"
+        }
+      ],
+      "createdAt": 1797394572134,
+      "updatedAt": 1797394572134
+    },
+    {
+      "id": "backlog-mxpmlaru-lhbo",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpmlart-3wky36",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:13381）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:13381）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797395026883,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:13381）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPS"
+        }
+      ],
+      "createdAt": 1797395026890,
+      "updatedAt": 1797395026890
+    },
+    {
+      "id": "backlog-mxpmsqwm-jjtc",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpmsqwl-0ekvvv",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:14028）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:14028）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797395374385,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:14028）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPS"
+        }
+      ],
+      "createdAt": 1797395374390,
+      "updatedAt": 1797395374390
+    },
+    {
+      "id": "backlog-mxpn2629-6yfq",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpn2628-u0o8pl",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:14735）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:14735）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797395813930,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:14735）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPS"
+        }
+      ],
+      "createdAt": 1797395813937,
+      "updatedAt": 1797395813937
+    },
+    {
+      "id": "backlog-mxps4bk3-gxbv",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxps4bjg-hu3x1a",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 上游（integrate.api.nvidia.com）不认识这个模型（HTTP 404）。\n可能原因：模型名拼错 / 该 key 无此模型权限 / Base URL 路径不对（应指向以 /v1 结尾",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 上游（integrate.api.nvidia.com）不认识这个模型（HTTP 404）。\n可能原因：模型名拼错 / 该 key 无此模型权限 / Base URL 路径不对（应指向以 /v1 结尾的地址）。\n下一步：到 设置 → Pro",
+          "agentActionable": false,
+          "at": 1797404267793,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 上游（integrate.api.nvidia.com）不认识这个模型（HTTP 404）。 可能原因：模型名拼"
+        }
+      ],
+      "createdAt": 1797404312451,
+      "updatedAt": 1797404312451
+    },
+    {
+      "id": "backlog-mxps4bk3-u0qo",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxps4bjg-ywskl5",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: upstream_error",
+          "location": "reasoner",
+          "evidence": "upstream_error",
+          "agentActionable": false,
+          "at": 1797404264553,
+          "dedupKey": "degraded_slot:reasoner:upstream_error"
+        },
+        {
+          "id": "defect-mxpsim6z-oylo7k",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: upstream_error",
+          "location": "reasoner",
+          "evidence": "upstream_error",
+          "agentActionable": false,
+          "at": 1797404505667,
+          "dedupKey": "degraded_slot:reasoner:upstream_error"
+        },
+        {
+          "id": "defect-mxq4lcd8-kcml9y",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: upstream_error",
+          "location": "reasoner",
+          "evidence": "upstream_error",
+          "agentActionable": false,
+          "at": 1797425166482,
+          "dedupKey": "degraded_slot:reasoner:upstream_error"
+        }
+      ],
+      "createdAt": 1797404312451,
+      "updatedAt": 1797425262047
+    },
+    {
+      "id": "backlog-mxpsim72-1boe",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpsim6z-307y88",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 无法连接上游（integrate.api.nvidia.com）：fetch failed。请检查网络/代理，或改用可访问的 Base URL。",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 无法连接上游（integrate.api.nvidia.com）：fetch failed。请检查网络/代理，或改用可访问的 Base URL。",
+          "agentActionable": false,
+          "at": 1797404516278,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 无法连接上游（integrate.api.nvidia.com）：fetch failed。请检查网络/代理，或"
+        }
+      ],
+      "createdAt": 1797404979422,
+      "updatedAt": 1797404979422
+    },
+    {
+      "id": "backlog-mxptekfk-pxv1",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxptekfj-17qtp6",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:7697）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:7697）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797406470117,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:7697）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPST"
+        }
+      ],
+      "createdAt": 1797406470128,
+      "updatedAt": 1797406470128
+    },
+    {
+      "id": "backlog-mxpuzllr-ldx7",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpuzllj-841ef8",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型在 25000ms 内未返回",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型在 25000ms 内未返回",
+          "agentActionable": false,
+          "at": 1797408456452,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型在 25000ms 内未返回"
+        },
+        {
+          "id": "defect-mxpxmy6g-9u1189",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型在 25000ms 内未返回",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型在 25000ms 内未返回",
+          "agentActionable": false,
+          "at": 1797412742566,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型在 25000ms 内未返回"
+        }
+      ],
+      "createdAt": 1797409131039,
+      "updatedAt": 1797413579659
+    },
+    {
+      "id": "backlog-mxpuzllr-blev",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpuzllj-7p1hqc",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: timeout",
+          "location": "reasoner",
+          "evidence": "timeout",
+          "agentActionable": false,
+          "at": 1797408431421,
+          "dedupKey": "degraded_slot:reasoner:timeout"
+        },
+        {
+          "id": "defect-mxpxmy6g-oq8qdc",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: timeout",
+          "location": "reasoner",
+          "evidence": "timeout",
+          "agentActionable": false,
+          "at": 1797412717553,
+          "dedupKey": "degraded_slot:reasoner:timeout"
+        },
+        {
+          "id": "defect-mxq47nt1-2p6key",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: timeout",
+          "location": "reasoner",
+          "evidence": "timeout",
+          "agentActionable": false,
+          "at": 1797424361013,
+          "dedupKey": "degraded_slot:reasoner:timeout"
+        },
+        {
+          "id": "defect-mxq6reqp-nsrnsu",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: timeout",
+          "location": "reasoner",
+          "evidence": "timeout",
+          "agentActionable": false,
+          "at": 1797427927653,
+          "dedupKey": "degraded_slot:reasoner:timeout"
+        },
+        {
+          "id": "defect-mxq89i6q-k1wnyx",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: timeout",
+          "location": "reasoner",
+          "evidence": "timeout",
+          "agentActionable": false,
+          "at": 1797431126093,
+          "dedupKey": "degraded_slot:reasoner:timeout"
+        }
+      ],
+      "createdAt": 1797409131039,
+      "updatedAt": 1797431428348
+    },
+    {
+      "id": "backlog-mxpw3u0o-gzo8",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpw3u0l-u8ofre",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:10763）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:10763）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797411008174,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:10763）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPS"
+        }
+      ],
+      "createdAt": 1797411008184,
+      "updatedAt": 1797411008184
+    },
+    {
+      "id": "backlog-mxpw7l72-lufw",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpw7l70-o0i655",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:11253）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:11253）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797411183364,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:11253）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPS"
+        }
+      ],
+      "createdAt": 1797411183374,
+      "updatedAt": 1797411183374
+    },
+    {
+      "id": "backlog-mxpwftqi-mooy",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpwftqg-34j3tt",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:11873）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:11873）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797411567683,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:11873）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPS"
+        }
+      ],
+      "createdAt": 1797411567690,
+      "updatedAt": 1797411567690
+    },
+    {
+      "id": "backlog-mxpwnwck-4mfr",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpwnwcj-sxp25q",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:12763）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:12763）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797411944319,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:12763）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPS"
+        }
+      ],
+      "createdAt": 1797411944324,
+      "updatedAt": 1797411944324
+    },
+    {
+      "id": "backlog-mxpxmy6j-je3t",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpxmy6g-jdxd4c",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（integrate.api.nvidia.com）在 300s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（integrate.api.nvidia.com）在 300s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797413579643,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（integrate.api.nvidia.com）在 300s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，"
+        }
+      ],
+      "createdAt": 1797413579659,
+      "updatedAt": 1797413579659
+    },
+    {
+      "id": "backlog-mxpz1r2z-pety",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpz1r2y-y7ogut",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:1873）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:1873）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797415949906,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:1873）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPST"
+        }
+      ],
+      "createdAt": 1797415949915,
+      "updatedAt": 1797415949915
+    },
+    {
+      "id": "backlog-mxpz5o2f-1ugn",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpz5o2d-twfhr9",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:2671）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:2671）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797416132624,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:2671）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPST"
+        }
+      ],
+      "createdAt": 1797416132631,
+      "updatedAt": 1797416132631
+    },
+    {
+      "id": "backlog-mxpzdvad-p9ga",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpzdvaa-v9hct8",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3532）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:3532）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797416515230,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:3532）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPST"
+        }
+      ],
+      "createdAt": 1797416515237,
+      "updatedAt": 1797416515237
+    },
+    {
+      "id": "backlog-mxpzh9m8-c22h",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxpzh9m8-ms79ej",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3998）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "location": "run",
+          "evidence": "UPSTREAM_TIMEOUT: 上游（127.0.0.1:3998）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。",
+          "agentActionable": true,
+          "at": 1797416673772,
+          "dedupKey": "error:run:UPSTREAM_TIMEOUT: 上游（127.0.0.1:3998）在 1s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPST"
+        }
+      ],
+      "createdAt": 1797416673776,
+      "updatedAt": 1797416673776
+    },
+    {
+      "id": "backlog-mxq2b8r7-pw6y",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxq2b8r1-srlu0p",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游返回空响应（无正文/无推理/无工具调用，但计费 5 token）",
+          "location": "run",
+          "evidence": "UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，但计费 5 token）",
+          "agentActionable": true,
+          "at": 1797421431543,
+          "dedupKey": "error:run:UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，但计费 5 token）"
+        }
+      ],
+      "createdAt": 1797421431571,
+      "updatedAt": 1797421431571
+    },
+    {
+      "id": "backlog-mxq2vxon-e45l",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxq2vxoa-q4sgau",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 槽位 provider 为 magpie，但本次请求只携带 xfyun 的密钥",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 槽位 provider 为 magpie，但本次请求只携带 xfyun 的密钥",
+          "agentActionable": false,
+          "at": 1797422319771,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 槽位 provider 为 magpie，但本次请求只携带 xfyun 的密钥"
+        }
+      ],
+      "createdAt": 1797422396999,
+      "updatedAt": 1797422396999
+    },
+    {
+      "id": "backlog-mxq2vxon-bbt9",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxq2vxoa-3udini",
+          "source": "degraded_slot",
+          "severity": "medium",
+          "symptom": "槽位 reasoner 降级: missing_slot_key",
+          "location": "reasoner",
+          "evidence": "missing_slot_key",
+          "agentActionable": false,
+          "at": 1797422319752,
+          "dedupKey": "degraded_slot:reasoner:missing_slot_key"
+        }
+      ],
+      "createdAt": 1797422396999,
+      "updatedAt": 1797422396999
+    },
+    {
+      "id": "backlog-mxq47nt5-9u6k",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxq47nt1-zyahna",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型在 120000ms 内未返回",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型在 120000ms 内未返回",
+          "agentActionable": false,
+          "at": 1797424481067,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型在 120000ms 内未返回"
+        }
+      ],
+      "createdAt": 1797424623689,
+      "updatedAt": 1797424623689
+    },
+    {
+      "id": "backlog-mxq4lcdb-nwpb",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxq4lcd8-81u0gd",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key ",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key 与 relay key 混用）。\n上游原",
+          "agentActionable": false,
+          "at": 1797425166547,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。 "
+        }
+      ],
+      "createdAt": 1797425262047,
+      "updatedAt": 1797425262047
+    },
+    {
+      "id": "backlog-mxq6reqr-kdj6",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxq6reqp-418ad0",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型在 60000ms 内未返回",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型在 60000ms 内未返回",
+          "agentActionable": false,
+          "at": 1797427987730,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型在 60000ms 内未返回"
+        }
+      ],
+      "createdAt": 1797428904291,
+      "updatedAt": 1797428904291
+    },
+    {
+      "id": "backlog-mxq6reqr-yuyt",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxq6reqp-2ci0rw",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游返回空响应（无正文/无推理/无工具调用，0 token）",
+          "location": "run",
+          "evidence": "UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，0 token）",
+          "agentActionable": true,
+          "at": 1797428904280,
+          "dedupKey": "error:run:UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，0 token）"
+        }
+      ],
+      "createdAt": 1797428904291,
+      "updatedAt": 1797428904291
+    },
+    {
+      "id": "backlog-mxq89ibg-qa7r",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxq89i6p-iz26c1",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 思考模型在 45000ms 内未返回",
+          "location": "run",
+          "evidence": "SLOT_REASONER_DEGRADED: 思考模型在 45000ms 内未返回",
+          "agentActionable": false,
+          "at": 1797431171649,
+          "dedupKey": "error:run:SLOT_REASONER_DEGRADED: 思考模型在 45000ms 内未返回"
+        }
+      ],
+      "createdAt": 1797431428348,
+      "updatedAt": 1797431428348
+    },
+    {
+      "id": "backlog-mxq89ibg-5pso",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxq89i6q-pzmkb1",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游服务返回错误 (HTTP 406): {\"error\":{\"message\":\"DevEco Code: The model is currently under high demand. You",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游服务返回错误 (HTTP 406): {\"error\":{\"message\":\"DevEco Code: The model is currently under high demand. You are now in position",
+          "agentActionable": true,
+          "at": 1797431428131,
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游服务返回错误 (HTTP 406): {\"error\":{\"message\":\"DevEco Code: The model"
+        }
+      ],
+      "createdAt": 1797431428348,
+      "updatedAt": 1797431428348
+    },
+    {
+      "id": "backlog-mxqera6x-m7x8",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mxqera6u-vzojpc",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key ",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key 与 relay key 混用）。\n上游原",
+          "agentActionable": true,
+          "at": 1797442335313,
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。 下一步：到 设置"
+        },
+        {
+          "id": "defect-mxr0f4ad-k70xwe",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key ",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key 与 relay key 混用）。\n上游原",
+          "agentActionable": true,
+          "at": 1797478719338,
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。 下一步：到 设置"
+        },
+        {
+          "id": "defect-mxr0s4vc-oyue9l",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key ",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key 与 relay key 混用）。\n上游原",
+          "agentActionable": true,
+          "at": 1797479326623,
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。 下一步：到 设置"
+        },
+        {
+          "id": "defect-mxr0wlk6-fq2h1l",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key ",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key 与 relay key 混用）。\n上游原",
+          "agentActionable": true,
+          "at": 1797479534881,
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。 下一步：到 设置"
+        },
+        {
+          "id": "defect-mxr10b6m-dzfaw6",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key ",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key 与 relay key 混用）。\n上游原",
+          "agentActionable": true,
+          "at": 1797479708059,
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。 下一步：到 设置"
+        },
+        {
+          "id": "defect-mxr18lg6-pjy8a2",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key ",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key 与 relay key 混用）。\n上游原",
+          "agentActionable": true,
+          "at": 1797480094603,
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。 下一步：到 设置"
+        },
+        {
+          "id": "defect-mxr1dls8-w6j5yh",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key ",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key 与 relay key 混用）。\n上游原",
+          "agentActionable": true,
+          "at": 1797480328320,
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。 下一步：到 设置"
+        },
+        {
+          "id": "defect-mxr1oicf-m1h2n5",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key ",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key 与 relay key 混用）。\n上游原",
+          "agentActionable": true,
+          "at": 1797480837080,
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。 下一步：到 设置"
+        },
+        {
+          "id": "defect-mxr1r9jp-wk77gp",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key ",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key 与 relay key 混用）。\n上游原",
+          "agentActionable": true,
+          "at": 1797480965647,
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。 下一步：到 设置"
+        }
+      ],
+      "createdAt": 1797442335321,
+      "updatedAt": 1797480965661
+    }
+  ]
+}

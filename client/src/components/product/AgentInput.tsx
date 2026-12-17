@@ -8,6 +8,7 @@ import { suggestNextStep } from '../../lib/next-step';
 import { useServerSessionStore } from '../../stores/serverSessionStore';
 import { useComposerStore } from '../../stores/composerStore';
 import { ExecutionModeSelector } from './ExecutionModeSelector';
+import { ThinkingLevelSelector } from './ThinkingLevelSelector';
 
 export interface AgentInputProps {
   onSend: (text: string) => void;
@@ -68,6 +69,7 @@ export function AgentInput({ onSend, onStop, streaming, disabled, placeholder }:
   return (
     <div className="shrink-0 border-t border-border p-2.5">
       <ExecutionModeSelector disabled={streaming || disabled} />
+      <ThinkingLevelSelector disabled={streaming || disabled} />
       {showHint && (
         <button
           type="button"

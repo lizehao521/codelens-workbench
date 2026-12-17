@@ -1,6 +1,4 @@
 // SSE 流解析 —— fetch + ReadableStream 手读事件流（spec §11：EventSource 不支持 POST）
-// v2.0：十事件统一下划线（meta / delta / reasoning / tool_call / tool_progress /
-// tool_result / tool_approval_required / context_notice / done / error）
 
 import type {
   AgentApprovalDedupPayload,
@@ -21,6 +19,7 @@ import type {
   RunReport,
   SandboxGrantRequest,
 } from '../types';
+import type { SlotDegradedPayload } from '../types/orchestration';
 
 /**
  * 建立 Agent SSE 连接：POST /api/v1/agent/stream。
@@ -62,8 +61,8 @@ export interface AgentStreamHandlers {
   onContextNotice?: (data: AgentContextNoticePayload) => void;
   onDone?: (data: AgentDonePayload) => void;
   onError?: (data: AgentErrorPayload) => void;
-  /** 警告事件（ReAct 解析警告、工具参数校验失败等）。 */
-  onWarning?: (data: { text: string }) => void;
+  /** 警告事件（ReAct 解析警告、工具参数校验失败等）；A：槽位降级（不含密钥）。 */
+  onWarning?: (data: { text: string }) => void; onSlotDegraded?: (data: SlotDegradedPayload) => void;
 }
 
 /** 事件名 → 载荷类型映射（未知事件名走不到这里，直接忽略） */
@@ -97,8 +96,8 @@ type PayloadOf<T extends AgentSSEEventType> = T extends 'stage'
                         ? AgentContextNoticePayload
                         : T extends 'done'
                           ? AgentDonePayload
-                          : T extends 'warning'
-                            ? { text: string }
+                          : T extends 'warning' ? { text: string }
+                          : T extends 'slot_degraded' ? SlotDegradedPayload
                             : AgentErrorPayload;
 
 function parseEventData(raw: string): unknown | null {
@@ -134,8 +133,37 @@ const EVENT_NAMES: AgentSSEEventType[] = [
   'context_notice',
   'done',
   'error',
-  'warning',
+  'warning', 'slot_degraded',
 ];
+
+/**
+ * FIX: M-21 — 轻量形状守卫：畸形帧（缺必填字段）在此拦截，不把 undefined 喂给下游 handler。
+ * 至少覆盖 tool_call 的 callId/name/arguments；其余事件做最低限度的存在性检查。
+ */
+function isWellFormed(key: AgentSSEEventType, data: unknown): boolean {
+  if (!data || typeof data !== 'object') return false;
+  const record = data as Record<string, unknown>;
+  switch (key) {
+    case 'tool_call':
+      return (
+        typeof record.callId === 'string' && record.callId.length > 0 &&
+        typeof record.name === 'string' && record.name.length > 0 &&
+        (typeof record.arguments === 'object' && record.arguments !== null || typeof record.arguments === 'string')
+      );
+    case 'tool_progress':
+    case 'tool_result':
+    case 'tool_approval_required':
+    case 'approval_dedup':
+    case 'result_review':
+    case 'review_result':
+      return typeof record.callId === 'string' && record.callId.length > 0;
+    case 'delta':
+    case 'reasoning':
+      return typeof record.text === 'string';
+    default:
+      return true; // 未知/低风险事件不做必填校验，交由 handler 自行处理
+  }
+}
 
 /**
  * 解析 SSE 响应体：按 \n\n 分帧，逐帧按 event 名分发到对应 handler。
@@ -162,6 +190,8 @@ export async function parseAgentSSE(response: Response, handlers: AgentStreamHan
     const data = parseEventData(normalized);
     if (data === null) return;
     const key = eventName as AgentSSEEventType;
+    // FIX: M-21 — 形状守卫：畸形帧在此拦截，不把 undefined 喂给 handler。
+    if (!isWellFormed(key, data)) return;
     switch (key) {
       case 'stage':
         handlers.onStage?.(data as PayloadOf<'stage'>);
@@ -214,6 +244,7 @@ export async function parseAgentSSE(response: Response, handlers: AgentStreamHan
       case 'warning':
         handlers.onWarning?.(data as PayloadOf<'warning'>);
         break;
+      case 'slot_degraded': handlers.onSlotDegraded?.(data as PayloadOf<'slot_degraded'>); break;
     }
   };
 

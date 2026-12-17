@@ -13,7 +13,7 @@
  *   node scripts/summarize-candidates.mjs --file other.json
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -55,6 +55,39 @@ const summary = {
   noTest: rows.filter((r) => r.status === 'NO_TEST').length,
   rows,
 };
+
+// ── 棘轮模式（A-1）：存量封顶，只许缩不许涨 ──────────────────────────────
+// 为什么不是 --strict：今天 FAIL=3 / NO_TEST=9 是存量，直接 strict 会让闸从诞生起
+// 就红、结局是被关掉（与 file-size 棘轮同一教训）。棘轮语义 = 记下今天的数，
+// 只在新数变大时判红。
+if (argv.includes('--write-baseline')) {
+  const baselinePath = path.resolve(serverRoot, 'scripts/candidates-baseline.json');
+  writeFileSync(
+    baselinePath,
+    JSON.stringify({ failed: summary.failed, noTest: summary.noTest, recordedAt: new Date().toISOString(), sourceSha256: sha }, null, 2) + '\n',
+    'utf8',
+  );
+  console.log(`[cand-report] 已记录棘轮基线：FAIL=${summary.failed} NO_TEST=${summary.noTest}`);
+  process.exit(0);
+}
+
+if (argv.includes('--ratchet')) {
+  const baselinePath = path.resolve(serverRoot, 'scripts/candidates-baseline.json');
+  if (!existsSync(baselinePath)) {
+    console.error(`[cand-report] 缺棘轮基线 ${baselinePath}；先跑 --write-baseline`);
+    process.exit(2);
+  }
+  const base = JSON.parse(readFileSync(baselinePath, 'utf8'));
+  const worse = [];
+  if (summary.failed > base.failed) worse.push(`FAIL ${base.failed} → ${summary.failed}`);
+  if (summary.noTest > base.noTest) worse.push(`NO_TEST ${base.noTest} → ${summary.noTest}`);
+  if (worse.length > 0) {
+    console.error(`[cand-report] 棘轮越线：${worse.join('；')}`);
+    process.exit(1);
+  }
+  console.log(`[cand-report] 棘轮达标：FAIL=${summary.failed}≤${base.failed} NO_TEST=${summary.noTest}≤${base.noTest}`);
+  process.exit(0);
+}
 
 if (argv.includes('--json')) {
   console.log(JSON.stringify(summary, null, 2));

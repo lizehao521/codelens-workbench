@@ -21,10 +21,12 @@ const STAGE_LABEL: Record<Stage, string> = {
   upstream_error: '上游出错',
   upstream_timeout: '上游响应超时',
   aborted: '已中止',
+  refining: '正在梳理任务书…',
+  planning: '正在规划…',
 };
 
 /** 这些阶段仍属于「等上游」，超过阈值才提示慢。 */
-const WAITING_STAGES: Stage[] = ['connecting', 'upstream_first_byte'];
+const WAITING_STAGES: Stage[] = ['connecting', 'upstream_first_byte', 'refining', 'planning'];
 
 export function RunStageBanner({ onAbort }: { onAbort: () => void }) {
   const streaming = useRunStore((s) => s.streaming);

@@ -441,7 +441,8 @@ export class ToolExecutor {
     const status = skipped ? 'skipped' : 'rejected';
     this.deps.toolCalls.markFinished(toolCall.id, {
       status,
-      errorKind: skipped ? 'approval_expired' : 'revised',
+      // FIX(M-2): DB 与 outcome 的 errorKind 口径统一——reject 记 kind('not_found')，不再写 'revised' 造成审计链分裂。
+      errorKind: skipped ? 'approval_expired' : kind,
       errorMsg: message,
     });
     this.deps.sse.emit('tool_result', {

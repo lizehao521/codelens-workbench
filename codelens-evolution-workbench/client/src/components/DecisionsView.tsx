@@ -6,7 +6,8 @@ const statusColor = (s: string) => s.includes('✅') ? 'green' : s.includes('待
 
 export default function DecisionsView() {
   const [decisions, setDecisions] = useState<Decision[]>([]);
-  useEffect(() => { api.decisions().then(setDecisions).catch(() => {}); }, []);
+  // FIX(W-8a): 加载失败留痕，不再静默。
+  useEffect(() => { api.decisions().then(setDecisions).catch((err) => console.warn('[evo-ui] 决策日志加载失败', err)); }, []);
   return (
     <>
       <div className="page-head"><h1>决策日志</h1><p>需用户拍板 / 授权事项的累积记录 · 督导不等待、继续闭环</p></div>

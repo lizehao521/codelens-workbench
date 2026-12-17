@@ -520,7 +520,7 @@ export type AgentSSEEventType =
   | 'context_notice'
   | 'done'
   | 'error'
-  | 'warning';
+  | 'warning' | 'slot_degraded';
 
 export interface AgentStagePayload {
   runId: string;
@@ -532,7 +532,7 @@ export interface AgentStagePayload {
     | 'done'
     | 'upstream_error'
     | 'upstream_timeout'
-    | 'aborted';
+    | 'aborted' | 'refining' | 'planning';
   at: number;
   elapsedMs: number;
   detail: string | null;

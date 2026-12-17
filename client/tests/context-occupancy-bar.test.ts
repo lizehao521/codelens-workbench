@@ -11,7 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { ContextOccupancyBar } from '../src/components/agent/ContextOccupancyBar';
+import { ContextOccupancyBar } from '../src/components/product/ContextOccupancyBar';
 import { useRunStore, type RunMeta } from '../src/stores/runStore';
 import { useServerSessionStore } from '../src/stores/serverSessionStore';
 import type { SessionMessageRow } from '../src/types';

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { RunReportCard } from '../src/components/agent/RunReportCard';
+import { RunReportCard } from '../src/components/product/RunReportCard';
 import { useRunStore } from '../src/stores/runStore';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

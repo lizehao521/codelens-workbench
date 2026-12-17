@@ -54,3 +54,18 @@ describe('rerunFromPatch（AUDIT-008 从某步重跑携带 overrideArguments）'
     expect(patch.overrideArguments, 'overrideArguments 必须透传').toEqual({ url: 'https://x' });
   });
 });
+describe('思考深度与槽位透传（B 刀）', () => {
+  it('thinkingLevel 随 patch 进入请求体（0/1/2/3 全档）', () => {
+    for (const level of [0, 1, 2, 3] as const) {
+      const req = buildAgentStreamRequest(settings, 'x', 's', { thinkingLevel: level });
+      expect(req.thinkingLevel).toBe(level);
+    }
+  });
+
+  it('未配置槽位时请求体不含 refine*/reasoner* key（缺省零新增字段）', () => {
+    const req = buildAgentStreamRequest(settings, 'x', 's', { thinkingLevel: 1 });
+    for (const key of ['refineProvider', 'refineModel', 'reasonerProvider', 'reasonerModel']) {
+      expect(key in req).toBe(false);
+    }
+  });
+});

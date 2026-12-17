@@ -30,10 +30,7 @@ export function collectEvidence(
 ): JudgeEvidence {
   const toolCalls = evidenceToolCalls(deps, sessionId, runtime.runStartedAt);
 
-  const approvals = deps.db.all<{ status: string; decision: string | null }>(
-    `SELECT status, decision FROM approvals WHERE session_id = ?`,
-    [sessionId],
-  );
+  const approvals = evidenceApprovals(deps, sessionId, runtime.runStartedAt);
   const planAdmission = collectPlanAdmissionEvidence(deps.db, sessionId, runtime.runStartedAt);
 
   return {
@@ -65,6 +62,7 @@ export function evidenceToolCalls(
   deps: JudgeDeps,
   sessionId: string,
   runStartedAt?: number,
+  flagPath?: string,
 ): JudgeEvidence['toolCalls'] {
   const exitCodes = deps.db.all<{ tool_call_id: string; inline_preview: string | null }>(
     `SELECT tr.tool_call_id AS tool_call_id, tr.inline_preview AS inline_preview
@@ -91,7 +89,7 @@ export function evidenceToolCalls(
     }
   }
 
-  const start = generationStart(runStartedAt);
+  const start = generationStart(runStartedAt, flagPath);
   return deps.toolCalls.listBySession(sessionId)
     .filter((t) => start === undefined || t.created_at >= start)
     .map((t) => ({
@@ -101,6 +99,33 @@ export function evidenceToolCalls(
       // 非 exec 会话 digest 必须字节不变；含 exec 的 drift 是真实新增退出码。
       exit_code: byToolCall.get(t.id) ?? undefined,
     }));
+}
+
+/**
+ * approvals → 判据证据。**必须与 evidenceToolCalls 共用同一时间窗**。
+ *
+ * 旧实现只按 `session_id` 取全会话审批，而 toolCalls 走 `generationStart(runStartedAt)`
+ * + `created_at >= start`：同一份证据快照里两条判据读两个时间窗。后果是
+ * `approval.friction` 在长会话里永远读历史累计拒绝率（本轮判决被历史污染），
+ * 且 `decided.length === 0 → unexec` 这条 C4 诚实分支几乎不可达 ——
+ * 「本轮没发生审批」被伪装成「本轮摩擦率 X%」。
+ *
+ * 两个调用点（collectEvidence / currentEvidenceDigest）必须共用本函数：
+ * 任一侧单独改口径都会让 exec 会话恒判「证据漂移」假红。
+ * `flagPath` 仅供单测注入，生产调用不传。
+ */
+export function evidenceApprovals(
+  deps: JudgeDeps,
+  sessionId: string,
+  runStartedAt?: number,
+  flagPath?: string,
+): JudgeEvidence['approvals'] {
+  const start = generationStart(runStartedAt, flagPath);
+  return deps.db.all<{ status: string; decision: string | null }>(
+    `SELECT status, decision FROM approvals WHERE session_id = ?` +
+      (start === undefined ? '' : ' AND created_at >= ?'),
+    start === undefined ? [sessionId] : [sessionId, start],
+  );
 }
 
 /**
@@ -153,11 +178,9 @@ export function currentEvidenceDigest(
 ): string {
   // 必须与 collectEvidence 用同一份映射（含 exit_code），否则 exec 会话的
   // digest 会与快照恒不相等，被判成「证据漂移」的假红。
-  const toolCalls = evidenceToolCalls(deps, sessionId, snapshot?.context?.runStartedAt ?? undefined);
-  const approvals = deps.db.all<{ status: string; decision: string | null }>(
-    `SELECT status, decision FROM approvals WHERE session_id = ?`,
-    [sessionId],
-  );
+  const runStartedAt = snapshot?.context?.runStartedAt ?? undefined;
+  const toolCalls = evidenceToolCalls(deps, sessionId, runStartedAt);
+  const approvals = evidenceApprovals(deps, sessionId, runStartedAt);
   const finishReason = snapshot?.context?.finishReason ?? snapshot?.finishReason ?? 'unknown';
   const semantic = deps.semantic
     ? semanticDigestPart(

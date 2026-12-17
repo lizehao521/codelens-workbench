@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { RunStageBanner } from '../src/components/agent/RunStageBanner';
+import { RunStageBanner } from '../src/components/product/RunStageBanner';
 import { useRunStore } from '../src/stores/runStore';
 import type { AgentStagePayload } from '../src/types';
 

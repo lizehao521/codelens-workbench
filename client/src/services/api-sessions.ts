@@ -2,14 +2,54 @@
 import type { SessionDetail, SessionListResponse, ServerSession } from '../types';
 import { BASE, parseErrorResponse, REQUEST_TIMEOUT_MS, send } from './api-http';
 
-/** GET /api/v1/sessions —— 列表（带 X-Device-Token 时只返回本设备会话） */
-export async function listSessions(deviceToken?: string | null): Promise<SessionListResponse> {
-  const res = await fetch(`${BASE}/sessions?limit=100`, {
+/** GET /api/v1/sessions —— 列表（带 X-Device-Token 时只返回本设备会话）
+ * 片4：project 过滤（按归档分组拉取）。 */
+export async function listSessions(
+  deviceToken?: string | null,
+  project?: string | null,
+): Promise<SessionListResponse> {
+  const query = project ? `?limit=100&project=${encodeURIComponent(project)}` : '?limit=100';
+  const res = await fetch(`${BASE}/sessions${query}`, {
     headers: deviceToken ? { 'X-Device-Token': deviceToken } : undefined,
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!res.ok) throw await parseErrorResponse(res);
   return (await res.json()) as SessionListResponse;
+}
+
+/** 片4 跨会话检索：GET /api/v1/sessions/search?q=...（设备作用域，摘要命中优先）。 */
+export async function searchSessions(
+  query: string,
+  deviceToken?: string | null,
+): Promise<{ items: Array<{
+  sessionId: string;
+  title: string;
+  project: string;
+  updatedAt: number;
+  source: 'summary' | 'message';
+  snippet: string;
+}> }> {
+  const res = await fetch(
+    `${BASE}/sessions/search?q=${encodeURIComponent(query)}`,
+    { headers: deviceToken ? { 'X-Device-Token': deviceToken } : undefined, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+  );
+  if (!res.ok) throw await parseErrorResponse(res);
+  return (await res.json()) as { items: Array<{
+    sessionId: string;
+    title: string;
+    project: string;
+    updatedAt: number;
+    source: 'summary' | 'message';
+    snippet: string;
+  }> };
+}
+
+/** 片4 手动摘要刷新（规则式重生成，覆盖旧摘要）。 */
+export async function refreshSessionSummary(
+  sessionId: string,
+  deviceToken?: string | null,
+): Promise<{ summary: unknown }> {
+  return send(`/sessions/${encodeURIComponent(sessionId)}/summary`, {}, 'POST', deviceToken);
 }
 
 /** POST /api/v1/sessions —— 创建；recoveryCode 只此一次明文。
@@ -39,7 +79,7 @@ export async function getSessionDetail(
 /** PATCH /api/v1/sessions/:id —— 重命名 / 改模型 */
 export async function patchSession(
   sessionId: string,
-  patch: { title?: string; model?: string; channelMode?: 'auto' | 'native' | 'react' },
+  patch: { title?: string; model?: string; channelMode?: 'auto' | 'native' | 'react'; project?: string },
   deviceToken?: string | null,
 ): Promise<{ session: ServerSession }> {
   return send(`/sessions/${encodeURIComponent(sessionId)}`, patch, 'PATCH', deviceToken);

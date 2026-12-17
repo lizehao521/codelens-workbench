@@ -145,8 +145,8 @@ export interface RsiDomainPlan {
 export interface RsiJudgeRun {
   id: number;
   verdict: JudgeRunVerdict;
-  /** 整体加权得分 0..1 */
-  score: number;
+  /** 整体加权得分 0..1；缺失时保留 null（与 mapEvalData 同口径，不伪造 0 分）。 */
+  score: number | null;
   /** 必需层覆盖率 0..1 */
   coverage: number;
   executed: number;
@@ -299,11 +299,9 @@ function mapEval(raw: unknown): RsiEval | null {
   const row = raw as Record<string, unknown>;
   return {
     ...base,
-    runId: Number(row.runId ?? row.run_id ?? 0),
-    status: String(row.status ?? 'unexec') as JudgeVerdictStatus,
+    runId: Number(row.runId ?? row.run_id ?? 0), status: String(row.status ?? 'unexec') as JudgeVerdictStatus,
     detail: typeof row.detail === 'string' ? row.detail : null,
-    measuredAt: Number(row.measuredAt ?? row.measured_at ?? 0),
-    source: String(row.source ?? ''),
+    measuredAt: Number(row.measuredAt ?? row.measured_at ?? 0), source: String(row.source ?? ''),
   };
 }
 
@@ -384,47 +382,39 @@ export async function getRsiOverview(sessionId: string): Promise<RsiOverview> {
     const runId = Number(key);
     if (!Number.isFinite(runId) || !Array.isArray(rows)) continue;
     verdictsByRun[runId] = rows.map((row) => ({
-      runId: Number(row.run_id ?? runId),
-      layer: String(row.layer ?? ''),
-      criterion: String(row.criterion ?? ''),
+      runId: Number(row.run_id ?? runId), layer: String(row.layer ?? ''), criterion: String(row.criterion ?? ''),
       status: row.status as JudgeVerdictStatus,
       score: typeof row.score === 'number' ? row.score : null,
-      detail: typeof row.detail === 'string' ? row.detail : null,
-      data: mapEvalData(row.data),
+      detail: typeof row.detail === 'string' ? row.detail : null, data: mapEvalData(row.data),
     }));
   }
 
   return {
     session: {
-      id: String(data.session.id ?? ''),
-      title: String(data.session.title ?? '未命名会话'),
-      provider: String(data.session.provider ?? ''),
-      model: String(data.session.model ?? ''),
+      id: String(data.session.id ?? ''), title: String(data.session.title ?? '未命名会话'),
+      provider: String(data.session.provider ?? ''), model: String(data.session.model ?? ''),
       createdAt: Number(data.session.created_at ?? 0),
     },
-    judgeRuns: data.judgeRuns.map((run) => ({
-      id: Number(run.id),
-      verdict: run.verdict as JudgeRunVerdict,
-      score: typeof run.score === 'number' ? run.score : 0,
-      coverage: typeof run.coverage === 'number' ? run.coverage : 0,
-      executed: Number(run.executed ?? 0),
-      total: Number(run.total ?? 0),
-      createdAt: Number(run.created_at ?? 0),
-    })),
+    // FIX: M-20 — score 缺失保留 null（不伪造 0 分）；id 加 Number.isFinite 防护（NaN 会导致通过率序列丢失）。
+    judgeRuns: data.judgeRuns.map((run) => {
+      const id = Number(run.id);
+      return {
+        id: Number.isFinite(id) ? id : 0, verdict: run.verdict as JudgeRunVerdict,
+        score: typeof run.score === 'number' ? run.score : null,
+        coverage: typeof run.coverage === 'number' ? run.coverage : 0,
+        executed: Number(run.executed ?? 0), total: Number(run.total ?? 0), createdAt: Number(run.created_at ?? 0),
+      };
+    }),
     verdictsByRun,
     eval: mapEval(data.eval),
     rsiRuns: (data.rsiRuns ?? []).map((run) => ({
-      generation: Number(run.generation ?? 0),
-      prevGeneration: typeof run.prev_generation === 'number' ? run.prev_generation : null,
+      generation: Number(run.generation ?? 0), prevGeneration: typeof run.prev_generation === 'number' ? run.prev_generation : null,
       verdict: String(run.verdict ?? '') as RsiVerdictState,
-      exitCode: typeof run.exit_code === 'number' ? run.exit_code : null,
-      reasons: parseReasons(run.reasons_json),
+      exitCode: typeof run.exit_code === 'number' ? run.exit_code : null, reasons: parseReasons(run.reasons_json),
     })),
     attributions: (data.attributions ?? []).map((row) => ({
-      id: Number(row.id ?? 0),
-      policyVersion: typeof row.policy_version === 'number' ? row.policy_version : null,
-      lesson: String(row.lesson ?? ''),
-      createdAt: Number(row.created_at ?? 0),
+      id: Number(row.id ?? 0), policyVersion: typeof row.policy_version === 'number' ? row.policy_version : null,
+      lesson: String(row.lesson ?? ''), createdAt: Number(row.created_at ?? 0),
     })),
     rules: isRulesContractLike(data.rules) ? data.rules : null,
   };
@@ -468,15 +458,21 @@ export async function getRsiIterations(limit = 50): Promise<RsiIterationList> {
     throw new ApiError('BACKEND_UNREACHABLE', '无法连接后端服务（可能未启动或端口不通）。', 0);
   }
   if (!res.ok) throw new ApiError('RSI_ITERATIONS_FAILED', `读取迭代列表失败（HTTP ${res.status}）`, res.status);
-  return (await res.json()) as RsiIterationList;
+  let raw: unknown;
+  try {
+    raw = await res.json();
+  } catch {
+    throw new ApiError('BAD_RESPONSE', '迭代列表接口返回格式异常（不是合法 JSON）。', res.status);
+  }
+  // FIX: M-19 — 运行时形状校验：半截下发（items 缺失/非数组）时抛 BAD_RESPONSE 而非让组件层 r.result.decision 崩溃。
+  if (!raw || typeof raw !== 'object' || !Array.isArray((raw as Record<string, unknown>).items)) {
+    throw new ApiError('BAD_RESPONSE', '迭代列表接口返回格式异常：缺少 items[]。', res.status);
+  }
+  return raw as RsiIterationList;
 }
 
 /** 域申请：给定拟改文件与触发方式，问「能不能改、要谁批」。纯计算，无副作用。 */
-export async function planRsiDomain(input: {
-  files: string[];
-  trigger?: string;
-  humanApproved?: boolean;
-}): Promise<RsiDomainPlan> {
+export async function planRsiDomain(input: { files: string[]; trigger?: string; humanApproved?: boolean }): Promise<RsiDomainPlan> {
   let res: Response;
   try {
     res = await fetch('/api/v1/rsi/iterations/plan', {
@@ -489,7 +485,10 @@ export async function planRsiDomain(input: {
     throw new ApiError('BACKEND_UNREACHABLE', '无法连接后端服务（可能未启动或端口不通）。', 0);
   }
   if (!res.ok) throw new ApiError('RSI_PLAN_FAILED', `域申请失败（HTTP ${res.status}）`, res.status);
-  return (await res.json()) as RsiDomainPlan;
+  // FIX(M-19): 运行时形状校验（同 getRsiIterations 口径），半截下发/非 JSON 均按 BAD_RESPONSE 拒绝。
+  const plan = (await res.json().catch(() => null)) as Partial<RsiDomainPlan> | null;
+  if (!plan?.ok || typeof plan.domain !== 'string' || !Array.isArray(plan.reasons) || !plan.limits || typeof plan.limits.maxFiles !== 'number' || typeof plan.limits.fileCount !== 'number') throw new ApiError('BAD_RESPONSE', '域申请接口返回格式异常：缺少必要字段。', res.status);
+  return plan as RsiDomainPlan;
 }
 
 /** 记录人对某条迭代的决定。后端只追加一行决策日志，不改动任何代码。 */

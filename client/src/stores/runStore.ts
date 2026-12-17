@@ -10,6 +10,8 @@ import type {
   RunReport,
   SandboxGrantRequest,
 } from '../types';
+import { bumpDetailSeq } from './serverSessionStore';
+import type { RunDegradedSlot } from '../types/orchestration';
 
 export interface RunMeta {
   sessionId: string;
@@ -46,12 +48,15 @@ export interface RunState {
   stageHistory: AgentStagePayload[];
   /** F：续跑冲突态（C 的 409 结果），非空时展示冲突清单。 */
   resumeConflict: { runId: string; conflicts: ResumeConflict[] } | null;
+  /** A：本 run 的槽位降级事实（按 slot 去重，仅保留最近一条；缺省空数组）。 */
+  degradedSlots: RunDegradedSlot[];
 
   beginRun: () => void;
   applyStage: (stage: AgentStagePayload) => void;
   applyMeta: (meta: AgentMetaPayload) => void;
   applyDone: (done: AgentDonePayload, elapsedMs: number) => void;
   applyRunReport: (report: RunReport) => void;
+  applySlotDegraded: (slot: RunDegradedSlot) => void;
   setPendingGrant: (grant: SandboxGrantRequest | null) => void;
   setResumeConflict: (conflict: { runId: string; conflicts: ResumeConflict[] } | null) => void;
   failRun: (error: { code: string; message: string }) => void;
@@ -70,9 +75,13 @@ export const useRunStore = create<RunState>((set) => ({
   runId: null,
   stageHistory: [],
   resumeConflict: null,
+  degradedSlots: [],
 
-  beginRun: () =>
-    set({
+  beginRun: () => {
+    // FIX: H-3 — 新 run 启动前递增 detailSeq，使在途的 reconcileAfterRun/selectSession 失效，
+    // 防止其晚到覆盖本轮已 appendLocalMessage 的本地消息。
+    bumpDetailSeq();
+    return set({
       streaming: true,
       run: null,
       error: null,
@@ -83,7 +92,9 @@ export const useRunStore = create<RunState>((set) => ({
       runId: null,
       stageHistory: [],
       resumeConflict: null,
-    }),
+      degradedSlots: [],
+    });
+  },
 
   applyStage: (stage) =>
     set((state) => {
@@ -113,16 +124,30 @@ export const useRunStore = create<RunState>((set) => ({
 
   // acceptedAt 必须一并清空：它只在 beginRun/reset 里变，而正常 done 路径不调 reset，
   // 任何以 acceptedAt 为基准的「已等待 N 秒」计时会在运行结束后继续累加（NEW22 S-07）。
+  // FIX: M-13 — done/error 收尾时清 pendingGrant，已结束的 run 不应再挂着授权条。
   applyDone: (done, elapsedMs) =>
-    set({ streaming: false, acceptedAt: null, run: { ...done, elapsedMs } }),
+    set({ streaming: false, acceptedAt: null, pendingGrant: null, run: { ...done, elapsedMs } }),
 
-  applyRunReport: (report) => set({ report, runId: report.runId }),
+  applyRunReport: (report) =>
+    set((state) => ({
+      report,
+      runId: report.runId,
+      // 报告里的降级事实可能晚于 SSE 帧到达；有则以报告为准补齐，避免状态条丢失。
+      degradedSlots: report.degradedSlots?.length ? report.degradedSlots : state.degradedSlots,
+    })),
+
+  applySlotDegraded: (slot) =>
+    set((state) => ({
+      // 同一槽位只保留最近一条：状态条不该堆叠同一原因的历史帧。
+      degradedSlots: [...state.degradedSlots.filter((item) => item.slot !== slot.slot), slot],
+    })),
 
   setPendingGrant: (pendingGrant) => set({ pendingGrant }),
 
   setResumeConflict: (resumeConflict) => set({ resumeConflict }),
 
-  failRun: (error) => set({ streaming: false, acceptedAt: null, error }),
+  // FIX: M-13 — failRun 同样清 pendingGrant。
+  failRun: (error) => set({ streaming: false, acceptedAt: null, pendingGrant: null, error }),
 
   reset: () =>
     set({
@@ -137,5 +162,6 @@ export const useRunStore = create<RunState>((set) => ({
       runId: null,
       stageHistory: [],
       resumeConflict: null,
+      degradedSlots: [],
     }),
 }));

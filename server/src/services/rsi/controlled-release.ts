@@ -4,18 +4,46 @@
  * ON 时才启用本代证据取数、阈值调整与判据指纹；旗标实时读取、不缓存。
  */
 import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { criteriaFingerprint, type RsiCriterionDiff } from './manifest-builder.js';
 import { resolveThresholds, DEFAULT_L0_THRESHOLDS } from '../judge/criteria.js';
 
-export const RSI_RELEASE_FLAG = '/workspace/codelens/server/workspace/.runtime_view/controlled-release.flag';
+const here = path.dirname(fileURLToPath(import.meta.url));
+/** server 根：src/services/rsi → 上三级。 */
+const serverRoot = path.resolve(here, '..', '..', '..');
 
-export function rsiReleaseOn(): boolean {
-  try { return existsSync(RSI_RELEASE_FLAG); } catch { return false; }
+/**
+ * 受控发布开关的落点。**必须相对仓库推导，不得写死外部绝对路径**。
+ *
+ * 旧值写死 `/workspace/codelens/server/workspace/.runtime_view/controlled-release.flag`：
+ * 在仓库不在该绝对路径的部署上 `existsSync` 恒 false，开关永远打不开 ——
+ * `generationStart`（判据证据的 run 边界）、`releaseCriteria`（判据指纹与差分）、
+ * `update.service` 的 RSI 更新路径三者同时恒关。机制存在但不可达，是纯装饰。
+ *
+ * 改后语义不变：文件缺席 ⇒ OFF（默认仍是官方闭环），只是开关**变得可打开**。
+ */
+export const RSI_RELEASE_FLAG = path.join(
+  serverRoot,
+  'workspace',
+  '.runtime_view',
+  'controlled-release.flag',
+);
+
+/** 开关是否打开。`flagPath` 仅供单测注入临时落点，生产调用不传。 */
+export function rsiReleaseOn(flagPath: string = RSI_RELEASE_FLAG): boolean {
+  try { return existsSync(flagPath); } catch { return false; }
 }
 
-/** 受控开关下的本代起点；OFF 返回 undefined（证据取全量）。 */
-export function generationStart(start?: number): number | undefined {
-  return rsiReleaseOn() ? start : undefined;
+/**
+ * 受控开关下的本代起点；OFF 返回 undefined（证据取全量）。
+ * `flagPath` 仅供单测注入，生产调用不传 —— 让「开关打开后 run 边界生效」可被钉死。
+ */
+export function generationStart(
+  start?: number,
+  flagPath: string = RSI_RELEASE_FLAG,
+): number | undefined {
+  return rsiReleaseOn(flagPath) ? start : undefined;
 }
 
 /** 受控开关下的判据指纹与差分；OFF 返回空对象，调用方展开后等价官方调用。 */
