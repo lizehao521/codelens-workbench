@@ -18,7 +18,15 @@ import { existsSync, realpathSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import pLimit from 'p-limit';
+import { createRequire } from 'node:module';
+
+// p-limit 是 server 的依赖（server/node_modules/p-limit，ESM-only）。本脚本在仓库根
+// scripts/ 下，Node ESM 只向父目录查找 node_modules，根目录没有 node_modules →
+// 干净 checkout（CI / 新机器）会 ERR_MODULE_NOT_FOUND。用 server/package.json 作为
+// 解析起点，从 server 的依赖树加载（Node ≥22 支持 require(ESM)）。
+const requireFromServer = createRequire(new URL('../server/package.json', import.meta.url));
+const pLimitMod = requireFromServer('p-limit');
+const pLimit = pLimitMod.default ?? pLimitMod;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DB = join(ROOT, 'server', 'data', 'codelens.db');

@@ -50,7 +50,7 @@ PR / push main / workflow_dispatch
 | `client-test` | 全部 | `npm run check:coverage`（vitest + 覆盖率地板） | 15 min |
 | `client-e2e` | 全部 | 构建 client → Playwright（含视觉基线，Linux 快照）→ 失败上传 `test-results` | 20 min |
 | `security` | 全部 | gitleaks（密钥扫描；`.gitleaks.toml` 只对 `designTokensSha256` 哈希行做行级豁免）、`npm audit --omit=dev --audit-level=critical`（双端，artifact 留审计报告）、PR 时 dependency-review（high 阻断；仅公开仓库或已购 GHAS 的私有仓库生效，私有仓库跳过并由 npm audit 兜底） | 15 min |
-| `codeql` | 全部（PR/main） | CodeQL `security-and-quality`，JavaScript/TypeScript；job 权限需 `actions: read`（analyze 后读取 workflow run，缺此项报 403 `Resource not accessible by integration`）+ `security-events: write` | 30 min |
+| `codeql` | 全部（PR/main） | CodeQL `security-and-quality`，JavaScript/TypeScript；job 权限 `actions: read`（analyze 读取 workflow run）+ `security-events: write`；`analyze` 设 `upload: never`——私有仓库未启用 Code Scanning 时上传会报 `Code scanning is not enabled for this repository`，SARIF 落 `results/` 由 `codeql-sarif` artifact 留档（启用 Code Scanning 后去掉该参数即恢复上传） | 30 min |
 | `image` | needs 测试+安全全部 | buildx 构建（`GIT_COMMIT=${{ github.sha }}`）→ Trivy 扫描（SARIF，HIGH/CRITICAL 仅报告）→ **Trivy 门禁（可修复 CRITICAL 即失败）** → 仅 `push main` 登录 GHCR 推送 `ghcr.io/<owner>/<repo>:sha-<full-sha>`（禁止 `latest`）+ provenance + SBOM | 30 min |
 | `ci-gate` | `if: always()` | 解析 `toJSON(needs)`，任一 job 结果不在 `success/skipped` → 列名并 exit 1 | 5 min |
 
@@ -203,7 +203,8 @@ docker build --build-arg GIT_COMMIT=$(git rev-parse HEAD) -t codelens:local .
 ## 8. 残余风险与后续建议
 
 - **分支保护缺失**（Free 私有仓库限制）：目前依赖 `ci-gate` 约定 + 发布入口校验；建议升级套餐开启 Required checks + Rulesets，或切换自托管 Git 服务后配置等价门禁。
-- **CodeQL 与 dependency-review 在私有仓库（2026-12-17 首次实跑结论）**：CodeQL `security-and-quality` 可在 Free 私有仓库运行，analyze 后需读 workflow run，给 job 补 `actions: read` 后不再 403；`actions/dependency-review-action` 在未购 GHAS 的私有仓库报 `Dependency review is not supported on this repository`，已按 `github.event.repository.private == false` 条件跳过（升级 GHAS 后自动生效），生产依赖 critical 仍由 `npm audit` 阻断。
+- **CodeQL 与 dependency-review 在私有仓库（2026-12-17 实跑结论）**：CodeQL 分析本身可在 Free 私有仓库运行（job 需 `actions: read` 读取 workflow run）；但上传 SARIF 依赖 Code Scanning（私有仓库属 GHAS 能力），故 `analyze` 用 `upload: never` 保留扫描并以 `codeql-sarif` artifact 留档，待公开仓库/升级 GHAS 后移除该参数即恢复上传。`actions/dependency-review-action` 在未购 GHAS 的私有仓库报 `Dependency review is not supported on this repository`，已按 `github.event.repository.private == false` 条件跳过（升级 GHAS 后自动生效），生产依赖 critical 仍由 `npm audit` 阻断。
+- **门禁脚本的依赖可解析性**：`check:tool-contract` 所用根目录脚本 `scripts/assert-tool-registry-contract.mjs` 原先直接 `import 'p-limit'`，而该包只装在 `server/node_modules`，根目录没有 `node_modules` → 任何干净 checkout（CI / 新机器）都 `ERR_MODULE_NOT_FOUND`（本地此前同样红，只是被更早的 suite-floor 挡住未暴露）。已改为用 `createRequire(server/package.json)` 从 server 依赖树加载，无需在仓库根新增包管理文件。
 - **server-gates 依赖 Go 工具链**：`check:suite-floor` 需要可执行的 `krsi`（默认 `/tmp/krsi`，可用 `KRSI_BIN_PATH` 覆盖）；CI 用 `actions/setup-go`(1.23.x) + `go build -C server/krsi -o /tmp/krsi .` 构建，缺失时脚本按契约退 2（CI 视为失败，不伪装通过）。
 - **npm 审计噪声**：`audit-report` 为 `continue-on-error` 留档，真正阻断的是 `critical` 级别；按季度清理 high 依赖。
 - **e2e 双份**：`ci.yml` 的 `client-e2e` 与 `e2e.yml` 的全栈脚本覆盖不同层次，保留；若耗时成为瓶颈可把全栈 e2e 降为每日一次（已是）。

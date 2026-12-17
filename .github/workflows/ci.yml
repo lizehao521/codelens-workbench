@@ -361,9 +361,22 @@ jobs:
           languages: javascript-typescript
           queries: security-and-quality
       - name: CodeQL analyze
+        # 私有仓库未启用 Code Scanning（需 GHAS）时 action 上传 SARIF 会报
+        # 「Code scanning is not enabled for this repository」；
+        # upload: never 保留完整扫描，SARIF 落到 results/ 由下一步 artifact 留档。
+        # 启用 Code Scanning（公开仓库或已购 GHAS）后去掉 upload: never 即恢复上传。
         uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3
         with:
           category: /language:javascript-typescript
+          upload: never
+      - name: 上传 CodeQL SARIF（留档）
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: codeql-sarif
+          path: results/
+          retention-days: 14
+          if-no-files-found: ignore
 
   # ── ④ 镜像层 ─────────────────────────────────────────────────────────────
   image:
