@@ -36,6 +36,10 @@ COPY server/package.json server/package-lock.json ./
 # 运行态需要运行时依赖（express / zod / sqlite 等）；server/dist 非单文件打包，
 # 缺失 node_modules 会导致 MODULE_NOT_FOUND。仅装生产依赖以缩小镜像。
 RUN npm ci --omit=dev --no-audit --no-fund
+# node:22-alpine 自带 npm 10.9.9 捆绑 cross-spawn@7.0.6（CVE-2026-137199 CRITICAL，修复版 7.1.0），
+# 运行时的 RSI 校验会调用 npm/npx，不能删 npm → 固定升级全局 npm 到 12.2.3（依赖树不再含该包）。
+# 必须在 npm ci 之后：npm 12 对 lock 中镜像源 resolved 有 EALLOWREMOTE 限制，装依赖仍用自带 npm 10。
+RUN npm install -g npm@12.2.3 --no-audit --no-fund && npm cache clean --force && npm -v
 COPY --from=server-build /app/server/dist ./dist
 COPY --from=client-build /app/client/dist ./dist-client
 # 非 root 运行（node:alpine 内置 node 用户 uid=1000）：数据目录与工作区目录先建好并授权，

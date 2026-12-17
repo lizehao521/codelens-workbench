@@ -195,6 +195,23 @@ tool-discipline / approval-secret / monotonic-gate / stale-run-reaper 等 20+ �
 - `release.yml` 的 SSH 部署路径在本地无法真实连生产机演练，已完成静态语法/逻辑审查，首次上线请按
   `DEPLOY-RUNBOOK.md` §2 用 `mode=status` → 首次 `deploy` → `rollback` 的顺序演练一次。
 
+## 5.1 GitHub Actions 首跑发现与修复（2026-12-17 晚，PR #5 实跑）
+
+本地验证通过后推送 PR，真实 runner 上逐轮暴露并修复了以下问题（属「门禁/流水线自身」缺陷，与业务代码无关）：
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| F-1 | `security` 的 gitleaks 红：`generic-api-key` | `client/scripts/ui-static-baseline.json` 的 `designTokensSha256`（64 位哈希）被按密钥误报 | 新增 `.gitleaks.toml`，`regexTarget = "line"` 仅豁免该键+哈希行；本地 gitleaks 8.24.3 复测 `no leaks found` |
+| F-2 | `server-gates` 红：`check:suite-floor` exit 2（krsi 无法启动） | CI 无 Go，`krsi` 编译不出 | `actions/setup-go`(1.23.x, SHA 锁定) + `go build -C server/krsi -o /tmp/krsi .` |
+| F-3 | `server-gates` 红：`check:tool-contract` `ERR_MODULE_NOT_FOUND: p-limit` | 根目录脚本 `scripts/assert-tool-registry-contract.mjs` 直接 `import 'p-limit'`，该包只在 `server/node_modules`；**本地同样复现**，此前被更早的 suite-floor 挡住未暴露 | 改为 `createRequire(new URL('../server/package.json', import.meta.url))('p-limit')`，不新增根依赖；本地 `check:tool-contract` 30 工具契约通过 |
+| F-4 | `codeql` 红：`Resource not accessible by integration` | job 缺 `actions: read`，analyze 后读 workflow run 403 | permissions 补 `actions: read` |
+| F-5 | `codeql` 红：`Code scanning is not enabled for this repository` | 私有仓库未开通 Code Scanning（GHAS 能力），SARIF 无法上传 | `analyze` 设 `upload: never` 保留完整扫描，SARIF 经 `codeql-sarif` artifact 留档（公开/购 GHAS 后去掉该参数即可恢复上传） |
+| F-6 | `security` 红：`Dependency review is not supported on this repository` | 私有仓库无 GHAS 不支持 dependency-review-action | 步骤条件改为 `github.event.repository.private == false`（公开/购 GHAS 自动生效）；critical 依赖仍由 `npm audit` 阻断 |
+| F-7 | `image` 首轮红：`docker.io` 解析 `node:22-alpine` 时 `connection refused` | runner 到 Docker Hub 的瞬时网络故障（重跑通过） | 无需改代码；重跑 job 验证 |
+| F-8 | `image` 红：Trivy 门禁 1 项 CRITICAL（CVE-2026-137199） | 基础镜像 `node:22-alpine` 自带 npm 10.9.9 捆绑 `cross-spawn@7.0.6`（修复版 7.1.0）；应用依赖树自身已是 7.1.2（clean） | 运行时 RSI 会调用 npm/npx 不能删 npm → runtime 阶段在 `npm ci` **之后** `npm install -g npm@12.2.3`（固定版本），实测该包移除、npm/npx 可用、`/api/health` ok |
+
+> 以上修复均已落入本分支（附 `.gitleaks.toml` 与 `Dockerfile` 更新），并同步到 `CI-CD-PIPELINE.md`。
+
 ## 6. 建议的后续排期（按价值排序）
 
 1. **拆分 Top 5 交叉热点**（`http-request`/`fs-read` handlers、`ToolApprovalBar`、`test-run`、`effect-preview`）：
