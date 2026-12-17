@@ -46,11 +46,11 @@ PR / push main / workflow_dispatch
 | `static` | 全部 | harden-runner → checkout(fetch-depth 0) → setup-node(cache 双 lock) → `typecheck` 双端 → 双向审查（PR：`--changed --base origin/${{ github.base_ref }} --gate`；其他：全量 `--gate`）→ upload-sarif → `check-file-size` / `check-arch-drift` / `check-eval-config` → `client lint` → `check:ui-static` → 上传 `review-report/` | 15 min |
 | `server-unit` | 全部 | `npm run test:unit`（CI=1），排除集成类用例 | 20 min |
 | `server-integration` | 全部 | `npm run test:integration`（self-upgrade / bridge-selftest / probe-selftest / sys-exec / tool-type-check / suite-env-hermetic） | 30 min |
-| `server-gates` | 全部 | `check:suite-floor`、`check:task-metadata`、`check:tool-contract`、`check:runtime-view`、`check:terminal-returns` + `test:ci-guards` | 15 min |
+| `server-gates` | 全部 | setup-go(1.23) → `go build -C server/krsi -o /tmp/krsi .`（`check:suite-floor` 需要 krsi 二进制，缺 Go/二进制退 2 即红）→ `check:suite-floor`、`check:task-metadata`、`check:tool-contract`、`check:runtime-view`、`check:terminal-returns` + `test:ci-guards` | 15 min |
 | `client-test` | 全部 | `npm run check:coverage`（vitest + 覆盖率地板） | 15 min |
 | `client-e2e` | 全部 | 构建 client → Playwright（含视觉基线，Linux 快照）→ 失败上传 `test-results` | 20 min |
-| `security` | 全部 | gitleaks（密钥扫描）、`npm audit --omit=dev --audit-level=critical`（双端，artifact 留审计报告）、PR 时 dependency-review（high 阻断） | 15 min |
-| `codeql` | 全部（PR/main） | CodeQL `security-and-quality`，JavaScript/TypeScript | 30 min |
+| `security` | 全部 | gitleaks（密钥扫描；`.gitleaks.toml` 只对 `designTokensSha256` 哈希行做行级豁免）、`npm audit --omit=dev --audit-level=critical`（双端，artifact 留审计报告）、PR 时 dependency-review（high 阻断；仅公开仓库或已购 GHAS 的私有仓库生效，私有仓库跳过并由 npm audit 兜底） | 15 min |
+| `codeql` | 全部（PR/main） | CodeQL `security-and-quality`，JavaScript/TypeScript；job 权限需 `actions: read`（analyze 后读取 workflow run，缺此项报 403 `Resource not accessible by integration`）+ `security-events: write` | 30 min |
 | `image` | needs 测试+安全全部 | buildx 构建（`GIT_COMMIT=${{ github.sha }}`）→ Trivy 扫描（SARIF，HIGH/CRITICAL 仅报告）→ **Trivy 门禁（可修复 CRITICAL 即失败）** → 仅 `push main` 登录 GHCR 推送 `ghcr.io/<owner>/<repo>:sha-<full-sha>`（禁止 `latest`）+ provenance + SBOM | 30 min |
 | `ci-gate` | `if: always()` | 解析 `toJSON(needs)`，任一 job 结果不在 `success/skipped` → 列名并 exit 1 | 5 min |
 
@@ -99,6 +99,7 @@ PR / push main / workflow_dispatch
 |---|---|---|
 | `actions/checkout` | v4 | `11d5960a326750d5838078e36cf38b85af677262` |
 | `actions/setup-node` | v4 | `49933ea5288caeca8642d1e84afbd3f7d6820020` |
+| `actions/setup-go` | v5.6.0 | `40f1582b2485089dde7abd97c1529aa768e1baff` |
 | `actions/upload-artifact` | v4 | `ea165f8d65b6e75b540449e92b4886f43607fa02` |
 | `actions/dependency-review-action` | v3 | `cc4f6536e38d1126c5e3b0683d469a14f23bfea4` |
 | `github/codeql-action/upload-sarif`（及 init/analyze） | v3 | `107d1bed955603d0450c957e04541fd3660ec063` |
@@ -195,11 +196,14 @@ docker build --build-arg GIT_COMMIT=$(git rev-parse HEAD) -t codelens:local .
 | `client-e2e` 视觉基线 4px 级差异 | 先查布局改版是否漏更新快照；确认无误后本地 `npx playwright test --update-snapshots`，提交 `client/e2e/__screenshots__/linux/...` |
 | 双向审查报 `Q2L-import-cycle` 假阳性 | 确认是否为 `import type` / `isTypeOnly` 导入；引擎应跳过类型导入，未跳过则是 bug |
 | `npm ci` 报 `EALLOWREMOTE` | 本地 npm ≥12 策略：`--allow-remote=all`；不要改 lock 的 registry 指向 |
+| gitleaks 报 `generic-api-key`（`ui-static-baseline.json`） | 该值是 `designTokensSha256`（64 位十六进制样式令牌摘要）非密钥；`.gitleaks.toml` 用 `regexTarget = "line"` 只豁免这一行，禁止放宽到整文件/整仓 |
+| `check:suite-floor` 报 `[P2] 前置不可得：krsi 无法启动` | 本地：装 Go ≥1.23 后 `go build -C server/krsi -o /tmp/krsi .`（或 `npm run test:krsi`，产物写系统临时目录）；CI 已由 setup-go + build 步骤保证 |
 | `image` 的 Trivy 门禁红 | 看 `trivy-results.sarif` / 日志里的 CVE；升级基础镜像或依赖，禁止用 `--ignore-unfixed=false` 绕过 |
 
 ## 8. 残余风险与后续建议
 
 - **分支保护缺失**（Free 私有仓库限制）：目前依赖 `ci-gate` 约定 + 发布入口校验；建议升级套餐开启 Required checks + Rulesets，或切换自托管 Git 服务后配置等价门禁。
-- **CodeQL / SARIF 在私有仓库**：若账号未开通 GitHub Advanced Security，CodeQL job 可能失败/被跳过；`ci-gate` 会把非 success 当失败，若确认套餐不支持，应在 `ci.yml` 把 `codeql` job 标为 `if: vars.ENABLE_CODEQL != 'false'` 并在 `ci-gate` 允许 `skipped`（已允许 skipped，但 job 失败仍阻断）。当前实现按「有权限即跑」保留，首次上线请观察一次 main 运行结论。
+- **CodeQL 与 dependency-review 在私有仓库（2026-12-17 首次实跑结论）**：CodeQL `security-and-quality` 可在 Free 私有仓库运行，analyze 后需读 workflow run，给 job 补 `actions: read` 后不再 403；`actions/dependency-review-action` 在未购 GHAS 的私有仓库报 `Dependency review is not supported on this repository`，已按 `github.event.repository.private == false` 条件跳过（升级 GHAS 后自动生效），生产依赖 critical 仍由 `npm audit` 阻断。
+- **server-gates 依赖 Go 工具链**：`check:suite-floor` 需要可执行的 `krsi`（默认 `/tmp/krsi`，可用 `KRSI_BIN_PATH` 覆盖）；CI 用 `actions/setup-go`(1.23.x) + `go build -C server/krsi -o /tmp/krsi .` 构建，缺失时脚本按契约退 2（CI 视为失败，不伪装通过）。
 - **npm 审计噪声**：`audit-report` 为 `continue-on-error` 留档，真正阻断的是 `critical` 级别；按季度清理 high 依赖。
 - **e2e 双份**：`ci.yml` 的 `client-e2e` 与 `e2e.yml` 的全栈脚本覆盖不同层次，保留；若耗时成为瓶颈可把全栈 e2e 降为每日一次（已是）。

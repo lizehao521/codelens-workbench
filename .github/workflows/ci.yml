@@ -122,6 +122,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -144,6 +149,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -166,9 +176,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: 安装 Go（krsi 套件地板门禁的编译前置，与 server/krsi/go.mod 的 go 1.23 对齐）
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.23.x'
+          cache: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -176,6 +196,8 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci --no-audit --no-fund
         working-directory: server
+      - name: 构建 krsi 二进制（check:suite-floor 默认读取 /tmp/krsi；缺 Go/二进制时退 2 视为门禁失败）
+        run: go build -C server/krsi -o /tmp/krsi .
       - name: 套件地板 / 任务元数据 / 工具契约 / 运行时视图 / 终局 return
         run: |
           npm run check:suite-floor
@@ -194,6 +216,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -216,6 +243,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -296,8 +328,11 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      - name: 依赖变更审查（仅 PR）
-        if: github.event_name == 'pull_request'
+      - name: 依赖变更审查（仅 PR；公开仓库或已购 GHAS 的私有仓库生效）
+        # 私有仓库未启用 GitHub Advanced Security 时该 action 报
+        # 「Dependency review is not supported on this repository」；
+        # 生产依赖 critical 漏洞已由上一节 npm audit 阻断，私有仓库跳过以免误红。
+        if: github.event_name == 'pull_request' && github.event.repository.private == false
         uses: actions/dependency-review-action@cc4f6536e38d1126c5e3b0683d469a14f23bfea4 # v3
         with:
           fail-on-severity: high
@@ -309,6 +344,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read              # analyze 后需读取 workflow run（缺此项报 403 Resource not accessible）
       security-events: write
     steps:
       - name: Harden runner
@@ -342,6 +378,11 @@ jobs:
     outputs:
       image: ${{ steps.meta.outputs.image }}
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
