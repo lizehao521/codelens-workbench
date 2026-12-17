@@ -157,4 +157,20 @@ describe('path-jail async（AUDIT-036）', () => {
     expect(resolveInSandbox(sandbox, 'inside.txt').ok).toBe(true);
     rmSync(link, { force: true });
   });
+
+  it('D31：allowedDirs 备用授权路径也必须拒绝硬链接（同步 + 异步）', async () => {
+    const link = path.join(outside, 'hardlink-allowed.txt');
+    rmSync(link, { force: true });
+    linkSync(path.join(outside, 'secret.txt'), link);
+
+    const syncVerdict = resolveInSandbox(sandbox, link, false, [outside]);
+    expect(syncVerdict.ok).toBe(false);
+    if (!syncVerdict.ok) expect(syncVerdict.message).toContain('硬链接');
+
+    const asyncVerdict = await resolveInSandboxAsync(sandbox, link, false, undefined, [outside]);
+    expect(asyncVerdict.ok).toBe(false);
+    if (!asyncVerdict.ok) expect(asyncVerdict.message).toContain('硬链接');
+
+    rmSync(link, { force: true });
+  });
 });
