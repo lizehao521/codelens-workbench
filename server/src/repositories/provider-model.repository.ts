@@ -90,9 +90,19 @@ export class ProviderModelRepository {
         id: r.provider, name: r.provider_name, baseUrl: r.base_url,
         defaultModel: r.default_model, docsUrl: r.docs_url, models: [],
       };
+      // 与 ModelSyncLogRepository.status() 同口径：DB 里损坏的 capabilities_json
+      // 不能让整条 provider 目录 500。单条模型降级为「无 capabilities」，其余照常返回。
+      let capabilitiesField: Partial<ProviderModel> = {};
+      if (r.capabilities_json) {
+        try {
+          capabilitiesField = { capabilities: JSON.parse(r.capabilities_json) as ProviderModel['capabilities'] };
+        } catch (err) {
+          console.warn('[provider-model] capabilities_json 解析失败，降级为无 capabilities:', err);
+        }
+      }
       p.models.push({
         id: r.model, name: r.model_name,
-        ...(r.capabilities_json ? { capabilities: JSON.parse(r.capabilities_json) } : {}),
+        ...capabilitiesField,
         probeStatus: r.probe_status as ProbeStatus,
         lastProbedAt: r.last_probed_at ?? undefined,
         deprecatedAt: r.deprecated_at ?? undefined,

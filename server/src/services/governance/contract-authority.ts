@@ -18,7 +18,7 @@ import {
   type DelegateSpec,
 } from './permission-contract.js';
 import { RevocationRegistry } from './revocation-registry.js';
-import { sha256Like, type AccessRequest } from './decision-audit.js';
+import { hmacSignPort, sha256Like, type AccessRequest } from './decision-audit.js';
 import type { ContractGateContext } from './contract-gate.js';
 
 interface ActiveContract {
@@ -76,8 +76,21 @@ export class ContractAuthority {
     this.hasher = opts?.hasher ?? sha256Like();
     // A-1/B 对抗真问题：未配 signingKey 时用硬编码兜底 → 攻击者可预测签名伪造契约。
     // 改为启动时随机密钥（不可预测；契约表本就内存态、重启即失效，语义一致）。
+    const providedKey = typeof opts?.signingKey === 'string' && opts.signingKey.length > 0;
     const signingKey = opts?.signingKey || randomBytes(32).toString('hex');
-    this.signer = opts?.signer ?? demoSignPort(this.hasher, signingKey);
+    if (!opts?.signer) {
+      // FIX(弱签名)：默认不再走 demoSignPort(弱哈希)，而是 HMAC-SHA256。
+      // 仅当注入了自定义 hasher 时保留 demoSignPort 以兼容既有「注入哈希」的探针/测试；
+      // 任何 demo/临时密钥路径都明确警告，生产应注入受保护的持久化密钥或真 signer。
+      if (!providedKey) {
+        console.warn('[contract-authority] 未注入 signingKey/signer：使用进程内随机密钥 + HMAC-SHA256；契约仅内存态、重启即失效，生产环境应注入受保护且持久化的 signingKey 或真 signer。');
+      } else if (opts?.hasher) {
+        console.warn('[contract-authority] 注入了自定义 hasher：签名回落到 demoSignPort(hash+key)，请确认该 hasher 抗碰撞（推荐 SHA-256 及以上）。');
+      }
+    }
+    this.signer = opts?.signer ?? (opts?.hasher
+      ? demoSignPort(this.hasher, signingKey)
+      : hmacSignPort(signingKey));
     this.revocations = new RevocationRegistry(this.signer);
   }
 

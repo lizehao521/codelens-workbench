@@ -18,6 +18,11 @@ import { buildEffectPreview } from './effect-preview.js';
 import { isSensitivePath } from './sensitive-path.js';
 import { applyContractGate, type ContractGateContext } from '../governance/contract-gate.js';
 import { applyBudgetGate, type BudgetGateContext } from '../governance/budget-gate.js';
+import {
+  HTTP_SAFE_METHODS, HTTP_WRITE_METHODS, FS_DELETE_OPERATIONS, FS_PURGE_OPERATIONS,
+  hasMcpRiskConflict, applyExemptions, exemptCategory,
+} from './gateway-risk-policies.js';
+export { exemptCategory } from './gateway-risk-policies.js';
 
 export type GatewayVerdict =
   | { ok: true; verdict: RiskVerdict; args: Record<string, unknown> }
@@ -39,14 +44,6 @@ export interface GatewayContext {
   /** 预算守卫叠加校验（A-15 落地，可选）：未注入时行为不变。 */
   budgetGate?: BudgetGateContext;
 }
-
-// A33-A-1：与 http-request.tool.ts 的 METHODS 白名单同步。只有 GET/HEAD 是安全读方法，
-// 其余（含 TRACE/CONNECT/未知方法/非字符串）一律按高危处理，避免风险分级漏判为 low/none。
-const HTTP_SAFE_METHODS = new Set(['GET', 'HEAD']);
-const HTTP_WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const FS_DELETE_OPERATIONS = new Set(['delete']);
-// 清空目录内容（保留目录本身）属于批量销毁，需两步确认（two_step）。
-const FS_PURGE_OPERATIONS = new Set(['purge']);
 
 /**
  * Runtime risk upgrade table (architecture 7.4.2 — locked).
@@ -138,10 +135,12 @@ export function assessRisk(
   }
 
   if (def.source === 'mcp') {
-    // P2-1: the baseline IS the verdict. MCP risk is graded once in the adapter
-    // from the server's annotations (readOnly → low/none, destructive →
-    // high/hard, plain write → medium/soft); re-escalating every MCP call to
-    // high/hard here is what caused blanket approval fatigue (AC-03).
+    // P2-1: 通常 baseline 即结论（逐次全量升级会重演 AC-03 审批疲劳）；但这是
+    // **单点信任**。FIX(MCP-fail-closed)：baseline 与幂等/风险配对自相矛盾时
+    // 不能照单全收——注解误降级或被篡改的分级会把不可逆写变成自动放行。
+    if (hasMcpRiskConflict(def, baseline)) {
+      return { risk: 'high', approvalMode: 'hard', reason: 'MCP 风险分级与幂等标记冲突，fail-closed 升级为 high/hard' };
+    }
     return baseline;
   }
 
@@ -233,6 +232,11 @@ export function runGateway(def: ToolDefinition, args: Record<string, unknown>, c
   if (def.name === 'sys.exec' && verdict.approvalMode === 'none') {
     return { ok: false, code: 'SECURITY_DENIED', message: '命令执行工具不允许免审批执行（安全策略兜底拒绝）' };
   }
+  // FIX(MCP-fail-closed) 与 sys.exec 同源的最后一道兜底：即便未来分级/豁免逻辑改动，
+  // 非幂等 MCP 工具也绝不能落到 none（不可逆外部写被自动放行）。
+  if (def.source === 'mcp' && !def.idempotent && verdict.approvalMode === 'none') {
+    return { ok: false, code: 'SECURITY_DENIED', message: '非幂等 MCP 工具不允许免审批执行（安全策略兜底拒绝）' };
+  }
   // 后果预览：审批/结果卡的主视图。豁免后的 none 不需要预览；
   // hard/two_step 与可逆写操作都带上，供前端按可逆性分流。
   const effect =
@@ -247,43 +251,3 @@ export function runGateway(def: ToolDefinition, args: Record<string, unknown>, c
   return applyBudgetGate(gated, ctx.budgetGate) as GatewayVerdict;
 }
 
-/**
- * 豁免：把被豁免的高危操作 approvalMode 降级为 none（不再弹审批条）。
- * 仅当 verdict 本就需要审批时生效；jail/SSRF 的 SECURITY_DENIED 在此之前已由 runGateway 拦截，
- * 不会被豁免绕过（越界与危险 URL 仍被拒绝）。
- */
-function applyExemptions(
-  def: ToolDefinition,
-  args: Record<string, unknown>,
-  verdict: RiskVerdict,
-  exemptions?: AutoApproveConfig,
-): RiskVerdict {
-  if (!exemptions || verdict.approvalMode === 'none') return verdict;
-  const category = exemptCategory(def.name, args);
-  if (category && exemptions[category]) {
-    return { ...verdict, approvalMode: 'none', reason: `${verdict.reason ?? ''}（已按沙箱权限配置自动放行）`.trim() };
-  }
-  return verdict;
-}
-
-/**
- * 判定操作所属的高危类别（对应 AutoApproveConfig 的键）。
- * 参数是工具名而非 ToolDefinition：它只是「名字 → 类别」的映射，导出给判据/测试锁定。
- */
-export function exemptCategory(toolName: string, args: Record<string, unknown> = {}): 'fsDestructive' | 'purge' | 'httpWrite' | null {
-  // 硬约束：sys.exec 永不返回豁免类别 —— 自动放行配置在**结构上**无法豁免它。
-  // 禁止为 exec 新增豁免键（AutoApproveConfig 只允许 fsDestructive / purge / httpWrite）。
-  // 理由：exec 的语义是「启动任意程序」，不存在「这一类可以少看一眼」的细分，
-  // 任何豁免键都等于一次点击换来永久 RCE。
-  if (toolName === 'sys.exec') return null;
-  if (toolName === 'fs.write') {
-    const op = String(args.operation ?? '');
-    if (FS_PURGE_OPERATIONS.has(op)) return 'purge';
-    if (FS_DELETE_OPERATIONS.has(op) || op === 'overwrite') return 'fsDestructive';
-  }
-  if (toolName === 'http.request') {
-    const method = args.method === undefined ? 'GET' : String(args.method).toUpperCase();
-    if (HTTP_WRITE_METHODS.has(method)) return 'httpWrite';
-  }
-  return null;
-}

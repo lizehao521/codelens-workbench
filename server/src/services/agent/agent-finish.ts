@@ -95,12 +95,20 @@ export function finishRun(
     const status: 'ok' | 'error' | 'aborted' =
       finishReason === 'aborted' ? 'aborted' : normalEnd ? 'ok' : 'error';
     // FIX: H-2 — stage/finish 走写队列，fire-and-forget + .then 发汇报卡
-    void deps.runState.stage(runId, finishReason === 'aborted' ? 'aborted' : 'done', detail ?? null);
-    void deps.runState.finish(runId, status, finishReason, usage, detail ?? null).then((report) => {
-      if (report && report.hasMaterialChange) {
-        sse.emit('run_report', report);
-      }
-    });
+    // FIX(收尾-unhandled)：enqueueWrite 在 DB 写失败时返回 rejected Promise，
+    // 裸 void 链会把它变成 unhandledRejection，且让主动汇报卡「静默丢失」。
+    // 两条链各自补 catch 留痕（主流程不中断，但失败在日志里可回查）。
+    void deps.runState
+      .stage(runId, finishReason === 'aborted' ? 'aborted' : 'done', detail ?? null)
+      .catch((err) => console.warn(`[agent-finish] stage 落库失败 runId=${runId}:`, err));
+    void deps.runState
+      .finish(runId, status, finishReason, usage, detail ?? null)
+      .then((report) => {
+        if (report && report.hasMaterialChange) {
+          sse.emit('run_report', report);
+        }
+      })
+      .catch((err) => console.warn(`[agent-finish] finish 落库/汇报卡生成失败 runId=${runId}:`, err));
     // 保留策略：按 20 run / 200 MB 先到先淘汰；失败不阻断。
     if (deps.checkpoint) {
       void deps.checkpoint.prune().catch(() => {

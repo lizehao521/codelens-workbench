@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { BUILTIN_TOOLS } from '../../tools/builtin/index.js';
 import { ToolRegistry } from '../tools/registry.service.js';
 import { config } from '../../config/env.js';
-import type { CriterionVerdict, JudgeEvidence } from './types.js';
+import { DISCIPLINE_LAYER, type CriterionVerdict, type JudgeEvidence } from './types.js';
 
 // ── 路径推导（从 test 文件平移过来，保持同口径）──────────────────────────────
 
@@ -125,14 +125,14 @@ export function orphanToolsGate(evidence: JudgeEvidence): CriterionVerdict {
 
   if (issues.length > 0) {
     return {
-      layer: 'L1',
+      layer: DISCIPLINE_LAYER,
       criterion: 'tool.discipline.orphan',
       status: 'fail',
       detail: `孤儿工具闸未通过：${issues.join('；')}`,
     };
   }
   return {
-    layer: 'L1',
+    layer: DISCIPLINE_LAYER,
     criterion: 'tool.discipline.orphan',
     status: 'pass',
     detail: `注册表一致（${BUILTIN_TOOLS.length} 工具）+ wireName 可反查 + 任务作用域为空`,
@@ -204,7 +204,7 @@ export function dynamicToolLifecycleGate(evidence: JudgeEvidence): CriterionVerd
   const events = readDynamicToolEvents(evidence.sessionId);
   if (events === null) {
     return {
-      layer: 'L1',
+      layer: DISCIPLINE_LAYER,
       criterion: 'tool.discipline.lesson_pairing',
       status: 'unexec',
       detail: '本任务未创建动态工具（无 tmp/tools/<session>/events.jsonl），生命周期不可测，按 C4 记 unexec',
@@ -214,7 +214,7 @@ export function dynamicToolLifecycleGate(evidence: JudgeEvidence): CriterionVerd
   const stats = lifecycleStats(events);
   if (stats === null) {
     return {
-      layer: 'L1',
+      layer: DISCIPLINE_LAYER,
       criterion: 'tool.discipline.lesson_pairing',
       status: 'unexec',
       detail: '有事件文件但没有 tool_created，生命周期不可测',
@@ -226,7 +226,7 @@ export function dynamicToolLifecycleGate(evidence: JudgeEvidence): CriterionVerd
     .join('；');
 
   return {
-    layer: 'L1',
+    layer: DISCIPLINE_LAYER,
     criterion: 'tool.discipline.lesson_pairing',
     status: stats.score >= 1 ? 'pass' : 'fail',
     score: stats.score,
@@ -308,7 +308,7 @@ export function capabilityReuseGate(evidence: JudgeEvidence): CriterionVerdict {
   const events = readDynamicToolEvents(evidence.sessionId);
   if (events === null) {
     return {
-      layer: 'L1',
+      layer: DISCIPLINE_LAYER,
       criterion: 'tool.capability.reuse',
       status: 'unexec',
       detail: '本任务没有动态工具事件，沉淀复用率不可测（C4）',
@@ -317,7 +317,7 @@ export function capabilityReuseGate(evidence: JudgeEvidence): CriterionVerdict {
   const stats = reuseStats(events);
   if (stats === null) {
     return {
-      layer: 'L1',
+      layer: DISCIPLINE_LAYER,
       criterion: 'tool.capability.reuse',
       status: 'unexec',
       detail: '有事件但没有创建或复用记录，复用率不可测',
@@ -325,7 +325,7 @@ export function capabilityReuseGate(evidence: JudgeEvidence): CriterionVerdict {
   }
   const { rebuilt, reused, score } = stats;
   return {
-    layer: 'L1',
+    layer: DISCIPLINE_LAYER,
     criterion: 'tool.capability.reuse',
     status: score >= 0.5 ? 'pass' : 'fail',
     score,
@@ -385,7 +385,7 @@ export function writeGateReuse(): CriterionVerdict {
 
   if (uncovered.length > 0) {
     return {
-      layer: 'L1',
+      layer: DISCIPLINE_LAYER,
       criterion: 'tool.discipline.write_gate',
       status: 'fail',
       score,
@@ -394,7 +394,7 @@ export function writeGateReuse(): CriterionVerdict {
   }
 
   return {
-    layer: 'L1',
+    layer: DISCIPLINE_LAYER,
     criterion: 'tool.discipline.write_gate',
     status: 'pass',
     score: 1,
@@ -416,7 +416,7 @@ export function runToolDisciplineGates(evidence: JudgeEvidence): CriterionVerdic
       out.push(gate());
     } catch (err) {
       out.push({
-        layer: 'L1',
+        layer: DISCIPLINE_LAYER,
         criterion: 'tool.discipline.runtime_error',
         status: 'unexec',
         detail: `工具纪律闸异常：${err instanceof Error ? err.message : String(err)}`,

@@ -114,9 +114,17 @@ export class TrialHealthService {
     if (this.state.checkedAt !== null && Date.now() - this.state.checkedAt < STALE_FAILURE_REFRESH_MS) return null;
 
     this.refreshing = true;
-    return this.checkOnce(true).finally(() => {
-      this.refreshing = false;
-    });
+    // FIX(收尾-unhandled)：后台复探是 fire-and-forget 调用，checkOnce 的异常即使经过
+    // finally 仍会 reject → unhandledRejection。补 catch 留痕并回落当前 state，
+    // 保证 finally 依旧复位单飞闸。
+    return this.checkOnce(true)
+      .catch((err) => {
+        console.warn('[trial-health] 后台复探异常:', err instanceof Error ? err.message : err);
+        return this.state;
+      })
+      .finally(() => {
+        this.refreshing = false;
+      });
   }
 
   /**
@@ -137,12 +145,17 @@ export class TrialHealthService {
       return this.state;
     }
 
-    const base = this.cfg.baseUrl.replace(/\/+$/, '');
-    const host = upstreamHost(base);
-    const fetchFn = this.cfg.fetchFn ?? DEFAULT_FETCH;
+    // FIX(收尾-unhandled)：baseUrl 规范化此前在 try 外，非法 cfg.baseUrl 的
+    // `.replace` 会抛错，async 方法遂变成 rejected Promise；后台复探以 void 调用时
+    // 即 unhandledRejection。纳入 try 并让 host 在 catch 里仍可用于诊断文案。
+    // String() 兜底：非字符串 baseUrl 不再抛，退化为一次失败的探测。
+    let host = upstreamHost(this.cfg.baseUrl);
     const startedAt = Date.now();
 
     try {
+      const base = String(this.cfg.baseUrl).replace(/\/+$/, '');
+      host = upstreamHost(base);
+      const fetchFn = this.cfg.fetchFn ?? DEFAULT_FETCH;
       const res = await fetchFn(`${base}/chat/completions`, {
         method: 'POST',
         headers: {

@@ -37,13 +37,48 @@ export interface InsertMessageInput {
 export class MessageRepository {
   constructor(private readonly db: Db) {}
 
-  /** Assigns the next in-session seq (unique index guards concurrent appends). */
+  /**
+   * Assigns the next in-session seq ATOMICALLY.
+   *
+   * 旧写法先 SELECT MAX(seq)+1 再 INSERT，两步之间无锁：多实例并发追加同一会话时
+   * 会算出同一个 seq，靠 uq_messages_session_seq 唯一索引兜底抛 SQLITE_CONSTRAINT，
+   * 结果是丢消息 / 500。改用与 policy.repository.ts:insertVersion 同款 CAS：
+   * 只有「当前 MAX(seq)+1 仍等于本次预期」才落库；并发后写者 WHERE 不成立（0 行），
+   * 重算预期再试，全程不抛约束异常。返回值契约（完整 MessageRow）不变。
+   */
   insert(input: InsertMessageInput): MessageRow {
-    const seqRow = this.db.get<{ next: number }>(
-      'SELECT COALESCE(MAX(seq), 0) + 1 AS next FROM messages WHERE session_id = ?',
-      [input.sessionId],
-    );
-    return this.insertWithSeq(input, seqRow?.next ?? 1);
+    const id = newUuid();
+    const now = Date.now();
+    for (;;) {
+      const expected = this.db.get<{ next: number }>(
+        'SELECT COALESCE(MAX(seq), 0) + 1 AS next FROM messages WHERE session_id = ?',
+        [input.sessionId],
+      )?.next ?? 1;
+      const row = this.db.get<MessageRow>(
+        `INSERT INTO messages
+           (id, session_id, seq, role, content, segments_json, reasoning_content,
+            tool_calls_json, tool_call_id, finish_reason, usage_json, tokens, is_summary, created_at)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+         WHERE (SELECT COALESCE(MAX(seq), 0) + 1 FROM messages WHERE session_id = ?) = ?
+         RETURNING *`,
+        [
+          id, input.sessionId, expected,
+          input.role, input.content,
+          input.segmentsJson ?? null,
+          input.reasoningContent ?? null,
+          input.toolCallsJson ?? null,
+          input.toolCallId ?? null,
+          input.finishReason ?? null,
+          input.usageJson ?? null,
+          input.tokens ?? 0,
+          input.isSummary ? 1 : 0,
+          now,
+          input.sessionId, expected,
+        ],
+      );
+      if (row) return row;
+      // CAS miss：上一刻的预期已被并发写入推翻，带着新的 MAX 重算再试。
+    }
   }
 
   /**
@@ -59,18 +94,39 @@ export class MessageRepository {
    * it is still live.
    */
   insertAt(input: InsertMessageInput, seq: number): MessageRow {
+    // TOCTOU：later 必须在写锁内读。旧写法在 db.transaction() 外先查 later，
+    // 并发写入可在「查」与「开事务」之间插行，导致 seq 移位遗漏或撞唯一索引。
+    // db.transaction() 是 deferred BEGIN（锁到首次写入才拿），挡不住这个窗口，
+    // 所以这里直接 BEGIN IMMEDIATE——读 later 之前先拿写锁，窗口彻底关闭。
+    try {
+      this.db.raw.exec('BEGIN IMMEDIATE');
+    } catch {
+      // 已在外层事务中（无法嵌套 BEGIN）：退回 db.transaction() 的 SAVEPOINT 路径。
+      // 外层若已写过数据就持有写锁，同样没有 TOCTOU 窗口；保持对既有调用兼容。
+      return this.db.transaction(() => this.shiftAndInsert(input, seq));
+    }
+    try {
+      const row = this.shiftAndInsert(input, seq);
+      this.db.raw.exec('COMMIT');
+      return row;
+    } catch (err) {
+      this.db.raw.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  /** insertAt 的事务体：读 later + 逐行下移 + 在空出的 seq 上插入。 */
+  private shiftAndInsert(input: InsertMessageInput, seq: number): MessageRow {
     const later = this.db.all<{ id: string; seq: number }>(
       'SELECT id, seq FROM messages WHERE session_id = ? AND seq >= ? ORDER BY seq DESC',
       [input.sessionId, seq],
     );
-    return this.db.transaction(() => {
-      // Descending: the largest row moves into an empty slot first, so each
-      // write frees the slot the next write targets (uq_messages_session_seq).
-      for (const row of later) {
-        this.db.run('UPDATE messages SET seq = ? WHERE id = ?', [row.seq + 1, row.id]);
-      }
-      return this.insertWithSeq(input, seq);
-    });
+    // Descending: the largest row moves into an empty slot first, so each
+    // write frees the slot the next write targets (uq_messages_session_seq).
+    for (const row of later) {
+      this.db.run('UPDATE messages SET seq = ? WHERE id = ?', [row.seq + 1, row.id]);
+    }
+    return this.insertWithSeq(input, seq);
   }
 
   private insertWithSeq(input: InsertMessageInput, seq: number): MessageRow {

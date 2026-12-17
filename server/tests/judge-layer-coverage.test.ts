@@ -15,7 +15,8 @@ import { ToolCallRepository } from '../src/services/memory/tool-call.repository.
 import { JudgeService } from '../src/services/judge/judge.service.js';
 import { summarize } from '../src/services/judge/summarize.js';
 import { UpdateService } from '../src/services/agent/update.service.js';
-import type { SemanticAssessor } from '../src/services/judge/semantic.js';
+import { ruleSemanticAssessor, type SemanticAssessor } from '../src/services/judge/semantic.js';
+import { L0_CRITERIA } from '../src/services/judge/criteria.js';
 import {
   COVERAGE_THRESHOLD,
   DEFAULT_LAYER_PROFILES,
@@ -89,8 +90,10 @@ describe('A1/A2：分母只算 available 层', () => {
 
     const run = judge.judge(sid, cleanRuntime);
 
-    // 主口径：L0 6 条（含第6条 plan.admission）+ 工具纪律 4 条 + L1 1 条 = 11；
-    // 执行 7 条（approval.friction 无审批；2 条纪律闸在静态时代无适用证据）。
+    // 主口径：L0 10 条（6 条机械判据含 plan.admission + 4 条工具纪律闸已迁到 L0）
+    // + L1 1 条（仅金丝雀）= 11；执行 7 条（L0 6 条 + 金丝雀 1 条；approval.friction
+    // 无审批，2 条纪律闸在静态时代无适用证据）。纪律闸归属从 L1 改为 L0 后，
+    // 分母的分层变了，但主口径总数与执行数不变。
     expect(run.total).toBe(11);
     expect(run.executed).toBe(7);
     expect(run.coverage).toBe(0.636);
@@ -102,9 +105,10 @@ describe('A1/A2：分母只算 available 层', () => {
     expect(run.degraded).toBe(true);
     expect(run.unavailableLayers.map((p) => p.layer)).toEqual(['L2', 'L3']);
     expect(run.verdict).toBe('pass');
-    expect(run.layerCoverage.L0).toBe(0.667);
-    // L1 现在含 4 条工具纪律闸：5 条里 3 条有结论（金丝雀 + 2 条静态闸）。
-    expect(run.layerCoverage.L1).toBe(0.6);
+    // 纪律闸迁到 L0 后：L0 10 条里 6 条有结论 → 0.6；
+    // L1 只剩金丝雀一条且本轮自证通过 → 1.0（不再是「5 条里 3 条」的旧口径）。
+    expect(run.layerCoverage.L0).toBe(0.6);
+    expect(run.layerCoverage.L1).toBe(1);
     // 不可用层是 null（未知），不是 0（全红）
     expect(run.layerCoverage.L2).toBeNull();
     expect(run.layerCoverage.L3).toBeNull();
@@ -195,7 +199,7 @@ describe('A5：金丝雀未执行 ⇒ L0 全 unexec，且不能误报自证故�
     expect(s.requiredGaps).toContainEqual({ layer: 'L0', reason: 'unexecuted' });
   });
 
-  it('judge() 在金丝雀不通过时把 5 条 L0 全部降为 unexec', () => {
+  it('judge() 在金丝雀不通过时把机械 L0 判据全部降为 unexec，纪律闸独立判定', () => {
     const alwaysPass: SemanticAssessor = {
       id: 'fake.always-pass-2',
       kind: 'rules',
@@ -207,8 +211,20 @@ describe('A5：金丝雀未执行 ⇒ L0 全 unexec，且不能误报自证故�
     const run = judge.judge(sid, cleanRuntime);
 
     const l0 = run.verdicts.filter((v) => v.layer === 'L0');
-    expect(l0).toHaveLength(6);
-    expect(l0.every((v) => v.status === 'unexec')).toBe(true);
+    // 纪律闸已迁到 L0，条数由判据塔决定，不再写死 6 或 10。用同一会话的可信运行
+    // （能分辨好坏样本的真实评估器 → 金丝雀通过）取到完整 L0 集合作为基准，
+    // 既钉住「没有判据被静默丢弃」，又不把条数钉死在断言里。
+    const trusted = newJudge(ruleSemanticAssessor).judge(sid, cleanRuntime);
+    const trustedL0 = trusted.verdicts.filter((v) => v.layer === 'L0');
+    // L0 集合必须与可信运行完全一致（机械判据 + 纪律闸，顺序与条数都固定）。
+    expect(l0.map((v) => v.criterion)).toEqual(trustedL0.map((v) => v.criterion));
+
+    // 机械 L0 判据（L0_CRITERIA）受金丝雀自证约束：自证失败则结论全部作废。
+    expect(l0.slice(0, L0_CRITERIA.length).every((v) => v.status === 'unexec')).toBe(true);
+    // 纪律闸虽然同属 L0，但按各自证据独立判定，不随金丝雀一起降级。
+    expect(l0.slice(L0_CRITERIA.length).map((v) => v.status)).toEqual(
+      trustedL0.slice(L0_CRITERIA.length).map((v) => v.status),
+    );
   });
 });
 

@@ -6,14 +6,54 @@ import { describe, expect, it } from 'vitest';
 import {
   CrossGenerationVerdictError,
   evaluateCrossGenerationVerdict,
+  type CrossGenerationVerdictInput,
 } from './cross-generation-verdict.js';
+import type { GenerationEvidence } from './cross-generation-contract.js';
 import {
   guardDefinition,
   indicator,
   indicators,
-  input,
+  input as fixtureInput,
   primaryDefinition,
 } from './cross-generation-verdict.fixture.js';
+
+// 共享夹具里的 hash / command 是占位串，会被收紧后的证据校验拒绝（INVALID_EVIDENCE）。
+// 夹具文件不在本次可改范围内，故在此把证据产物替换成合法形态，让用例真正测到
+// 跨代判决逻辑（证据回退 / 跳级 / 相邻升级），而不是卡在证据格式上。
+const LEGAL_HASH = 'a'.repeat(64);
+function legalEvidence(evidence: GenerationEvidence): GenerationEvidence {
+  switch (evidence.level) {
+    case 'designed':
+      return evidence;
+    case 'landed':
+      return { ...evidence, landedFilesHash: LEGAL_HASH };
+    case 'targeted_passed':
+      return { ...evidence, landedFilesHash: LEGAL_HASH, targetedTestCommand: 'npx vitest run' };
+    case 'full_suite_passed':
+      return {
+        ...evidence,
+        landedFilesHash: LEGAL_HASH,
+        targetedTestCommand: 'npx vitest run',
+        fullSuiteCommand: 'npm test',
+      };
+    case 'runtime_verified':
+      return {
+        ...evidence,
+        landedFilesHash: LEGAL_HASH,
+        targetedTestCommand: 'npx vitest run',
+        fullSuiteCommand: 'npm test',
+        runtimeEvidenceHash: 'b'.repeat(64),
+      };
+  }
+}
+function input(options?: Parameters<typeof fixtureInput>[0]): CrossGenerationVerdictInput {
+  const base = fixtureInput(options);
+  return {
+    ...base,
+    previous: { ...base.previous, evidence: legalEvidence(base.previous.evidence) },
+    next: { ...base.next, evidence: legalEvidence(base.next.evidence) },
+  };
+}
 
 describe('cross-generation evidence anti-regression', () => {
   // FIX(M-3): 非法证据转移的契约从 throw 改为返回 refused 数据（调用方无需额外 try/catch）。

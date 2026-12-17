@@ -18,6 +18,8 @@
 import { createHash } from 'node:crypto';
 import type { CriterionVerdict } from '../judge/types.js';
 import { DEFAULT_L0_THRESHOLDS } from '../judge/criteria.js';
+import type { RsiArtifact, RsiCriterionDiff, RsiReading, RsiManifest, BuildManifestInput } from './manifest-types.js';
+export type { RsiArtifact, RsiCriterionDiff, RsiReading, RsiManifest, BuildManifestInput } from './manifest-types.js';
 
 // ── RSI Manifest 类型镜像（与 microkernel-rsi/risk 包同构）────────────────
 
@@ -230,56 +232,7 @@ export function criteriaFingerprint(
 /** 当前判据集指纹（模块加载时算一次，供默认值使用）。 */
 export const CRITERIA_FINGERPRINT = criteriaFingerprint();
 
-// ── RSI Manifest 类型 ── 必须与 microkernel-rsi/risk.go 的 JSON 形状对齐
-
-export interface RsiArtifact {
-  path: string;
-  sha256: string;
-  bytes: number;
-}
-
-export interface RsiCriterionDiff {
-  id: string;
-  change: 'tightened' | 'loosened' | 'added' | 'removed';
-  note?: string;
-}
-
-export interface RsiReading {
-  metric: string;
-  n: number;
-  basis: number; // 1-5
-  source?: string;
-  why_absent?: string;
-  direction: 'up' | 'down';
-  denominator?: number;
-  /** objective = 必须严格变好；guard = 不得变差。缺省按 objective 解释（向后兼容）。 */
-  role?: 'objective' | 'guard';
-}
-
-export interface RsiManifest {
-  producer: string;
-  generation: number;
-  artifacts: RsiArtifact[];
-  criteria_sha256: string;
-  criteria_diff: RsiCriterionDiff[];
-  readings: RsiReading[];
-  claim: string;
-}
-
-export interface BuildManifestInput {
-  producer: string;
-  generation: number;
-  /** Agent 判据塔的单轮判决。 */
-  verdicts: CriterionVerdict[];
-  /** 可选：产物指纹（从 tool_results / fs-write 汇总的 sha256）。L1 先不传也行 —— R2 会拒收同字节假改进。 */
-  artifacts?: RsiArtifact[];
-  /** 可选：判据集的 sha256（当前版本可先填固定值 'agentkernel/criteria@L1'）。 */
-  criteriaSha256?: string;
-  /** 可选：判据变更 diff。L1 判据集固定，为空数组。 */
-  criteriaDiff?: RsiCriterionDiff[];
-  /** 可选：简短声明，默认由 generation 自动合成。 */
-  claim?: string;
-}
+// RSI Manifest 类型定义见 ./manifest-types.ts（import type + 上方 re-export 保持对外 API 不变）。
 
 /**
  * 把 Agent 判据塔 verdicts 转成 RSI readings 数组。
@@ -323,11 +276,16 @@ export function verdictsToReadings(verdicts: CriterionVerdict[]): RsiReading[] {
     // 只在这条判据**真的被执行过**（verdict 存在）时补 absent；
     // 判据根本没接（如深判未启用）就不写，避免凭空造一条永远量不到的指标。
     if (SCORABLE_CRITERIA.has(criterion) && verdict) {
+      // FIX(H)：按 status 分支写清"为什么没量到"，且 unexec 不写 n:0。
+      // 原实现对所有无 score 一律写 "agent_verdict_without_score" + n:0，
+      // 与上方注释承诺的 "agent_verdict_unexec" 不符；n:0 对 up 向 objective
+      // 还会被 krsi 当成"退步到 0"而非"没量到"，把 UNEXEC 抹平成假退步。
+      const unexec = verdict.status === 'unexec';
       out.push({
         metric: conf.metric,
-        n: 0,
+        ...(unexec ? {} : { n: 0 }),
         basis: BASIS.Absent,
-        why_absent: 'agent_verdict_without_score',
+        why_absent: unexec ? 'agent_verdict_unexec' : 'agent_verdict_without_score',
         direction: conf.direction,
         role: conf.role,
       });
@@ -383,6 +341,9 @@ export function buildManifest(input: BuildManifestInput): RsiManifest {
     criteria_diff: input.criteriaDiff ?? [],
     readings,
     claim: input.claim ?? `Agent 第 ${input.generation} 代判据塔判决`,
+    // 重建标记随对象传递：只有调用方显式声明时才为 true，原始构建不标。
+    ...(input.reconstructed === true ? { reconstructed: true } : {}),
+    ...(input.reconstructedFrom ? { reconstructedFrom: input.reconstructedFrom } : {}),
   };
 }
 

@@ -2,15 +2,16 @@
  * monotonic-gate 评分纯函数（从 monotonic-gate.ts 拆出；行数棘轮，不改变导出面）。
  */
 import type { HeldoutScores } from './monotonic-accept.js';
-import type { CriterionVerdict } from '../judge/types.js';
+import { criterionScore, type CriterionVerdict } from '../judge/types.js';
 
 export function verdictsToScores(verdicts: CriterionVerdict[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const v of verdicts) {
-    if (v.status === 'unexec' || v.weightExcluded) continue;
-    out[v.criterion] = typeof v.score === 'number' && Number.isFinite(v.score)
-      ? Math.max(0, Math.min(1, v.score))
-      : v.status === 'pass' ? 1 : 0;
+    // H：与 run 级 summarize 共用 criterionScore —— 同一条判决在这两处必须得到
+    // 同一个分数。原先门控取 v.score、run 级取 status 二值，0.61 的 pass 被记成 1.0，
+    // 跨代基线因此不可比。
+    const score = criterionScore(v);
+    if (score !== null) out[v.criterion] = score;
   }
   return out;
 }

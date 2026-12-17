@@ -22,6 +22,7 @@ import { L0_CRITERIA, DEFAULT_L0_THRESHOLDS } from '../src/services/judge/criter
 import { ruleSemanticAssessor, type SemanticAssessor } from '../src/services/judge/semantic.js';
 import { parseContextSnapshot } from '../src/services/judge/replay.js';
 import type { CriterionVerdict } from '../src/services/judge/types.js';
+import { expectedJudgeScore } from './fixtures/judge-score.fixture.js';
 
 let db: Db;
 let sessions: SessionRepository;
@@ -293,10 +294,8 @@ describe('S7 目标意图闸：解释型目标不得判「没做完」（假红�
     expect(l2?.weightExcluded).toBe(true);
     expect(l2?.status).toBe('pass');
 
-    // L0 里有 fail（loop.health）与 pass，L1 不计分，L2 被排除
-    // ⇒ score 只由 L0 已执行判据决定，不被 S7 的 pass 拉高。
-    const l0Scored = run.verdicts.filter((v) => v.layer === 'L0' && v.status !== 'unexec');
-    const expected = l0Scored.reduce((acc, v) => acc + (v.status === 'pass' ? 1 : 0), 0) / l0Scored.length;
+    // 连续口径：S7 的 pass 带 weightExcluded 被排除，score 不会被抬到 1.0。
+    const expected = expectedJudgeScore(run.verdicts);
     expect(run.score).toBeCloseTo(expected, 3);
     expect(run.score).toBeLessThan(1);
   });

@@ -131,6 +131,7 @@ import { CheckpointRepository } from '../../repositories/checkpoint.repository.j
 import { AppError } from '../../utils/errors.js';
 import { prefixedId } from '../../utils/hash.js';
 import { lineDiff, renderUnified } from '../../tools/builtin/text-diff.tool.js';
+import { orderSnapshotsForRestore } from './checkpoint-restore-order.js';
 
 /**
  * 一个待捕获文件：**清单里记什么** 与 **实际从哪复制** 是两件事。
@@ -664,9 +665,7 @@ export class CheckpointService {
    */
   async restoreRun(runId: string, opts: { step?: number | null; files?: string[] } = {}): Promise<RestoreReport & { snapshots: number }> {
     if (!this.enabledFlag) throw new CheckpointDisabledError();
-    const rows = this.repo
-      .listByRun(runId)
-      .filter((row) => opts.step == null || row.step === opts.step);
+    const rows = orderSnapshotsForRestore(this.repo.listByRun(runId), opts.step);
     const restored: string[] = [];
     const failed: string[] = [];
     const deleted: string[] = [];

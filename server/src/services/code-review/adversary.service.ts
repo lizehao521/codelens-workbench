@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { OpenAICompatibleAdapter } from '../../providers/openai-compatible.adapter.js';
 import type { ProviderCapabilities, UpstreamMessage } from '../../types/index.js';
 import { scanFiles } from './file-scanner.js';
-import type { ReviewConfig, ReviewDimension } from './config.js';
+import type { ReviewConfig } from './config.js';
 import type {
   AdversaryRecord,
   AdversaryRequest,
@@ -20,11 +20,12 @@ import type {
   Verdict,
   QualityIssue,
   ReviewReport,
-  ReviewDimensionCoverage,
   AnnotationResult,
 } from './types.js';
 import { AppError } from '../../utils/errors.js';
 import { verifySemanticZeroChange, computeUninferrable, buildAnnotationDiff } from './annotate-helpers.js';
+import { computeCoverage } from './coverage-calculator.js';
+export { computeCoverage };
 
 const CAPS: ProviderCapabilities = {
   nativeTools: false,
@@ -35,8 +36,6 @@ const CAPS: ProviderCapabilities = {
   explicitParallelToolCalls: false,
   supportsSystemRole: true,
 };
-
-const DIMENSIONS: readonly ReviewDimension[] = ['语法正确性', '类型安全', '代码风格', '安全模式', '死代码', '圈复杂度'];
 
 const PRIMARY_SYSTEM = `你是代码质量审查主审查员。对给定源码执行六维度审查（语法正确性/类型安全/代码风格/安全模式/死代码/圈复杂度）。严格输出 JSON：{"issues":[{"filePath":"","line":0,"dimension":"","severity":"阻塞|重要|建议","description":"","suggestion":""}]}。无问题返回 {"issues":[]}。`;
 
@@ -66,26 +65,6 @@ function parseJson<T>(content: string): T | null {
   } catch {
     return null;
   }
-}
-
-/** 从问题清单计算维度覆盖：关闭→'已禁用'，有→问题列表，否则→'通过'。 */
-export function computeCoverage(
-  issues: QualityIssue[],
-  dimensions: Readonly<Record<ReviewDimension, boolean>>,
-): ReviewDimensionCoverage {
-  const c: ReviewDimensionCoverage = {
-    语法正确性: '通过', 类型安全: '通过', 代码风格: '通过',
-    安全模式: '通过', 死代码: '通过', 圈复杂度: '通过',
-  };
-  for (const dim of DIMENSIONS) {
-    if (!dimensions[dim]) {
-      c[dim] = '已禁用';
-      continue;
-    }
-    const di = issues.filter((i) => i.dimension === dim);
-    c[dim] = di.length > 0 ? di : '通过';
-  }
-  return c;
 }
 
 export class AdversaryService {

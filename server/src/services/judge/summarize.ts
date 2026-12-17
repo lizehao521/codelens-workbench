@@ -9,7 +9,7 @@
 import {
   COVERAGE_THRESHOLD,
   DEFAULT_LAYER_PROFILES,
-  statusToScore,
+  criterionScore,
   type CriterionVerdict,
   type JudgeLayer,
   type JudgeSummary,
@@ -28,15 +28,24 @@ export interface SummarizeOptions {
 const LAYERS: JudgeLayer[] = ['L0', 'L1', 'L2', 'L3'];
 
 /**
+ * 唯一合法的「自证故障」判据：金丝雀判别力。
+ *
+ * S-1：自证故障必须按判据识别，不能按 layer 一刀切。L1 曾同时容纳 canary 与
+ * 工具纪律闸，按层判自证会把任务级 fail 误读成 judge_self_check_failed，
+ * 让真实失败降级为 inconclusive 且归因错误。
+ */
+const SELF_CHECK_CRITERION = 'canary.discrimination';
+
+/**
  * 汇总判据 → run 级结论（判据塔 v2）。
  *
  * 与 v1 的差别只有一处，但它是关键：**分母只算 available 层**。
  * v1 把恒不执行的 L2/L3 也算进分母，于是 5/8=0.625 就跨过了 0.6 的门槛 ——
  * 判据塔跑了一半，却被算成「测得差不多了」。
  *
- * 定档顺序不可调换：
- *   1. 非 L1 判据 fail ⇒ fail（失败优先于覆盖率，不能被弱覆盖稀释）
- *   2. L1 fail         ⇒ inconclusive + judge_self_check_failed
+ * 定档顺序不可调换（判据而非判据层决定归因，见 SELF_CHECK_CRITERION）：
+ *   1. 任务判据 fail（canary 以外）⇒ fail（失败优先于覆盖率，不能被弱覆盖稀释）
+ *   2. canary fail     ⇒ inconclusive + judge_self_check_failed
  *                        （判据塔自身故障，不是任务失败：写成 fail 会让
  *                          自证故障永久入库并污染经验有效性的分母）
  *   3. 必需层有缺口    ⇒ inconclusive + required_layer_unexecuted
@@ -87,8 +96,10 @@ export function summarize(
   }
 
   // ── 定档信号拆分：任务失败 与 自证故障 绝不可混为一谈 ──────────────────
-  const hasTaskFail = verdicts.some((v) => v.status === 'fail' && v.layer !== 'L1');
-  const selfCheckBad = verdicts.some((v) => v.layer === 'L1' && v.status === 'fail');
+  // S-1：按判据标识区分，不按 layer。纪律闸已从 L1 迁到 L0，但即便仍挂在 L1，
+  // 这里也只认 canary 才是自证故障——任务级违规必须落进 hasTaskFail 判 fail。
+  const hasTaskFail = verdicts.some((v) => v.status === 'fail' && v.criterion !== SELF_CHECK_CRITERION);
+  const selfCheckBad = verdicts.some((v) => v.status === 'fail' && v.criterion === SELF_CHECK_CRITERION);
 
   const requiredGaps: LayerGap[] = [];
   for (const profile of profiles) {
@@ -126,12 +137,14 @@ export function summarize(
     verdict = 'pass';
   }
 
-  // L1 的分数是「判别力差距」，不是任务质量，混进 score 会把判决分数虚高；
+  // L1 是自证层（金丝雀判别力等），不是任务质量，混进 score 会把判决分数虚高；
   // weightExcluded 的判据是「不适用」（如语义层对解释型目标不判完成度），
   // 它照样算 executed，但不该被当成 1.0 拉高均值。
+  // H：计分口径与门控级统一走 criterionScore —— 量化判据取自身 v.score，
+  // 不再把 score=0.61 的 pass 虚记成 1.0，否则跨代分数不可比。
   const scored = counted
     .filter((v) => v.layer !== 'L1' && v.weightExcluded !== true)
-    .map((v) => statusToScore(v.status))
+    .map((v) => criterionScore(v))
     .filter((s): s is number => s !== null);
   const score = scored.length === 0 ? 0 : round3(scored.reduce((a, b) => a + b, 0) / scored.length);
 

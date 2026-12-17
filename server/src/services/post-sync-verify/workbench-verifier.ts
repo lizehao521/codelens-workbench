@@ -45,6 +45,14 @@ const VIEW_COMPONENTS = [
 /** 后端路由文件。 */
 const OPS_ROUTER_FILE = path.join(SERVER_SRC_DIR, 'ops-router.ts');
 
+/**
+ * 去掉注释后再统计路由，避免文档注释里的 `/api/ops/*` 被当成真实端点（H）。
+ * 只处理整行双斜杠注释与块注释；`[^:]` 前置防止误伤字符串里的协议冒号斜杠。
+ */
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
+
 /** 构建一条 VerificationRecord。 */
 function makeRecord(
   编号: string,
@@ -148,23 +156,37 @@ function checkViews(root: string): VerificationRecord {
   return makeRecord('已完成-工作台-视图', conclusion, remark, srcDir);
 }
 
-/** 核查 10 个 /api/ops/* 端点。 */
+/**
+ * 核查 10 个 /api/ops/* 端点。
+ *
+ * H：旧实现数源码里 '/api/ops/' 裸字符串，注释里写的端点也算数 —— 路由只在注释里
+ * 就能判「验证通过」。这里先剥离注释，再解析 Router 实例上的 .get/.post/... 真实
+ * 注册调用，只认字符串字面量路径；解析不到就停在「待验证」，不冒充已验证。
+ */
 function checkEndpoints(root: string): VerificationRecord {
   const routerFile = path.join(root, OPS_ROUTER_FILE);
   const exists = existsSync(routerFile);
   let endpointCount = 0;
   if (exists) {
     try {
-      const content = readFileSync(routerFile, 'utf-8');
-      // 统计 /api/ops 路由定义
-      const matches = content.match(/\/api\/ops\/[\w/]+/g);
-      endpointCount = matches ? new Set(matches).size : 0;
+      const code = stripComments(readFileSync(routerFile, 'utf-8'));
+      const registration = /\.\s*(?:get|post|put|patch|delete|all)\s*\(\s*(['"`])([^'"`]+)\1\s*,/g;
+      const paths = new Set<string>();
+      let m: RegExpExecArray | null;
+      while ((m = registration.exec(code)) !== null) {
+        const p = m[2]!;
+        // 路由文件可能自带 '/api/ops' 前缀，也可能由外层 app.use 挂载；两者都算注册。
+        if (p.startsWith('/')) paths.add(p);
+      }
+      endpointCount = paths.size;
     } catch {
       endpointCount = 0;
     }
   }
   const conclusion = exists && endpointCount >= 10 ? '验证通过' : '待验证';
-  const remark = conclusion === '验证通过' ? '无' : `文件存在=${exists}, 端点数=${endpointCount}`;
+  const remark = conclusion === '验证通过'
+    ? `解析到 ${endpointCount} 个真实路由注册（已剔除注释）`
+    : `路由文件存在=${exists}, 解析到的真实路由注册数=${endpointCount}`;
   return makeRecord('已完成-工作台-端点', conclusion, remark, routerFile);
 }
 

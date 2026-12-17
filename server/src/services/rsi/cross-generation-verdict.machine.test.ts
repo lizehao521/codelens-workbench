@@ -10,18 +10,55 @@ import {
   assertSinglePrimaryObjective,
   evaluateCrossGenerationVerdict,
   refuseCrossGenerationVerdict,
+  type CrossGenerationVerdictInput,
 } from './cross-generation-verdict.js';
-import type { CrossGenerationVerdictInput } from './cross-generation-verdict.js';
-import type { EvidenceLevel, MetricDefinition } from './cross-generation-contract.js';
+import type { EvidenceLevel, GenerationEvidence, MetricDefinition } from './cross-generation-contract.js';
 import {
   diagnosticDefinition,
-  evidence,
   guardDefinition,
   indicator,
   indicators,
-  input,
+  input as fixtureInput,
   primaryDefinition,
 } from './cross-generation-verdict.fixture.js';
+
+// 共享夹具里的 hash / command 是占位串，会被收紧后的证据校验拒绝（INVALID_EVIDENCE）。
+// 夹具文件不在本次可改范围内，故在此把证据产物替换成合法形态，让用例真正测到
+// 跨代判决逻辑（improved / undecidable / 护栏否决等），而不是卡在证据格式上。
+const LEGAL_HASH = 'a'.repeat(64);
+function legalEvidence(evidence: GenerationEvidence): GenerationEvidence {
+  switch (evidence.level) {
+    case 'designed':
+      return evidence;
+    case 'landed':
+      return { ...evidence, landedFilesHash: LEGAL_HASH };
+    case 'targeted_passed':
+      return { ...evidence, landedFilesHash: LEGAL_HASH, targetedTestCommand: 'npx vitest run' };
+    case 'full_suite_passed':
+      return {
+        ...evidence,
+        landedFilesHash: LEGAL_HASH,
+        targetedTestCommand: 'npx vitest run',
+        fullSuiteCommand: 'npm test',
+      };
+    case 'runtime_verified':
+      return {
+        ...evidence,
+        landedFilesHash: LEGAL_HASH,
+        targetedTestCommand: 'npx vitest run',
+        fullSuiteCommand: 'npm test',
+        runtimeEvidenceHash: 'b'.repeat(64),
+      };
+  }
+}
+function input(options?: Parameters<typeof fixtureInput>[0]): CrossGenerationVerdictInput {
+  const base = fixtureInput(options);
+  return {
+    ...base,
+    previous: { ...base.previous, evidence: legalEvidence(base.previous.evidence) },
+    next: { ...base.next, evidence: legalEvidence(base.next.evidence) },
+  };
+}
 
 describe('cross-generation verdict state machine', () => {
   it('declares all four terminal verdict states and fail-closed transitions', () => {

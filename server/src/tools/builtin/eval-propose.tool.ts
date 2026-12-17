@@ -12,7 +12,7 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  promoteProposal,
+  stageProposal,
   validateProposal,
   type EvalProposal,
 } from '../../services/eval/propose.js';
@@ -86,7 +86,9 @@ export const evalProposeTool: ToolDefinition = {
   description:
     '提交一个新的评测套件提案，由服务端做机械验证：参考实现必须全过、缺陷实现必须真的红、' +
     '隐藏用例不能与公开用例重复、参考实现被变异后用例要能杀掉变异体（杀死率 ≥60%）。' +
-    '全部通过才会晋升进测量集；否则返回未通过项，可按提示修改后重新提案。' +
+    '全部通过只会生成「待审候选」（写入 pending 暂存区，供你在沙箱内继续打磨），' +
+    '不会自动晋升为正式判据——测量集/版本库属 D4，必须由人 promote。' +
+    '否则返回未通过项，可按提示修改后重新提案。' +
     '提案前应先用 web.search 找真实缺陷模式，sourceUrls 填检索结果链接。',
   inputSchema: {
     type: 'object',
@@ -154,15 +156,17 @@ export const evalProposeTool: ToolDefinition = {
       /* 审计写失败不影响验证结论 */
     }
 
-    let promoted: { implPath: string } | null = null;
+    let staged: { implPath: string; stagedPath: string } | null = null;
     if (validation.accepted) {
-      const out = promoteProposal(ctx.sandboxRoot, proposal);
-      promoted = { implPath: out.implPath };
+      // FIX(S-3)：approvalMode:'none' 的工具只产「待审候选」，绝不写入测量集/版本库。
+      // 判据层（D4）必须人工 promote，工具调用不能自证已获批准。
+      const out = stageProposal(ctx.sandboxRoot, proposal);
+      staged = { implPath: out.implPath, stagedPath: out.stagedPath };
     }
 
     const failed = validation.checks.filter((c) => !c.ok);
     const summary = validation.accepted
-      ? `提案通过并已晋升：${proposal.id}（变异杀死率 ${(validation.mutation.score * 100).toFixed(0)}%，待修实现 ${promoted!.implPath}）`
+      ? `提案通过，已生成待审候选：${proposal.id}（变异杀死率 ${(validation.mutation.score * 100).toFixed(0)}%，待修实现 ${staged!.implPath}）。需人工 promote 才能进入测量集。`
       : `提案未通过：${failed.map((c) => `${c.name}（${c.detail}）`).join('；')}`;
 
     return {
@@ -172,7 +176,9 @@ export const evalProposeTool: ToolDefinition = {
         accepted: validation.accepted,
         checks: validation.checks,
         mutation: validation.mutation,
-        promoted,
+        staged,
+        // 兼容字段：保留 promoted=false 明确表达「未晋升」，避免下游误以为已正式采纳。
+        promoted: false,
       },
     };
   },

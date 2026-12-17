@@ -33,6 +33,12 @@ const DIMENSIONS: readonly ReviewDimension[] = ['语法正确性', '类型安全
 const SEVERITY_ORDER: Record<string, number> = { '阻塞': 3, '重要': 2, '建议': 1 };
 
 /**
+ * H：报告附加 errors 诊断字段。code-review/types.ts 不在本次独占清单内，
+ * 这里用交叉类型承载，不改变 ReviewReport 既有契约（旧消费方零影响）。
+ */
+type ReviewReportWithErrors = ReviewReport & { errors?: string[] };
+
+/**
  * 争议维度的推断：先认「关联条目」里出现的维度名，认不出用调用方给的兜底维度。
  * 只做包含匹配、不做语法解析 —— 关联条目是对抗审查员写的自然语言，格式不可保证。
  */
@@ -72,25 +78,37 @@ export class ReviewService {
     // 非对抗：纯静态分析（确定性）
     const files = await scanFiles(request.scope, request.granularity, ctx.sandboxRoot, ctx.allowedDirs, this.config);
     const allIssues: QualityIssue[] = [];
+    const checkErrors: string[] = [];
+    const failedDimensions: Partial<Record<ReviewDimension, string>> = {};
     for (const file of files) {
       if (file.skipReason) continue;
       for (const dim of DIMENSIONS) {
         if (!request.dimensions[dim]) continue;
         try {
           allIssues.push(...await CHECKERS[dim]!(file, this.config));
-        } catch {
-          // PARSE_FAILED：该文件维度失败，继续其余维度
+        } catch (err) {
+          // H：checker 异常必须留痕。旧实现 catch{} 静默跳过 → 无 issue →
+          // computeCoverage 把该维度收口成「通过」，等于用「没测」换绿灯。
+          const reason = err instanceof Error ? err.message : String(err);
+          const message = `${file.relativePath} · ${dim}：${reason}`;
+          checkErrors.push(message);
+          // 同一维度多文件失败只留首条，避免 coverage 被占位问题刷屏。
+          failedDimensions[dim] = failedDimensions[dim] ?? message;
         }
       }
     }
+    if (checkErrors.length > 0) {
+      ctx.reportProgress('review', `${checkErrors.length} 个维度检查失败，已计入报告 errors`);
+    }
     const filtered = this.filterIssues(allIssues, request.severityThreshold);
-    const report: ReviewReport = {
+    const report: ReviewReportWithErrors = {
       reportId: randomUUID(),
       scope: request.scope,
       granularity: request.granularity,
       reviewedAt: new Date().toISOString(),
       issues: filtered,
-      dimensionCoverage: computeCoverage(filtered, request.dimensions),
+      dimensionCoverage: computeCoverage(filtered, request.dimensions, failedDimensions),
+      ...(checkErrors.length > 0 ? { errors: checkErrors } : {}),
     };
     await this.repo.saveReport(report);
     ctx.reportProgress('review', '审查完成');

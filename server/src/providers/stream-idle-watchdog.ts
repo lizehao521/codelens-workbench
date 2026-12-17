@@ -23,6 +23,10 @@ export const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 120_000;
 /**
  * 看门狗阈值的运行时覆盖：`STREAM_IDLE_TIMEOUT_MS`（clamp 30s~600s，缺省回落 120s）。
  * 为什么不进 env.ts：该文件已顶到行数棘轮 ceiling，加配置项会判红；且只有本模块消费该值，内聚在此回滚面最小。
+ *
+ * FIX(idle-死配置)：本函数现已由 openai-compatible.adapter.ts 的 stream() 调用并把结果
+ * 传给 parseUpstreamSSE({ idleTimeoutMs })，STREAM_IDLE_TIMEOUT_MS 的覆盖/clamp 真正生效
+ * （此前只传 onIdle，运行时代恒为 DEFAULT_STREAM_IDLE_TIMEOUT_MS=120s）。
  */
 export function resolveIdleTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
   const raw = Number(env.STREAM_IDLE_TIMEOUT_MS);

@@ -8,7 +8,9 @@
 //   ③verifyChain 同时验 contractDigest 与当前生效契约一致（B 自评弱点3）；
 //   ④未知能力 fail-closed；⑤过期拒绝；⑥拒绝返回结构化 DecisionError，不静默重试。
 
-import type { Capability, PermissionContract } from './permission-contract.js';
+import { createHmac } from 'node:crypto';
+import { safeEqualHex, sha256Hex } from '../../utils/hash.js';
+import type { Capability, PermissionContract, SignPort } from './permission-contract.js';
 
 /* ==================== 类型层 ==================== */
 export interface TimeWindow { now: number; }
@@ -54,13 +56,32 @@ export interface EvidenceRecord {
 export interface HashPort { hash(input: string): string; }
 
 /* ==================== 端口层 ==================== */
+/**
+ * 历史导出名，实现已升级为真实 SHA-256（FIX-弱签名）。
+ *
+ * 为什么：旧实现是 32-bit FNV-1a，输出空间仅 2^32——契约签名与审计链 verifyChain
+ * 都走它，可构造碰撞绕过验签（生日攻击约 2^16 次）。改用 utils/hash 的 sha256Hex，
+ * 256-bit 输出且抗碰撞。名称保留以免破坏既有 import；审计链与契约签名统一到 SHA-256 口径。
+ */
 export function sha256Like(): HashPort {
-  // 生产可替换为 KMS 签名；此处仅要求确定性。写真探针注入纯函数。
-  return { hash(input: string) {
-    let h = 2166136261 >>> 0;
-    for (let i = 0; i < input.length; i++) { h ^= input.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-    return h.toString(16).padStart(8, '0');
-  } };
+  return { hash: (input: string) => sha256Hex(input) };
+}
+
+/**
+ * HMAC-SHA256 签名端口：默认 signer，密钥不进载荷，抗碰撞且抗长度扩展。
+ * 验签复用 safeEqualHex 的常量时间比较，避免按字节提前退出泄露签名前缀。
+ * 生产可替换为 KMS 签名端口；写真探针仍可注入自定义 HashPort/SignPort。
+ */
+export function hmacSignPort(key: string): SignPort {
+  const mac = (payload: string): string => createHmac('sha256', key).update(payload).digest('hex');
+  return {
+    sign(payload) {
+      try { return mac(payload); } catch { return null; }
+    },
+    verify(payload, sig) {
+      try { return safeEqualHex(mac(payload), sig); } catch { return false; }
+    },
+  };
 }
 
 /* ==================== 决策层 ==================== */

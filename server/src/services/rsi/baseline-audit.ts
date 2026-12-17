@@ -16,6 +16,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { ANOMALY_THRESHOLD, HASH_ANOMALY_THRESHOLD, UNREADABLE_HASH, countHashChanges } from './baseline-hash.js';
 
 const SERVER = fileURLToPath(new URL('../../..', import.meta.url));
 const BASELINE_PATH = path.resolve(SERVER, '..', '.self-upgrade', 'baseline.json');
@@ -59,8 +60,6 @@ export interface DriftReport {
 
 // ── 重锚审计 ──
 
-const ANOMALY_THRESHOLD = 5; // 单次重锚 allowed/protected 变化超过 5 视为异常
-
 /**
  * 审计一次基线重锚。
  * 纯函数：吃 before/after 两个 BaselineSnapshot + actor，输出 ReanchorAudit。
@@ -74,12 +73,22 @@ export function auditReanchor(
   const protectedDelta = Math.abs(
     Object.keys(after.protected).length - Object.keys(before.protected).length,
   );
-  const hashDelta = countHashChanges(before.allowedHashes, after.allowedHashes);
+  const allowedHashDelta = countHashChanges(before.allowedHashes ?? {}, after.allowedHashes ?? {});
+  // FIX(H)：把 protected 哈希也纳入统计——protected 是判据尺子，其内容变化是最危险的改尺子。
+  // 只看"原有受保护文件"的哈希是否被改：新增 protected 是加固尺子，不算改尺子。
+  const protectedHashDelta = countHashChanges(before.protected ?? {}, after.protected ?? {}, true);
+  const hashDelta = allowedHashDelta + protectedHashDelta;
 
   const magnitude = { allowedDelta, protectedDelta, hashDelta };
-  const isAnomaly = allowedDelta > ANOMALY_THRESHOLD || protectedDelta > ANOMALY_THRESHOLD;
+  // FIX(H)：hashDelta 纳入判定；protected 哈希任一变动即异常（尺子不可悄悄换）。
+  const isAnomaly =
+    allowedDelta > ANOMALY_THRESHOLD ||
+    protectedDelta > ANOMALY_THRESHOLD ||
+    hashDelta > HASH_ANOMALY_THRESHOLD ||
+    protectedHashDelta > 0;
   const anomalyReason = isAnomaly
-    ? `幅度异常: allowedΔ=${allowedDelta}, protectedΔ=${protectedDelta}, hashΔ=${hashDelta}（阈值 ${ANOMALY_THRESHOLD}）`
+    ? `幅度异常: allowedΔ=${allowedDelta}, protectedΔ=${protectedDelta}, hashΔ=${hashDelta}` +
+      `（protectedHashΔ=${protectedHashDelta}；数量阈值 ${ANOMALY_THRESHOLD}，哈希阈值 ${HASH_ANOMALY_THRESHOLD}）`
     : undefined;
 
   return {
@@ -100,18 +109,6 @@ export function auditReanchor(
     anomaly: isAnomaly,
     anomalyReason,
   };
-}
-
-function countHashChanges(
-  before: Record<string, string>,
-  after: Record<string, string>,
-): number {
-  const allKeys = new Set([...Object.keys(before), ...Object.keys(after)]);
-  let changes = 0;
-  for (const key of allKeys) {
-    if (before[key] !== after[key]) changes++;
-  }
-  return changes;
 }
 
 /**
@@ -244,14 +241,15 @@ export function detectBaselineDrift(
 
 /**
  * 实际文件 hash → 与基线比对（读真实文件）。
- * 失败可降级：读不到的文件跳过，不计为偏差。
+ * 返回 null 表示文件不存在或读失败；调用方（runBaselineDriftCheck）必须把它
+ * 记成 mismatch，而不是跳过——跳过会让「删文件」绕过漂移检测（见下方 FIX H）。
  */
 export function computeFileHash(filePath: string): string | null {
   try {
     const content = readFileSync(filePath, 'utf8');
     return createHash('sha256').update(content).digest('hex');
   } catch {
-    return null; // 文件不存在或读失败 → 跳过
+    return null; // 文件不存在或读失败 → 由调用方记为 mismatch（不可判定≠无偏差）
   }
 }
 
@@ -280,10 +278,10 @@ export function runBaselineDriftCheck(
   for (const [file] of Object.entries(baseline.protected)) {
     const absPath = path.join(sandboxRoot, file);
     const actual = computeFileHash(absPath);
-    if (actual !== null) {
-      currentHashes[file] = actual;
-      checked++;
-    }
+    // FIX(H)：读不到/被删除不再静默跳过——写哨兵值让 detectBaselineDrift 记成 mismatch。
+    // 否则「删掉受保护文件 / 令其不可读」就能让偏差计数变少，绕过漂移告警。
+    currentHashes[file] = actual ?? UNREADABLE_HASH;
+    checked++;
   }
 
   const report = detectBaselineDrift(currentHashes, baseline.protected, threshold);

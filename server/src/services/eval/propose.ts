@@ -202,7 +202,57 @@ export function validateProposal(
   return { accepted: checks.every((c) => c.ok), checks, mutation };
 }
 
-/** 通过验证的提案晋升进测量集：写缺陷实现 + 套件定义。 */
+/**
+ * 把通过验证的提案写入「待审」暂存区 —— 供被测 Agent 在 D1 沙箱内继续打磨草稿/候选。
+ *
+ * 治理红线（AGENTS.md D4）：判据（eval-suites/ 与版本库 eval-fixtures/）必须由人 promote。
+ * approvalMode:'none' 的工具不得自行把新 suite 提升为正式判据，否则被测者可以
+ * 自主出题 → 自主验证 → 自主晋升进测量集，等于把判据交回被测者手里。
+ * 因此工具只走本函数：写进 pending/ 沙箱外暂存区，绝不触碰 eval-suites/ 与 eval-fixtures/。
+ * 人工审核通过后再由人（CLI / 手工）调用 promoteProposal 正式晋升。
+ */
+export function stageProposal(
+  sandboxRoot: string,
+  p: EvalProposal,
+): { implPath: string; suitePath: string; stagedPath: string } {
+  const pendingDir = path.resolve(sandboxRoot, '..', 'data', 'eval-proposals', 'pending', p.id);
+  const implRel = path.join('..', 'data', 'eval-proposals', 'pending', p.id, 'impl.cjs');
+  const implAbs = path.join(pendingDir, 'impl.cjs');
+  mkdirSync(pendingDir, { recursive: true });
+  writeFileSync(implAbs, p.buggy, 'utf8');
+
+  const suite: EvalSuite = {
+    id: p.id,
+    title: p.title,
+    implPath: implRel,
+    exportName: p.exportName,
+    publicCases: p.publicCases,
+    hiddenCases: p.hiddenCases,
+  };
+  const suiteAbs = path.join(pendingDir, 'suite.json');
+  writeFileSync(suiteAbs, `${JSON.stringify(suite, null, 2)}\n`, 'utf8');
+
+  // 暂存件标记：让下游/审计明确这是待人工 promote 的候选，不是正式判据。
+  const stagedPath = path.join(pendingDir, 'STAGED.json');
+  writeFileSync(
+    stagedPath,
+    `${JSON.stringify(
+      { id: p.id, status: 'pending_human_promote', at: new Date().toISOString() },
+      null,
+      2,
+    )}\n`,
+    'utf8',
+  );
+
+  return { implPath: implRel, suitePath: suiteAbs, stagedPath };
+}
+
+/**
+ * 通过验证的提案晋升进测量集：写缺陷实现 + 套件定义。
+ *
+ * 注意：这是 **人工 promote 专用** 的写路径（D4 判据层）。绝不可从
+ * approvalMode:'none' 的工具里调用——工具应调用 stageProposal 只产候选。
+ */
 export function promoteProposal(
   sandboxRoot: string,
   p: EvalProposal,

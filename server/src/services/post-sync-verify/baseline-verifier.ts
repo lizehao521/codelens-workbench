@@ -20,6 +20,7 @@ import path from 'node:path';
 import { resolveInSandboxAsync } from '../../tools/builtin/path-jail.js';
 import { AppError } from '../../utils/errors.js';
 import type { CompletedItem, VerificationRecord, VerifyRange, CheckerContext } from './types.js';
+import { checkRedline } from './redline-verifier.js';
 
 /** 基线项定义：名称 + 报告声称值 + 核查方法。 */
 interface BaselineSpec {
@@ -61,17 +62,23 @@ function parseReportedValue(rawText: string, label: string): string {
   return m ? (m[1] ?? '') : '';
 }
 
-/** 核查 tests/ 目录文件数。 */
+/**
+ * 核查 tests/ 目录文件数。
+ *
+ * H：文件数只证明「文件在」，不证明 vitest 真跑过。本验证器按契约不重跑测试，
+ * 因此数量就算对上报告声称值，也只能停在「待验证」——把存在性写成「验证通过」
+ * 等于用目录清单冒充测试报告。
+ */
 function checkVitest(sandboxRoot: string, allowedDirs: readonly string[] | undefined, reported: string): VerificationRecord {
   const testsDir = path.join(sandboxRoot, 'tests');
   const exists = existsSync(testsDir);
   const actual = exists ? countFilesRecursive(testsDir) : 0;
   const reportedNum = reported.match(/(\d+)/)?.[1];
-  const conclusion = exists && reportedNum && String(actual) === reportedNum ? '验证通过' : '待验证';
-  const remark = conclusion === '验证通过' ? '无' : `实测 ${actual} 文件，报告声称 ${reported || '未解析'}`;
+  const countMatches = Boolean(exists && reportedNum && String(actual) === reportedNum);
+  const remark = `仅核查 tests/ 文件数（实测 ${actual}${reported ? `，报告声称 ${reported}` : '，报告未解析'}${countMatches ? '，数量一致' : '，数量不一致'}），未真正执行 vitest，结论待验证`;
   return {
     编号: '已完成-基线-全量vitest',
-    结论: conclusion,
+    结论: '待验证',
     时间戳: new Date().toISOString(),
     范围: '全部',
     备注: remark,
@@ -79,17 +86,21 @@ function checkVitest(sandboxRoot: string, allowedDirs: readonly string[] | undef
   };
 }
 
-/** 核查 tests/self-upgrade/ 判据入口配置。 */
+/**
+ * 核查 tests/self-upgrade/ 判据入口配置。
+ *
+ * H 同上：判据入口文件数 != 判据真跑过，存在性只能记「待验证」。
+ */
 function checkCiCriteria(sandboxRoot: string, reported: string): VerificationRecord {
   const dir = path.join(sandboxRoot, 'tests', 'self-upgrade');
   const exists = existsSync(dir);
   const actual = exists ? countFilesRecursive(dir) : 0;
   const reportedNum = reported.match(/(\d+)/)?.[1];
-  const conclusion = exists && reportedNum && String(actual) === reportedNum ? '验证通过' : '待验证';
-  const remark = conclusion === '验证通过' ? '无' : `实测 ${actual} 文件，报告声称 ${reported || '未解析'}`;
+  const countMatches = Boolean(exists && reportedNum && String(actual) === reportedNum);
+  const remark = `仅核查判据入口文件数（实测 ${actual}${reported ? `，报告声称 ${reported}` : '，报告未解析'}${countMatches ? '，数量一致' : '，数量不一致'}），未真正执行判据通道，结论待验证`;
   return {
     编号: '已完成-基线-CI判据通道',
-    结论: conclusion,
+    结论: '待验证',
     时间戳: new Date().toISOString(),
     范围: '全部',
     备注: remark,
@@ -173,27 +184,6 @@ function checkProbes(sandboxRoot: string): VerificationRecord {
     范围: '全部',
     备注: remark,
     实证路径: candidatesDir,
-  };
-}
-
-/** 核查红线保护对象未被本流程修改（只核查存在性；哈希比对在任务11执行）。 */
-function checkRedline(sandboxRoot: string): VerificationRecord {
-  const testsDir = path.join(sandboxRoot, 'tests');
-  const tasksJson = path.join(sandboxRoot, 'tasks.json');
-  const testsExist = existsSync(testsDir);
-  const tasksExist = existsSync(tasksJson);
-  // 账本与 CI 判据尺子路径（在仓库根/scripts 下）
-  const ciRuler = path.join(sandboxRoot, 'scripts', 'file-size-baseline.json');
-  const ciRulerExist = existsSync(ciRuler);
-  const conclusion = testsExist && tasksExist && ciRulerExist ? '验证通过' : '待验证';
-  const remark = conclusion === '验证通过' ? '无' : `tests存在=${testsExist}, tasks.json存在=${tasksExist}, CI判据尺子存在=${ciRulerExist}`;
-  return {
-    编号: '已完成-基线-红线',
-    结论: conclusion,
-    时间戳: new Date().toISOString(),
-    范围: '全部',
-    备注: remark,
-    实证路径: testsDir,
   };
 }
 

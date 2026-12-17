@@ -15,6 +15,15 @@
 /** 判据塔分层：低层不能替高层签字，高层不能替低层免责。 */
 export type JudgeLayer = 'L0' | 'L1' | 'L2' | 'L3';
 
+/**
+ * 纪律闸挂 L0（任务级判据），不挂 L1。
+ *
+ * L1 是判据塔的「自证层」，唯一合法居民是 canary.discrimination。若把纪律闸也挂 L1，
+ * summarize 会把任务级 fail 误判成 judge_self_check_failed：真实失败被降级成
+ * inconclusive、归因还指错方向（S-1）。统一挂 L0 后，纪律闸与 canary 的层语义不再混用。
+ */
+export const DISCIPLINE_LAYER: JudgeLayer = 'L0';
+
 /** 三态判决。unexec 表示「该判据本次未能执行」，不计入通过也不计入失败。 */
 export type VerdictStatus = 'pass' | 'fail' | 'unexec';
 
@@ -118,6 +127,12 @@ export interface LayerGap {
  */
 export interface JudgeSummary {
   verdict: RunVerdict;
+  /**
+   * run 级得分：参与计分判据的均值，0–1。
+   * 口径与门控级 verdictsToScores 完全一致，见 criterionScore：
+   * 量化判据用自身连续 v.score，无读数才用 status 二值兜底。
+   * 旧的「run 级一律 status 二值」会让 score=0.61 的 pass 记成 1.0，跨代虚高不可比（H）。
+   */
   score: number;
   coverage: number;
   executed: number;
@@ -181,4 +196,19 @@ export function statusToScore(status: VerdictStatus): number | null {
   if (status === 'pass') return 1;
   if (status === 'fail') return 0;
   return null;
+}
+
+/**
+ * 判据计分的唯一口径（H）：量化判据取自身连续读数，没有读数才用 status 兜底。
+ *
+ * clamp 到 0–1 与门控侧保持一致；unexec / weightExcluded 不参与计分。
+ * run 级 summarize 与门控级 verdictsToScores 都调用它，消除「同一判决两处分数」
+ * 的语义分歧：score=0.61 的 pass 不再在 run 级被虚记成 1.0。
+ */
+export function criterionScore(v: CriterionVerdict): number | null {
+  if (v.status === 'unexec' || v.weightExcluded === true) return null;
+  if (typeof v.score === 'number' && Number.isFinite(v.score)) {
+    return Math.max(0, Math.min(1, v.score));
+  }
+  return statusToScore(v.status);
 }

@@ -3,6 +3,8 @@ import { PLAN_SCHEMA_DDL, applyPlanMigration } from './plan-schema.js';
 import { FULLSTACK_ADAPT_SCHEMA_DDL, applyFullstackAdaptMigration } from '../services/fullstack-adapt/migration.js';
 import { POST_SYNC_VERIFY_SCHEMA_DDL, applyPostSyncVerifyMigration } from '../services/post-sync-verify/migration.js';
 import { CODE_REVIEW_SCHEMA_DDL, applyCodeReviewMigration } from '../services/code-review/migration.js';
+import { applyTraceSpanSeqUnique, type MigrationDb } from './schema-migrations.js';
+export type { MigrationDb } from './schema-migrations.js';
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS sessions (
   id                     TEXT PRIMARY KEY,
@@ -454,6 +456,8 @@ CREATE TABLE IF NOT EXISTS agent_trace_spans (
   created_at  INTEGER NOT NULL
 );
 
+-- 普通索引仅服务按 trace 的回放查询；UNIQUE 约束由 applyMigrations 020 补建，
+-- 避免历史库存在重复 seq 时 SCHEMA_SQL 阶段就 CREATE UNIQUE INDEX 失败、阻断启动。
 CREATE INDEX IF NOT EXISTS idx_agent_trace_spans_trace ON agent_trace_spans(trace_id, seq);
 
 -- 程序化技能库：可复用的解题步骤，支持按描述/标签匹配。
@@ -779,15 +783,10 @@ export function applyMigrations(db: MigrationDb): number[] {
     applied.push(19);
   }
 
-  return applied;
-}
+  // 020：trace span 的 (trace_id, seq) 唯一约束（去重 + 建索引 + 版本记账）。
+  applyTraceSpanSeqUnique(db, applied);
 
-/** `applyMigrations` 需要的最小 DB 表面（结构类型，避免 schema ↔ db 的导入环）。 */
-export interface MigrationDb {
-  exec(sql: string): void;
-  run(sql: string, params?: unknown): unknown;
-  get<T>(sql: string, params?: unknown): T | undefined;
-  all<T>(sql: string, params?: unknown): T[];
+  return applied;
 }
 
 /**

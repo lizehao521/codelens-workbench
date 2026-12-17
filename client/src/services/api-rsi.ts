@@ -1,6 +1,7 @@
 // RSI 规则契约镜像与自我迭代端点（自 api.ts 拆出；公开导出面不变）
 import type { JudgeRunVerdict, JudgeVerdictStatus } from './api-judge';
 import { ApiError, parseErrorResponse, REQUEST_TIMEOUT_MS } from './api-http';
+import { normalizeRsiIterationList } from './rsi-iteration-normalize';
 
 // 只做类型镜像，不做任何取值加工：overview.rules 与独立的 rules 端点都是后端
 // 直接下发的契约 JSON，字段名本身已是 camelCase。契约的完整兜底值在
@@ -468,7 +469,7 @@ export async function getRsiIterations(limit = 50): Promise<RsiIterationList> {
   if (!raw || typeof raw !== 'object' || !Array.isArray((raw as Record<string, unknown>).items)) {
     throw new ApiError('BAD_RESPONSE', '迭代列表接口返回格式异常：缺少 items[]。', res.status);
   }
-  return raw as RsiIterationList;
+  return normalizeRsiIterationList(raw as Record<string, unknown>);
 }
 
 /** 域申请：给定拟改文件与触发方式，问「能不能改、要谁批」。纯计算，无副作用。 */

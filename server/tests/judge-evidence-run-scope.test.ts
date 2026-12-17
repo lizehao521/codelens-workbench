@@ -118,8 +118,12 @@ const baseRuntime = {
 describe('A-1 · 受控发布开关必须可被打开（不得写死外部绝对路径）', () => {
   it('落点在 server 根内，不是外部绝对路径', () => {
     expect(path.isAbsolute(RSI_RELEASE_FLAG)).toBe(true);
-    // 旧值的前缀：任何部署都不该再依赖它
-    expect(RSI_RELEASE_FLAG.startsWith('/workspace/codelens')).toBe(false);
+    // FIX: 旧断言用前缀 `/workspace/codelens` 判定，属于环境耦合——本仓库克隆到
+    // `/workspace/codelens-workbench` 时，合法的动态路径也以该前缀开头，会误报。
+    // 改为精确判定「不等于旧硬编码常量本身」；「落在 server 根内」由下面两条断言保证。
+    expect(RSI_RELEASE_FLAG).not.toBe(
+      '/workspace/codelens/server/workspace/.runtime_view/controlled-release.flag',
+    );
     // 必须落在 <server>/workspace/.runtime_view/ 下
     expect(RSI_RELEASE_FLAG.split(path.sep).slice(-3).join('/')).toBe(
       'workspace/.runtime_view/controlled-release.flag',

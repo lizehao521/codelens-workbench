@@ -39,7 +39,19 @@ export interface LedgerRow {
   version?: string | null;
   sendSec?: number;
   layers?: Record<string, number>;
+  /**
+   * FIX(M)：账本真实归因字段。旧账本没有这些字段 → 按"未批准 / 未知归因"处理，
+   * 不再把所有历史迭代投影成"工具层 + 已批准"的伪归因。
+   */
+  domain?: string;
+  humanApproved?: boolean;
+  attribution?: string;
   [k: string]: unknown;
+}
+
+const CHANGE_DOMAIN_IDS: readonly ChangeDomainId[] = ['D0', 'D1', 'D2', 'D3', 'D4'];
+function isChangeDomainId(value: unknown): value is ChangeDomainId {
+  return typeof value === 'string' && (CHANGE_DOMAIN_IDS as readonly string[]).includes(value);
 }
 
 export interface IterationRecord {
@@ -56,6 +68,8 @@ export interface IterationRecord {
   /** 判据表 + 决策（由 iteration-gate 纯函数算出）。 */
   result: IterationResult;
   version: string | null;
+  /** FIX(M)：账本真实归因；缺失时为 'unknown'，不再伪称 human/tool。 */
+  attribution: string;
 }
 
 /** 账本 verdict 字段的直接映射：与 upgraded 同口径，免得真实升级被投影成 undecidable。 */
@@ -104,9 +118,14 @@ function rowToRecord(row: LedgerRow, idx: number): IterationRecord {
   const task = String(row.task ?? 'unknown');
   const attempt = Number(row.attempt ?? 0);
   const verdict = layerToVerdict(row);
-  // 账本没记域；按题目的靶子推断（当前所有题都在工具层）。
-  // 真接上域授权后，这一行要改成读账本里的 domain 字段。
-  const domain = resolveDomain([`src/tools/builtin/${task}.tool.ts`]);
+  // FIX(M)：优先读账本真实 domain；缺失时才按靶子推断（并标注为未知归因）。
+  // 原实现硬编码推断成 D1，把 D2/D3/D4 的历史行全投影成"工具层"，伪归因。
+  const domain: ChangeDomainId = isChangeDomainId(row.domain)
+    ? row.domain
+    : resolveDomain([`src/tools/builtin/${task}.tool.ts`]);
+  const attribution = typeof row.attribution === 'string' && row.attribution.trim()
+    ? row.attribution
+    : 'unknown';
   const result = evaluateIteration({
     iterationId: `${task}#${attempt || idx}`,
     trigger: 'manual',
@@ -118,7 +137,9 @@ function rowToRecord(row: LedgerRow, idx: number): IterationRecord {
     guardRegressed: 0,
     coverage: row.verdict === 'upgraded' || row.verdict === 'verified' ? 1 : 0.6,
     outOfScopeChanges: 0,
-    humanApproved: true,
+    // FIX(M)：只有账本显式记了 true 才算已批准；历史行一律按"未批准"处理，
+    // 避免把需要人批的域伪投影成"已批准"而放行走 continue。
+    humanApproved: row.humanApproved === true,
   });
   return {
     id: `${task}#${attempt || idx}`,
@@ -131,6 +152,7 @@ function rowToRecord(row: LedgerRow, idx: number): IterationRecord {
     trigger: 'manual',
     result,
     version: typeof row.version === 'string' ? row.version : null,
+    attribution,
   };
 }
 

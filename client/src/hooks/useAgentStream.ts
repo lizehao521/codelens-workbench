@@ -111,6 +111,9 @@ export function useAgentStream() {
       const myCtx = ctx;
       const startedAt = Date.now();
       let settled = false;
+      // FIX(H-SSE idle 超时)：看门狗会 abort 本轮 controller，catch 里要先据此判 NETWORK_ERROR，
+      // 否则会被通用的 `signal.aborted` 分支误当成「用户主动中止」而静默收尾。
+      let idleTimedOut = false;
       const isCurrent = (): boolean => controllerRef.current === controller;
 
       controllerRef.current = controller;
@@ -166,6 +169,13 @@ export function useAgentStream() {
               scheduleFlush();
             },
           }),
+          // 空闲看门狗：120s 无字节（含心跳）即 abort，并标记为 NETWORK_ERROR 收尾。
+          {
+            controller,
+            onIdleTimeout: () => {
+              idleTimedOut = true;
+            },
+          },
         );
 
         // 流自然结束但既无 done 也无 error 帧
@@ -182,7 +192,14 @@ export function useAgentStream() {
           }
         }
       } catch (err) {
-        if (controller.signal.aborted) {
+        if (!settled && idleTimedOut) {
+          // 看门狗超时虽也 abort 了 controller，但语义是「上游半开/网络故障」，不是用户中止：
+          // 必须显示错误并 failRun，否则 runStore 只 reset，用户看不到任何异常。
+          const payload = { code: 'NETWORK_ERROR', message: '连接空闲超时（上游长时间无响应），已中断本次运行。' };
+          setError(payload);
+          useRunStore.getState().failRun(payload);
+          settle('error');
+        } else if (controller.signal.aborted) {
           if (!settled) settle('aborted');
           if (isCurrent()) useRunStore.getState().reset();
         } else if (!settled) {

@@ -76,11 +76,13 @@ describe('manifest-builder', () => {
       expect(readings).toHaveLength(1);
       expect(readings[0]).toMatchObject({
         metric: 'capability_reuse_ratio',
-        n: 0,
         basis: 5,
         role: 'objective',
       });
-      expect(readings[0].why_absent).toBeTruthy();
+      // unexec 不再写 n:0 —— 对 up 向 objective，n:0 会被 krsi 当成「退步到 0」，
+      // 把「没跑到」误判成假退步；缺少 n + 明确的 why_absent 才忠实表达「没量到」。
+      expect(readings[0]).not.toHaveProperty('n');
+      expect(readings[0].why_absent).toBe('agent_verdict_unexec');
     });
 
     it('二值判据（无 score）→ 跳过不进 readings', () => {
@@ -98,14 +100,15 @@ describe('manifest-builder', () => {
       const verdicts: CriterionVerdict[] = [UNEXEC_V('tool.success_rate')];
       const readings = verdictsToReadings(verdicts);
       // 一次探针没调工具时 success_rate 会 unexec；直接消失会被 R3 判成"删指标"，
-      // 所以写 absent（n=0）而不是跳过。
+      // 所以写 absent 而不是跳过；但 unexec 不写 n:0，避免把「没跑到」当成退步到 0。
       expect(readings).toHaveLength(1);
       expect(readings[0]).toMatchObject({
         metric: 'tool_success_rate',
-        n: 0,
         basis: 5,
         role: 'guard',
       });
+      expect(readings[0]).not.toHaveProperty('n');
+      expect(readings[0].why_absent).toBe('agent_verdict_unexec');
     });
 
     it('未知判据名 → 跳过', () => {

@@ -11,6 +11,7 @@
 
 import type { Db } from './db.js';
 import type { CriterionVerdict, JudgeLayer, RunVerdict, VerdictStatus } from '../services/judge/types.js';
+import { insertVerdictRows } from './judge-verdict-writer.js';
 
 export interface JudgeRunRow {
   id: number;
@@ -124,24 +125,7 @@ export class JudgeRepository {
   }
 
   insertVerdicts(runId: number, sessionId: string, verdicts: CriterionVerdict[]): void {
-    const now = Date.now();
-    for (const v of verdicts) {
-      this.db.run(
-        `INSERT INTO judge_verdicts (run_id, session_id, layer, criterion, status, score, detail, data_json, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          runId,
-          sessionId,
-          v.layer,
-          v.criterion,
-          v.status,
-          v.score ?? null,
-          v.detail ?? null,
-          v.data ? JSON.stringify(v.data) : null,
-          now,
-        ],
-      );
-    }
+    insertVerdictRows(this.db, runId, sessionId, verdicts);
   }
 
   listRuns(options: { sessionId?: string; limit?: number } = {}): JudgeRunRow[] {

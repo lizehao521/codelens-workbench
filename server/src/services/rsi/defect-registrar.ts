@@ -12,10 +12,10 @@
  * - 缺省零回归：仅在 run 收尾时调用，不影响既有 run 行为。
  */
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { RunStateData } from '../../types/run-state.js';
+import { readBacklogFrom, withBacklogLock, writeBacklogAtomic } from './backlog-store.js';
 
 const SERVER = fileURLToPath(new URL('../../..', import.meta.url));
 const BACKLOG_PATH = path.resolve(SERVER, '..', '.self-upgrade', 'backlog.json');
@@ -193,64 +193,42 @@ export function writeToBacklog(
   backlogPath: string = BACKLOG_PATH,
 ): string[] {
   if (defects.length === 0) return [];
-  const backlog = readBacklogFrom(backlogPath);
-  const now = Date.now();
-  const written: string[] = [];
+  // FIX(H)：整个 read→改→write 在锁内串行，避免并发收尾相互覆盖丢记录。
+  return withBacklogLock(backlogPath, () => {
+    const backlog = readBacklogFrom(backlogPath);
+    const now = Date.now();
+    const written: string[] = [];
 
-  for (const defect of defects) {
-    // 去重：同一 dedupKey 的既有条目
-    const existing = backlog.entries.find((e) =>
-      e.defects.some((d) => d.dedupKey === defect.dedupKey),
-    );
-    if (existing) {
-      // 并入既有条目的实战栏
-      existing.defects.push(defect);
-      existing.updatedAt = now;
-      written.push(existing.id);
-    } else {
-      // 新建 candidate 条目
-      const entry: BacklogEntry = {
-        id: `backlog-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-        status: 'candidate',
-        defects: [defect],
-        createdAt: now,
-        updatedAt: now,
-      };
-      backlog.entries.push(entry);
-      written.push(entry.id);
+    for (const defect of defects) {
+      // 去重：同一 dedupKey 的既有条目
+      const existing = backlog.entries.find((e) =>
+        e.defects.some((d) => d.dedupKey === defect.dedupKey),
+      );
+      if (existing) {
+        // 并入既有条目的实战栏；同一 defect 只并一次，按时间排序合并（并发下顺序稳定）
+        if (!existing.defects.some((d) => d.id === defect.id)) {
+          existing.defects.push(defect);
+          existing.defects.sort((a, b) => a.at - b.at);
+        }
+        existing.updatedAt = Math.max(existing.updatedAt, now);
+        written.push(existing.id);
+      } else {
+        // 新建 candidate 条目
+        const entry: BacklogEntry = {
+          id: `backlog-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          status: 'candidate',
+          defects: [defect],
+          createdAt: now,
+          updatedAt: now,
+        };
+        backlog.entries.push(entry);
+        written.push(entry.id);
+      }
     }
-  }
 
-  // 原子写：先写同目录临时文件再 rename。直接 writeFileSync 到目标路径时，
-  // 进程崩溃/磁盘满会留下截断的 JSON；readBacklogFrom 的 catch 会把它读成
-  // { entries: [] }，整份历史静默清空。rename 在同一文件系统内是原子的，
-  // 失败时目标文件保持旧内容不变。
-  const tmpPath = `${backlogPath}.tmp-${process.pid}`;
-  try {
-    mkdirSync(path.dirname(backlogPath), { recursive: true });
-    writeFileSync(tmpPath, JSON.stringify(backlog, null, 2) + '\n', 'utf8');
-    renameSync(tmpPath, backlogPath);
-  } catch (e) {
-    // 写盘失败不阻断主流程，但**不得**再宣称已登记：
-    // 回执必须与磁盘真实字节一致（否则审计面撒谎，与 S-5 同类）。
-    console.warn('[defect-registrar] backlog 写入失败:', e instanceof Error ? e.message : e);
-    try { if (existsSync(tmpPath)) rmSync(tmpPath); } catch { /* 清理失败不影响结论 */ }
-    return [];
-  }
-
-  return written;
-}
-
-/** 从指定路径读 backlog（测试用）。 */
-function readBacklogFrom(backlogPath: string): BacklogFile {
-  if (!existsSync(backlogPath)) return { entries: [] };
-  try {
-    const raw = readFileSync(backlogPath, 'utf8');
-    const parsed = JSON.parse(raw) as BacklogFile;
-    return { entries: Array.isArray(parsed.entries) ? parsed.entries : [] };
-  } catch {
-    return { entries: [] };
-  }
+    if (!writeBacklogAtomic(backlogPath, backlog, 'backlog')) return [];
+    return written;
+  });
 }
 
 /**
@@ -273,20 +251,7 @@ export function promoteAgentActionable(
   }
   if (promoted === 0) return 0;
 
-  // 原子写：与 writeToBacklog 同款 tmp+rename。直接 writeFileSync 到目标路径时，
-  // 崩溃/磁盘满会留下截断 JSON，readBacklogFrom 的 catch 会把它读成 { entries: [] }，
-  // 整份 backlog 历史静默清空。写盘失败**不得**再宣称已转正（返回 false），
-  // 回执必须与磁盘真实字节一致。
-  const tmpPath = `${backlogPath}.tmp-${process.pid}`;
-  try {
-    mkdirSync(path.dirname(backlogPath), { recursive: true });
-    writeFileSync(tmpPath, JSON.stringify(backlog, null, 2) + '\n', 'utf8');
-    renameSync(tmpPath, backlogPath);
-  } catch (e) {
-    console.warn('[defect-registrar] promoteAgentActionable 写入失败:', e instanceof Error ? e.message : e);
-    try { if (existsSync(tmpPath)) rmSync(tmpPath); } catch { /* 清理失败不影响结论 */ }
-    return false;
-  }
-
+  // 写盘失败不得再宣称已转正（返回 false），回执必须与磁盘真实字节一致。
+  if (!writeBacklogAtomic(backlogPath, backlog, 'promoteAgentActionable')) return false;
   return promoted;
 }

@@ -229,14 +229,22 @@ export function evaluateIteration(input: IterationInput): IterationResult {
   const hardRollback = criteria.find((c) => c.status === 'fail' && c.onFail === 'rollback');
   const anyFail = criteria.find((c) => c.status === 'fail');
 
+  // FIX(M)：D4（判据层）禁止自动改——哪怕 humanApproved=true 也不能 continue。
+  // 原 needsHuman 只覆盖 D2/D3，domain='D4' 落到 continue，等于让被测者改判据。
+  const isD4 = input.domain === 'D4';
   // 需要人批的域但没批 → 升级，而不是直接跑
   const needsHuman =
-    (input.domain === 'D2' || input.domain === 'D3') && !input.humanApproved;
+    (isD4 || input.domain === 'D2' || input.domain === 'D3') && !input.humanApproved;
 
   let decision: IterationDecision;
   let headline: string;
 
-  if (needsHuman) {
+  if (isD4) {
+    // 判据层是外置尺子：本轮一旦触碰必须回滚并升级人审，绝不"再试一次"或继续。
+    decision = 'rollback';
+    headline = 'D4 判据层禁止自动改动，必须回滚并升级人审';
+    rollbackReasons.push('D4 判据层改动：外置判据不可由自动迭代触碰（AGENTS.md D4）');
+  } else if (needsHuman) {
     decision = 'escalate';
     headline = `${input.domain} 域改动需要人工批准后才能执行`;
   } else if (hardRollback) {

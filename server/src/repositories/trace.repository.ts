@@ -108,6 +108,40 @@ export class TraceRepository {
     );
   }
 
+  /**
+   * 原子追加一条 span：seq 在同一条 INSERT 里现算（MAX(seq)+1），并把 span_count
+   * 在同一事务内回读修正为真实行数。
+   *
+   * 为什么需要它：`insertSpan(seq=调用方读 span_count+1)` + `setSpanCount` 独立 UPDATE
+   * 是两个窗口，并发下两个 span 会拿到同一 seq；配合原来的普通索引不会报错，
+   * 回放顺序被静默破坏。这里把「算 seq + 写入」合进一条语句（SQLite 整句原子），
+   * 重复 seq 由 uq_agent_trace_spans_trace_seq 约束直接暴露，而不是静默错乱。
+   *
+   * @returns 实际写入的 seq。保留 insertSpan 原样，调用方可逐步迁移到本方法。
+   */
+  appendSpan(input: Omit<InsertSpanInput, 'seq'>): number {
+    return this.db.transaction(() => {
+      const row = this.db.get<{ seq: number }>(
+        `INSERT INTO agent_trace_spans
+           (id, trace_id, seq, kind, name, status, detail, duration_ms, created_at)
+         SELECT ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM agent_trace_spans WHERE trace_id = ?),
+                ?, ?, ?, ?, ?, ?
+         RETURNING seq`,
+        [
+          input.id, input.traceId, input.traceId,
+          input.kind, input.name, input.status, input.detail, input.durationMs, input.createdAt,
+        ],
+      );
+      if (!row) throw new Error(`appendSpan 未写入 span: trace=${input.traceId}`);
+      // 同一事务内回读真实行数，避免用调用方可能过期的 span_count 覆盖。
+      const count = this.db.get<{ n: number }>(
+        'SELECT COUNT(*) AS n FROM agent_trace_spans WHERE trace_id = ?', [input.traceId],
+      )?.n ?? 0;
+      this.setSpanCount(input.traceId, count);
+      return row.seq;
+    });
+  }
+
   /** 某条轨迹的全部 span，按 seq 升序（= 发生顺序）。 */
   listSpans(traceId: string): TraceSpanRow[] {
     return this.db.all<TraceSpanRow>(

@@ -166,7 +166,8 @@ describe('P0′ 跨代身份与证据契约', () => {
 
   it('证据等级必须附带对应产物，designed 不需要伪造执行证据', () => {
     expect(() => validateEvidence({ level: 'designed' })).not.toThrow();
-    expect(() => validateEvidence({ level: 'landed', landedFilesHash: 'files-hash' })).not.toThrow();
+    // 哈希类产物必须是真 40/64 hex（或可追溯路径），占位串会被收紧后的校验拒绝。
+    expect(() => validateEvidence({ level: 'landed', landedFilesHash: 'a'.repeat(64) })).not.toThrow();
     expect(() => validateEvidence({
       level: 'targeted_passed',
       targetedTestCommand: 'vitest run cross-generation-contract',
@@ -177,7 +178,7 @@ describe('P0′ 跨代身份与证据契约', () => {
     })).not.toThrow();
     expect(() => validateEvidence({
       level: 'runtime_verified',
-      runtimeEvidenceHash: 'runtime-evidence-hash',
+      runtimeEvidenceHash: 'b'.repeat(64),
     })).not.toThrow();
 
     expectContractError(

@@ -92,6 +92,10 @@ export class RunStateService {
     try {
       return Promise.resolve(fn());
     } catch (err) {
+      // FIX(收尾-unhandled)：写失败在此留痕。返回 rejected Promise 的契约不变
+      // （await 调用方仍需感知失败）；但 fire-and-forget 调用方若漏了 catch，
+      // 至少日志有据可查，不会「汇报卡静默丢失 + unhandledRejection」双重失联。
+      console.warn(`[run-state] DB 写失败 runId=${_runId}:`, err);
       return Promise.reject(err);
     }
   }

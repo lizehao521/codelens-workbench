@@ -23,6 +23,7 @@ import {
   SUITE_FLOOR_CRITERION,
   type SuiteScore,
 } from '../judge/eval-rate.js';
+import { reconstructedMeta, reconstructionAuditFields, auditReasons } from './rsi-reconstruction.js';
 
 export type RsiVerdictState = 'improved' | 'not_improved' | 'refused' | 'undecidable' | 'skipped' | 'error';
 
@@ -181,7 +182,10 @@ export class RsiBridgeService {
       );
       if (deepRow && ['pass', 'fail', 'inconclusive'].includes(deepRow.verdict)) {
         enrichedVerdicts = [
-          ...runVerdicts,
+          // FIX(H)：必须基于 effectiveVerdicts（多样本均值）注入深判。
+          // 原实现用原始 runVerdicts，samples>1 时把刚算好的多样本均值整段丢弃，
+          // 单次作答波动即可左右跨代判分。
+          ...effectiveVerdicts,
           {
             layer: 'L2',
             criterion: 'semantic.completion',
@@ -474,6 +478,7 @@ export class RsiBridgeService {
       generation: Math.max(1, prevGeneration),
       verdicts,
       artifacts,
+      ...reconstructedMeta(prevRun.id, sessionId, prevGeneration),
     });
   }
 
@@ -559,6 +564,7 @@ export class RsiBridgeService {
         producer: this.producer,
         prev_manifest: prevManifest,
         next_manifest: manifest,
+        ...reconstructionAuditFields(prevManifest),
         verdict: result.state,
         exit_code: result.exitCode,
         reasons: result.reasons,
@@ -585,6 +591,7 @@ export class RsiBridgeService {
         type: 'anchor' as const, hash_version: 2, generation,
         anchor_hash: anchorHash, prev_anchor_hash: prevAnchorHash, manifest_hash: manifestHash,
         prev_manifest_hash: prevManifestHash, evidence_hash: evidenceHash,
+        ...reconstructionAuditFields(prevManifest),
         verdict: result.state, exit_code: result.exitCode, timestamp: ts, evidence,
       };
       await appendFile(ledgerPath, JSON.stringify(anchor) + '\n');
@@ -667,6 +674,7 @@ export class RsiBridgeService {
     traceId: string | null,
   ): void {
     const metrics = result.metrics ? JSON.stringify(result.metrics) : null;
+    const storedReasons = auditReasons(result.reasons, prevManifest);
     this.deps.db.run(
       `INSERT INTO policy_rsi_runs
          (judge_run_id, session_id, generation, prev_generation,
@@ -681,7 +689,7 @@ export class RsiBridgeService {
         prevManifest?.generation ?? null,
         result.state,
         result.exitCode,
-        JSON.stringify(result.reasons),
+        JSON.stringify(storedReasons),
         metrics,
         prevManifest ? JSON.stringify(prevManifest.readings) : null,
         nextManifest ? JSON.stringify(nextManifest.readings) : null,
