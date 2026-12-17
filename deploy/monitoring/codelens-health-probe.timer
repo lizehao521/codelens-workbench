@@ -1,0 +1,12 @@
+# CodeLens 健康探针定时器：每 30s 跑一次（与 compose healthcheck 30s 错开也问题不大）
+[Unit]
+Description=Run CodeLens health probe every 30s
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=30s
+AccuracySec=5s
+Unit=codelens-health-probe.service
+
+[Install]
+WantedBy=timers.target

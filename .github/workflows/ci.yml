@@ -1,112 +1,493 @@
 name: CI
 
+# 流水线设计（v2，2026-12）：
+#   ① 静态门禁（fail fast，~2min）: typecheck → 双向审查 → 棘轮/漂移/lint
+#   ② 测试层（并行）: server 单元 / server 集成 / server 契约闸 / client 单测+覆盖率 / client e2e
+#   ③ 安全层: gitleaks 密钥扫描 / npm audit / CodeQL / 依赖审查(PR)
+#   ④ 镜像层: docker build → trivy 镜像扫描 → main 分支推送 GHCR（sha-<commit> 不可变标签）
+#   ⑤ 聚合门禁: ci-gate（唯一 required check；任一失败即红）
+#
+# 约定：
+#   - 所有 action 以完整 commit SHA 锁定（版本号写在行尾注释），防 tag 被移动的供应链投毒
+#   - 顶层 permissions: contents: read（最小权限），需要的写权限在 job 级别单独声明
+#   - PR 触发 cancel-in-progress；main 不取消（保证发布可追溯）
+#   - 不使用 pull_request_target；checkout 一律 persist-credentials: false
+
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
-  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: '22.22.3'
+  NPM_CONFIG_FUND: 'false'
 
 jobs:
-  client:
-    name: client (tsc + vitest + ui-static + browser e2e)
+  # ── ① 静态门禁（fail fast）──────────────────────────────────────────────
+  static:
+    name: '① static · typecheck + 双向审查 + 棘轮'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: client
+    permissions:
+      contents: read
+      security-events: write   # upload-sarif 需要；fork PR 为只读，已 continue-on-error
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: client/package-lock.json
-      - run: npm ci
-      - run: npm ci --prefix ../server
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+          egress-policy: audit
 
-  server:
-    name: server (typecheck + acceptance + mutation + krsi)
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0            # 双向审查 PR 模式需要 base 分支历史
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: 安装依赖
+        run: |
+          npm ci --prefix server --no-audit --no-fund
+          npm ci --prefix client --no-audit --no-fund
+
+      - name: TypeScript 类型检查（双端，strict / noUncheckedIndexedAccess）
+        run: |
+          npm run typecheck --prefix server
+          npm run typecheck --prefix client
+
+      - name: 双向审查（逻辑→质量 × 质量→逻辑）
+        shell: bash
+        run: |
+          mkdir -p review-report
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            # PR 模式：只看变更行，新增 P0/P1 一律阻断
+            node scripts/review/cross-review.mjs --changed --base "origin/${{ github.base_ref }}" --gate \
+              --json review-report/cross-review.json \
+              --md review-report/cross-review.md \
+              --sarif review-report/cross-review.sarif
+          else
+            # main / 手动：全量扫描 + 基线棘轮（只允许下降，不允许回弹）
+            node scripts/review/cross-review.mjs --gate \
+              --json review-report/cross-review.json \
+              --md review-report/cross-review.md \
+              --sarif review-report/cross-review.sarif
+          fi
+
+      - name: 上传 SARIF 至 Code Scanning
+        if: always() && hashFiles('review-report/cross-review.sarif') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          sarif_file: review-report/cross-review.sarif
+          category: cross-review
+
+      - name: 棘轮与一致性闸（file-size / arch-drift / eval-config）
+        run: |
+          node scripts/check-file-size.mjs
+          node scripts/check-arch-drift.mjs
+          node scripts/check-eval-config.mjs
+
+      - name: 客户端 ESLint + UI 静态门禁
+        run: |
+          npm run lint --prefix client
+          npm run check:ui-static --prefix client
+
+      - name: 上传审查报告
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cross-review-report
+          path: review-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ── ② 测试层（并行）──────────────────────────────────────────────────────
+  server-unit:
+    name: '② server · 单元测试'
+    needs: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: server
+      - name: 单元测试（vitest, forks pool）
+        run: npm run test:unit
+        working-directory: server
+        env:
+          CI: '1'
+
+  server-integration:
+    name: '② server · 集成测试'
+    needs: static
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: server
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
-          node-version: 22
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: server/package-lock.json
-      - run: npm ci
-      - run: npm run test:acceptance
-      - run: npm run check:mutation -- --min-score=80 --min-killed=90 --junit=mutation-report.xml
-      - name: Upload mutation JUnit report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: mutation-report
-          path: server/mutation-report.xml
-      # 对抗判据通道：收敛失败循环 V1/V2/N1 + 全库审计三真 BUG（混合换行 replace /
-      # 审批 deadline 死循环 / rename 覆盖绕过）+ E1（MCP annotations 冲突 fail-closed）
-      # 反向断言，就地执行 candidates/ 草稿判据，不搬进 tests/（红线）。
-      # 见 server/vitest.ci-guards.config.ts。
-      - run: npm run test:ci-guards
-
-  server-test-unit:
-    name: server test:unit (fast unit tests)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    defaults:
-      run:
+      - run: npm ci --no-audit --no-fund
         working-directory: server
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: server/package-lock.json
-      - run: npm ci
-      - run: npm run test:unit
-
-  server-test-integration:
-    name: server test:integration (slow integration tests)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
+      - name: 集成测试（真实进程/spawn 场景）
+        run: npm run test:integration
         working-directory: server
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: server/package-lock.json
-      - run: npm ci
-      - run: npm run test:integration
+        env:
+          CI: '1'
 
-  server-test-ci:
-    name: server test:ci (combined unit + integration)
+  server-gates:
+    name: '② server · 契约闸 + ci-guards'
+    needs: static
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [server-test-unit, server-test-integration]
-    defaults:
-      run:
-        working-directory: server
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
-          node-version: 22
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: 安装 Go（krsi 套件地板门禁的编译前置，与 server/krsi/go.mod 的 go 1.23 对齐）
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: server/package-lock.json
-      - run: npm ci
-      # 这一步只是聚合检查，实际测试已在前两个 job 并行完成
-      - run: echo "✅ Unit and integration tests passed in parallel"
+      - run: npm ci --no-audit --no-fund
+        working-directory: server
+      - name: 构建 krsi 二进制（check:suite-floor 默认读取 /tmp/krsi；缺 Go/二进制时退 2 视为门禁失败）
+        run: go build -C server/krsi -o /tmp/krsi .
+      - name: 套件地板 / 任务元数据 / 工具契约 / 运行时视图 / 终局 return
+        run: |
+          npm run check:suite-floor
+          npm run check:task-metadata
+          npm run check:tool-contract
+          npm run check:runtime-view
+          npm run check:terminal-returns
+        working-directory: server
+      - name: 对抗判据通道（candidates 反向断言）
+        run: npm run test:ci-guards
+        working-directory: server
+
+  client-test:
+    name: '② client · 单元测试 + 覆盖率地板'
+    needs: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: client
+      - name: vitest + 覆盖率地板（check-coverage-floor）
+        run: npm run check:coverage
+        working-directory: client
+        env:
+          CI: '1'
+
+  client-e2e:
+    name: '② client · 构建 + Playwright e2e'
+    needs: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+      - name: 安装依赖（server + client）
+        run: |
+          npm ci --prefix server --no-audit --no-fund
+          npm ci --prefix client --no-audit --no-fund
+      - name: 安装 Chromium（含系统依赖）
+        run: npx playwright install --with-deps chromium
+        working-directory: client
+      - name: 构建（client + server + dist-client）
+        run: npm run build
+      - name: Playwright e2e（含像素基线）
+        run: npx playwright test
+        working-directory: client
+      - name: 失败时上传 Playwright 产物
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-failure
+          path: client/test-results/
+          retention-days: 7
+
+  # ── ③ 安全层 ─────────────────────────────────────────────────────────────
+  security:
+    name: '③ security · 密钥 / 依赖 / 供应链'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write      # dependency-review 失败时写 PR 评论
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 密钥扫描（gitleaks）
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: 依赖漏洞（生产依赖，阻断 critical）
+        run: |
+          npm audit --omit=dev --audit-level=critical --prefix server
+          npm audit --omit=dev --audit-level=critical --prefix client
+
+      - name: 依赖漏洞报告（全部级别，仅留档不阻断）
+        continue-on-error: true
+        run: |
+          mkdir -p audit-report
+          (npm audit --omit=dev --json --prefix server > audit-report/server.json || true)
+          (npm audit --omit=dev --json --prefix client > audit-report/client.json || true)
+
+      - name: 上传依赖审计报告
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: npm-audit-report
+          path: audit-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: 依赖变更审查（仅 PR；公开仓库或已购 GHAS 的私有仓库生效）
+        # 私有仓库未启用 GitHub Advanced Security 时该 action 报
+        # 「Dependency review is not supported on this repository」；
+        # 生产依赖 critical 漏洞已由上一节 npm audit 阻断，私有仓库跳过以免误红。
+        if: github.event_name == 'pull_request' && github.event.repository.private == false
+        uses: actions/dependency-review-action@cc4f6536e38d1126c5e3b0683d469a14f23bfea4 # v3
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
+  codeql:
+    name: '③ codeql · security-and-quality'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read              # analyze 后需读取 workflow run（缺此项报 403 Resource not accessible）
+      security-events: write
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: CodeQL init
+        uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          languages: javascript-typescript
+          queries: security-and-quality
+      - name: CodeQL analyze
+        # 私有仓库未启用 Code Scanning（需 GHAS）时 action 上传 SARIF 会报
+        # 「Code scanning is not enabled for this repository」；
+        # upload: never 保留完整扫描，SARIF 落到 results/ 由下一步 artifact 留档。
+        # 启用 Code Scanning（公开仓库或已购 GHAS）后去掉 upload: never 即恢复上传。
+        uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          category: /language:javascript-typescript
+          upload: never
+      - name: 上传 CodeQL SARIF（留档）
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: codeql-sarif
+          path: results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ── ④ 镜像层 ─────────────────────────────────────────────────────────────
+  image:
+    name: '④ image · build + trivy + push(GHCR, main)'
+    needs: [server-unit, server-integration, server-gates, client-test, client-e2e, security, codeql]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: 计算镜像坐标（sha 不可变标签，禁止 latest）
+        id: meta
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          NAME=$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')
+          echo "image=ghcr.io/${OWNER}/${NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Docker build（加载到本地用于扫描）
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          load: true
+          provenance: false          # load 到本地 docker daemon 的构建不带 attestation；推送步骤再开 provenance
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          build-args: GIT_COMMIT=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trivy 镜像扫描（CRITICAL/HIGH → SARIF）
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Trivy 门禁（存在可修复 CRITICAL 即失败）
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: 上传 Trivy SARIF
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy-image
+
+      - name: 登录 GHCR（仅 main 推送）
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 推送镜像（sha-<commit> + provenance + SBOM）
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          build-args: GIT_COMMIT=${{ github.sha }}
+          provenance: true
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ── ⑤ 聚合门禁（唯一 required check）─────────────────────────────────────
+  ci-gate:
+    name: '⑤ ci-gate（聚合）'
+    if: always()
+    needs: [static, server-unit, server-integration, server-gates, client-test, client-e2e, security, codeql, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 汇总各 job 结论
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          node - <<'NODE'
+          const needs = JSON.parse(process.env.NEEDS_JSON);
+          const bad = Object.entries(needs).filter(([, v]) => !['success', 'skipped'].includes(v.result));
+          for (const [name, v] of Object.entries(needs)) console.log(`${v.result === 'success' ? 'OK ' : v.result === 'skipped' ? 'SKIP' : 'FAIL'}  ${name}`);
+          if (bad.length > 0) {
+            console.error(`\n[ci-gate] 以下 job 未通过: ${bad.map(([n]) => n).join(', ')}`);
+            process.exit(1);
+          }
+          console.log('\n[ci-gate] 全部门禁通过');
+          NODE

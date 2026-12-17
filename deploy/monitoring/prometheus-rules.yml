@@ -1,0 +1,185 @@
+# CodeLens 告警规则（Prometheus 2.5x 规则格式）
+# 依赖：
+#   1) node_exporter 开启 --collector.textfile.directory=/var/lib/node_exporter/textfile_collector
+#      + deploy/monitoring/codelens-health-probe.timer（产出 codelens_health_* 指标）
+#   2) blackbox_exporter + deploy/monitoring/blackbox.yml（job 名约定 blackbox-codelens，跑外网探测）
+#   3) node_exporter 主机指标（磁盘/内存/inode）
+#
+# 原则：面向症状（用户可见的不可用/变慢/数据风险）告警；每条都有 runbook 锚点；
+#       warning 走值班群，critical 走电话/告警通道。
+groups:
+  - name: codelens.recording
+    rules:
+      # 给看板/错误预算用的合成可用率（基于本机健康探针的成功率）
+      - record: codelens:health_availability:ratio_5m
+        expr: avg_over_time(codelens_health_ok[5m])
+      - record: codelens:health_availability:ratio_1h
+        expr: avg_over_time(codelens_health_ok[1h])
+
+  - name: codelens.slo
+    rules:
+      - alert: CodeLensProbeMissing
+        expr: absent_over_time(codelens_health_probe_success[10m])
+        for: 5m
+        labels:
+          severity: critical
+          service: codelens
+        annotations:
+          summary: 'CodeLens 健康探针失联（>15 分钟没有 codelens_health_* 指标）'
+          description: '探针 timer、node_exporter 或 textfile 目录可能已停；此时告警系统对服务状态失明。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r1-探针失联--告警链路自检'
+
+      - alert: CodeLensHealthEndpointDown
+        expr: codelens_health_probe_success == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: codelens
+        annotations:
+          summary: 'CodeLens /api/health 无响应或返回非 2xx/非 JSON'
+          description: 'nginx → 容器链路故障（容器退出、端口未监听、上游配置丢失）。当前对外不可用。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r2-健康接口不可用'
+
+      - alert: CodeLensHealthDegraded
+        expr: codelens_health_ok == 0 and codelens_health_probe_success == 1
+        for: 2m
+        labels:
+          severity: critical
+          service: codelens
+        annotations:
+          summary: 'CodeLens /api/health 返回 status!=ok（degraded）'
+          description: '进程活着但自检报 degraded：常见是 SQLite 不可写/表缺失或沙箱根不可写。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r3-健康接口返回-degraded'
+
+      - alert: CodeLensDbUnhealthy
+        expr: codelens_health_db_ok == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: codelens
+        annotations:
+          summary: 'CodeLens 数据库自检失败（db.ok=false）'
+          description: 'SQLite 打开/写入/表数校验失败；会话、审批、checkpoint 都会受影响。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r3-健康接口返回-degraded'
+
+      - alert: CodeLensCommitMismatch
+        expr: codelens_health_commit_checked == 1 and codelens_health_commit_mismatch == 1
+        for: 3m
+        labels:
+          severity: critical
+          service: codelens
+        annotations:
+          summary: 'CodeLens 运行版本与 active 槽记录不一致（发布后版本防呆失败）'
+          description: 'nginx 指向的容器不是蓝绿状态记录的镜像，或镜像未注入 GIT_COMMIT。排查是否有人手工改过 upstream/容器。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r4-版本不一致commit-mismatch'
+
+      - alert: CodeLensFatalErrors
+        expr: increase(codelens_health_fatals_total{kind="total"}[15m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: codelens
+        annotations:
+          summary: 'CodeLens 进程出现未捕获异常/unhandledRejection（15 分钟内新增 {{ $value }} 次）'
+          description: 'fatals 计数来自 /api/health；任何新增都意味着有代码路径漏了 catch，可能伴随状态损坏。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r5-进程致命错误计数增长'
+
+      - alert: CodeLensSandboxNotWritable
+        expr: codelens_health_sandbox_writable == 0
+        for: 5m
+        labels:
+          severity: warning
+          service: codelens
+        annotations:
+          summary: 'CodeLens 沙箱工作区不可写（sandbox.writable=false）'
+          description: '宿主磁盘满/只读，或卷属主被改（容器以 uid 1000 运行）；工具执行会大面积失败。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r6-沙箱不可写'
+
+      - alert: CodeLensHealthResponseSlow
+        expr: codelens_health_probe_duration_seconds > 1
+        for: 5m
+        labels:
+          severity: warning
+          service: codelens
+        annotations:
+          summary: 'CodeLens /api/health 响应 >1s（本机探测）'
+          description: '事件循环被长任务阻塞或 SQLite 锁等待；1C2G 主机上先看 CPU/内存与并发 Agent 数。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r7-延迟升高'
+
+      - alert: CodeLensPublicProbeFailed
+        expr: probe_success{job="blackbox-codelens"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: codelens
+        annotations:
+          summary: '外部 blackbox 探测失败（公网入口 /api/health 不可达或 status!=ok）'
+          description: '从外网视角不可用：检查 DNS/证书/防火墙/nginx（本机探针正常而这里失败时优先查入口链路）。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r2-健康接口不可用'
+
+      - alert: CodeLensPublicLatencyHigh
+        expr: probe_duration_seconds{job="blackbox-codelens"} > 1.5
+        for: 5m
+        labels:
+          severity: warning
+          service: codelens
+        annotations:
+          summary: '外部探测延迟 >1.5s'
+          description: '入口链路或后端变慢；结合 CodeLensHealthResponseSlow 判断是本机还是网络/nginx。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r7-延迟升高'
+
+  - name: codelens.host
+    rules:
+      - alert: CodeLensDiskAlmostFull
+        expr: |
+          node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"}
+          / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"} < 0.15
+          and
+          node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"} > 0
+        for: 10m
+        labels:
+          severity: warning
+          service: codelens
+        annotations:
+          summary: '宿主根分区剩余空间 <15%'
+          description: 'SQLite WAL、checkpoint 快照、上传产物都在本机盘；写满会导致 db/sandbox 自检失败。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r8-宿主资源压力'
+
+      - alert: CodeLensDiskCritical
+        expr: |
+          node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"}
+          / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"} < 0.05
+          and
+          node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"} > 0
+        for: 5m
+        labels:
+          severity: critical
+          service: codelens
+        annotations:
+          summary: '宿主根分区剩余空间 <5%（紧急）'
+          description: '立即清理日志/旧镜像/旧 checkpoint，必要时先切只读止损。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r8-宿主资源压力'
+
+      - alert: CodeLensMemoryPressure
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+          service: codelens
+        annotations:
+          summary: '宿主内存使用率 >90%'
+          description: '1C2G 主机上双槽同跑或 Agent 并发过高会触发 OOM；先看 docker stats 与并发配置。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r8-宿主资源压力'
+
+      - alert: CodeLensInodePressure
+        expr: |
+          node_filesystem_files_free{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"}
+          / node_filesystem_files{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"} < 0.1
+        for: 10m
+        labels:
+          severity: warning
+          service: codelens
+        annotations:
+          summary: '宿主 inode 剩余 <10%'
+          description: '大量小文件（checkpoint/临时目录）耗尽 inode 时新建文件会失败。'
+          runbook: 'docs/devops/MONITORING-ALERTING.md#r8-宿主资源压力'

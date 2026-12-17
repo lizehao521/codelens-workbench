@@ -9,7 +9,7 @@ import type { ProviderCapabilityRepository } from '../memory/provider-capability
 import type { OpenAICompatibleAdapter } from '../../providers/openai-compatible.adapter.js';
 import type { ToolRegistry } from '../tools/registry.service.js';
 import { ToolExecutor } from '../tools/executor.service.js';
-import type { ToolDefinition } from '../../types/tool.js';
+import type { ToolDefinition, ReviewFacts } from '../../types/tool.js';
 import type { AgentFinishReason } from '../../types/agent-events.js';
 import type { Usage } from '../../types/index.js';
 import { ApprovalService } from './approval.service.js';
@@ -49,8 +49,7 @@ import type { SandboxPermissionService } from '../tools/sandbox-permission.servi
 import type { TraceService, TraceSpanKind } from '../observability/trace.service.js';
 import type { CheckpointService } from '../tx/checkpoint.service.js';
 import type { SandboxGrantService } from '../tools/sandbox-grant.service.js';
-import type { ReviewService } from './review.service.js';
-import type { ReviewContext } from './review.service.js';
+import type { ReviewService, ReviewContext } from './review.service.js';
 import { buildReviewFacts } from './review-facts.js';
 import { maybeDepositLesson } from './agent-lesson-deposit.js';
 import { handleTurnCatch } from './agent-turn-catch.js';
@@ -63,7 +62,6 @@ import { runRecallSlot } from './run-recall-slot.js';
 import { decideThinkingDowngrade } from './budget-downgrade.js';
 import { SlotCircuitBreaker } from './slot-circuit-breaker.js';
 import { readSlotSettings } from './slot-config.js';
-import type { ReviewFacts } from '../../types/tool.js';
 import { recordShadowAudit } from '../rsi/cross-generation-bridge.js';
 import { runRefineSlot } from './run-slots.js';
 
@@ -837,7 +835,7 @@ export class AgentLoopService {
         // ── 工作区快照：本轮文件修改前自动捕获 ────────────────────────────────
         // 拍的是「本轮将被写入的文件」，不是整个工作区：快照是安全网，不是备份系统。
         // 捕获失败不得阻断任务 —— 安全网自己出问题不能把主流程带崩。
-        const filesToSnapshot = this.filesToSnapshot(resolved.items);
+        const filesToSnapshot = selectFilesToSnapshot(resolved.items);
         // 新建文件执行前不存在，capture 拍不到；执行后按这份清单补 create 记录。
         const createdFiles = selectCreatedFiles(resolved.items);
         // disabled 时不尝试 capture——否则 CheckpointDisabledError 被 catch 后打 warn 噪声日志
@@ -1198,10 +1196,6 @@ export class AgentLoopService {
     return { kind: 'turn', turn };
   }
 
-  private filesToSnapshot(items: Array<{ toolCall: ToolCallRow; args: Record<string, unknown> }>): string[] {
-    return selectFilesToSnapshot(items);
-  }
-
   /**
    * 记录一条 span（观测面专用）。
    *
@@ -1246,11 +1240,10 @@ export class AgentLoopService {
     return `${systemPrompt}\n\n${buildRuntimeSections(sandboxRoot)}`;
   }
 
-  private selectTools(names?: string[]): ToolDefinition[] {    const all = this.deps.registry.list();
+  private selectTools(names?: string[]): ToolDefinition[] {
+    const all = this.deps.registry.list();
     if (!names || names.length === 0) return all;
-    return names
-      .map((name) => this.deps.registry.get(name))
-      .filter((def): def is ToolDefinition => def !== undefined);
+    return names.map((name) => this.deps.registry.get(name)).filter((def): def is ToolDefinition => def !== undefined);
   }
 
   /** AC-10 resume support: re-executes the target step with overridden arguments. */

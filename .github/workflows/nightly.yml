@@ -1,0 +1,146 @@
+name: Nightly Deep Gates
+
+# 夜间慢门（每日 02:00 Asia/Shanghai）：把跑得慢、不适合每次 PR 都跑的深度检查放进夜间。
+#   - 全量双向审查（不带 --changed，使用 review-baseline.json 棘轮）
+#   - server 变异探针（mutation-probe，92 个变异体；证明测试真的能杀死缺陷）
+#   - server 全量覆盖率 + 局部行覆盖地板（check-coverage-floor）
+# 失败不阻断 PR，但会在 Actions 里变红，次日值班必须处理；flaky 不允许。
+#
+# 约定同 ci.yml：action 以完整 commit SHA 锁定、最小权限、checkout persist-credentials:false、
+# 并发不取消（夜间跑完才有完整趋势）。
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # 18:00 UTC = 次日 02:00 Asia/Shanghai
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '22.22.3'
+  NPM_CONFIG_FUND: 'false'
+
+jobs:
+  # ── ① 全量双向审查（逻辑→质量 / 质量→逻辑 / 交叉热点）──────────────────
+  deep-review:
+    name: 'nightly · full cross-review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # upload-sarif；私有仓库 code scanning 不可用时 continue-on-error
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      # 审查引擎从 server/package.json 解析 typescript；装 server 依赖即可
+      - run: npm ci --prefix server --no-audit --no-fund
+
+      - name: 全量双向审查（棘轮门禁）
+        run: |
+          node scripts/review/cross-review.mjs \
+            --md review-report/cross-review.md \
+            --json review-report/cross-review.json \
+            --sarif review-report/cross-review.sarif \
+            --gate
+
+      - name: 上传审查报告（始终）
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-cross-review-${{ github.run_id }}
+          path: review-report/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: 上传 SARIF
+        if: always() && hashFiles('review-report/cross-review.sarif') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          sarif_file: review-report/cross-review.sarif
+          category: nightly-cross-review
+
+  # ── ② server 深度质量：覆盖率地板 + 变异探针 ────────────────────────────
+  server-deep:
+    name: 'nightly · server coverage + mutation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+        working-directory: server
+
+      - name: 全量覆盖率 + 局部行覆盖地板
+        run: npm run test:coverage && npm run check:coverage-floor
+        working-directory: server
+
+      - name: 变异探针（测试有效性）
+        run: npm run check:mutation
+        working-directory: server
+
+      - name: 上传覆盖率报告
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-server-coverage-${{ github.run_id }}
+          path: server/coverage/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ── ③ 夜间汇总（失败可见，不掩盖）─────────────────────────────────────
+  nightly-gate:
+    name: 'nightly · gate（汇总）'
+    if: always()
+    needs: [deep-review, server-deep]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 汇总结论
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          node - <<'NODE'
+          const needs = JSON.parse(process.env.NEEDS_JSON);
+          const bad = Object.entries(needs).filter(([, v]) => !['success', 'skipped'].includes(v.result));
+          for (const [name, v] of Object.entries(needs)) console.log(`${v.result === 'success' ? 'OK ' : v.result === 'skipped' ? 'SKIP' : 'FAIL'}  ${name}`);
+          if (bad.length > 0) {
+            console.error(`\n[nightly-gate] 未通过: ${bad.map(([n]) => n).join(', ')}`);
+            process.exit(1);
+          }
+          console.log('\n[nightly-gate] 夜间深度门禁全部通过');
+          NODE

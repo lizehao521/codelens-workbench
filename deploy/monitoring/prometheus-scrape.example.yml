@@ -1,0 +1,33 @@
+# Prometheus 抓取配置示例（合并进现有 prometheus.yml，并加载 prometheus-rules.yml）
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/codelens-rules.yml   # 即 deploy/monitoring/prometheus-rules.yml
+
+scrape_configs:
+  # 主机指标 + textfile（codelens_health_* 由 health-probe.sh 写入）
+  - job_name: node
+    static_configs:
+      - targets: ['127.0.0.1:9100']
+
+  # 外网主动探测（blackbox.yml 见同目录）
+  - job_name: blackbox-codelens
+    metrics_path: /probe
+    params:
+      module: [http_2xx_health]
+    static_configs:
+      - targets: ['https://codelens.example.com/api/health']  # 换成真实公网入口
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  # 可选：容器级 CPU/内存（cAdvisor :8080/metrics，注意端口冲突时改端口）
+  # - job_name: cadvisor
+  #   static_configs:
+  #     - targets: ['127.0.0.1:8081']

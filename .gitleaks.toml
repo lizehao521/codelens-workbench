@@ -1,0 +1,13 @@
+# gitleaks 配置（CI 中由 gitleaks-action 读取，本地 gitleaks detect 同样生效）
+# 继承默认规则集，只补充项目级豁免。
+[extend]
+useDefault = true
+
+# client/scripts/ui-static-baseline.json 的 designTokensSha256 是设计令牌样式表的
+# 64 位 SHA-256 摘要，不是凭据；gitleaks 的 generic-api-key 规则会因键名含
+# "Token" 且值为高熵十六进制串而误报。
+# 用 regexTarget = "line" 只豁免「该键 + 64 位十六进制」所在行，不放松对整文件的扫描。
+[allowlist]
+description = "designTokensSha256 是样式令牌哈希，非密钥"
+regexTarget = "line"
+regexes = ['''"designTokensSha256"\s*:\s*"[0-9a-f]{64}"''']
