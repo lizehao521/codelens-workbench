@@ -81,6 +81,32 @@ describe('SlotCircuitBreaker · 闸门-3', () => {
     expect(cb.check('a:reasoner').open).toBe(true);
     expect(cb.check('b:reasoner').open).toBe(false);
   });
+
+  it('半开态并发试探只放行一个（在途 probe 拦下后续）', () => {
+    const now = { t: 0 };
+    const cb = breakerAt(now);
+    const key = 's1:reasoner';
+    for (let i = 0; i < 3; i++) cb.recordFailure(key);
+    now.t = 60_000;
+    expect(cb.check(key).open).toBe(false); // 第一次放行并登记 in-flight
+    expect(cb.check(key).open).toBe(true); // 在途期间并发调用方被拦
+    cb.recordSuccess(key); // probe 成功 → 清零
+    expect(cb.check(key).open).toBe(false);
+  });
+
+  it('半开 probe 失败后重新打开，且 in-flight 登记被清除', () => {
+    const now = { t: 0 };
+    const cb = breakerAt(now);
+    const key = 's1:reasoner';
+    for (let i = 0; i < 3; i++) cb.recordFailure(key);
+    now.t = 60_000;
+    expect(cb.check(key).open).toBe(false); // 放行一次
+    cb.recordFailure(key); // probe 失败
+    expect(cb.check(key).open).toBe(true);
+    now.t = 120_000; // 冷却再次结束
+    expect(cb.check(key).open).toBe(false); // 又能放行一个新的 probe
+    expect(cb.check(key).open).toBe(true); // 该 probe 在途时并发仍被拦
+  });
 });
 
 // ── ReasonerSlotService ───────────────────────────────────────────────────────
@@ -125,6 +151,22 @@ describe('ReasonerSlotService · 失败分类与正交性', () => {
     const pending = svc.plan({ slot, taskSummary: 'x', thinkingLevel: 1, phase: 'plan', signal: ac.signal, timeoutMs: 5_000 });
     setTimeout(() => ac.abort(), 10);
     const out = await pending;
+    expect(out.ok).toBe(false);
+    if (!out.ok) expect(out.reason).toBe('aborted');
+  });
+
+  it('入口即已中止 → 立即返回 aborted，不发出上游调用', async () => {
+    let calls = 0;
+    const ac = new AbortController();
+    ac.abort(); // 进入槽位前信号已 abort
+    const svc = new ReasonerSlotService(
+      stubAdapter(async () => {
+        calls++;
+        return { content: 'plan', usage: { promptTokens: 1, completionTokens: 1 } };
+      }),
+    );
+    const out = await svc.plan({ slot, taskSummary: 'x', thinkingLevel: 1, phase: 'plan', signal: ac.signal, timeoutMs: 5_000 });
+    expect(calls).toBe(0);
     expect(out.ok).toBe(false);
     if (!out.ok) expect(out.reason).toBe('aborted');
   });
@@ -240,6 +282,8 @@ describe('runReasonerSlot · 编排与降级可见', () => {
     await pending;
     expect(h.events).toHaveLength(0);
     expect(h.degraded).toHaveLength(0);
+    // R-8 的审计口径：中止不构成「槽位降级」，reasonerDegraded 必须仍为 false。
+    expect(h.costs[0]).toMatchObject({ reasonerCalls: 1, reasonerDegraded: false });
   });
 
   // [attribution=human] 5.5：试用/兜底 Key 模式下槽位必须可见降级，且不产生调用。

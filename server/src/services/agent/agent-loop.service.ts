@@ -538,6 +538,12 @@ export class AgentLoopService {
       providerBaseUrl: this.deps.providerBaseUrl, runState: this.deps.runState,
       traceId, recordSpan: (span) => this.recordSpan(traceId, span),
     });
+    // 取消点：refine 期间用户点停止，turnSignal 已 abort，但 reasoner 仍会完整发一次上游调用。
+    // 在 refine 之后、reasoner 之前补一次判定——这里是 runLoop 内最早能拦住 reasoner 的位置。
+    if (turnSignal.aborted) {
+      this.finish(sse, session, 'aborted', budget.iteration, usage, '任务已被用户中止', undefined, budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt);
+      return;
+    }
     // ── C：Reasoner 槽位（可选；未配置 = 不产生任何调用，规划由执行模型自行完成）──────
     // 放在 Refine 之后、首个执行轮之前：先有任务书，再基于它做规划。
     const planSection = await runReasonerSlot({

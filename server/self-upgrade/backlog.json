@@ -1,6 +1,6 @@
 {
   "note": "已知缺口池。来源：server/docs/rsi-kernel-charter.md 第 10 节 UNEXEC 清单 + 各文档边界。propose-gaps.ts 只把 agentActionable=true 的条目交给 Agent——因为靶子在 scripts/ 或 src/services/{judge,rsi,eval}/ 下的缺口，改它等于改尺子，只能人做。人维护此文件，Agent 够不到。 已完成的缺口保留在池里作留痕，但 status=done 且 agentActionable=false，不会再喂给提议模型。",
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-17",
   "items": [
     {
       "id": "orphan-tool-gate",
@@ -462,6 +462,71 @@
       "status": "resolved-by-convention",
       "resolution": "Judge 复核 CodeLens 方案后确认：allowDirs 机制正常(validateAllowDir 已正确保留绝对路径)，真实根因是派单用了相对路径。修复=派单模板统一用 /workspace/codelens-local-agent-workbench 绝对路径前缀；不改代码/不重启/不拆沙箱。CodeLens 方案B(放行一切绝对路径)会拆防线，已驳回。",
       "agentActionable": false
+    },
+    {
+      "id": "baseline-drift-allowed-mismatch",
+      "title": "基线漂移检测口径错误：allowed 文件混入比对但基线侧无哈希，导致未漂移也恒报 drifted=true",
+      "why": "runBaselineDriftCheck 把 allowed 文件并入 currentHashes，却用 baseline.protected 当基线比对；baseline.allowedHashes 字段存在却零引用。测试只单测纯函数 detectBaselineDrift（把 protected 当双方），不测落盘函数 runBaselineDriftCheck，导致口径错误绿灯放行。对抗审查实证：3 protected + 5 allowed 全未改动 → drifted=true, driftCount=5（全是 allowed 的假 mismatch）。",
+      "targetHint": "src/services/rsi/baseline-audit.ts",
+      "size": "中",
+      "agentActionable": true,
+      "gapType": "correctness",
+      "source": "对抗模式全量审查 e8c5384 (P1-1)",
+      "status": "done",
+      "releasedIn": "2.75.0",
+      "note": "修复：runBaselineDriftCheck 只对 protected 文件取样比对；allowed 与 allowedHashes 单独比对。新增真实口径测试：构造 3 protected + 5 allowed 全未改动，断言 drifted=false。15/15 测试通过。"
+    },
+    {
+      "id": "abort-signal-slot-gap",
+      "title": "中止信号在 refine 与 reasoner 槽位之间漏拦：refine 期间点停止，reasoner 仍完整发一次上游调用",
+      "why": "agent-loop.runLoop 在 await runRefineSlot 与 await runReasonerSlot 之间无取消点（首判在 checkTermination，位于两槽之后）；refine-slot.service / reasoner-slot.service 入口只 addEventListener('abort') 而不判 signal.aborted（对已触发信号是 no-op）。触发路径：双槽启用 + refine 期间用户点停止 → reasoner 仍完整发一次上游（默认 25s，模型表最坏 90s），多计费一次。",
+      "targetHint": "src/services/agent/agent-loop.service.ts / refine-slot.service.ts / reasoner-slot.service.ts",
+      "size": "中",
+      "agentActionable": true,
+      "gapType": "correctness",
+      "source": "对抗模式全量审查 e8c5384 (P1-2)",
+      "status": "done",
+      "releasedIn": "2.75.0",
+      "note": "修复：槽位入口加 if (signal.aborted) 短路返回；runLoop 在 runRefineSlot 后、runReasonerSlot 前加取消点。slot-reasoner.test.ts 新增 aborted 入口与中间取消点测试。25/25 测试通过。"
+    },
+    {
+      "id": "reasoner-aborted-marked-degraded",
+      "title": "用户主动中止被记成 reasoner 槽位降级",
+      "why": "run-reasoner-slot.ts 中 reasonerDegraded: !outcome.ok 在 aborted 判定之前执行，导致用户停止被审计面误标为 degraded=true（与 R-8 注释 'aborted 不是槽位故障' 自相矛盾）。",
+      "targetHint": "src/services/agent/run-reasoner-slot.ts",
+      "size": "小",
+      "agentActionable": true,
+      "gapType": "correctness",
+      "source": "对抗模式全量审查 e8c5384 (P2-1)",
+      "status": "done",
+      "releasedIn": "2.75.0",
+      "note": "修复：reasonerDegraded 改为 !outcome.ok && outcome.reason !== 'aborted'；新增测试断言 aborted 不标 degraded。25/25 测试通过。"
+    },
+    {
+      "id": "circuit-breaker-half-open-concurrent",
+      "title": "熔断器半开态不限制并发试探：注释声称放行一次，实现无 in-flight 登记，并发调用方都能过",
+      "why": "slot-circuit-breaker.ts check() 半开时无 probing 态登记，多个并发 run 都能通过 check 发试探；失败时各自 recordFailure 反复刷新冷却。违背'半开只放一次'设计语义。",
+      "targetHint": "src/services/agent/slot-circuit-breaker.ts",
+      "size": "小",
+      "agentActionable": true,
+      "gapType": "correctness",
+      "source": "对抗模式全量审查 e8c5384 (P2-2)",
+      "status": "done",
+      "releasedIn": "2.75.0",
+      "note": "修复：半开放行置 probing 态，recordSuccess/recordFailure 中清除；check 只放第一个并发。slot-reasoner.test.ts 新增并发半开测试。25/25 测试通过。"
+    },
+    {
+      "id": "defect-promote-non-atomic",
+      "title": "promoteAgentActionable 非原子写 + 静默吞错，崩溃会截断整份 backlog",
+      "why": "defect-registrar.ts promoteAgentActionable 直接 writeFileSync 覆盖 backlog，进程崩溃/磁盘满会留下截断 JSON；readBacklogFrom 会把坏文件读成空清空历史。同文件 writeToBacklog 已有 tmp+rename 原子写模式却未复用。",
+      "targetHint": "src/services/rsi/defect-registrar.ts",
+      "size": "小",
+      "agentActionable": true,
+      "gapType": "reliability",
+      "source": "对抗模式全量审查 e8c5384 (P2-3)",
+      "status": "done",
+      "releasedIn": "2.75.0",
+      "note": "修复：复用 writeToBacklog 的 tmp+rename 原子写，失败返回 false。defect-registrar.test.ts 12/12 测试通过。"
     }
   ]
 }

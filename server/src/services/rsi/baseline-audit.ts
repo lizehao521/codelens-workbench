@@ -273,18 +273,11 @@ export function runBaselineDriftCheck(
   const currentHashes: Record<string, string> = {};
   let checked = 0;
 
-  // 检查 protected 文件
-  for (const [file, expectedHash] of Object.entries(baseline.protected)) {
-    const absPath = path.join(sandboxRoot, file);
-    const actual = computeFileHash(absPath);
-    if (actual !== null) {
-      currentHashes[file] = actual;
-      checked++;
-    }
-  }
-
-  // 检查 allowed 文件
-  for (const file of baseline.allowed) {
+  // 只对 protected 文件做漂移比对：allowed 是「本次派单允许改动」的靶子，
+  // 其内容随每次升级变化是预期行为，不应计入漂移（否则正常状态恒报「需重锚」）。
+  // 若把 allowed 也并入 currentHashes，detectBaselineDrift 会在基线侧找不到这些
+  // 文件的哈希，把它们全部记成 `(基线无此文件)` mismatch。
+  for (const [file] of Object.entries(baseline.protected)) {
     const absPath = path.join(sandboxRoot, file);
     const actual = computeFileHash(absPath);
     if (actual !== null) {

@@ -259,7 +259,7 @@ function readBacklogFrom(backlogPath: string): BacklogFile {
  */
 export function promoteAgentActionable(
   backlogPath: string = BACKLOG_PATH,
-): number {
+): number | false {
   const backlog = readBacklogFrom(backlogPath);
   let promoted = 0;
   for (const entry of backlog.entries) {
@@ -271,10 +271,22 @@ export function promoteAgentActionable(
       promoted++;
     }
   }
-  if (promoted > 0) {
-    try {
-      writeFileSync(backlogPath, JSON.stringify(backlog, null, 2) + '\n', 'utf8');
-    } catch { /* 静默 */ }
+  if (promoted === 0) return 0;
+
+  // 原子写：与 writeToBacklog 同款 tmp+rename。直接 writeFileSync 到目标路径时，
+  // 崩溃/磁盘满会留下截断 JSON，readBacklogFrom 的 catch 会把它读成 { entries: [] }，
+  // 整份 backlog 历史静默清空。写盘失败**不得**再宣称已转正（返回 false），
+  // 回执必须与磁盘真实字节一致。
+  const tmpPath = `${backlogPath}.tmp-${process.pid}`;
+  try {
+    mkdirSync(path.dirname(backlogPath), { recursive: true });
+    writeFileSync(tmpPath, JSON.stringify(backlog, null, 2) + '\n', 'utf8');
+    renameSync(tmpPath, backlogPath);
+  } catch (e) {
+    console.warn('[defect-registrar] promoteAgentActionable 写入失败:', e instanceof Error ? e.message : e);
+    try { if (existsSync(tmpPath)) rmSync(tmpPath); } catch { /* 清理失败不影响结论 */ }
+    return false;
   }
+
   return promoted;
 }

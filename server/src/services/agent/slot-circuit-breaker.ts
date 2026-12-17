@@ -23,6 +23,8 @@ interface Entry {
   failures: number;
   /** null = 未打开；有值 = 打开时刻（epoch ms）。 */
   openedAt: number | null;
+  /** 半开放行的在途试探：为 true 时已有一个 probe 在飞，并发调用方必须被拦下。 */
+  probing: boolean;
 }
 
 export class SlotCircuitBreaker {
@@ -41,7 +43,13 @@ export class SlotCircuitBreaker {
     const s = this.states.get(key);
     if (!s || s.openedAt === null) return { open: false, retryAfterMs: 0 };
     const elapsed = this.now() - s.openedAt;
-    if (elapsed >= this.opts.cooldownMs) return { open: false, retryAfterMs: 0 };
+    if (elapsed >= this.opts.cooldownMs) {
+      // 半开：只放行一次试探。放行同时登记 in-flight，并发调用方一律拦下，
+      // 否则「放行一次」会变成「并发都能过」，试探把下游重新打爆。
+      if (s.probing) return { open: true, retryAfterMs: 0 };
+      s.probing = true;
+      return { open: false, retryAfterMs: 0 };
+    }
     return { open: true, retryAfterMs: this.opts.cooldownMs - elapsed };
   }
 
@@ -52,11 +60,22 @@ export class SlotCircuitBreaker {
 
   /** 记一次失败；达到阈值、或半开试探再次失败即重新打开（刷新冷却）。 */
   recordFailure(key: string): void {
-    const s = this.states.get(key) ?? { failures: 0, openedAt: null };
+    const s = this.states.get(key) ?? { failures: 0, openedAt: null, probing: false };
     const halfOpenRetry =
       s.openedAt !== null && this.now() - s.openedAt >= this.opts.cooldownMs;
     s.failures += 1;
     if (halfOpenRetry || s.failures >= this.opts.threshold) s.openedAt = this.now();
+    s.probing = false;
     this.states.set(key, s);
+  }
+
+  /**
+   * 半开放行的 in-flight 试探被用户中止时释放登记：不计成功也不计失败，
+   * 回到「半开待试探」，下次调用还能再放行一次。否则 probing 会永久卡住，
+   * 该 session 的熔断器从此只拦不放。
+   */
+  releaseProbe(key: string): void {
+    const s = this.states.get(key);
+    if (s) s.probing = false;
   }
 }

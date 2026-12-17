@@ -109,7 +109,8 @@ export async function runReasonerSlot(p: RunReasonerSlotInput): Promise<string> 
       reasonerCompletionTokens: outcome.usage.completionTokens,
       reasonerCalls: outcome.usage.calls,
       reasonerDurationMs: outcome.usage.durationMs,
-      reasonerDegraded: !outcome.ok,
+      // R-8：用户中止不是槽位故障，不能记进 reasonerDegraded（否则审计面把中止误标为「槽位坏了」）。
+      reasonerDegraded: !outcome.ok && outcome.reason !== 'aborted',
     });
   }
 
@@ -127,6 +128,9 @@ export async function runReasonerSlot(p: RunReasonerSlotInput): Promise<string> 
 
   // 用户主动中止不是槽位故障：不记熔断、不发降级帧。
   if (outcome.reason === 'aborted') {
+    // 若本次是半开放行的 in-flight 试探，中止意味着「没探出结果」——释放登记，
+    // 让下次调用还能再放行一次试探；否则熔断器会永远停在半开在途态。
+    p.breaker.releaseProbe(key);
     p.recordSpan({ kind: 'update', name: 'slot:reason', status: 'error', detail: 'aborted', durationMs: Date.now() - startedAt });
     return '';
   }

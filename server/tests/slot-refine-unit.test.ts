@@ -236,6 +236,22 @@ describe('RefineSlotService · 失败分类', () => {
     if (!out.ok) expect(out.reason).toBe('aborted');
   });
 
+  it('入口即已中止 → 立即返回 aborted，不发出上游调用', async () => {
+    let calls = 0;
+    const ac = new AbortController();
+    ac.abort();
+    const svc = new RefineSlotService(
+      stubAdapter(async () => {
+        calls++;
+        return { content: JSON.stringify(validBrief), usage: { promptTokens: 1, completionTokens: 1 } };
+      }),
+    );
+    const out = await svc.run({ message: 'hi', slot, thinkingLevel: 0, signal: ac.signal, timeoutMs: 5_000 });
+    expect(calls).toBe(0);
+    expect(out.ok).toBe(false);
+    if (!out.ok) expect(out.reason).toBe('aborted');
+  });
+
   it('buildRefineMessages 要求纯 JSON 且带用户消息', () => {
     const msgs = buildRefineMessages('用户请求');
     expect(msgs[0]!.role).toBe('system');

@@ -56,6 +56,11 @@ export class ReasonerSlotService {
 
   async plan(input: ReasonerSlotInput): Promise<ReasonerOutcome> {
     const { slot, signal, timeoutMs } = input;
+    // 入口即已中止：addEventListener 对已 abort 信号是 no-op，本地 controller 不会被 abort，
+    // 会白白发出一次上游调用。这里短路返回，中止态不进降级（R-8）。
+    if (signal.aborted) {
+      return { ok: false, reason: 'aborted', detail: '任务已中止', usage: emptySlotUsage() };
+    }
     // 本地 controller 同时承接用户中止与槽位超时，用 timedOut 区分：
     // 各 fetch 实现对 abort 的报错形态不一致，不能靠错误文本判断。
     const controller = new AbortController();
