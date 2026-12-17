@@ -1,0 +1,336 @@
+name: Release & Deploy
+
+# 发布流水线（一次构建、多环境晋升 + 生产环境人工审批）：
+#   preflight（tag 准入）→ build-push（GHCR 不可变 sha-<commit> 标签 + provenance/SBOM + Trivy 门禁）
+#                      → deploy（environment: production 审批 → SSH 调 blue-green.sh 蓝绿发布）
+#   workflow_dispatch 还提供：rollback（秒级切回上一活跃槽）、status（只读查看槽位状态）。
+#
+# 生产改动守则：
+#   - 只有「vX.Y.Z tag 指向 main 历史中的提交、版本号与 server/client package.json 一致、
+#     且该提交的 ci-gate 已 success」才允许构建与发布；
+#   - 生产镜像只用 sha-<commit> 不可变标签，禁止 latest；
+#   - 部署脚本自身 fail-closed：备槽不健康或切流后对外复验失败，会自动回写原上游并停备槽；
+#   - 人工回滚入口 = workflow_dispatch → mode=rollback（等价于在部署机执行 blue-green.sh rollback）。
+#
+# 需要的仓库配置（见 docs/devops/DEPLOY-RUNBOOK.md）：
+#   Secrets: DEPLOY_HOST / DEPLOY_USER / DEPLOY_SSH_KEY / DEPLOY_KNOWN_HOSTS
+#   Variables: DEPLOY_PATH（默认 /opt/codelens）、DEPLOY_PUBLIC_URL（可选，用于 environment 链接）
+#   Environments: production（建议开启 Required reviewers，至少 1 人审批）
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'deploy=构建并蓝绿发布；rollback=切回上一活跃槽；status=查看槽位状态'
+        required: true
+        default: deploy
+        type: choice
+        options: [deploy, rollback, status]
+      ref:
+        description: 'deploy 时要发布的 tag（如 v2.76.0）；rollback/status 可留空'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # 发布串行：同一时间只允许一个发布/回滚，避免两个蓝绿流程互相覆盖状态文件
+  group: release-deploy
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '22.22.3'
+
+jobs:
+  # ── ① preflight：tag 与 CI 准入校验 ──────────────────────────────────────
+  preflight:
+    name: 'release · preflight（tag 准入）'
+    if: github.event_name == 'push' || inputs.mode == 'deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      sha: ${{ steps.meta.outputs.sha }}
+      version: ${{ steps.meta.outputs.version }}
+      image: ${{ steps.meta.outputs.image }}
+      version_tag: ${{ steps.meta.outputs.version_tag }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 校验 tag / 版本号 / main 祖先 / ci-gate
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then TAG="$REF_NAME"; else TAG="$INPUT_REF"; fi
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::tag 必须形如 vX.Y.Z（收到: '$TAG'）"; exit 1
+          fi
+          ACTUAL=$(git describe --tags --exact-match 2>/dev/null || true)
+          if [ "$ACTUAL" != "$TAG" ]; then
+            echo "::error::checkout 出的提交不是 tag $TAG 的指向（实际: '$ACTUAL'）；workflow_dispatch 的 ref 必须填 tag"
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          SERVER_VERSION=$(node -p "require('./server/package.json').version")
+          CLIENT_VERSION=$(node -p "require('./client/package.json').version")
+          if [ "$SERVER_VERSION" != "$VERSION" ] || [ "$CLIENT_VERSION" != "$VERSION" ]; then
+            echo "::error::版本号不一致：tag=$VERSION server=$SERVER_VERSION client=$CLIENT_VERSION（先改 package.json 再打 tag）"
+            exit 1
+          fi
+          SHA=$(git rev-parse HEAD)
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "::error::提交 $SHA 不在 origin/main 历史中，禁止从旁支直接发布"
+            exit 1
+          fi
+          PASSED=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select(.name | contains("ci-gate")) | select(.status=="completed" and .conclusion=="success")] | length')
+          if [ "$PASSED" -lt 1 ]; then
+            echo "::error::提交 $SHA 没有成功的 ci-gate（先让 main 的 CI 跑完再打 tag / 发布）"
+            exit 1
+          fi
+          OWNER=$(printf '%s' "${GITHUB_REPOSITORY%%/*}" | tr '[:upper:]' '[:lower:]')
+          NAME=$(printf '%s' "${GITHUB_REPOSITORY#*/}" | tr '[:upper:]' '[:lower:]')
+          {
+            echo "sha=$SHA"
+            echo "version=$VERSION"
+            echo "version_tag=$TAG"
+            echo "image=ghcr.io/$OWNER/$NAME"
+          } >> "$GITHUB_OUTPUT"
+          echo "准入通过：tag=$TAG sha=$SHA image=ghcr.io/$OWNER/$NAME"
+
+  # ── ② build-push：构建、Trivy 门禁、推送 GHCR ────────────────────────────
+  build-push:
+    name: 'release · build + trivy + push GHCR'
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref }}
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: 登录 GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker build（加载到本地用于扫描）
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          load: true
+          provenance: false
+          tags: |
+            ${{ needs.preflight.outputs.image }}:sha-${{ needs.preflight.outputs.sha }}
+            ${{ needs.preflight.outputs.image }}:${{ needs.preflight.outputs.version_tag }}
+          build-args: GIT_COMMIT=${{ needs.preflight.outputs.sha }}
+          cache-from: type=gha,scope=release
+          cache-to: type=gha,scope=release,mode=max
+
+      - name: Trivy 镜像扫描（CRITICAL/HIGH → SARIF）
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          image-ref: ${{ needs.preflight.outputs.image }}:sha-${{ needs.preflight.outputs.sha }}
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Trivy 门禁（存在可修复 CRITICAL 即阻断发布）
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          image-ref: ${{ needs.preflight.outputs.image }}:sha-${{ needs.preflight.outputs.sha }}
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: 上传 Trivy SARIF
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy-release
+
+      - name: 推送镜像（sha-<commit> + vX.Y.Z，provenance + SBOM）
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ needs.preflight.outputs.image }}:sha-${{ needs.preflight.outputs.sha }}
+            ${{ needs.preflight.outputs.image }}:${{ needs.preflight.outputs.version_tag }}
+          build-args: GIT_COMMIT=${{ needs.preflight.outputs.sha }}
+          provenance: true
+          sbom: true
+          cache-from: type=gha,scope=release
+          cache-to: type=gha,scope=release,mode=max
+
+  # ── ③ deploy：生产审批 → SSH 调蓝绿脚本 ──────────────────────────────────
+  deploy:
+    name: 'release · blue-green deploy'
+    needs: [preflight, build-push]
+    if: github.event_name == 'push' || inputs.mode == 'deploy'
+    environment:
+      name: production
+      url: ${{ vars.DEPLOY_PUBLIC_URL }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - name: 配置 SSH（严格 known_hosts 校验）
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$SSH_KEY" > "$HOME/.ssh/id_deploy"
+          chmod 600 "$HOME/.ssh/id_deploy"
+          printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 644 "$HOME/.ssh/known_hosts"
+
+      - name: 远端蓝绿发布（备槽健康 → 切流 → 对外复验，失败自动回写）
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          IMAGE: ${{ needs.preflight.outputs.image }}:sha-${{ needs.preflight.outputs.sha }}
+          EXPECT_SHA: ${{ needs.preflight.outputs.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          DEPLOY_PATH="${DEPLOY_PATH:-/opt/codelens}"
+          SSH_OPTS=(-i "$HOME/.ssh/id_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o BatchMode=yes -o ConnectTimeout=15)
+          # 私有 GHCR：token 经 stdin 传给远端 docker login，不出现在命令行/日志
+          printf '%s' "$GH_TOKEN" | ssh "${SSH_OPTS[@]}" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "sudo -n docker login ghcr.io -u '$ACTOR' --password-stdin"
+          ssh "${SSH_OPTS[@]}" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "sudo -n '$DEPLOY_PATH/deploy/blue-green.sh' deploy --image '$IMAGE' --expect-commit '$EXPECT_SHA'"
+
+  # ── ④ rollback：人工回滚入口（切回上一活跃槽）────────────────────────────
+  rollback:
+    name: 'release · rollback（切回上一版本）'
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'rollback'
+    environment:
+      name: production
+      url: ${{ vars.DEPLOY_PUBLIC_URL }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - name: 配置 SSH（严格 known_hosts 校验）
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$SSH_KEY" > "$HOME/.ssh/id_deploy"
+          chmod 600 "$HOME/.ssh/id_deploy"
+          printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 644 "$HOME/.ssh/known_hosts"
+
+      - name: 远端回滚（blue-green.sh rollback）
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          DEPLOY_PATH="${DEPLOY_PATH:-/opt/codelens}"
+          SSH_OPTS=(-i "$HOME/.ssh/id_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o BatchMode=yes -o ConnectTimeout=15)
+          ssh "${SSH_OPTS[@]}" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "sudo -n '$DEPLOY_PATH/deploy/blue-green.sh' rollback"
+
+  # ── ⑤ status：只读查看槽位 / 活跃版本（不占生产环境审批）─────────────────
+  status:
+    name: 'release · status（只读）'
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'status'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - name: 配置 SSH（严格 known_hosts 校验）
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$SSH_KEY" > "$HOME/.ssh/id_deploy"
+          chmod 600 "$HOME/.ssh/id_deploy"
+          printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 644 "$HOME/.ssh/known_hosts"
+
+      - name: 远端状态
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          DEPLOY_PATH="${DEPLOY_PATH:-/opt/codelens}"
+          SSH_OPTS=(-i "$HOME/.ssh/id_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o BatchMode=yes -o ConnectTimeout=15)
+          ssh "${SSH_OPTS[@]}" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "sudo -n '$DEPLOY_PATH/deploy/blue-green.sh' status"

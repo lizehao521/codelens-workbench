@@ -1,0 +1,83 @@
+# CodeLens 蓝绿双槽（docker compose v2）
+#
+# 两个槽位共享同一份 data / workspace 卷，nginx 上游每次只指向一个槽位：
+#   blue  -> 127.0.0.1:8789
+#   green -> 127.0.0.1:8790
+# 由 deploy/blue-green.sh 驱动（不要手工 up 单槽：状态文件与上游文件会不同步）。
+#
+# 固定项目名：命名卷坐标固定为 codelens_codelens-data / codelens_codelens-workspace
+# （备份/恢复脚本按这个名字引用，不随调用目录变化）。
+name: codelens
+
+# 必要环境变量（由 blue-green.sh 注入，或手工指定）：
+#   CODELENS_IMAGE     镜像坐标，必须是 sha-<commit> 或 vX.Y.Z 不可变标签
+#   CODELENS_ENV_FILE  生产 .env（容器版见 deploy/codelens.env.bluegreen.example）
+#   BLUE_PORT / GREEN_PORT  宿主机回环端口（默认 8789 / 8790）
+
+services:
+  codelens-blue:
+    image: ${CODELENS_IMAGE:?CODELENS_IMAGE 未设置}
+    container_name: codelens-blue
+    restart: unless-stopped
+    env_file:
+      - ${CODELENS_ENV_FILE:-./codelens.env}
+    environment:
+      PORT: '8080'
+      HOST: '0.0.0.0'
+      NODE_ENV: production
+    ports:
+      - '127.0.0.1:${BLUE_PORT:-8789}:8080'
+    # 容器内 127.0.0.1 是容器自身：宿主机上的 api-relay / 模型源用 host.docker.internal 访问
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    volumes:
+      - codelens-data:/app/server/data
+      - codelens-workspace:/app/server/workspace
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    mem_limit: 1g
+    security_opt:
+      - no-new-privileges:true
+
+  codelens-green:
+    image: ${CODELENS_IMAGE:?CODELENS_IMAGE 未设置}
+    container_name: codelens-green
+    restart: unless-stopped
+    env_file:
+      - ${CODELENS_ENV_FILE:-./codelens.env}
+    environment:
+      PORT: '8080'
+      HOST: '0.0.0.0'
+      NODE_ENV: production
+    ports:
+      - '127.0.0.1:${GREEN_PORT:-8790}:8080'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    volumes:
+      - codelens-data:/app/server/data
+      - codelens-workspace:/app/server/workspace
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    mem_limit: 1g
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  codelens-data:
+  codelens-workspace:

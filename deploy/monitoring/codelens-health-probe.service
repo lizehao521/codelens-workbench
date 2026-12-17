@@ -1,0 +1,20 @@
+# CodeLens 健康探针（systemd oneshot）——配合 health-probe.sh 每分钟 2 次写 textfile 指标
+# 安装：
+#   sudo install -m 0755 deploy/monitoring/health-probe.sh /opt/codelens/deploy/monitoring/health-probe.sh
+#   sudo install -m 0644 deploy/monitoring/codelens-health-probe.service /etc/systemd/system/
+#   sudo install -m 0644 deploy/monitoring/codelens-health-probe.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now codelens-health-probe.timer
+[Unit]
+Description=CodeLens health probe -> node_exporter textfile
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# 若部署目录不是 /opt/codelens，改这里与 HEALTH_URL 的端口（nginx 对外监听端口）
+Environment=BASE_DIR=/opt/codelens
+Environment=HEALTH_URL=http://127.0.0.1:8788/api/health
+Environment=TEXTFILE_DIR=/var/lib/node_exporter/textfile_collector
+ExecStart=/opt/codelens/deploy/monitoring/health-probe.sh
+User=root
+NoNewPrivileges=true

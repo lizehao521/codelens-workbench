@@ -1,0 +1,28 @@
+# blackbox_exporter 模块配置（外网主动探测 CodeLens /api/health）
+# 部署：复制到 /etc/blackbox_exporter/blackbox.yml，并在 prometheus.yml 增加
+#   - job_name: blackbox-codelens
+#     metrics_path: /probe
+#     params:
+#       module: [http_2xx_health]
+#     static_configs:
+#       - targets: ['https://codelens.example.com/api/health']   # 换成真实公网入口
+#     relabel_configs:
+#       - source_labels: [__address__]
+#         target_label: __param_target
+#       - source_labels: [__param_target]
+#         target_label: instance
+#       - target_label: __address__
+#         replacement: 127.0.0.1:9115
+modules:
+  http_2xx_health:
+    prober: http
+    timeout: 5s
+    http:
+      method: GET
+      preferred_ip_protocol: ip4
+      valid_http_versions: ['HTTP/1.1', 'HTTP/2.0']
+      valid_status_codes: [200]
+      # 不只认 200：body 必须是 status=ok，否则视为探测失败（degraded 也告警）
+      fail_if_body_not_matches_regexp:
+        - '"status":"ok"'
+      follow_redirects: false

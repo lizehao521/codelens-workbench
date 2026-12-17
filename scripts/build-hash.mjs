@@ -15,6 +15,10 @@ const SERVER_DIST = join(ROOT, 'server', 'dist');
 const BUILD_INFO_PATH = join(SERVER_DIST, 'build-info.json');
 
 function getGitCommit() {
+  // 容器构建（无 .git）由 CI 通过 build-arg 注入完整 SHA；本地构建回退 git rev-parse
+  if (process.env.GIT_COMMIT && process.env.GIT_COMMIT.trim()) {
+    return process.env.GIT_COMMIT.trim().slice(0, 7);
+  }
   const result = spawnSync('git', ['rev-parse', '--short', 'HEAD'], {
     cwd: ROOT,
     encoding: 'utf8',

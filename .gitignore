@@ -164,3 +164,11 @@ codelens-upstream-latest.tar.gz
 
 # 局部测试/CI 聚合产物（可重跑）
 junit-report/
+
+# ── 2026-12-17 CI/CD 交付：静态产物与部署运行态 ──
+# 双向审查报告（可重跑；CI 以 artifact 上传，不随源码入库）
+/review-report/
+# 蓝绿部署运行时状态（active/previous/槽位镜像记录）与主机级环境变量
+/deploy/.deploy/
+/deploy/codelens.env
+/deploy/*.env.local

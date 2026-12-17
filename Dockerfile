@@ -15,6 +15,12 @@ WORKDIR /app/server
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY server/ ./
+# `npm run build` = tsc && node ../scripts/build-hash.mjs：该脚本位于仓库根 scripts/，
+# 不随 `COPY server/` 进入上下文，必须显式拷入 /app/scripts（否则 MODULE_NOT_FOUND）。
+COPY scripts/build-hash.mjs /app/scripts/build-hash.mjs
+# 镜像内无 .git：CI 以 --build-arg GIT_COMMIT=<完整 sha> 注入，/api/health 的 gitCommit 才能溯源
+ARG GIT_COMMIT=unknown
+ENV GIT_COMMIT=${GIT_COMMIT}
 RUN npm run build
 
 # ---- 阶段 3：运行 ----
@@ -32,6 +38,10 @@ COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY --from=server-build /app/server/dist ./dist
 COPY --from=client-build /app/client/dist ./dist-client
+# 非 root 运行（node:alpine 内置 node 用户 uid=1000）：数据目录与工作区目录先建好并授权，
+# 命名卷首次挂载会继承镜像内目录属主，SQLite 与沙箱工作区才可写。
+RUN mkdir -p /app/server/data /app/server/workspace && chown -R node:node /app/server
+USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

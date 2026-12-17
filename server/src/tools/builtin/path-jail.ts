@@ -164,21 +164,8 @@ export async function resolveInSandboxAsync(
   if (await fs.exists(resolved)) {
     try { realTarget = await fs.realpath(resolved); } catch { return { ok: false, code: 'PATH_TRAVERSAL', message: '路径是悬空符号链接，无法解析真实目标' }; }
   } else if (forWrite) {
-    let ancestor = path.dirname(resolved);
-    let rest = path.basename(resolved);
-    for (;;) {
-      if (await fs.exists(ancestor)) {
-        realTarget = path.join(await fs.realpath(ancestor), rest);
-        break;
-      }
-      const parent = path.dirname(ancestor);
-      if (parent === ancestor) {
-        realTarget = resolved;
-        break;
-      }
-      rest = path.join(path.basename(ancestor), rest);
-      ancestor = parent;
-    }
+    // 新叶子：取最近存在祖先的 realpath 再挂回剩余段（唯一实现见 nearestExistingAncestorAsync）。
+    realTarget = await nearestExistingAncestorAsync(resolved, fs);
   } else {
     realTarget = resolved;
   }
