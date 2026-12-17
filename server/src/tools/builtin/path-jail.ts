@@ -135,7 +135,7 @@ export function resolveInSandbox(
   // （硬链接拒绝不走这条：`verdict.ok` 为真时上面那行直接 return，根本到不了这里。）
   if (absolute && allowedDirs && allowedDirs.length > 0) {
     const alt = tryAllowedDirsSync(candidate, forWrite, allowedDirs);
-    if (alt) return alt;
+    if (alt) return hardlinkRejectionSync(alt.absolutePath) ?? alt;
   }
   return verdict;
 }
@@ -188,7 +188,7 @@ export async function resolveInSandboxAsync(
   // 与同步分支同一契约：allowDirs 只兜底**绝对**候选（相对路径永远是沙箱根的事）。
   if (absolute && allowedDirs && allowedDirs.length > 0) {
     const alt = await tryAllowedDirsAsync(candidate, forWrite, allowedDirs, fs);
-    if (alt) return alt;
+    if (alt) return (await hardlinkRejection(alt.absolutePath)) ?? alt;
   }
   return verdict;
 }
@@ -291,21 +291,7 @@ function tryAllowedDirsSync(candidate: string, forWrite: boolean, allowedDirs: s
     if (existsSync(dirResolved)) {
       realTarget = realpathSync(dirResolved);
     } else if (forWrite) {
-      let ancestor = path.dirname(dirResolved);
-      let rest = path.basename(dirResolved);
-      for (;;) {
-        if (existsSync(ancestor)) {
-          realTarget = path.join(realpathSync(ancestor), rest);
-          break;
-        }
-        const parent = path.dirname(ancestor);
-        if (parent === ancestor) {
-          realTarget = dirResolved;
-          break;
-        }
-        rest = path.join(path.basename(ancestor), rest);
-        ancestor = parent;
-      }
+      realTarget = nearestExistingAncestorSync(dirResolved);
     } else {
       realTarget = dirResolved;
     }
