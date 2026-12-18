@@ -20,6 +20,9 @@ import type { UpdateService } from './update.service.js';
 import type { JudgeService } from '../judge/judge.service.js';
 import type { CriterionVerdict } from '../judge/types.js';
 import { budgetKindEvidence } from './budget-kind-evidence.js';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** 沉淀所需的最小依赖面：只读 deps 子集，不把整个 AgentLoopDeps 搬进来。 */
 export interface LessonDepositDeps {
@@ -56,6 +59,55 @@ export interface LessonDepositInput {
   runStartedAt?: number;
 }
 
+/** 知识库文件位置：优先 KB_FILE，缺省回落到 server/data/knowledge-base.json（与 codelens-knowledge-mcp 同口径）。 */
+const KB_FILE = process.env.KB_FILE
+  ? path.resolve(process.env.KB_FILE)
+  : fileURLToPath(new URL('../../../data/knowledge-base.json', import.meta.url));
+
+/** 知识库条目（与 MCP kb_search / kb_list 的消费形状一致）。 */
+interface KnowledgeBaseItem {
+  id: string;
+  title: string;
+  tags: string[];
+  body: string;
+  createdAt: number;
+}
+
+/**
+ * 知识库 writer（刀1 / P0-3）：把 Judge 验证过的经验文案追加进知识库文件。
+ * - 只写安全内容（title + 正文片段，不含密钥/工具结果）；
+ * - 文件缺失先以 `{"items":[]}` 种子创建；
+ * - 任何失败只旁路告警，不阻断主链路（与沉淀/判决同口径）。
+ */
+function appendKnowledgeBaseItem(entry: { title: string; body: string; tags?: string[] }): void {
+  try {
+    if (!existsSync(KB_FILE)) {
+      mkdirSync(path.dirname(KB_FILE), { recursive: true });
+      writeFileSync(KB_FILE, JSON.stringify({ items: [] }, null, 2));
+    }
+    let parsed: { items?: unknown[] };
+    try {
+      parsed = JSON.parse(readFileSync(KB_FILE, 'utf8')) as { items?: unknown[] };
+    } catch {
+      parsed = { items: [] };
+    }
+    const items = (Array.isArray(parsed.items) ? parsed.items : []) as unknown as KnowledgeBaseItem[];
+    const title = String(entry.title ?? '').trim().slice(0, 200) || '未命名会话';
+    const body = String(entry.body ?? '').trim().slice(0, 400);
+    if (!body) return; // 无可写正文：不产生空条目
+    items.push({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      title,
+      tags: Array.isArray(entry.tags) ? entry.tags.map(String).slice(0, 8) : [],
+      body,
+      createdAt: Date.now(),
+    });
+    writeFileSync(KB_FILE, JSON.stringify({ items }, null, 2));
+  } catch (err) {
+    console.warn('[knowledge-base] 追加失败:', err instanceof Error ? err.message : String(err));
+  }
+}
+
 /** 终局沉淀：任何异常只在旁路告警，不阻断收尾。 */
 export function maybeDepositLesson(input: LessonDepositInput): void {
   const { deps, callbacks, session, finishReason, iteration, usage, tokenBudget, budgetHit, runStartedAt } = input;
@@ -85,6 +137,11 @@ export function maybeDepositLesson(input: LessonDepositInput): void {
         status: run.verdict === 'fail' ? 'error' : 'ok',
         detail: `verdict=${run.verdict} score=${run.score}`,
       });
+      // 知识库 writer（刀1 / P0-3）：把 Judge 验证过的经验文案落盘为可召回条目（只写 title+正文片段，无密钥）。
+      const taught = policy.lessonsFor(run);
+      if (taught.length > 0) {
+        appendKnowledgeBaseItem({ title: session.title, body: taught.join('；'), tags: [session.project] });
+      }
       const nextPolicy = deps.monotonicGate
         ? (deps.monotonicGate(policy, run, run.runId ?? 0) as import('../../repositories/policy.repository.js').Policy | null)
         : policy.applyFromJudge(run, run.runId ?? 0); // A-121 单调门（可选，未注入则原样）

@@ -13,6 +13,7 @@
  */
 
 import type { SearchHit, SessionRepository } from '../memory/session.repository.js';
+import { selectRetained, type MemoryRecord } from '../memory/retention-policy.js';
 import {
   mergeCandidates,
   prepareRecallQuery,
@@ -67,6 +68,32 @@ function toCandidate(hit: SearchHit): RecallCandidate {
 }
 
 /**
+ * 召回候选 → 保留策略记录（刀4 / P0-2 最小适配层，不改 selectRetained 纯函数语义）。
+ * - 统一层级用 tier 计数闸表达「条数预算」；summary（结论）信任高于 message（流水账），
+ *   使超限裁剪时旧的结论优先于正文命中被保留；
+ * - tokens 用 snippet+title 长度近似注入成本，与后续 maxChars 字符穷举互补（宁少勿溢）。
+ */
+function recallRecord(c: RecallCandidate): MemoryRecord {
+  return {
+    id: c.sessionId,
+    tier: 'semantic',
+    content: c.snippet,
+    tokens: c.snippet.length + c.title.length,
+    createdAt: c.updatedAt,
+    trust: c.source === 'summary' ? 0.8 : 0.5,
+  };
+}
+
+/** 召回条数预算对应的保留预算：单层 tier 计数闸 = maxHits，token 闸 = maxChars。 */
+function recallBudget(maxHits: number, maxChars: number): {
+  maxTokens: number;
+  minTrust: number;
+  maxPerTier: { semantic: number };
+} {
+  return { maxTokens: maxChars, minTrust: 0, maxPerTier: { semantic: maxHits } };
+}
+
+/**
  * 执行一次召回槽。
  * @returns 可拼进 system prompt 的召回段；任何异常都收敛为空段而非抛穿主循环。
  */
@@ -102,7 +129,16 @@ export function runRecallSlot(p: RunRecallSlotInput): RunRecallSlotResult {
   }
 
   // 占位语义不变：先多取 1 条再排除自身，保证自身恰为首名时仍注入 maxHits 条。
-  const visible = picked.filter((c) => c.sessionId !== p.excludeSessionId).slice(0, p.maxHits);
+  const candidates = picked.filter((c) => c.sessionId !== p.excludeSessionId);
+  let visible = candidates.slice(0, p.maxHits);
+  // 刀4 / P0-2：召回命中超限时按 retention-policy 做 tier/trust 预算裁剪，
+  // 替代原先「FIFO 截断」；未超限时完全保持原排序零回归。
+  if (candidates.length > p.maxHits) {
+    const byId = new Map<string, RecallCandidate>();
+    for (const c of candidates) byId.set(c.sessionId, c);
+    const kept = selectRetained(candidates.map(recallRecord), recallBudget(p.maxHits, p.maxChars)).kept;
+    visible = kept.map((r) => byId.get(r.id)).filter((c): c is RecallCandidate => c !== undefined);
+  }
   if (visible.length === 0) return emptyResult(mode, keywordCount);
 
   // 逐条格式化，总字符受 maxChars 约束；预算耗尽即停止，宁少勿溢。

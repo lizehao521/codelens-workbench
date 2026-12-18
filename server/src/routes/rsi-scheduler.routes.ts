@@ -52,7 +52,7 @@ export function createRsiSchedulerRoutes(
       return;
     }
     try {
-      // 异步版拿 nextCron；同步版 nextCron 恒为 null
+      // 异步版拿 nextInterval（下次固定间隔触发时间）；同步版 nextInterval 恒为 null
       res.json(await scheduler.getStatusAsync());
     } catch {
       res.json(scheduler.getStatus());

@@ -276,17 +276,28 @@ export class SessionRepository {
 
   /**
    * 规则式自动摘要（片4，成本敏感路径）：零 LLM 调用——从会话末尾的 assistant 结论
-   * 与用户提问各取若干条拼成「要点回顾」。阈值触发（每 SUMMARY_EVERY_N 条消息），
-   * 覆盖写旧摘要。任何失败静默跳过（不阻断主链路），摘要缺失时检索退化为正文匹配。
-   * force=true（手动刷新端点）：绕过「已有摘要」守卫与阈值，如实覆盖重生成
+   * 与用户提问各取若干条拼成「要点回顾」。首次生成阈值触发（每 everyN 条消息），
+   * 之后记录摘要生成时的 message 水位，此后每新增 everyN 条消息自动重生成一次
+   * （覆盖写旧摘要，保持摘要不过时）。任何失败静默跳过（不阻断主链路），
+   * 摘要缺失时检索退化为正文匹配。
+   * force=true（手动刷新端点）：绕过水位守卫与阈值，如实覆盖重生成
    * （红蓝对抗 FIX：此前 refreshSummary 声称覆盖但被守卫拦下，诚实边界违反）。
    */
   maybeUpdateSummary(id: string, everyN = 20, force = false): void {
     try {
       const session = this.get(id);
       if (!session) return;
-      if (!force && session.message_count < everyN) return;
-      if (!force && session.summary) return; // 自动路径：已有摘要不重复生成
+      if (!force) {
+        if (session.summary) {
+          // 自动路径：记录摘要生成时的 message 水位，此后每新增 everyN 条重生成一次
+          //（修复「一锤子生成永不更新」：旧守卫 if (session.summary) return）。
+          const watermark = this.summaryWatermark(session.summary);
+          if (session.message_count - watermark < everyN) return;
+        } else if (session.message_count < everyN) {
+          // 无摘要时首次生成仍需达到阈值。
+          return;
+        }
+      }
       const rows = this.db.all<{ role: string; content: string }>(
         `SELECT role, content FROM messages
           WHERE session_id = ? AND role IN ('user', 'assistant') AND content != ''
@@ -299,10 +310,22 @@ export class SessionRepository {
       const parts: string[] = ['## 自动要点回顾'];
       if (questions.length) parts.push('- 讨论过：' + questions.map((q, i) => `${i + 1}) ${q}`).join(' '));
       if (answers.length) parts.push('- 结论摘录：' + answers.map((a, i) => `${i + 1}) ${a}`).join(' '));
-      this.setSummary(id, JSON.stringify({ at: Date.now(), text: parts.join('\n') }));
+      this.setSummary(id, JSON.stringify({ at: Date.now(), text: parts.join('\n'), watermark: session.message_count }));
     } catch (err) {
       // 蓝方审查 FIX：降级留痕（与 search 同口径，编程错误不得完全静默）。
       console.warn('[summary] 摘要生成失败（降级为不注入）:', err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  /** 读摘要生成时的 message 水位；坏 JSON / 缺字段一律回落 0（下一次即触发重生成）。 */
+  private summaryWatermark(summaryJson: string): number {
+    try {
+      const parsed = JSON.parse(summaryJson) as { watermark?: unknown };
+      return typeof parsed.watermark === 'number' && Number.isFinite(parsed.watermark)
+        ? parsed.watermark
+        : 0;
+    } catch {
+      return 0;
     }
   }
 }

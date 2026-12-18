@@ -10,6 +10,7 @@ import { visibleTriggers } from '../../lib/run-report-view';
 import { cn } from '../../lib/cn';
 import { ModelStageBar } from './ModelStageBar';
 import { SlotCostTable } from './SlotCostTable';
+import { ToolCapabilityMap } from './ToolCapabilityMap';
 
 export function RunInspector() {
   const meta = useRunStore((s) => s.meta);
@@ -23,9 +24,7 @@ export function RunInspector() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {!meta && !run && !error && stages.length === 0 && (
-          <p className="text-xs text-text-tertiary">任务开始后，这里显示阶段、成本与风险。</p>
-        )}
+        {!meta && !run && !error && stages.length === 0 && <ToolCapabilityMap />}
 
         {/* C：模型阶段条 —— 只在启用槽位时出现，未启用段省略 */}
         <ModelStageBar />

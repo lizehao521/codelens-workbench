@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import { TriangleAlert, Wrench } from 'lucide-react';
 import type { AgentStreamRequest, SessionMessageRow, Task } from '../../types';
-import { buildAgentStreamRequest, rerunFromPatch, TASK_MODES } from '../../lib/agent-request';
+import { buildAgentStreamRequest, rerunFromPatch } from '../../lib/agent-request';
 import { useServerSessionStore } from '../../stores/serverSessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useUiStore } from '../../stores/uiStore';
@@ -21,7 +21,7 @@ import { RunReportCard } from './RunReportCard';
 import { ResumeConflictCard } from './ResumeConflictCard';
 import { AuditView } from './AuditView';
 import { SandboxGrantBar } from './SandboxGrantBar';
-import { OrchestrationEntry } from './OrchestrationEntry';
+import { ComposerToolbar } from './ComposerToolbar';
 import { GovernanceCenterView } from '../kernel/GovernanceCenterView';
 import { withOrchestration } from '../../stores/orchestrationStore';
 import { cn } from '../../lib/cn';
@@ -29,11 +29,6 @@ const SUGGESTIONS = [
   '用计算工具算 (1234.5*87)/13，并说明每一步',
   '读取 data 目录下的文件列表',
   '生成一个 UUID 并格式化为 JSON',
-];
-
-const TASK_MODE_OPTIONS: Array<{ value: Task | null; label: string }> = [
-  { value: null, label: '自动' },
-  ...TASK_MODES.map((m) => ({ value: m.value, label: m.label })),
 ];
 
 /** 错误的可行动指引：上游不可用时给出「哪类错误 + 建议动作 + 一键去配 Key」。 */
@@ -240,7 +235,13 @@ export function AgentWorkbench() {
         onRetryStep={handleRetryStep}
         onRerunFrom={handleRerunFrom}
         busy={streaming}
-        empty={<WorkbenchEmpty onPick={handleSend} hasKey={!!settings.apiKey.trim()} />}
+        empty={
+          <WorkbenchEmpty
+            onPick={handleSend}
+            hasKey={!!settings.apiKey.trim()}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
+        }
       />
 
       {/* 错误条：完整展示多行引导 + 错误码 + 建议动作（上游不可用时不白屏、不裸报错） */}
@@ -279,32 +280,8 @@ export function AgentWorkbench() {
       <ResumeConflictCard />
       <RunReportCard />
 
-      {/* 任务模式选择器：四类核心能力（AUDIT-006 接线） */}
-      <div className="flex shrink-0 items-center gap-1 border-t border-border px-3 py-2">
-        <span className="mr-1 text-xs text-text-tertiary">任务模式</span>
-        <div className="flex flex-wrap gap-1">
-          {TASK_MODE_OPTIONS.map((opt) => (
-            <button
-              key={opt.label}
-              type="button"
-              disabled={streaming}
-              aria-pressed={taskKind === opt.value}
-              onClick={() => setTaskKind(opt.value)}
-              className={cn(
-                'rounded-md border px-2 py-1 text-xs transition-colors duration-150',
-                taskKind === opt.value
-                  ? 'border-accent bg-accent-subtle text-accent'
-                  : 'border-border text-text-secondary hover:border-accent hover:text-accent',
-                streaming && 'cursor-not-allowed opacity-50',
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
-
-          <OrchestrationEntry compact />
-        </div>
-      </div>
+      {/* 输入区工具条：任务模式/执行方式/思考深度折叠为一行摘要，点击展开 */}
+      <ComposerToolbar taskKind={taskKind} onTaskKindChange={setTaskKind} disabled={streaming} />
 
       <AgentInput onSend={handleSend} onStop={handleStop} streaming={streaming} />
         </>
@@ -314,19 +291,63 @@ export function AgentWorkbench() {
   );
 }
 
-function WorkbenchEmpty({ onPick, hasKey }: { onPick: (text: string) => void; hasKey: boolean }) {
+function WorkbenchEmpty({
+  onPick,
+  hasKey,
+  onOpenSettings,
+}: {
+  onPick: (text: string) => void;
+  hasKey: boolean;
+  onOpenSettings: () => void;
+}) {
+  const sessions = useServerSessionStore((s) => s.sessions);
+  const selectSession = useServerSessionStore((s) => s.selectSession);
+  const lastSession = sessions.length > 0 ? sessions[0] : null;
+
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4 px-6 py-10">
+    <div className="flex h-full flex-col items-center justify-center gap-5 px-6 py-10">
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-subtle">
         <Wrench size={22} className="text-accent" />
       </div>
-      <div className="w-full max-w-md text-center">
-        <p className="text-sm font-medium text-text-primary">一句话交代，Agent 动手；每步可见，风险处你拍板</p>
-        <p className="mt-1 text-xs text-text-secondary">
-          工具调用、参数与结果都摊在界面上；写文件、执行命令等高风险动作按等级先请示你，密钥只留在本机（BYOK）。
-          {!hasKey && '未配置 Key 时可先用免费试用（上游与模型由服务端固定）；自带 Key 后即可自由切换上游与模型。'}
-        </p>
-      </div>
+
+      {/* 未配 Key：3 步快速上手 */}
+      {!hasKey && (
+        <div className="w-full max-w-md space-y-2">
+          <StepCard num={1} title="配置 API Key" desc="到「设置 → Provider」填入你自己的 Key（BYOK，密钥只留本机）" action="去配置" onAction={onOpenSettings} />
+          <StepCard num={2} title="选择模型" desc="在「设置 → Provider」选择或自定义模型" />
+          <StepCard num={3} title="说第一句话" desc="下方输入框描述任务，Agent 会动手并逐步展示" />
+        </div>
+      )}
+
+      {/* 已配 Key + 有历史会话：显示上次会话摘要 + 新建入口 */}
+      {hasKey && lastSession && (
+        <div className="w-full max-w-md space-y-2">
+          <button
+            type="button"
+            onClick={() => selectSession(lastSession.id)}
+            className="w-full rounded-md border border-border bg-bg-secondary px-3 py-2.5 text-left transition-colors duration-150 hover:border-accent hover:bg-accent-subtle"
+          >
+            <p className="text-xs font-medium text-text-primary">继续上次会话</p>
+            <p className="mt-0.5 truncate text-xs text-text-secondary">{lastSession.title}</p>
+            <p className="mt-0.5 text-xs text-text-tertiary">
+              {lastSession.messageCount} 条消息 · {lastSession.model}
+            </p>
+          </button>
+          <p className="text-center text-xs text-text-tertiary">或直接在下方输入框开始新任务</p>
+        </div>
+      )}
+
+      {/* 已配 Key + 无历史会话：欢迎语 */}
+      {hasKey && !lastSession && (
+        <div className="w-full max-w-md text-center">
+          <p className="text-sm font-medium text-text-primary">一句话交代，Agent 动手；每步可见，风险处你拍板</p>
+          <p className="mt-1 text-xs text-text-secondary">
+            工具调用、参数与结果都摊在界面上；写文件、执行命令等高风险动作按等级先请示你，密钥只留在本机（BYOK）。
+          </p>
+        </div>
+      )}
+
+      {/* 建议提示词（3 条） */}
       <div className="flex w-full max-w-md flex-col gap-1.5">
         {SUGGESTIONS.map((text) => (
           <button
@@ -342,6 +363,41 @@ function WorkbenchEmpty({ onPick, hasKey }: { onPick: (text: string) => void; ha
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+function StepCard({
+  num,
+  title,
+  desc,
+  action,
+  onAction,
+}: {
+  num: number;
+  title: string;
+  desc: string;
+  action?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <div className="flex items-start gap-2.5 rounded-md border border-border bg-bg-secondary px-3 py-2">
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-subtle text-xs font-medium text-accent">
+        {num}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-medium text-text-primary">{title}</p>
+        <p className="mt-0.5 text-xs text-text-secondary">{desc}</p>
+      </div>
+      {action && onAction && (
+        <button
+          type="button"
+          onClick={onAction}
+          className="shrink-0 rounded border border-accent px-2 py-0.5 text-xs text-accent transition-colors duration-150 hover:bg-accent hover:text-bg-primary"
+        >
+          {action}
+        </button>
+      )}
     </div>
   );
 }

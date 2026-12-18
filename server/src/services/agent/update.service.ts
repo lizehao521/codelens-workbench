@@ -172,8 +172,14 @@ export class UpdateService {
     const version = this.currentVersion();
     const stats = this.readEffectiveness();
     if (!stats) {
-      const lessons = [...policy.lessons];
-      return { policy, lessons, evicted: [], chars: injectionChars(lessons), version };
+      // 刀3 / P1-4：无有效性数据时也套同一机械硬闸（FIFO 截断到 maxLessons/maxChars），
+      // 而不是绕过预算全量注入——预算无条件成立，与排序依据是否可得无关。
+      const g = UpdateService.enforceInjectionBudget(
+        policy.lessons,
+        { lessons: [...policy.lessons], evicted: [] },
+        this.injectionBudget,
+      );
+      return { policy, lessons: g.lessons, evicted: g.evicted, chars: g.chars, version };
     }
     // 裁剪 + 机械守卫：预算上限成立且 lessons+evicted=全量（不静默丢弃）。
     const sel = selectInjections(policy.lessons, this.injectionBudget, stats);

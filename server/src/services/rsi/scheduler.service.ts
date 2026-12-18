@@ -2,7 +2,7 @@
  * RSI Scheduler Service — 定时/事件驱动触发 self-upgrade-loop。
  *
  * 职责：
- *   1. 定时触发（cron 表达式，默认每 6 小时）
+ *   1. 定时触发（固定间隔 intervalMs，默认每 6 小时；本轮不解析 cron）
  *   2. 事件触发：判据新增、围栏全绿、git push（通过 HTTP 端点）
  *   3. 手工触发 API：POST /api/v1/rsi/scheduler/trigger
  *   4. 复用 self-upgrade-loop.ts 的环境变量控制逻辑（AUTO_ROUND 等）
@@ -23,7 +23,7 @@ import type { Db } from '../../repositories/db.js';
 import { judgeLoopOutput } from './scheduler-verdict.js';
 
 export interface SchedulerConfig {
-  /** cron 表达式（node-cron 语法），默认每 6 小时：'0 *\/6 * * *' */
+  /** 历史字段：cron 字符串仅存储/展示，当前 start() 不解析（按固定 intervalMs 调度）。 */
   cron?: string;
   /** 是否启用定时触发，默认 true */
   enabled?: boolean;
@@ -44,6 +44,7 @@ export interface SchedulerConfig {
 }
 
 const DEFAULT_CONFIG: Required<SchedulerConfig> = {
+  // 仅存储/展示（历史值，对应 6h 固定间隔；不参与调度解析）。
   cron: '0 */6 * * *',
   enabled: true,
   maxWallMs: 90 * 60_000,
@@ -55,7 +56,7 @@ const DEFAULT_CONFIG: Required<SchedulerConfig> = {
   baseUrl: '',
 };
 
-// 方案 C：零依赖固定间隔驱动。currentIntervalMs 供 getStatusAsync 计算 nextCron。
+// 方案 C：零依赖固定间隔驱动。currentIntervalMs 供 getStatusAsync 计算 nextInterval。
 let currentIntervalMs = 6 * 60 * 60 * 1000;
 let currentConfig: Required<SchedulerConfig> = DEFAULT_CONFIG;
 let isRunning = false;
@@ -183,7 +184,7 @@ export class RsiSchedulerService {
       }
     }, intervalMs);
 
-    console.log('[RSI] Scheduler started', { intervalMs, cron: 'fixed-interval' });
+    console.log('[RSI] Scheduler started', { intervalMs, schedule: 'fixed-interval' });
   }
 
   /** 停止定时任务。 */
@@ -227,33 +228,33 @@ export class RsiSchedulerService {
     return { accepted: true, runId, reason, statusUrl };
   }
 
-  /** 获取当前状态（同步版本，nextCron 可能为 null）。 */
+  /** 获取当前状态（同步版本，nextInterval 可能为 null）。 */
   getStatus(): {
     running: boolean;
     config: Required<SchedulerConfig>;
-    nextCron: Date | null;
+    nextInterval: Date | null;
     lastRun: typeof lastRunResult;
   } {
-    // 同步版本不等待 parseCronNext，返回 null 由调用方自行异步获取
+    // 同步版本不等待定时器启动，返回 null 由调用方自行异步获取
     return {
       running: isRunning,
       config: currentConfig,
-      nextCron: null,
+      nextInterval: null,
       lastRun: lastRunResult,
     };
   }
 
-  /** 获取当前状态（异步版本，包含下次触发时间）。 */
+  /** 获取当前状态（异步版本，包含下次固定间隔触发的时间）。 */
   async getStatusAsync(): Promise<{
     running: boolean;
     config: Required<SchedulerConfig>;
-    nextCron: Date | null;
+    nextInterval: Date | null;
     lastRun: typeof lastRunResult;
   }> {
     return {
       running: isRunning,
       config: currentConfig,
-      nextCron: new Date(Date.now() + currentIntervalMs),
+      nextInterval: new Date(Date.now() + currentIntervalMs),
       lastRun: lastRunResult,
     };
   }

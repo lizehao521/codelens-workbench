@@ -350,8 +350,8 @@ describe('B7 阈值不变：注入预算不动 π 的 thresholds 面', () => {
   });
 });
 
-describe('B9 退化路径：排序依据不可得时全量注入（不静默截断）', () => {
-  it('provider 返回 null ⇒ 12 条全进，evicted 为空', () => {
+describe('B9 退化路径：排序依据不可得时按 FIFO 套机械硬闸（不静默丢弃）', () => {
+  it('provider 返回 null ⇒ FIFO 截断到 maxLessons/maxChars，超界进 evicted', () => {
     const { policy } = freshService();
     const lessons = mkLessons(12);
     policy.applyUpdate({ addLessons: lessons });
@@ -359,28 +359,34 @@ describe('B9 退化路径：排序依据不可得时全量注入（不静默截�
     policy.setEffectivenessProvider(() => null);
 
     const view = policy.getInjectableView();
-    expect(view.lessons).toHaveLength(12);
-    expect(view.lessons).toEqual(lessons);
-    expect(view.evicted).toHaveLength(0);
-    expect(view.chars).toBe(injectionChars(lessons));
+    // 硬闸无条件成立：条数与字符都不越界。
+    expect(view.lessons.length).toBeLessThanOrEqual(6);
+    expect(view.chars).toBeLessThanOrEqual(60);
+    // FIFO：保留的是追加顺序的前缀。
+    expect(view.lessons[0]).toBe(lessons[0]);
+    // 不静默丢弃：被截断的全部进 evicted（总数守恒）。
+    expect(view.lessons.length + view.evicted.length).toBe(12);
   });
 
-  it('provider 抛错 / 未绑定 ⇒ 同样全量（异常不许进 agent 主循环）', () => {
+  it('provider 抛错 / 未绑定 ⇒ 同样截断（异常不许进 agent 主循环，也不许放行超界注入）', () => {
     const { policy } = freshService();
     const lessons = mkLessons(12);
     policy.applyUpdate({ addLessons: lessons });
     policy.setInjectionBudget({ maxLessons: 6, maxChars: 60 });
 
     // 未绑定 provider
-    expect(policy.getInjectableView().lessons).toHaveLength(12);
+    const unbounded = policy.getInjectableView();
+    expect(unbounded.lessons.length).toBeLessThanOrEqual(6);
+    expect(unbounded.chars).toBeLessThanOrEqual(60);
+    expect(unbounded.lessons.length + unbounded.evicted.length).toBe(12);
 
     // provider 故障
     policy.setEffectivenessProvider(() => {
       throw new Error('effectiveness source down');
     });
     const view = policy.getInjectableView();
-    expect(view.lessons).toHaveLength(12);
-    expect(view.evicted).toHaveLength(0);
+    expect(view.lessons.length).toBeLessThanOrEqual(6);
+    expect(view.lessons.length + view.evicted.length).toBe(12);
   });
 });
 

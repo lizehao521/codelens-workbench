@@ -5,14 +5,11 @@
  * injectionBudget（默认 maxLessons=8 / maxChars=480）。
  *
  * 关键约束：
- * 1. getInjectableView 返回的 lessons 不超过 maxLessons（需 effectivenessProvider 提供排序依据才裁剪）
+ * 1. getInjectableView 返回的 lessons 不超过 maxLessons（有无有效性数据都套同一硬闸）
  * 2. 注入字符数不超过 maxChars
- * 3. 超限时裁剪（selectInjections），不是静默丢弃（不是空集）
+ * 3. 超限时裁剪（selectInjections 或 FIFO 硬闸），不是静默丢弃（不是空集）
  * 4. 被裁剪的经验进 evicted 列表（可见，不是消失）
  * 5. getPolicy() 永远返回完整 lessons（裁剪只发生在注入视图，不写回 policy）
- *
- * 注：getInjectableView 在无 effectivenessProvider 时退化全量注入（不裁剪）——
- * 这是实现的正确行为（无有效性数据不裁剪）。裁剪测试必须先 setEffectivenessProvider。
  */
 import { describe, expect, it } from 'vitest';
 import { UpdateService } from '../../src/services/agent/update.service.js';

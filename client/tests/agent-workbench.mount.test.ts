@@ -69,9 +69,10 @@ describe('Agent 工作台挂载', () => {
     });
     // 顶栏品牌
     expect(container.textContent).toContain('CodeLens');
-    // 中栏空态引导（定位文案：一句话动手 / 每步可见 / 风险拍板 / 密钥留在本机）
-    expect(container.textContent).toContain('一句话交代，Agent 动手');
-    expect(container.textContent).toContain('密钥只留在本机');
+    // 中栏空态引导（无 Key 时显示 3 步快速上手卡片）
+    expect(container.textContent).toContain('配置 API Key');
+    expect(container.textContent).toContain('选择模型');
+    expect(container.textContent).toContain('说第一句话');
     // 右栏检视器
     expect(container.textContent).toContain('运行检视器');
     // 无 Key 引导条

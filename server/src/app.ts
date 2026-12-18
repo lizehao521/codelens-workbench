@@ -232,7 +232,7 @@ function isMainModule(): boolean {
 if (isMainModule()) {
   const runtime = createRuntime();
   const app = createApp({ runtime });
-  // RSI 自升级循环常驻驱动：非测试环境且未显式关闭时启动 cron 调度。
+  // RSI 自升级循环常驻驱动：非测试环境且未显式关闭时启动固定间隔调度。
   // 调度器实例在 createRuntime() 内已装配为 runtime.scheduler 单例。
   if (config.nodeEnv !== 'test' && process.env.RSI_SCHEDULER_ENABLED !== 'false') {
     void runtime.scheduler.start(migrateSchedulerConfig(runtime.db));

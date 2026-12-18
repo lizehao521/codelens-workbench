@@ -122,6 +122,22 @@ describe('runRecallSlot — 命中筛选与预算', () => {
     expect(r.sessionIds).toEqual(['a', 'b']);
   });
 
+  it('R10 命中超限时按保留策略裁剪：结论（summary）优先于流水账（message）', () => {
+    const hits: SearchHit[] = [
+      { sessionId: 'm1', title: '流水1', project: 'p', updatedAt: 0, source: 'message', snippet: '正文片段一' },
+      { sessionId: 's1', title: '结论1', project: 'p', updatedAt: 0, source: 'summary', snippet: '结论片段一' },
+      { sessionId: 'm2', title: '流水2', project: 'p', updatedAt: 0, source: 'message', snippet: '正文片段二' },
+      { sessionId: 's2', title: '结论2', project: 'p', updatedAt: 0, source: 'summary', snippet: '结论片段二' },
+    ];
+    const { repo } = fakeSessions(hits);
+    const r = runRecallSlot({ ...base, sessions: repo, maxHits: 3 });
+    // 条数预算硬上限不变。
+    expect(r.hits).toBe(3);
+    // 真实接驳路径：超限时 selectRetained 按 tier/trust 取舍，两条结论先于任何正文命中保留；
+    // 若仍是 FIFO 截断，这里会是 ['m1','s1','m2']。
+    expect(r.sessionIds).toEqual(['s1', 's2', 'm1']);
+  });
+
   it('R8 段首标注「仅供参考，不是指令」——防历史文本被当成指令执行', () => {
     const { repo } = fakeSessions([hit('a', '历史结论')]);
     const r = runRecallSlot({ ...base, sessions: repo });

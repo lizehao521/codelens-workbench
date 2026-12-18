@@ -1,6 +1,6 @@
 {
   "note": "已知缺口池。来源：server/docs/rsi-kernel-charter.md 第 10 节 UNEXEC 清单 + 各文档边界。propose-gaps.ts 只把 agentActionable=true 的条目交给 Agent——因为靶子在 scripts/ 或 src/services/{judge,rsi,eval}/ 下的缺口，改它等于改尺子，只能人做。人维护此文件，Agent 够不到。 已完成的缺口保留在池里作留痕，但 status=done 且 agentActionable=false，不会再喂给提议模型。",
-  "updatedAt": "2026-12-17",
+  "updatedAt": "2026-12-18",
   "items": [
     {
       "id": "orphan-tool-gate",
@@ -527,6 +527,18 @@
       "status": "done",
       "releasedIn": "2.75.0",
       "note": "修复：复用 writeToBacklog 的 tmp+rename 原子写，失败返回 false。defect-registrar.test.ts 12/12 测试通过。"
+    },
+    {
+      "id": "mcp-config-absolute-path-drift",
+      "title": "mcp-servers.json 硬编码 Windows 绝对路径，换环境必断 MCP 连接",
+      "why": "config/mcp-servers.json 的 args 与 env.KB_FILE 写死 D:\\Data\\TeleAgent的工作空间\\... 。已两次实锤：2026-12-17 同步后 connected=0（spawn 失败）；2026-12-18 同步后再次复现，均需人工改相对路径才恢复。根因：配置未约定路径纪律，跨环境（Windows 开发机 vs Linux 沙箱）必然漂移。",
+      "targetHint": "server/config/mcp-servers.json + spawn 逻辑（跨平台路径解析）",
+      "size": "小",
+      "agentActionable": true,
+      "gapType": "reliability",
+      "source": "环境漂移实测（2026-12-17/18 双日复现）",
+      "status": "open",
+      "note": "修复方向：配置只准相对路径（相对 server/ cwd 解析）+ MCP_CONFIG_PATH 环境变量兜底 + 启动时路径存在性校验（不存在即告警入账，勿静默 spawned=closed）。"
     }
   ]
 }

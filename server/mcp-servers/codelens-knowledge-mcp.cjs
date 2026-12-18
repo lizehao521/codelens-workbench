@@ -16,12 +16,32 @@ const KB_FILE = process.env.KB_FILE
   ? path.resolve(process.env.KB_FILE)
   : path.join(__dirname, '..', 'data', 'knowledge-base.json');
 
+/**
+ * 三态读取（P0-3）：文件缺失/不可读、JSON 损坏、结构非法 → isError:true
+ * （回包带错误信息 + console.error 留痕，可与「合法空库」区分）；
+ * 合法文件且 items 数组为空 → 合法空库（由调用方补「知识库为空」提示）。
+ */
 function readKb() {
+  let raw;
   try {
-    const raw = JSON.parse(fs.readFileSync(KB_FILE, 'utf8'));
-    return Array.isArray(raw.items) ? raw.items : [];
-  } catch {
-    return [];
+    raw = fs.readFileSync(KB_FILE, 'utf8');
+  } catch (err) {
+    const message = `知识库文件缺失或不可读：${err instanceof Error ? err.message : String(err)}`;
+    console.error('[kb]', message);
+    return { isError: true, message };
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.items)) {
+      const message = '知识库结构非法：缺少 items 数组';
+      console.error('[kb]', message);
+      return { isError: true, message };
+    }
+    return { isError: false, items: parsed.items };
+  } catch (err) {
+    const message = `知识库 JSON 损坏：${err instanceof Error ? err.message : String(err)}`;
+    console.error('[kb]', message);
+    return { isError: true, message };
   }
 }
 
@@ -61,9 +81,13 @@ function score(item, query) {
 function callTool(name, args) {
   try {
     if (name === 'kb_list') {
-      const items = readKb();
+      const kb = readKb();
+      if (kb.isError) return { content: [{ type: 'text', text: kb.message }], isError: true };
+      if (kb.items.length === 0) {
+        return { content: [{ type: 'text', text: '知识库为空（尚无任何可召回条目）' }] };
+      }
       return {
-        content: [{ type: 'text', text: JSON.stringify(items.map((i) => ({ id: i.id ?? '', title: i.title ?? '', tags: Array.isArray(i.tags) ? i.tags : [] })), null, 2) }],
+        content: [{ type: 'text', text: JSON.stringify(kb.items.map((i) => ({ id: i.id ?? '', title: i.title ?? '', tags: Array.isArray(i.tags) ? i.tags : [] })), null, 2) }],
       };
     }
     if (name === 'kb_search') {
@@ -71,7 +95,12 @@ function callTool(name, args) {
       const topK = Math.min(20, Math.max(1, Number(args.topK ?? 5)));
       // 红蓝对抗 FIX：空查询是错误条件，必须 isError:true（MCP 协议约定）。
       if (!query.trim()) return { content: [{ type: 'text', text: 'query 为空' }], isError: true };
-      const items = readKb()
+      const kb = readKb();
+      if (kb.isError) return { content: [{ type: 'text', text: kb.message }], isError: true };
+      if (kb.items.length === 0) {
+        return { content: [{ type: 'text', text: `知识库为空，无「${query}」相关条目` }] };
+      }
+      const items = kb.items
         .map((i) => ({ i, s: score(i, query) }))
         .filter((x) => x.s > 0)
         .sort((a, b) => b.s - a.s)

@@ -145,7 +145,7 @@ describe('F：四类状态', () => {
     expect(container.textContent).toContain('有文件改动后');
 
     act(() => root.render(createElement(RunInspector)));
-    expect(container.textContent).toContain('任务开始后，这里显示阶段、成本与风险');
+    expect(container.textContent).toContain('加载工具能力');
     expect(container.textContent).toContain('尚未开始');
   });
 
