@@ -96,6 +96,8 @@ export class AgentController {
     if (!sessionId) {
       throw new AppError('VALIDATION_ERROR', 'sessionId 不能为空', 400);
     }
+    // 与 stream 同口径：带设备归属的会话只允许属主设备中止，避免跨设备拒绝服务。
+    this.assertSessionOwnership(req, sessionId);
     const aborted = this.abortRegistry.abort(sessionId);
     res.json({ ok: true, aborted });
   }

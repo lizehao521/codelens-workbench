@@ -138,8 +138,11 @@ async function readJsonBody<T>(res: Response): Promise<T> {
   return JSON.parse(text) as T;
 }
 
-export async function get<T>(path: string, opts?: { timeoutMs?: number }): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, { signal: AbortSignal.timeout(opts?.timeoutMs ?? REQUEST_TIMEOUT_MS) });
+export async function get<T>(path: string, opts?: { timeoutMs?: number; deviceToken?: string | null }): Promise<T> {
+  const token = opts?.deviceToken;
+  const init: RequestInit = { signal: AbortSignal.timeout(opts?.timeoutMs ?? REQUEST_TIMEOUT_MS) };
+  if (token) init.headers = { 'X-Device-Token': token };
+  const res = await fetch(`${BASE}${path}`, init);
   if (!res.ok) throw await parseErrorResponse(res);
   return readJsonBody<T>(res);
 }

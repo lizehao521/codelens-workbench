@@ -26,6 +26,7 @@ export function CapabilityHost() {
   const openCapability = useUiStore((s) => s.openCapability);
   const closeCapability = useUiStore((s) => s.closeCapability);
   const activeSessionId = useServerSessionStore((s) => s.activeSessionId);
+  const deviceToken = useServerSessionStore((s) => s.deviceToken);
 
   useEffect(() => {
     const { rsi, evolutionProduct } = readDeepLink();
@@ -37,7 +38,7 @@ export function CapabilityHost() {
 
   return (
     <>
-      <JudgePanelModal open={activeModal === 'judge'} onClose={closeCapability} />
+      <JudgePanelModal open={activeModal === 'judge'} onClose={closeCapability} deviceToken={deviceToken} />
       <PolicyVersionsModal open={activeModal === 'policy'} onClose={closeCapability} />
       <RsiDashboardModal open={activeModal === 'rsi'} onClose={closeCapability} sessionId={sessionId} />
       <RsiSelfIterationDashboard open={activeModal === 'rsi-live'} onClose={closeCapability} />

@@ -83,10 +83,11 @@ export class SandboxPermissionService {
       allowDirs: validated,
       autoApprove: { ...this.config.autoApprove, ...(partial.autoApprove ?? {}) },
     };
-    // 运行中的 CallResolver 持有的是这个对象的引用：必须原地更新（不改 this.config 引用，
-    // 否则用户在本次 run 里打开“免审批”后，后续调用仍按旧配置弹审批）。
+    // 运行中的 CallResolver / executor 持有的是这个对象与数组的引用：必须原地更新
+    // （不改 this.config.autoApprove / allowDirs 引用，否则运行中的 run 仍按旧配置判定，
+    // 撤销已授权目录在本轮不生效）。
     Object.assign(this.config.autoApprove, next.autoApprove);
-    this.config.allowDirs = validated;
+    this.config.allowDirs.splice(0, this.config.allowDirs.length, ...validated);
     this.repo.set(next);
     return { ok: true };
   }

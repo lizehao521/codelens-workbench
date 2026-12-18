@@ -44,7 +44,8 @@ export type ParkedDecision =
   | 'reject'
   | 'expired'
   | 'aborted'
-  | 'revised_direct';
+  | 'revised_direct'
+  | 'revise_failed';
 
 interface CallPark {
   resolve: (decision: ParkedDecision) => void;
@@ -291,28 +292,9 @@ export class ApprovalService {
    * 且 extended=false。
    */
   prolong(approvalId: string, token: string): { approvalId: string; approvalToken: string; expiresAt: number; extended: boolean } {
-    const row = this.approvals.get(approvalId);
-    if (!row) throw new AppError('APPROVAL_NOT_FOUND', '审批不存在或已失效');
-    if (row.status !== 'pending') {
-      throw new AppError('APPROVAL_ALREADY_DECIDED', '该审批已处理，不能重复提交');
-    }
-    const toolCall = this.toolCalls.get(row.tool_call_id);
-    if (!toolCall) throw new AppError('APPROVAL_NOT_FOUND', '关联的工具调用不存在');
-
-    const verified = verifyApprovalToken(token, {
-      sessionId: row.session_id,
-      toolCallId: row.tool_call_id,
-      toolName: row.tool_name,
-      argsDigestValue: row.args_digest,
-    });
-    if (!verified.ok) {
-      throw new AppError('APPROVAL_TOKEN_MISMATCH', '审批令牌校验失败');
-    }
-    if (Date.now() > row.expires_at) {
-      this.approvals.markExpired(row.id);
-      this.settlePark(row.id, 'expired');
-      throw new AppError('APPROVAL_EXPIRED', '审批已过期（5 分钟有效期）');
-    }
+    // 复用 loadChallenge：同时校验 HMAC 签名、challenge_token_hash（令牌轮换后旧令牌
+    // 必须失效）、过期与 args_digest；只验签会让旧令牌在 reissue 后继续续期。
+    const { row } = this.loadChallenge(approvalId, token);
 
     const key = this.approvalToPark.get(row.id); const park = key ? this.callParks.get(key) : undefined;
     const boundedExpiry = park?.deadline ? Math.min(Date.now() + APPROVAL_TTL_MS, park.deadline) : Date.now() + APPROVAL_TTL_MS;
@@ -389,8 +371,16 @@ export class ApprovalService {
           retryable: false,
         },
       });
-      this.settlePark(row.id, 'reject'); // loop feeds the failure back to the LLM
+      this.settlePark(row.id, 'revise_failed'); // executor 只回灌失败观察，不重复落账/发 SSE
       throw new AppError('VALIDATION_ERROR', `新参数未通过校验：${gate.message}`);
+    }
+
+    const key = parkKey(row.session_id, toolCall.call_id);
+    const park = this.callParks.get(key);
+    // 任务预算已耗尽时不允许借改参数把审批等待续出 deadline。
+    if (park?.deadline !== undefined && park.deadline <= Date.now()) {
+      this.settlePark(row.id, 'expired');
+      throw new AppError('APPROVAL_EXPIRED', '任务预算已耗尽，无法继续修改参数');
     }
 
     this.approvals.markRevised(row.id);
@@ -419,16 +409,13 @@ export class ApprovalService {
       argsDigest: newDigest,
     });
 
-    const key = parkKey(row.session_id, toolCall.call_id);
-    const park = this.callParks.get(key);
-
     if (gate.verdict.approvalMode !== 'none') {
       const { token: newToken, tokenHash, expiresAt } = issueApprovalToken({
         sessionId: row.session_id,
         toolCallId: newRow.id,
         toolName: newRow.tool_name,
         argsDigestValue: newDigest,
-        expiresAt: Date.now() + APPROVAL_TTL_MS,
+        expiresAt: Math.min(Date.now() + APPROVAL_TTL_MS, park?.deadline ?? Infinity),
       });
       const newApproval = this.approvals.insert({
         sessionId: row.session_id,

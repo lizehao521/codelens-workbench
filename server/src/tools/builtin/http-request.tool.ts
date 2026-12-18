@@ -176,8 +176,10 @@ export const httpRequestTool: ToolDefinition = {
       // 就能让 https://b.com 收到调用方的 Authorization / Cookie / X-Api-Key。
       // 同源（含默认端口归一化）保持原样，否则「每跳一次就掉认证」。
       if (verdict.url && nextVerdict.url) {
+        const beforeHeaderCount = Object.keys(currentHeaders).length;
         const scopedHeaders = stripCrossOriginCredentials(currentHeaders, verdict.url, nextVerdict.url);
-        if (scopedHeaders !== currentHeaders) credentialsDropped = true;
+        // 该函数按契约恒返回新对象，不能用引用比较判「剥了凭据」；仅当确有头被移除时才算。
+        if (Object.keys(scopedHeaders).length < beforeHeaderCount) credentialsDropped = true;
         currentHeaders = scopedHeaders;
       }
       // 303 一律转 GET（HEAD 保持 HEAD）；301/302 **只把 POST 降级**为 GET —— RFC 9110 §15.4.3

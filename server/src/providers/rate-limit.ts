@@ -53,7 +53,29 @@ function lockPath(host: string): string {
   return `${statePath(host)}.lock`;
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
+  new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (!signal?.aborted) return;
+  const reason = signal.reason;
+  if (reason instanceof Error) throw reason;
+  throw new DOMException('Aborted', 'AbortError');
+}
 
 /**
  * D-04：finally 是否允许删除锁目录——只有当前锁的 owner 与自己的 token 一致时才删。
@@ -173,18 +195,33 @@ function hostOf(baseUrl: string): string {
  * 出网前调用：若本分钟内该 host 已发满 LIMIT 次，阻塞到最旧请求滑出窗口。
  * 这是 self-upgrade 循环对抗 NVIDIA 429 的统一闸门。
  */
-export async function acquireRateLimit(baseUrl: string): Promise<void> {
+export async function acquireRateLimit(baseUrl: string, signal?: AbortSignal): Promise<void> {
   const host = hostOf(baseUrl);
   // 循环而不是「睡一次就返回」：等待期间窗口会滑出旧记录，但**本次请求尚未入账**。
   // 睡醒后必须重新取号（acquireOnce 会在 wait<0 时写入当前时间戳），否则
   // “等待过的那一次”不计入窗口，限速会稳定漂移成 LIMIT+1/窗口。
   for (;;) {
+    throwIfAborted(signal);
     const prev = chains.get(host) ?? Promise.resolve(0);
     const next = prev.catch(() => {}).then(() => acquireOnce(host));
     chains.set(host, next);
     const wait = await next;
+    throwIfAborted(signal);
     if (wait <= 0) return;
     console.warn(`[rate-limit] host=${host} 已达 ${LIMIT}/min，等待 ${(wait / 1000).toFixed(1)}s`);
-    await sleep(wait);
+    await sleep(wait, signal);
   }
+}
+
+/** 等待限流并与超时/外部取消竞速；返回 false 表示等待期间被中止。 */
+export async function acquireRateLimitRace(baseUrl: string, signal: AbortSignal, timeoutPromise: Promise<never>): Promise<boolean> {
+  if (signal.aborted) return false;
+  const p = acquireRateLimit(baseUrl, signal);
+  p.catch(() => {});
+  const aborted = new Promise<void>((resolve) => {
+    if (signal.aborted) resolve();
+    else signal.addEventListener('abort', () => resolve(), { once: true });
+  });
+  await Promise.race([p, timeoutPromise, aborted]);
+  return !signal.aborted;
 }

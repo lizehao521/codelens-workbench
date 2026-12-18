@@ -59,7 +59,7 @@ export function exemptCategory(toolName: string, args: Record<string, unknown> =
   // 禁止为 exec 新增豁免键（AutoApproveConfig 只允许 fsDestructive / purge / httpWrite）。
   // 理由：exec 的语义是「启动任意程序」，不存在「这一类可以少看一眼」的细分，
   // 任何豁免键都等于一次点击换来永久 RCE。
-  if (toolName === 'sys.exec') return null;
+  if (toolName === 'sys.exec' || toolName === 'rsi.exec') return null;
   if (toolName === 'fs.write') {
     const op = String(args.operation ?? '');
     if (FS_PURGE_OPERATIONS.has(op)) return 'purge';

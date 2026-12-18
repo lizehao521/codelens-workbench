@@ -54,7 +54,7 @@ import { McpController } from './controllers/mcp.controller.js';
 import { ProvidersController } from './controllers/providers.controller.js';
 import { HealthController } from './controllers/health.controller.js';
 import { SandboxPermissionsController } from './controllers/sandbox-permissions.controller.js';
-import { SandboxPermissionService } from './services/tools/sandbox-permission.service.js'; import { ContractAuthority } from './services/governance/contract-authority.js'; import { BudgetAuthority } from './services/governance/budget-authority.js'; import { createMonotonicApplyHookFromJudgeRepo } from './services/governance/monotonic-gate.js'; import { createHeldoutShadow } from './services/governance/heldout-executor.js';
+import { SandboxPermissionService } from './services/tools/sandbox-permission.service.js'; import { ArtifactsController } from './controllers/artifacts.controller.js'; import { ArtifactService } from './services/artifacts/artifact.service.js'; import { ContractAuthority } from './services/governance/contract-authority.js'; import { BudgetAuthority } from './services/governance/budget-authority.js'; import { createMonotonicApplyHookFromJudgeRepo } from './services/governance/monotonic-gate.js'; import { createHeldoutShadow } from './services/governance/heldout-executor.js';
 import { CapabilityRegistryService } from './services/capability/capability-registry.service.js';
 import { CapabilitiesController } from './controllers/capabilities.controller.js';
 import { TraceService } from './services/observability/trace.service.js';
@@ -100,7 +100,7 @@ export interface Runtime {
   approvalService: ApprovalService;
   approvalController: ApprovalController;
   agentController: AgentController;
-  sessionsController: SessionsController;
+  sessionsController: SessionsController; artifactsController: ArtifactsController;
   toolsController: ToolsController;
   mcpController: McpController;
   providersController: ProvidersController;
@@ -377,7 +377,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     approvals,
     recovery,
   );
-  const toolsController = new ToolsController(registry, config.sandboxRoot);
+  const toolsController = new ToolsController(registry, config.sandboxRoot); const artifactsController = new ArtifactsController(sessions, new ArtifactService(toolResults, config.sandboxRoot));
   const pluginsController = new PluginsController();
 
   const mcpStore = new McpConfigStore(config.mcpConfigPath || undefined);
@@ -419,7 +419,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     () => registry.list().length,
   );
   const sandboxPermissionsController = new SandboxPermissionsController(sandboxPermissions);
-  const judgeController = new JudgeController(judge, policy);
+  const judgeController = new JudgeController(judge, policy, sessions);
   const policyController = new PolicyController(policy, heldout); // P3：细判观测面
   // RSI 自我迭代视图：依赖 db —— 看板读数（overview）要查会话/判决/代际对比。
   const rsiController = new RsiController(db);
@@ -488,7 +488,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     approvalService,
     approvalController,
     agentController,
-    sessionsController,
+    sessionsController, artifactsController,
     toolsController,
     mcpController,
     providersController,

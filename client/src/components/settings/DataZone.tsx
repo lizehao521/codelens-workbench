@@ -7,7 +7,7 @@ import { useServerSessionStore } from '../../stores/serverSessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useUiStore } from '../../stores/uiStore';
 import { getSessionDetail } from '../../services/api';
-import { saveDeviceToken } from '../../lib/device-store';
+import { clearDeviceTokens, loadDeviceToken } from '../../lib/device-store';
 import { cn } from '../../lib/cn';
 
 export function DataZone() {
@@ -23,7 +23,8 @@ export function DataZone() {
     try {
       const details = [];
       for (const session of sessions) {
-        details.push(await getSessionDetail(session.id, deviceToken));
+        // 每个会话用各自的设备令牌导出，多令牌历史数据下不会 403。
+        details.push(await getSessionDetail(session.id, loadDeviceToken(session.id)));
       }
       const blob = new Blob([JSON.stringify({ exportedAt: Date.now(), sessions: details }, null, 2)], {
         type: 'application/json',
@@ -43,11 +44,11 @@ export function DataZone() {
   };
 
   const handleClearLocal = (): void => {
-    // 只清本浏览器数据：设置、设备标识、活动会话指针（服务端会话不受影响）
+    // 只清本浏览器数据：设置、设备标识（含每会话令牌映射）、活动会话指针（服务端会话不受影响）
     localStorage.removeItem('codeagent.settings.v1');
-    localStorage.removeItem('codelens.deviceToken.v2');
     localStorage.removeItem('codelens.activeSession.v2');
-    saveDeviceToken('');
+    clearDeviceTokens();
+    useServerSessionStore.setState({ deviceToken: null });
     pushToast({ message: '本机数据已清除，刷新后生效', variant: 'info' });
     setConfirmClear(false);
   };

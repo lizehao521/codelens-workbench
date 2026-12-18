@@ -6,6 +6,7 @@
 import { Router } from 'express';
 import { createAgentRoutes } from './agent.routes.js';
 import { createSessionsRoutes } from './sessions.routes.js';
+import { createArtifactsRoutes } from './artifacts.routes.js';
 import { createToolsRoutes } from './tools.routes.js';
 import { createMcpRoutes } from './mcp.routes.js';
 import { createProvidersRoutes } from './providers.routes.js';
@@ -31,6 +32,7 @@ import type { Db } from '../repositories/db.js';
 import type { AgentController } from '../controllers/agent.controller.js';
 import type { ApprovalController } from '../controllers/approval.controller.js';
 import type { SessionsController } from '../controllers/sessions.controller.js';
+import type { ArtifactsController } from '../controllers/artifacts.controller.js';
 import type { ToolsController } from '../controllers/tools.controller.js';
 import type { McpController } from '../controllers/mcp.controller.js';
 import type { ProvidersController } from '../controllers/providers.controller.js';
@@ -56,6 +58,7 @@ export interface ApiRouterDeps {
   agent: AgentController;
   approvals: ApprovalController;
   sessions: SessionsController;
+  artifacts: ArtifactsController;
   tools: ToolsController;
   mcp: McpController;
   providers: ProvidersController;
@@ -87,6 +90,7 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   v1.use(createPlanRoutes({ plans: deps.plans }));
   v1.use(createAgentRoutes(deps.agent, deps.approvals));
   v1.use(createSessionsRoutes(deps.sessions));
+  v1.use(createArtifactsRoutes({ artifacts: deps.artifacts }));
   v1.use(createToolsRoutes(deps.tools));
   v1.use(createMcpRoutes(deps.mcp));
   v1.use(createProvidersRoutes(deps.providers));

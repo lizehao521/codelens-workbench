@@ -154,8 +154,8 @@ export function SessionSidebar({ onNavigate, className }: SessionSidebarProps) {
     setRecoverError(null);
     try {
       const data = await recoverSession(code, deviceToken);
-      // recover 会重绑设备令牌，必须把新 token 持久化，否则后续请求仍用旧 token 会 403。
-      saveDeviceToken(data.deviceToken);
+      // recover 会重绑设备令牌：写会话专属映射 + legacy 兜底，否则旧映射优先命中仍 403。
+      saveDeviceToken(data.deviceToken, data.session.id); saveDeviceToken(data.deviceToken);
       useServerSessionStore.setState({ deviceToken: data.deviceToken });
       resetToolCalls();
       resetApprovals();

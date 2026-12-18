@@ -96,9 +96,14 @@ export function resolveDeepTarget(input: DeepTargetInput): DeepTargetResolution 
   }
 
   // ── 凭证：客户端优先，服务端兜底。二者都没有就是「没配」，不是「请求错」。 ──
+  // 服务端 key 只允许发往服务端自己配置的地址（或可信 provider 目录解析出的地址）：
+  // 客户端自带 baseUrl 时绝不能回退服务端 key，否则等于把服务端 key 发到任意 URL。
   const clientKey = (opts.apiKey ?? '').trim();
   const serverKey = (deps.serverApiKey ?? '').trim();
-  const apiKey = clientKey || serverKey;
+  const requestedBaseUrl = (opts.baseUrl ?? '').trim();
+  const serverBaseUrl = (deps.deepAssessorBaseUrl ?? '').trim();
+  const mayUseServerKey = requestedBaseUrl === '' || requestedBaseUrl === serverBaseUrl;
+  const apiKey = clientKey || (mayUseServerKey ? serverKey : '');
   const keySource: DeepKeySource = clientKey ? 'client' : 'server';
   if (!apiKey) {
     return {
@@ -107,7 +112,7 @@ export function resolveDeepTarget(input: DeepTargetInput): DeepTargetResolution 
         runId,
         'not_configured',
         ['no_server_credential'],
-        'no_server_credential',
+        mayUseServerKey ? 'no_server_credential' : 'client_baseurl_requires_client_key',
       ),
     };
   }

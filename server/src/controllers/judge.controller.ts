@@ -16,6 +16,7 @@ import { parseContextSnapshot, type JudgeRunContextSnapshot, type ReplayEvidence
 import { COVERAGE_THRESHOLD, type LayerProfile } from '../services/judge/types.js';
 import type { KernelInsight } from '../services/judge/insight.js';
 import type { UpdateService } from '../services/agent/update.service.js';
+import { assertRunOwned, assertDeepBaseUrl, listRunsScoped, type SessionRepository } from './judge-guards.js';
 
 /** getRun 的 `?include=evidence` 才回原文；默认只回摘要。 */
 const INCLUDE_EVIDENCE = 'evidence';
@@ -31,17 +32,14 @@ export class JudgeController {
    *
    * 可选意味着 `new JudgeController(judge)` 的既有测试零改动，缺省时 `injection: null`。
    */
-  constructor(
-    private readonly judge: JudgeService,
-    private readonly policy?: UpdateService,
-  ) {}
+  constructor(private readonly judge: JudgeService, private readonly policy?: UpdateService, private readonly sessions?: SessionRepository) {}
 
   listRuns(req: Request, res: Response): void {
     const sessionId = typeof req.query.sessionId === 'string' && req.query.sessionId ? req.query.sessionId : undefined;
     const rawLimit = Number(req.query.limit ?? 20);
     const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 100) : 20;
 
-    const runs = this.judge.repository.listRuns({ sessionId, limit });
+    const runs = listRunsScoped(this.judge, this.sessions, req, sessionId, limit);
     res.json({
       runs: runs.map((r) => {
         const snapshot = parseContextSnapshot(r.context_json);
@@ -80,7 +78,7 @@ export class JudgeController {
       res.status(404).json({ error: { code: 'JUDGE_RUN_NOT_FOUND', message: `判决 ${id} 不存在` } });
       return;
     }
-    const snapshot = parseContextSnapshot(run.context_json);
+    assertRunOwned(this.sessions, run.session_id, req); const snapshot = parseContextSnapshot(run.context_json);
     const verdicts = this.judge.repository.listVerdicts(id);
     const includeEvidence = req.query.include === INCLUDE_EVIDENCE;
     res.json({
@@ -149,11 +147,12 @@ export class JudgeController {
       res.status(400).json({ error: { code: 'INVALID_RUN_ID', message: 'run id 必须是正整数' } });
       return;
     }
-    if (!this.judge.repository.getRun(id)) {
+    const existingRun = this.judge.repository.getRun(id);
+    if (!existingRun) {
       res.status(404).json({ error: { code: 'JUDGE_RUN_NOT_FOUND', message: `判决 ${id} 不存在` } });
       return;
     }
-    const source: ReplayEvidenceSource = req.query.evidence === 'current' ? 'current' : 'snapshot';
+    assertRunOwned(this.sessions, existingRun.session_id, req); const source: ReplayEvidenceSource = req.query.evidence === 'current' ? 'current' : 'snapshot';
     res.json(this.judge.replay(id, source));
   }
 
@@ -255,9 +254,9 @@ export class JudgeController {
       res.status(404).json({ error: { code: 'JUDGE_RUN_NOT_FOUND', message: `判决 ${id} 不存在` } });
       return;
     }
-
-    const body = (req.body ?? {}) as Record<string, unknown>;
+    assertRunOwned(this.sessions, run.session_id, req); const body = (req.body ?? {}) as Record<string, unknown>;
     const credentials = (body.credentials ?? null) as { apiKey?: unknown; baseUrl?: unknown } | null;
+    const clientBaseUrl = asString(body.baseUrl) || asString(credentials?.baseUrl);
 
     // 默认允许客户端凭证（与 /agent/stream 的既有行为一致：前端填了 key 就该能用）；
     // 运维可用 JUDGE_DEEP_ALLOW_CLIENT_KEY=0 收紧成「只认服务端 key」。
@@ -274,10 +273,11 @@ export class JudgeController {
     }
 
     const clientKey = typeof credentials?.apiKey === 'string' ? credentials.apiKey.trim() : '';
+    assertDeepBaseUrl(clientBaseUrl);
     const result = await this.judge.judgeDeep(id, {
       provider: asString(body.provider),
       model: asString(body.model),
-      baseUrl: asString(body.baseUrl) || asString(credentials?.baseUrl),
+      baseUrl: clientBaseUrl,
       apiKey: clientKey || undefined,
       force: body.force === true,
       timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,

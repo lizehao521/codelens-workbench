@@ -90,6 +90,16 @@ export function loadAllDeviceTokens(): string[] {
   return [...seen];
 }
 
+/** 清除本机全部设备令牌（每会话映射 + legacy 兜底）。 */
+export function clearDeviceTokens(): void {
+  try {
+    localStorage.removeItem(SESSION_TOKENS_KEY);
+    localStorage.removeItem(LEGACY_DEVICE_TOKEN_KEY);
+  } catch {
+    /* 忽略 */
+  }
+}
+
 export function loadActiveSessionId(): string | null {
   try {
     return localStorage.getItem(ACTIVE_SESSION_KEY);

@@ -58,18 +58,17 @@ export function criterionStatusLabel(status: string): string {
   return STATUS_LABEL[status as JudgeVerdictStatus] ?? (status || '未知状态');
 }
 
-export function JudgePanelModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function JudgePanelModal({ open, onClose, deviceToken = null }: { open: boolean; onClose: () => void; deviceToken?: string | null }) {
   const [tab, setTab] = useState<Tab>('runs');
-
   // 三个数据源并发拉取；任一失败则整体降级为错误态
   // （面板语义：要么三块都有，要么明确说明为什么没有）。
   const { data, error, loading } = useAsyncData(
     async () => ({
-      runs: await getJudgeRuns({ limit: 50 }),
+      runs: await getJudgeRuns({ limit: 50 }, deviceToken),
       selfCheck: await getJudgeSelfCheck(),
       lessons: await getJudgeEffectiveness(),
     }),
-    [open],
+    [open, deviceToken],
     { enabled: open, errorMessage: '加载判据塔数据失败' },
   );
   // 空值用模块级常量兜底：每次渲染新建空数组会让下游 memo 失效。
@@ -113,7 +112,7 @@ export function JudgePanelModal({ open, onClose }: { open: boolean; onClose: () 
         )}
 
         {!loading && !error && tab === 'runs' && (
-          <RunsView runs={runs} coverageThreshold={selfCheck?.coverageThreshold ?? 0.6} />
+          <RunsView runs={runs} coverageThreshold={selfCheck?.coverageThreshold ?? 0.6} deviceToken={deviceToken} />
         )}
         {!loading && !error && tab === 'self' && <SelfCheckView selfCheck={selfCheck} />}
         {!loading && !error && tab === 'policy' && <PolicyView lessons={lessons} />}
@@ -126,7 +125,7 @@ export function JudgePanelModal({ open, onClose }: { open: boolean; onClose: () 
   );
 }
 
-function RunsView({ runs, coverageThreshold }: { runs: JudgeRunSummary[]; coverageThreshold: number }) {
+function RunsView({ runs, coverageThreshold, deviceToken }: { runs: JudgeRunSummary[]; coverageThreshold: number; deviceToken: string | null }) {
   const [expanded, setExpanded] = useState<number | null>(null);
   const [details, setDetails] = useState<Record<number, JudgeCriterionVerdict[]>>({});
   const [loadingId, setLoadingId] = useState<number | null>(null);
@@ -142,7 +141,7 @@ function RunsView({ runs, coverageThreshold }: { runs: JudgeRunSummary[]; covera
   const deep = (id: number): void => {
     setDeepLoading(id);
     setDeepError((prev) => ({ ...prev, [id]: '' }));
-    deepJudgeRun(id, {})
+    deepJudgeRun(id, {}, deviceToken)
       .then((r) => setDeeps((prev) => ({ ...prev, [id]: r })))
       .catch((err) => setDeepError((prev) => ({ ...prev, [id]: err instanceof Error ? err.message : '深判失败' })))
       .finally(() => setDeepLoading(null));
@@ -157,7 +156,7 @@ function RunsView({ runs, coverageThreshold }: { runs: JudgeRunSummary[]; covera
     if (details[id]) return;
     setLoadingId(id);
     setLoadError(null);
-    getJudgeRun(id)
+    getJudgeRun(id, deviceToken)
       .then((d) => setDetails((prev) => ({ ...prev, [id]: d.verdicts })))
       .catch((err) => setLoadError(err instanceof Error ? err.message : '加载判据明细失败'))
       .finally(() => setLoadingId(null));
@@ -167,7 +166,7 @@ function RunsView({ runs, coverageThreshold }: { runs: JudgeRunSummary[]; covera
   const replay = (id: number): void => {
     setReplayLoading(id);
     setReplayError((prev) => ({ ...prev, [id]: '' }));
-    replayJudgeRun(id, 'snapshot')
+    replayJudgeRun(id, 'snapshot', deviceToken)
       .then((r) => setReplays((prev) => ({ ...prev, [id]: r })))
       .catch((err) => setReplayError((prev) => ({ ...prev, [id]: err instanceof Error ? err.message : '复算失败' })))
       .finally(() => setReplayLoading(null));

@@ -67,7 +67,8 @@ export interface ExecutorDeps {
   onApprovalDecision?: (info: {
     toolCall: ToolCallRow;
     approvalMode: 'soft' | 'hard' | 'two_step';
-    decision: 'allow_once' | 'allow_session' | 'reject' | 'expired' | 'aborted' | 'revised_direct';
+    decision:
+      'allow_once' | 'allow_session' | 'reject' | 'expired' | 'aborted' | 'revised_direct' | 'revise_failed';
   }) => void;
   /**
    * 计划写上下文 provider（方向一残留②）：按 sessionId 派生活跃条目准入上下文。
@@ -289,6 +290,10 @@ export class ToolExecutor {
           approvalMode: approvalMode as 'soft' | 'hard' | 'two_step',
           decision,
         });
+        if (decision === 'revise_failed') { // approval.service 已落账并发过唯一一次 tool_result，这里只回灌观察
+          const failed = this.deps.toolCalls.get(toolCall.id), message = failed?.error_msg ?? '改参数未通过校验';
+          return { callId: toolCall.call_id, toolCallId: toolCall.id, toolName: toolCall.tool_name, status: 'failed', summary: `改参数未通过校验：${message}`, observation: `工具 ${toolCall.tool_name} 未执行：改参数未通过校验：${message}`, errorKind: failed?.error_kind === 'security' ? 'security' : 'invalid_args' };
+        }
         if (decision === 'reject' || decision === 'expired' || decision === 'aborted') {
           const base =
             decision === 'reject'

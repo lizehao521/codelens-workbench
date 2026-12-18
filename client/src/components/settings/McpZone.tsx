@@ -52,12 +52,12 @@ function renderCapabilityBadge(cap: McpCapabilities) {
 }
 
 function renderToolSchemaPreview(tool: McpToolCacheEntry) {
-  const props = tool.inputSchema && typeof tool.inputSchema === 'object' && 'properties' in tool.inputSchema
-    ? (tool.inputSchema as Record<string, unknown>).properties as Record<string, unknown>
-    : null;
-  const required = tool.inputSchema && typeof tool.inputSchema === 'object' && 'required' in tool.inputSchema
-    ? (tool.inputSchema as Record<string, unknown>).required as string[]
-    : [];
+  // 外部 MCP 返回的 schema 不可信：properties 须为对象，required 须为字符串数组，畸形按空处理。
+  const schema = tool.inputSchema && typeof tool.inputSchema === 'object' ? (tool.inputSchema as Record<string, unknown>) : null;
+  const rawProps = schema?.properties;
+  const props = rawProps && typeof rawProps === 'object' && !Array.isArray(rawProps) ? (rawProps as Record<string, unknown>) : null;
+  const rawReq = schema?.required;
+  const required = Array.isArray(rawReq) ? rawReq.filter((x): x is string => typeof x === 'string') : [];
 
   if (!props || Object.keys(props).length === 0) return null;
 
@@ -69,10 +69,10 @@ function renderToolSchemaPreview(tool: McpToolCacheEntry) {
       </summary>
       <div className="mt-1 ml-4 space-y-0.5 font-mono text-[11px] text-text-tertiary border-l border-border-subtle pl-2">
         {Object.entries(props).map(([key, schema]) => {
-          const s = schema as Record<string, unknown>;
+          const s = schema && typeof schema === 'object' && !Array.isArray(schema) ? (schema as Record<string, unknown>) : {};
           const isRequired = required.includes(key);
-          const type = s.type as string | undefined;
-          const desc = s.description as string | undefined;
+          const type = typeof s.type === 'string' ? s.type : undefined;
+          const desc = typeof s.description === 'string' ? s.description : undefined;
           return (
             <div key={key} className="flex items-start gap-1">
               <span className="shrink-0 text-accent">{key}</span>

@@ -172,6 +172,16 @@ export function buildEffectPreview(
           ? '已有写前快照，可从证据链撤销'
           : '未开启写前快照，覆盖后原文不可恢复';
       }
+    } else if (operation === 'replace') {
+      summary = item.exists
+        ? `将替换文件 ${display} 中的匹配内容（文件 ${item.bytes ?? 0} 字节）`
+        : `目标文件不存在，replace 不会修改 ${display}`;
+      if (item.exists) {
+        reversible = Boolean(ctx.checkpointEnabled);
+        recoveryNote = ctx.checkpointEnabled
+          ? '已有写前快照，可从证据链撤销'
+          : '未开启写前快照，替换后原文不可恢复';
+      }
     } else if (operation === 'create') {
       summary = `将创建文件 ${display}`;
     } else if (operation === 'append') {
@@ -216,7 +226,7 @@ export function buildEffectPreview(
     };
   }
 
-  if (def.name === 'sys.exec') {
+  if (def.name === 'sys.exec' || def.name === 'rsi.exec') {
     const command = String(args.command ?? '');
     const execArgs = Array.isArray(args.args) ? args.args.map((v) => String(v)) : [];
     const cwd = String(args.cwd ?? '.');

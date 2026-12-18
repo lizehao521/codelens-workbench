@@ -4,7 +4,7 @@ import type { ToolDefinition } from '../../types/tool.js';
 import path from 'node:path';
 import pLimit from 'p-limit';
 import { resolveInSandboxAsync } from './path-jail.js';
-import { walkFiles, DEFAULT_MAX_DEPTH, DEFAULT_MAX_FILE_SIZE, isBinaryFile, type WalkSkipReason } from './sandbox-walk.js';
+import { walkFiles, DEFAULT_MAX_DEPTH, DEFAULT_MAX_FILE_SIZE, isBinaryFile, isOutsideSandboxRelative, type WalkSkipReason } from './sandbox-walk.js'; import { isAbsoluteCandidate } from './path-lexical.js';
 import { checkGlobPatternSupport, globToRegExp } from './glob.js';
 import { config } from '../../config/env.js';
 import { checkRegexPattern } from '../../utils/regex-safety.js';
@@ -193,22 +193,24 @@ export const codeSearchTool: ToolDefinition = {
     // path 可以直接指向一个文件：只检索该文件，不再要求它必须是目录。
     if (stats.isFile()) {
       filesScanned++;
+      // 绝对路径（allowedDirs）回显绝对路径：sandboxRelative 此时相对授权目录，会和沙箱内同名路径混淆。
+      const singleDisplay = isAbsoluteCandidate(rootPath) ? jail.absolutePath : jail.sandboxRelative;
       try {
         if (stats.size <= maxFileSize) {
           // 二进制判定走 sandbox-walk 的单一实现（头部 512B 样本 + UTF-8 合法性优先）。
           // 这里曾另抄一份「高位字节占比 > 30%」的旧口径，于是同一仓里两条判定打架：
           // walk 侧修好之后，code.search 按单文件路径检索仍把中文注释源码判成二进制跳过。
           if (await isBinaryFile(jail.absolutePath)) {
-            skipped.push({ file: jail.sandboxRelative, reason: 'binary', size: stats.size });
+            skipped.push({ file: singleDisplay, reason: 'binary', size: stats.size });
           } else {
-            perFileHits.push({ file: jail.sandboxRelative, hits: scanContent(jail.sandboxRelative, await readFile(jail.absolutePath, 'utf8')) });
+            perFileHits.push({ file: singleDisplay, hits: scanContent(singleDisplay, await readFile(jail.absolutePath, 'utf8')) });
           }
         } else {
-          skipped.push({ file: jail.sandboxRelative, reason: 'size_exceeded', size: stats.size });
+          skipped.push({ file: singleDisplay, reason: 'size_exceeded', size: stats.size });
         }
       } catch (error) {
         skipped.push({
-          file: jail.sandboxRelative,
+          file: singleDisplay,
           reason: 'unreadable',
           size: stats.size,
           error: error instanceof Error ? error.message : String(error),
@@ -228,10 +230,12 @@ export const codeSearchTool: ToolDefinition = {
       const filePromises: Array<Promise<void>> = [];
       for await (const walkResult of walker) {
         filesScanned++;
-        const absoluteFile = path.join(ctx.sandboxRoot, walkResult.file);
+        const absoluteFile = walkResult.absolutePath ?? path.join(ctx.sandboxRoot, walkResult.file);
+        // allowedDirs 在沙箱外时 walkResult.file 带 ../，下游不可用；统一回显绝对路径。
+        const displayFile = isOutsideSandboxRelative(walkResult.file) ? absoluteFile : walkResult.file;
 
         if (walkResult.skipped) {
-          skipped.push({ file: walkResult.file, reason: walkResult.skipReason!, size: walkResult.size! });
+          skipped.push({ file: displayFile, reason: walkResult.skipReason!, size: walkResult.size! });
           continue;
         }
 
@@ -240,13 +244,13 @@ export const codeSearchTool: ToolDefinition = {
           try {
             // 与单文件分支同一判定源，避免两套口径漂移（见上）。
             if (await isBinaryFile(absoluteFile)) {
-              skipped.push({ file: walkResult.file, reason: 'binary', size: (await stat(absoluteFile)).size });
+              skipped.push({ file: displayFile, reason: 'binary', size: (await stat(absoluteFile)).size });
             } else {
-              perFileHits.push({ file: walkResult.file, hits: scanContent(walkResult.file, await readFile(absoluteFile, 'utf8')) });
+              perFileHits.push({ file: displayFile, hits: scanContent(displayFile, await readFile(absoluteFile, 'utf8')) });
             }
           } catch (error) {
             skipped.push({
-              file: walkResult.file,
+              file: displayFile,
               reason: 'unreadable',
               size: walkResult.size ?? 0,
               error: error instanceof Error ? error.message : String(error),

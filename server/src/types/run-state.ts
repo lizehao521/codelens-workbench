@@ -61,6 +61,7 @@ export interface RunApprovalRecord {
     | 'expired'
     | 'aborted'
     | 'revised'
+    | 'revise_failed'
     /** E：沿用了同一 run 内上一次可逆写入的授权（未弹卡）。 */
     | 'deduped';
   at: number;

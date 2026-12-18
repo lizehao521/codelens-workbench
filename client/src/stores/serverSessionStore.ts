@@ -117,6 +117,7 @@ export const useServerSessionStore = create<ServerSessionState>((set, get) => ({
   selectSession: async (id) => {
     const reqId = ++detailSeq; // E2：并发选会话只认最后一次请求
     const prevPersisted = loadActiveSessionId();
+    const prevActive = get().activeSessionId;
     // 加载该会话专属的 deviceToken
     const token = loadDeviceToken(id);
     set({ detailLoading: true, activeSessionId: id, lastError: null, deviceToken: token });
@@ -128,7 +129,10 @@ export const useServerSessionStore = create<ServerSessionState>((set, get) => ({
       // 只存 callId，不在此水合 toolCallStore，刷新/跨设备恢复后卡片全部渲染 null。
       useToolCallStore.getState().hydrate(detail.toolCalls ?? []);
       set({
-        messages: detail.messages,
+        // 落库的 reasoning_content 还原为界面使用的 reasoningText，刷新/reconcile 后推理块不丢。
+        messages: detail.messages.map((m) =>
+          !m.reasoningText && m.reasoningContent ? { ...m, reasoningText: m.reasoningContent } : m,
+        ),
         sessions: detail.session
           ? get().sessions.map((s) => (s.id === id ? { ...s, ...detail.session } : s))
           : get().sessions,
@@ -147,6 +151,17 @@ export const useServerSessionStore = create<ServerSessionState>((set, get) => ({
         useUiStore.getState().startAutoRecovery(id);
       }
       saveActiveSessionId(prevPersisted); // X1（E4-B-F3 闭环）：失败回退持久指针
+      // 刷新当前会话（reconcileAfterRun）失败时保留已渲染的消息/工具卡：一次瞬时网络错误
+      // 不应抹掉刚生成的回答。只有切换到其它会话失败才清空旧视图。
+      const isRefresh = id === prevActive || id === prevPersisted;
+      if (isRefresh) {
+        set({
+          activeSessionId: prevActive ?? prevPersisted,
+          detailLoading: false,
+          lastError: err instanceof Error ? err.message : '会话详情加载失败',
+        });
+        return;
+      }
       // FIX: M-14 — 失败路径同样回滚内存 activeSessionId，否则内存与持久化值脱节。
       // 失败也清空工具存储：残留的上个会话卡片会错挂到新会话的消息上
       useToolCallStore.getState().reset();
@@ -185,7 +200,8 @@ export const useServerSessionStore = create<ServerSessionState>((set, get) => ({
 
   removeOnServer: async (id) => {
     detailSeq++; // E4-F1：删除会话同样作废在途详情
-    await deleteSession(id, get().deviceToken);
+    // 多令牌历史数据下必须用目标会话自己的 token，否则拿当前会话 token 删别的会话会 403。
+    await deleteSession(id, loadDeviceToken(id));
     // BUG-4：服务端删除成功后，一并清理本设备该会话的令牌映射（否则 localStorage 只增不减）
     deleteDeviceTokenForSession(id);
     const rest = get().sessions.filter((s) => s.id !== id);
@@ -210,7 +226,7 @@ export const useServerSessionStore = create<ServerSessionState>((set, get) => ({
     const prev = get().sessions.find((s) => s.id === id);
     set({ sessions: get().sessions.map((s) => (s.id === id ? { ...s, title } : s)) });
     try {
-      const data = await patchSession(id, { title }, get().deviceToken);
+      const data = await patchSession(id, { title }, loadDeviceToken(id));
       set({ sessions: get().sessions.map((s) => (s.id === id ? { ...s, ...data.session } : s)) });
     } catch {
       if (prev) set({ sessions: get().sessions.map((s) => (s.id === id ? prev : s)) });

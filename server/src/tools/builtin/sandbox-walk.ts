@@ -145,10 +145,17 @@ export async function shouldSkipFile(filePath: string, maxFileSize: number = DEF
  */
 export interface WalkFileResult {
   file: string;
+  /** 文件（符号链接取链接本身）的绝对路径；供 allowedDirs 场景做匹配/回显。 */
+  absolutePath?: string;
   skipped?: boolean;
   skipReason?: WalkSkipReason;
   size?: number;
   error?: string;
+}
+
+/** `file`（相对沙箱根）是否指向沙箱之外（allowedDirs 场景会带 `../` 前缀）。 */
+export function isOutsideSandboxRelative(file: string): boolean {
+  return file === '..' || /^\.\.[/\\]/.test(file) || path.isAbsolute(file);
 }
 
 export async function* walkFiles(
@@ -239,11 +246,11 @@ export async function* walkFiles(
           // Check file size and binary on target
           const skipCheck = await shouldSkipFile(targetPath, maxFileSize);
           if (skipCheck.skipped) {
-            yield { file: symlinkRelativePath, skipped: true, skipReason: skipCheck.reason, size: skipCheck.size };
+            yield { file: symlinkRelativePath, absolutePath: fullPath, skipped: true, skipReason: skipCheck.reason, size: skipCheck.size };
             continue;
           }
           // Yield the symlink's path, not the target's path
-          yield { file: symlinkRelativePath };
+          yield { file: symlinkRelativePath, absolutePath: fullPath };
         }
         continue;
       }
@@ -263,13 +270,13 @@ export async function* walkFiles(
           const skipCheck = await shouldSkipFile(fullPath, maxFileSize);
           if (skipCheck.skipped) {
             const relativePath = path.relative(realSandbox, fullPath).replace(/\\/g, '/');
-            yield { file: relativePath, skipped: true, skipReason: skipCheck.reason, size: skipCheck.size };
+            yield { file: relativePath, absolutePath: fullPath, skipped: true, skipReason: skipCheck.reason, size: skipCheck.size };
             continue;
           }
         }
         // Return path relative to sandbox root
         const relativePath = path.relative(realSandbox, fullPath).replace(/\\/g, '/');
-        yield { file: relativePath };
+        yield { file: relativePath, absolutePath: fullPath };
       }
     }
   }

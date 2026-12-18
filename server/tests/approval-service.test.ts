@@ -326,7 +326,7 @@ describe('ApprovalService.prolong (AUDIT-009)', () => {
       tool_call_id: `tc_${callId}`,
       tool_name: 'fs.write',
       args_digest: digest,
-      challenge_token_hash: 'stale-hash',
+      challenge_token_hash: sha256Hex(token),
       status: 'pending',
       decision: null,
       reason: null,

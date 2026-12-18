@@ -16,6 +16,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createRuntime, type Runtime } from '../src/runtime.js';
+import { sha256Hex } from '../src/utils/hash.js';
 import { FakeLlm } from './fixtures/fake-llm.js';
 
 let runtime: Runtime;
@@ -26,6 +27,8 @@ let tmpRoot: string;
 let sessionId: string;
 
 const SECRET = 'sk-api-SECRET-999';
+const DEVICE_TOKEN = 'deep-api-device-token';
+const AUTH_HEADERS = { 'X-Device-Token': DEVICE_TOKEN };
 
 beforeEach(async () => {
   tmpRoot = mkdtempSync(path.join(tmpdir(), 'codelens-deep-api-'));
@@ -39,9 +42,9 @@ beforeEach(async () => {
   sessionId = 'sess-api-1';
   const now = Date.now();
   runtime.db.run(
-    `INSERT INTO sessions (id, title, provider, model, channel_mode, degraded, message_count, total_tokens, created_at, updated_at)
-     VALUES (?, ?, 'custom', 'fake-model', 'auto', 0, 2, 0, ?, ?)`,
-    [sessionId, '深判 API', now, now],
+    `INSERT INTO sessions (id, title, provider, model, channel_mode, degraded, message_count, total_tokens, created_at, updated_at, device_token_hash)
+     VALUES (?, ?, 'custom', 'fake-model', 'auto', 0, 2, 0, ?, ?, ?)`,
+    [sessionId, '深判 API', now, now, sha256Hex(DEVICE_TOKEN)],
   );
   runtime.db.run(
     `INSERT INTO messages (id, session_id, seq, role, content, tokens, is_summary, created_at)
@@ -87,7 +90,7 @@ function judgedRun(): number {
 async function post(urlPath: string, body: unknown): Promise<{ status: number; body: any }> {
   const res = await fetch(`${base}${urlPath}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...AUTH_HEADERS },
     body: JSON.stringify(body),
   });
   return { status: res.status, body: await res.json() };
@@ -111,6 +114,24 @@ describe('POST /judge/runs/:id/deep-judge', () => {
     const missing = await post('/api/v1/judge/runs/999999/deep-judge', creds());
     expect(missing.status).toBe(404);
     expect(missing.body.error.code).toBe('JUDGE_RUN_NOT_FOUND');
+  });
+
+  it('设备令牌不匹配 ⇒ 403（判决按会话归属隔离）', async () => {
+    const parent = judgedRun();
+    const res = await fetch(`${base}/api/v1/judge/runs/${parent}`, { headers: { 'X-Device-Token': 'other-device' } });
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('SESSION_ACCESS_DENIED');
+  });
+
+  it('客户端 baseUrl 非法（非 http(s) / 带内嵌凭据）⇒ 400 且不发请求', async () => {
+    const parent = judgedRun();
+    const res = await post(`/api/v1/judge/runs/${parent}/deep-judge`, {
+      ...creds(),
+      baseUrl: 'http://user:pass@127.0.0.1:1',
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('JUDGE_DEEP_BAD_BASEURL');
+    expect(fake.requests).toHaveLength(0);
   });
 
   it('成功深判 ⇒ 200，响应含 tier/parentRun/指纹，且不含凭证原文', async () => {
@@ -167,7 +188,7 @@ describe('POST /judge/runs/:id/deep-judge', () => {
     const deep = await post(`/api/v1/judge/runs/${parent}/deep-judge`, creds());
     expect(deep.status).toBe(200);
 
-    const res = await fetch(`${base}/api/v1/judge/runs/${parent}`);
+    const res = await fetch(`${base}/api/v1/judge/runs/${parent}`, { headers: AUTH_HEADERS });
     const body = await res.json();
     expect(body.run.tier).toBe('rules');
     expect(body.run.latestDeep).toBeTruthy();

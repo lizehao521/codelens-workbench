@@ -342,13 +342,6 @@ export class AgentLoopService {
       return null;
     }
 
-    this.deps.runState?.start({
-      runId,
-      sessionId: session.id,
-      provider: req.provider,
-      model: req.model,
-      channel: req.channelMode,
-    });
     if (req.rsiMeasure === false) {
       this.nonMeasureSessions.add(session.id);
       this.measureSampleCounts.delete(session.id);
@@ -356,16 +349,21 @@ export class AgentLoopService {
       this.nonMeasureSessions.delete(session.id);
       this.measureSampleCounts.set(session.id, Math.max(1, req.rsiMeasureSamples ?? 1));
     }
-    this.deps.runState?.stage(runId, 'connecting');
-
-    const traceId = this.deps.trace?.startTrace(session.id, `run:${req.provider}/${req.model}`)?.traceId ?? null;
-    if (traceId) this.activeTraces.set(session.id, traceId);
 
     if (this.deps.abortRegistry.isActive(session.id)) {
-      // D19：同会话新请求取代旧任务时，旧流的中止原因应显示「被新请求取代」，
-      // 而不是误报「用户中止」。
+      // D19：被新请求取代的旧任务，中止原因应显示「被新请求取代」而非「用户中止」。
       await this.deps.abortRegistry.abortAndWait(session.id, undefined, 'superseded');
     }
+    // 超时放行不等于旧 run 已退出：必须等 settled 才能接管同一 session，否则并发双写。
+    if (!this.deps.abortRegistry.canProceed(session.id)) {
+      sse.emit('error', { code: 'AGENT_BUSY', message: '会话仍有上一个任务在收尾，请稍后重试', retryable: true });
+      return null;
+    }
+    // traceId / RunState 必须等旧 run 退出后再登记：先写会让旧 run 的 finish() 读到新 trace，最终误删映射。
+    this.deps.runState?.start({ runId, sessionId: session.id, provider: req.provider, model: req.model, channel: req.channelMode });
+    this.deps.runState?.stage(runId, 'connecting');
+    const traceId = this.deps.trace?.startTrace(session.id, `run:${req.provider}/${req.model}`)?.traceId ?? null;
+    if (traceId) this.activeTraces.set(session.id, traceId);
     const registryController = this.deps.abortRegistry.register(session.id);
     const cancel = new RunCancellation()
       .link(registryController.signal, 'abort')
@@ -778,7 +776,10 @@ export class AgentLoopService {
     // 旧 run finally 删掉新 run 的 traceId，观测数据丢失
     if (p.traceId) {
       this.deps.trace?.endTrace(p.traceId, p.traceStatus);
-      this.activeTraces.delete(p.session.id);
+      // 仅删除属于自己的映射：旧 run 的收尾不得删掉后继 run 的 traceId。
+      if (this.activeTraces.get(p.session.id) === p.traceId) {
+        this.activeTraces.delete(p.session.id);
+      }
     }
     this.deps.abortRegistry.release(p.session.id, p.controller);
     // A-01：兜底 Key 用量统一在此记账（含上游中途失败已恢复的部分用量，P0-1）。

@@ -202,7 +202,7 @@ export class SessionsController {
       id: row.id,
       seq: row.seq,
       role: row.role,
-      content: row.content,
+      content: row.content, reasoningContent: row.reasoning_content,
       segments: safeParseJson(row.segments_json),
       tokens: row.tokens,
       isSummary: row.is_summary === 1,

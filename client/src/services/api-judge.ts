@@ -135,19 +135,19 @@ export interface LessonEffectivenessRow {
   passRate: number | null;
 }
 
-/** GET /api/v1/judge/runs —— 判决历史（可按会话过滤）。 */
-export async function getJudgeRuns(params: { sessionId?: string; limit?: number } = {}): Promise<JudgeRunSummary[]> {
+/** GET /api/v1/judge/runs —— 判决历史（可按会话过滤；服务端按设备令牌隔离会话）。 */
+export async function getJudgeRuns(params: { sessionId?: string; limit?: number } = {}, deviceToken?: string | null): Promise<JudgeRunSummary[]> {
   const res = await get<{ runs: JudgeRunSummary[] }>(
     withQuery('/judge/runs', { sessionId: params.sessionId, limit: params.limit }),
+    { deviceToken },
   );
   return res.runs;
 }
 
 /** GET /api/v1/judge/runs/:id —— 单次判决的逐条判据。 */
-export async function getJudgeRun(
-  id: number,
-): Promise<{ run: JudgeRunSummary & { context: unknown; towerTotal?: number | null }; verdicts: JudgeCriterionVerdict[] }> {
-  return get(`/judge/runs/${id}`);
+export async function getJudgeRun(id: number, deviceToken?: string | null):
+  Promise<{ run: JudgeRunSummary & { context: unknown; towerTotal?: number | null }; verdicts: JudgeCriterionVerdict[] }> {
+  return get(`/judge/runs/${id}`, { deviceToken });
 }
 
 /**
@@ -156,11 +156,9 @@ export async function getJudgeRun(
  * 用判决当时的证据与阈值重算，返回 reproduced / mismatch / unreproducible。
  * unreproducible 也是 200：它是一条结论（证据没存够），不是请求失败。
  */
-export async function replayJudgeRun(
-  id: number,
-  evidence: 'snapshot' | 'current' = 'snapshot',
-): Promise<JudgeReplayResult> {
-  return get(`/judge/runs/${id}/replay?evidence=${evidence}`);
+export async function replayJudgeRun(id: number, evidence: 'snapshot' | 'current' = 'snapshot', deviceToken?: string | null):
+  Promise<JudgeReplayResult> {
+  return get(`/judge/runs/${id}/replay?evidence=${evidence}`, { deviceToken });
 }
 
 /** 深判返回的判据条目：与 getRun 的条目不同，它没有数据库 id（还没被读回来）。 */
@@ -222,8 +220,9 @@ export interface JudgeDeepRequest {
 }
 
 /** 事后深判：用 LLM 重判某次运行的 L2 语义层，追加一条子判决。 */
-export async function deepJudgeRun(id: number, body: JudgeDeepRequest = {}): Promise<JudgeDeepResult> {
-  return send<JudgeDeepResult>(`/judge/runs/${id}/deep-judge`, body);
+export async function deepJudgeRun(id: number, body: JudgeDeepRequest = {}, deviceToken?: string | null):
+  Promise<JudgeDeepResult> {
+  return send<JudgeDeepResult>(`/judge/runs/${id}/deep-judge`, body, 'POST', deviceToken);
 }
 
 /** GET /api/v1/judge/selfcheck —— 金丝雀判别力 + 阈值 + 未实现层声明。 */

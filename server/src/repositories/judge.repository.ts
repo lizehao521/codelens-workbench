@@ -128,12 +128,21 @@ export class JudgeRepository {
     insertVerdictRows(this.db, runId, sessionId, verdicts);
   }
 
-  listRuns(options: { sessionId?: string; limit?: number } = {}): JudgeRunRow[] {
+  listRuns(options: { sessionId?: string; sessionIds?: ReadonlySet<string>; limit?: number } = {}): JudgeRunRow[] {
     const limit = Math.min(Math.max(options.limit ?? 20, 1), 200);
     if (options.sessionId) {
       return this.db.all<JudgeRunRow>(
         `SELECT * FROM judge_runs WHERE session_id = ? ORDER BY id DESC LIMIT ?`,
         [options.sessionId, limit],
+      );
+    }
+    if (options.sessionIds) {
+      const ids = [...options.sessionIds];
+      if (ids.length === 0) return [];
+      const placeholders = ids.map(() => '?').join(',');
+      return this.db.all<JudgeRunRow>(
+        `SELECT * FROM judge_runs WHERE session_id IN (${placeholders}) ORDER BY id DESC LIMIT ?`,
+        [...ids, limit],
       );
     }
     return this.db.all<JudgeRunRow>(`SELECT * FROM judge_runs ORDER BY id DESC LIMIT ?`, [limit]);

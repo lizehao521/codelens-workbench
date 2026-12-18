@@ -49,8 +49,8 @@ export interface SessionMessageRow {
   createdAt: number;
   /** 本地流式态（服务端详情不带；刷新后由 reconcile 覆盖） */
   status?: MessageStatus;
-  /** 流式累积的 reasoning 文本（thinking 模型） */
-  reasoningText?: string;
+  /** 本地流式 reasoning 文本（thinking 模型）；reasoningContent 为服务端回传原文 */
+  reasoningText?: string; reasoningContent?: string | null;
 }
 
 /** GET /api/v1/sessions/:id 详情内的工具调用行（审计一等公民） */

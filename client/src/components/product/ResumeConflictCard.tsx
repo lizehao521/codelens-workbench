@@ -17,15 +17,21 @@ export function ResumeConflictCard() {
   const recheck = async () => {
     setChecking(true);
     setMessage(null);
-    const result = await resumeRun(conflict.runId);
-    setChecking(false);
-    if (result.status === 'conflict') {
-      setConflict({ runId: conflict.runId, conflicts: result.conflicts });
-      setMessage(`仍有 ${result.conflicts.length} 个文件冲突，续跑已阻止（未写盘）`);
-    } else if (result.status === 'ok') {
-      setConflict(null);
-    } else {
-      setMessage(result.status === 'not_resumable' ? result.reason : 'run 不存在');
+    try {
+      const result = await resumeRun(conflict.runId);
+      if (result.status === 'conflict') {
+        setConflict({ runId: conflict.runId, conflicts: result.conflicts });
+        setMessage(`仍有 ${result.conflicts.length} 个文件冲突，续跑已阻止（未写盘）`);
+      } else if (result.status === 'ok') {
+        setConflict(null);
+      } else {
+        setMessage(result.status === 'not_resumable' ? result.reason : 'run 不存在');
+      }
+    } catch (err) {
+      // 异常也必须复位 checking，否则按钮永久禁用且出现未处理拒绝。
+      setMessage(err instanceof Error ? err.message : '重新检查失败');
+    } finally {
+      setChecking(false);
     }
   };
 

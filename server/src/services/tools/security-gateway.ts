@@ -93,6 +93,13 @@ export function assessRisk(
       }
       return { risk: 'medium', approvalMode: 'soft', reason: '写入新文件' };
     }
+    if (operation === 'replace') {
+      // replace 可一次性替换已有文件的大段内容，破坏性与 overwrite 同级，不能走 soft 免确认。
+      if (targetExists) {
+        return { risk: 'high', approvalMode: 'hard', reason: '替换已有文件内容，需要确认' };
+      }
+      return { risk: 'medium', approvalMode: 'soft', reason: '目标文件不存在，replace 不会修改任何文件' };
+    }
     if (operation === 'rename') {
       // 检查目标 newPath 是否已存在
       const targetJail = resolveInSandbox(ctx.sandboxRoot, String(args.newPath ?? ''), true, ctx.allowedDirs);
@@ -114,11 +121,12 @@ export function assessRisk(
     return baseline;
   }
 
-  if (def.name === 'sys.exec') {
-    // 常量基线：sys.exec 的「是否高危 / 要不要审批」绝不根据 args 决定。
+  if (def.name === 'sys.exec' || def.name === 'rsi.exec') {
+    // 常量基线：exec 类工具的「是否高危 / 要不要审批」绝不根据 args 决定。
     // 参数驱动的升级表在重构时极容易被反过来读成「降级入口」
     // （加一个 `if (command === 'git') return low/none` 就全线沦陷），
     // 所以这里只有两个可能值：hard、two_step —— 单向升级，无降级分支。
+    // rsi.exec 与 sys.exec 同等对待：它只是白名单更窄的 exec，不是免审批后门。
     const command = String(args.command ?? '');
     const execArgs = Array.isArray(args.args) ? args.args.map((value) => String(value)) : [];
     if (execRequiresTwoStep(command, execArgs)) {
@@ -206,12 +214,16 @@ export function runGateway(def: ToolDefinition, args: Record<string, unknown>, c
   // Command execution: 静态形态拦截（白名单 + 解释器兜底拒绝）。
   // 放在这里而不是只放在 handler 里，是因为 gateway 是「执行前总闸」：
   // 被拒的调用连进程都不该被 spawn 出来（工具本体还会再查一次，纵深）。
-  if (def.name === 'sys.exec') {
+  if (def.name === 'sys.exec' || def.name === 'rsi.exec') {
     const command = String(data.command ?? '');
     const execArgs = Array.isArray(data.args) ? data.args.map((value) => String(value)) : [];
-    const check = evaluateExecCommand(command, execArgs);
-    if (!check.ok) {
-      return { ok: false, code: check.code, message: check.message };
+    if (def.name === 'sys.exec') {
+      // rsi.exec 有更窄的自身白名单（handler 内强制），不走 sys.exec 的全局 allowlist，
+      // 否则 node 以外的 npm/tsc/vitest 会被这份更宽的策略误杀。
+      const check = evaluateExecCommand(command, execArgs);
+      if (!check.ok) {
+        return { ok: false, code: check.code, message: check.message };
+      }
     }
     // cwd 也要在闸门内先判一次：越界的 cwd 连 handler 都不该进。
     // forWrite=false —— cwd 是「进入的目录」，允许沙箱根本身（relative==='' 时 jail 放行）。
@@ -227,9 +239,9 @@ export function runGateway(def: ToolDefinition, args: Record<string, unknown>, c
   }
 
   const verdict = applyExemptions(def, data, assessRisk(def, data, ctx), ctx.exemptions);
-  // fail-closed 兜底断言：任何时候 sys.exec 落到 none 都按拒绝处理。
+  // fail-closed 兜底断言：任何时候 exec 类工具落到 none 都按拒绝处理。
   // 这行是给「未来的重构者」写的：豁免逻辑再怎么改，exec 也不可能被静默放行。
-  if (def.name === 'sys.exec' && verdict.approvalMode === 'none') {
+  if ((def.name === 'sys.exec' || def.name === 'rsi.exec') && verdict.approvalMode === 'none') {
     return { ok: false, code: 'SECURITY_DENIED', message: '命令执行工具不允许免审批执行（安全策略兜底拒绝）' };
   }
   // FIX(MCP-fail-closed) 与 sys.exec 同源的最后一道兜底：即便未来分级/豁免逻辑改动，

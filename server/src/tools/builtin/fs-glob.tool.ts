@@ -3,7 +3,7 @@
 import type { ToolDefinition } from '../../types/tool.js';
 import path from 'node:path';
 import { resolveInSandboxAsync } from './path-jail.js';
-import { walkFiles, type WalkFileResult } from './sandbox-walk.js';
+import { walkFiles, isOutsideSandboxRelative, type WalkFileResult } from './sandbox-walk.js';
 import { checkGlobPatternSupport, globToRegExp } from './glob.js';
 
 export const fsGlobTool: ToolDefinition = {
@@ -104,25 +104,22 @@ export const fsGlobTool: ToolDefinition = {
     let total = 0;
     const depthState = { truncated: false };
 
-    // When path is a subdirectory, we need to match against paths relative to that subdirectory
-    // but return paths relative to sandbox root
-    const rootRelative = jail.sandboxRelative === '.' ? '' : jail.sandboxRelative.replace(/\\/g, '/');
-    const isSubdir = rootRelative !== '';
-
     for await (const result of walkFiles(jail.absolutePath, ctx.sandboxRoot, { depthState })) {
       // result is WalkFileResult with { file, skipped?, skipReason?, size? }
       // Skip files that were skipped (binary, size_exceeded)
       if (result.skipped) continue;
 
       const file = result.file;
-      // file is already sandbox-relative
-      // For matching, use path relative to the search root if it's a subdirectory
-      const matchPath = isSubdir ? path.relative(rootRelative, file).replace(/\\/g, '/') : file;
+      const absolute = result.absolutePath ?? path.join(ctx.sandboxRoot, file);
+      // 匹配基准必须是「搜索根」（jail.absolutePath）：allowedDirs 场景下 sandboxRelative
+      // 是相对授权目录的，而 walkFiles 产出的是相对沙箱根的路径，两者基准不同会错位。
+      const matchPath = path.relative(jail.absolutePath, absolute).replace(/\\/g, '/');
 
       if (regex.test(matchPath)) {
         total++;
         if (matches.length < maxResults) {
-          matches.push(file);
+          // 沙箱内的路径继续用沙箱相对路径；授权目录在沙箱外时返回绝对路径（带 ../ 的路径会被下游工具拒绝）。
+          matches.push(isOutsideSandboxRelative(file) ? absolute : file);
         }
       }
     }

@@ -6,7 +6,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { Agent, EnvHttpProxyAgent, fetch as undiciFetch, type Dispatcher } from 'undici';
-import { acquireRateLimit } from './rate-limit.js';
+import { acquireRateLimitRace } from './rate-limit.js'; import { flushSseTail } from './sse-tail.js';
 import { runToolSupportProbe } from './probe-tool-support.js';
 import { AppError, ErrorCode } from '../utils/errors.js';
 import type {
@@ -377,9 +377,10 @@ export async function* parseUpstreamSSE(
     watchdog.dispose();
     reader.releaseLock();
   }
+  // 补齐 decoder 尾部与无换行残留帧，否则末段正文/usage/工具参数会静默丢失。
+  if (yield* flushSseTail(buffer, decoder, handleData, emitToolCalls, usage, finishReason, idle?.onIdle)) return;
   // Abnormal ending (no [DONE]): still finalize so calls are never lost.
-  yield* emitToolCalls();
-  yield { type: 'done', finishReason: finishReason || 'stop', usage };
+  yield* emitToolCalls(); yield { type: 'done', finishReason: finishReason || 'stop', usage };
 }
 
 /**
@@ -600,9 +601,8 @@ export class OpenAICompatibleAdapter {
     timeoutPromise.catch(() => {});
 
     try {
-      // 统一出网限速：NVIDIA 等端点按分钟限流，超了整轮派单拿到空报告又被归因成能力失败。
-      // 所有服务端 LLM 请求都经此闸门（propose / trial / deep-assessor 全共用同一 host 计数）。
-      await acquireRateLimit(params.baseUrl);
+      // 统一出网限速：NVIDIA 等端点按分钟限流，所有服务端 LLM 请求共用同一 host 计数闸门。
+      if (!(await acquireRateLimitRace(params.baseUrl, combined, timeoutPromise))) throw new AppError(signal?.aborted ? ErrorCode.UPSTREAM_ERROR : ErrorCode.UPSTREAM_TIMEOUT, signal?.aborted ? '任务已取消（连接已中止）' : describeTimeout(params.baseUrl, this.timeoutMs));
       const fetchPromise = this.fetchFn(`${params.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {

@@ -121,6 +121,7 @@ export function createApp(options: AppOptions = {}): Express {
       agent: runtime.agentController,
       approvals: runtime.approvalController,
       sessions: runtime.sessionsController,
+      artifacts: runtime.artifactsController,
       tools: runtime.toolsController,
       mcp: runtime.mcpController,
       providers: runtime.providersController,
