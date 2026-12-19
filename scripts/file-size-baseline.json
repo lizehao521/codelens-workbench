@@ -25,10 +25,6 @@
       "ceiling": 349
     },
     {
-      "file": "client/src/components/product/AgentWorkbench.tsx",
-      "ceiling": 348
-    },
-    {
       "file": "client/src/components/product/AuditView.tsx",
       "ceiling": 611
     },
@@ -209,10 +205,6 @@
     {
       "file": "server/src/services/mcp/mcp-manager.service.ts",
       "ceiling": 358
-    },
-    {
-      "file": "server/src/services/memory/session.repository.ts",
-      "ceiling": 309
     },
     {
       "file": "server/src/services/model-detector.service.ts",

@@ -325,8 +325,8 @@ export class CapabilityRegistryService {
         enabled: boolOf(modelSync.enabled, false) && wiredOf('modelSync', kernelOn),
         wired: wiredOf('modelSync', kernelOn),
         detail: boolOf(modelSync.enabled, false)
-          ? 'MODEL_SOURCE_URL 为空，自动拉取处于禁用状态（静态 provider 目录兜底）'
-          : '按 MODEL_REFRESH_INTERVAL_MS 定时拉取上游模型清单并落库',
+          ? '按 MODEL_REFRESH_INTERVAL_MS 定时拉取上游模型清单并落库'
+          : 'MODEL_SOURCE_URL 为空，自动拉取处于禁用状态（静态 provider 目录兜底）',
       },
     };
 

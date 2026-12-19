@@ -35,21 +35,7 @@ import {
 } from '../src/services/agent/lesson-budget.js';
 import { FakeLlm } from './fixtures/fake-llm.js';
 import { runAgentStream } from './fixtures/agent-http.js';
-
-/** 定长经验：`E07-xxxx…`（40 字符，纯 ASCII ⇒ 字符数可精确心算）。 */
-function lessonAt(i: number, width = 40): string {
-  const tag = `E${String(i).padStart(2, '0')}-`;
-  return tag + 'x'.repeat(Math.max(0, width - tag.length));
-}
-
-function mkLessons(count: number, width = 40): string[] {
-  return Array.from({ length: count }, (_, i) => lessonAt(i, width));
-}
-
-/** 无样本证据：从没被注入过，也没有任何判决结果。 */
-function noEvidence(lessons: string[]): LessonStat[] {
-  return lessons.map((lesson) => ({ lesson, passes: 0, fails: 0, injected: 0 }));
-}
+import { lessonAt, mkLessons, noEvidence } from './fixtures/lesson-fixtures.js';
 
 // ── B1–B4 / B8 / B9：纯函数层（无 IO） ─────────────────────────────────────
 

@@ -43,7 +43,10 @@ describe('hmac-token', () => {
     const before = Date.now();
     const issued = issueApprovalToken({ ...PAYLOAD, expiresAt: 0 });
     expect(issued.expiresAt - before).toBeGreaterThan(APPROVAL_TTL_MS - 5000);
-    expect(issued.expiresAt - before).toBeLessThanOrEqual(APPROVAL_TTL_MS);
+    // expiresAt 在函数内部用「调用时刻」算，before 在调用前取：两者跨毫秒时差值会
+    // 恰好等于 TTL+1ms（曾在本机偶发 300001 > 300000）。给毫秒级抖动留 1s 余量，
+    // 仍能抓住「TTL 翻倍」这类真回归。
+    expect(issued.expiresAt - before).toBeLessThanOrEqual(APPROVAL_TTL_MS + 1000);
   });
 
   it('落库的是令牌哈希，不是明文', () => {

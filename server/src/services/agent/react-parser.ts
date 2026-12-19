@@ -25,8 +25,18 @@ export type ReactParseResult =
   | { kind: 'calls'; text: string; toolCalls: ReactToolCall[]; warnings: string[] }
   | { kind: 'invalid'; text: string; error: { message: string } };
 
-const OPEN_TAG = String.fromCharCode(60) + 'tool_call' + String.fromCharCode(62);
-const CLOSE_TAG = String.fromCharCode(60) + '/tool_call' + String.fromCharCode(62);
+const LT = String.fromCharCode(60);
+const GT = String.fromCharCode(62);
+const OPEN_TAG = LT + 'tool_call' + GT;
+const CLOSE_TAG = LT + '/tool_call' + GT;
+
+// XML 形式（function_calls / invoke / parameter）标签常量，同样用拼接构造
+const XML_FC_OPEN = LT + 'function_calls' + GT;
+const XML_FC_CLOSE = LT + '/function_calls' + GT;
+const XML_INVOKE_OPEN = LT + 'invoke';
+const XML_INVOKE_CLOSE = LT + '/invoke' + GT;
+const XML_PARAM_OPEN = LT + 'parameter';
+const XML_PARAM_CLOSE = LT + '/parameter' + GT;
 
 let reactCallSeq = 0;
 
@@ -92,21 +102,52 @@ function decodeCallObject(value: unknown): { ok: true; call: ParsedCall } | { ok
   };
 }
 
-/** L1: every tool_call block must decode; one bad block invalidates the turn. */
+/** L1: every tool_call block must decode; one bad block invalidates the turn.
+ *  Also collects XML <invoke> blocks in document order (mixed output supported). */
 function parseTagged(text: string): ReactParseResult | null {
-  if (!text.includes(OPEN_TAG)) return null;
+  const hasTag = text.includes(OPEN_TAG);
+  const hasXml = text.includes(XML_INVOKE_OPEN);
+  if (!hasTag && !hasXml) return null;
   const calls: ReactToolCall[] = [];
   let cursor = 0;
   let residual = '';
   for (;;) {
-    const open = text.indexOf(OPEN_TAG, cursor);
-    if (open < 0) {
+    const tagOpen = hasTag ? text.indexOf(OPEN_TAG, cursor) : -1;
+    let xmlOpen = hasXml ? text.indexOf(XML_INVOKE_OPEN, cursor) : -1;
+    // skip non-tag occurrences like <invoked>
+    while (xmlOpen >= 0) {
+      const after = text[xmlOpen + XML_INVOKE_OPEN.length];
+      if (after === ' ' || after === '\t' || after === '\n' || after === '\r' || after === '>') break;
+      xmlOpen = text.indexOf(XML_INVOKE_OPEN, xmlOpen + XML_INVOKE_OPEN.length);
+    }
+    if (tagOpen < 0 && xmlOpen < 0) {
       residual += text.slice(cursor);
       break;
     }
-    residual += text.slice(cursor, open);
-    const close = text.indexOf(CLOSE_TAG, open + OPEN_TAG.length);
-    const body = close < 0 ? text.slice(open + OPEN_TAG.length) : text.slice(open + OPEN_TAG.length, close);
+    const useXml = tagOpen < 0 || (xmlOpen >= 0 && xmlOpen < tagOpen);
+    if (useXml) {
+      residual += text.slice(cursor, xmlOpen);
+      const tagEnd = text.indexOf(GT, xmlOpen);
+      if (tagEnd < 0) {
+        residual += text.slice(xmlOpen);
+        break;
+      }
+      const openTag = text.slice(xmlOpen, tagEnd + 1);
+      const nameMatch = /\bname\s*=\s*"([^"]*)"/.exec(openTag) ?? /\bname\s*=\s*'([^']*)'/.exec(openTag);
+      const name = nameMatch ? nameMatch[1]! : '';
+      if (name.length === 0) {
+        return { kind: 'invalid', text, error: { message: 'XML invoke 缺少 name 属性（TOOL_ARGS_INVALID）' } };
+      }
+      const close = text.indexOf(XML_INVOKE_CLOSE, tagEnd + 1);
+      const body = close < 0 ? text.slice(tagEnd + 1) : text.slice(tagEnd + 1, close);
+      const args = parseXmlParameters(body);
+      calls.push({ id: nextCallId(), name, arguments: args, rawArguments: JSON.stringify(args) });
+      cursor = close < 0 ? text.length : close + XML_INVOKE_CLOSE.length;
+      continue;
+    }
+    residual += text.slice(cursor, tagOpen);
+    const close = text.indexOf(CLOSE_TAG, tagOpen + OPEN_TAG.length);
+    const body = close < 0 ? text.slice(tagOpen + OPEN_TAG.length) : text.slice(tagOpen + OPEN_TAG.length, close);
     let decoded: unknown;
     try {
       decoded = JSON.parse(body.trim());
@@ -129,7 +170,43 @@ function parseTagged(text: string): ReactParseResult | null {
     cursor = close < 0 ? text.length : close + CLOSE_TAG.length;
   }
   if (calls.length === 0) return { kind: 'none' };
+  // drop the <function_calls> wrapper tags from the residual prose
+  residual = residual.split(XML_FC_OPEN).join('').split(XML_FC_CLOSE).join('');
   return { kind: 'calls', text: residual.trim(), toolCalls: calls, warnings: [] };
+}
+
+/** Parses <parameter name="key">value</parameter> pairs inside one invoke body. */
+function parseXmlParameters(body: string): Record<string, unknown> {
+  const args: Record<string, unknown> = {};
+  let cursor = 0;
+  for (;;) {
+    const open = body.indexOf(XML_PARAM_OPEN, cursor);
+    if (open < 0) break;
+    const after = body[open + XML_PARAM_OPEN.length];
+    if (after !== ' ' && after !== '\t' && after !== '\n' && after !== '\r' && after !== '>') {
+      cursor = open + XML_PARAM_OPEN.length;
+      continue;
+    }
+    const tagEnd = body.indexOf(GT, open);
+    if (tagEnd < 0) break;
+    const openTag = body.slice(open, tagEnd + 1);
+    const nameMatch = /\bname\s*=\s*"([^"]*)"/.exec(openTag) ?? /\bname\s*=\s*'([^']*)'/.exec(openTag);
+    const key = nameMatch ? nameMatch[1]! : '';
+    const close = body.indexOf(XML_PARAM_CLOSE, tagEnd + 1);
+    const rawValue = close < 0 ? body.slice(tagEnd + 1) : body.slice(tagEnd + 1, close);
+    if (key.length > 0) {
+      const trimmed = rawValue.trim();
+      let value: unknown = trimmed;
+      try {
+        value = JSON.parse(trimmed);
+      } catch {
+        value = trimmed;
+      }
+      args[key] = value;
+    }
+    cursor = close < 0 ? body.length : close + XML_PARAM_CLOSE.length;
+  }
+  return args;
 }
 
 /** L2: the first balanced object anywhere in the text, when it carries a "tool" field. */
@@ -226,8 +303,11 @@ function parseRegexFallback(text: string): ReactParseResult | null {
 
 /** Removes consumed tool-call markup from text (used when echoing the residual answer). */
 export function stripConsumed(text: string): string {
-  const pattern = new RegExp(OPEN_TAG.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s\\S]*?(?:' + CLOSE_TAG.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '|$)', 'g');
-  return text.replace(pattern, '').trim();
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(esc(OPEN_TAG) + '[\\s\\S]*?(?:' + esc(CLOSE_TAG) + '|$)', 'g');
+  const xmlPattern = new RegExp(esc(XML_FC_OPEN) + '[\\s\\S]*?(?:' + esc(XML_FC_CLOSE) + '|$)', 'g');
+  const invokePattern = new RegExp(esc(XML_INVOKE_OPEN) + '\\b[\\s\\S]*?(?:' + esc(XML_INVOKE_CLOSE) + '|$)', 'g');
+  return text.replace(pattern, '').replace(xmlPattern, '').replace(invokePattern, '').trim();
 }
 
 /**

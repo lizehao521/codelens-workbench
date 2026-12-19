@@ -204,6 +204,8 @@ export type AgentRunStage =
   | 'refining'
   /** C：思考槽正在生成规划（在首个执行轮之前）。 */
   | 'planning'
+  /** B/P0-1：计划模式逐交付物（同 run 内按 unit-0 / unit-1… 多次出现，detail=`id:status`）。 */
+  | 'plan:unit'
   | 'aborted';
 
 /**

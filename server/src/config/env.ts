@@ -115,6 +115,8 @@ const BASE_ENV_SCHEMA = {
   // ── 可观测面（能力洞察）：工作区快照 / 运行轨迹 / 技能库 ──
   /** 工作区快照与回滚开关；开启后每轮文件修改前自动捕获，可按 id 回滚。 */
   CHECKPOINT_ENABLED: z.string().default(''),
+  /** plan 模式 DAG 执行开关：开启后 executionMode='plan' 按交付物拆分逐个执行。 */
+  PLAN_DAG_ENABLED: z.string().default(''),
   /** 单次快照最多捕获的文件数；0 = 不限。 */
   CHECKPOINT_MAX_FILES: z.coerce.number().int().min(0).default(200),
   /** 单次快照最多捕获的总字节数（单位 MB）；0 = 不限。 */
@@ -249,6 +251,7 @@ export interface AppConfig extends FullstackAdaptConfig, PostSyncVerifyConfig, A
   trialModeEnabled: boolean;
   /** 是否启用工作区快照/回滚（每轮文件修改前捕获，失败可一键还原）。 */
   checkpointEnabled: boolean;
+  planDagEnabled: boolean;
   /** 单次快照最多捕获的文件数；0 = 不限。 */
   checkpointMaxFiles: number;
   /** 单次快照最多捕获的总字节数；0 = 不限。 */
@@ -417,6 +420,7 @@ function buildConfig(source: NodeJS.ProcessEnv): AppConfig {
     httpAllowInsecure: parseBool(env.HTTP_ALLOW_INSECURE),
     trialModeEnabled: parseBool(env.TRIAL_MODE_ENABLED),
     checkpointEnabled: parseBool(env.CHECKPOINT_ENABLED),
+    planDagEnabled: parseBool(env.PLAN_DAG_ENABLED),
     checkpointMaxFiles: env.CHECKPOINT_MAX_FILES,
     checkpointMaxBytes: env.CHECKPOINT_MAX_BYTES,
     checkpointMaxRuns: env.CHECKPOINT_MAX_RUNS, checkpointRetentionMb: env.CHECKPOINT_RETENTION_MB,

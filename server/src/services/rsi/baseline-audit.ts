@@ -270,13 +270,24 @@ export function runBaselineDriftCheck(
 ): DriftCheckResult {
   const currentHashes: Record<string, string> = {};
   let checked = 0;
+  // 基线键存在两种口径：①相对 server 根的旧键（`tests/xxx`）；②相对仓库根的新键
+  // （`client/tests/xxx`、`server/xxx`，见 scripts/check-self-upgrade.mjs 的 toRepoRel）。
+  // 本工具通常在 server 目录下跑，只按 sandboxRoot 解析会把 ② 全部判成「不可读」，
+  // 于是一次正常重锚后基线恒报需重锚。这里改为：先按 sandboxRoot 解析，读不到再试仓库根。
+  const repoRoot = path.resolve(sandboxRoot, '..');
+  const resolveKey = (file: string): string => {
+    const primary = path.join(sandboxRoot, file);
+    if (existsSync(primary)) return primary;
+    const fromRepo = path.join(repoRoot, file);
+    return existsSync(fromRepo) ? fromRepo : primary;
+  };
 
   // 只对 protected 文件做漂移比对：allowed 是「本次派单允许改动」的靶子，
   // 其内容随每次升级变化是预期行为，不应计入漂移（否则正常状态恒报「需重锚」）。
   // 若把 allowed 也并入 currentHashes，detectBaselineDrift 会在基线侧找不到这些
   // 文件的哈希，把它们全部记成 `(基线无此文件)` mismatch。
   for (const [file] of Object.entries(baseline.protected)) {
-    const absPath = path.join(sandboxRoot, file);
+    const absPath = resolveKey(file);
     const actual = computeFileHash(absPath);
     // FIX(H)：读不到/被删除不再静默跳过——写哨兵值让 detectBaselineDrift 记成 mismatch。
     // 否则「删掉受保护文件 / 令其不可读」就能让偏差计数变少，绕过漂移告警。

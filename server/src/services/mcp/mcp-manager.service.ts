@@ -15,6 +15,8 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import type { ToolRegistry } from '../tools/registry.service.js';
 import type { McpConfigStore, McpServerConfig } from './mcp-config.store.js';
 import { adaptMcpTool, dedupeMcpCanonicalNames } from './mcp-tool-adapter.js';
+import { connectEnabledServers } from './mcp-autoconnect.js';
+import { detectCapabilities } from './mcp-capabilities.js';
 
 export type McpStatus = 'disconnected' | 'connecting' | 'connected' | 'failed';
 
@@ -64,6 +66,11 @@ export class McpManagerService {
     options: { heartbeatIntervalMs?: number } = {},
   ) {
     this.heartbeatIntervalMs = options.heartbeatIntervalMs ?? 30_000;
+  }
+
+  /** 启动即连：把配置里 enabled 的 server 逐个连上（best-effort，永不抛出）。 */
+  connectEnabled(): void {
+    void connectEnabledServers(this.store, this);
   }
 
   isConnected(serverId: string): boolean {
@@ -125,7 +132,7 @@ export class McpManagerService {
       await client.connect(transport);
 
       // Capability detection
-      const capabilities = await this.#detectCapabilities(client);
+      const capabilities = await detectCapabilities(client);
 
       // Fetch and cache tool manifest
       const toolCache: McpToolCacheEntry[] = [];
@@ -183,23 +190,6 @@ export class McpManagerService {
     }
   }
 
-  async #detectCapabilities(client: Client): Promise<McpCapabilities> {
-    const caps: McpCapabilities = { tools: false, resources: false, prompts: false };
-    try {
-      await client.listTools();
-      caps.tools = true;
-    } catch { /* ignore */ }
-    try {
-      await client.listResources();
-      caps.resources = true;
-    } catch { /* ignore */ }
-    try {
-      await client.listPrompts();
-      caps.prompts = true;
-    } catch { /* ignore */ }
-    return caps;
-  }
-
   /** Starts the heartbeat (ping) for a connected server. */
   #startHeartbeat(serverId: string): void {
     const live = this.live.get(serverId);
@@ -214,7 +204,15 @@ export class McpManagerService {
         current.lastHeartbeat = Date.now();
         // 心跳恢复成功：清零退避计数，避免一次抖动后永久停在失败阈值上。
         this.reconnectAttemptCounts.delete(serverId);
-      } catch {
+      } catch (err) {
+        // 「ping 不被支持」不等于「连接已死」：不少 MCP server 不实现 ping，
+        // 若按失败走断连重连，会以 1s→2s→4s 的退避反复重建连接、反复刷日志。
+        // 这类错误按存活处理（能跑到这里说明 stdio 通道仍在）。
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/method.?not.?found|not supported|unsupported|not implemented/i.test(msg)) {
+          current.lastHeartbeat = Date.now();
+          return;
+        }
         // 心跳失败：必须先把僵死的 live 清掉再重连。旧实现只停表、保留 live，
         // 退避到点后 #connectOnce 看到 live 还在就返回 connected，实际从未重连，
         // 工具调用永久打向已死客户端。

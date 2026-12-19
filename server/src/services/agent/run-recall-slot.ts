@@ -13,6 +13,7 @@
  */
 
 import type { SearchHit, SessionRepository } from '../memory/session.repository.js';
+import { consolidateRecall } from '../memory/recall-consolidation.js';
 import { selectRetained, type MemoryRecord } from '../memory/retention-policy.js';
 import {
   mergeCandidates,
@@ -36,6 +37,8 @@ export interface RunRecallSlotInput {
   maxHits: number;
   /** 注入正文的总字符上限（含每条前缀）。 */
   maxChars: number;
+  /** 召回巩固（不传则完全不巩固：零回归）。 */
+  consolidation?: { now: number; halfLifeMs: number; minTrust: number; similarityThreshold?: number };
 }
 
 export interface RunRecallSlotResult {
@@ -130,13 +133,14 @@ export function runRecallSlot(p: RunRecallSlotInput): RunRecallSlotResult {
 
   // 占位语义不变：先多取 1 条再排除自身，保证自身恰为首名时仍注入 maxHits 条。
   const candidates = picked.filter((c) => c.sessionId !== p.excludeSessionId);
-  let visible = candidates.slice(0, p.maxHits);
+  const consolidated = p.consolidation ? consolidateRecall(candidates, p.consolidation) : candidates;
+  let visible = consolidated.slice(0, p.maxHits);
   // 刀4 / P0-2：召回命中超限时按 retention-policy 做 tier/trust 预算裁剪，
   // 替代原先「FIFO 截断」；未超限时完全保持原排序零回归。
-  if (candidates.length > p.maxHits) {
+  if (consolidated.length > p.maxHits) {
     const byId = new Map<string, RecallCandidate>();
-    for (const c of candidates) byId.set(c.sessionId, c);
-    const kept = selectRetained(candidates.map(recallRecord), recallBudget(p.maxHits, p.maxChars)).kept;
+    for (const c of consolidated) byId.set(c.sessionId, c);
+    const kept = selectRetained(consolidated.map(recallRecord), recallBudget(p.maxHits, p.maxChars)).kept;
     visible = kept.map((r) => byId.get(r.id)).filter((c): c is RecallCandidate => c !== undefined);
   }
   if (visible.length === 0) return emptyResult(mode, keywordCount);

@@ -84,7 +84,9 @@ describe('run() 接线', () => {
     expect(end - start).toBeLessThanOrEqual(200);
     const body = lines.slice(start, end).join('\n');
     expect(body).toContain('this.prepareSession({');
-    expect(body).toContain('this.runLoop({');
+    // runLoop 的实参形态不钉字面量：plan 分支要在调用前复用同一份参数对象
+    // （loopP），故判据只认「run() 里调用了 runLoop」这一事实，而非括号内写法。
+    expect(body).toMatch(/this\.runLoop\(/);
     expect(body).toContain('this.finalizeRun({');
     expect(body).not.toContain('this.runTurn({');
     expect(body).not.toContain('this.executeToolRound({');

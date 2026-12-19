@@ -74,6 +74,28 @@ interface KnowledgeBaseItem {
 }
 
 /**
+ * 知识库正文组装：把会话摘要（session.summary 的 JSON.text）与本轮经验拼成条目正文。
+ * - summaryJson 解析失败 / text 非字符串 → 当作无摘要，不抛错（与 summaryWatermark 降级口径一致）；
+ * - 无摘要时逐字符回落 `lessons.join('；')`（零回归，与历史 writer 一致）；
+ * - 有摘要时固定「摘要：…｜经验：…」顺序，摘要在前；
+ * - 结果一律 slice(0, maxLen) 截断；摘要与经验皆空 → 返回 ''（不产生空条目）。
+ */
+export function buildKnowledgeBody(summaryJson: string | null, lessons: string[], maxLen = 400): string {
+  let summaryText = '';
+  if (summaryJson) {
+    try {
+      const parsed = JSON.parse(summaryJson) as { text?: unknown };
+      if (typeof parsed.text === 'string') summaryText = parsed.text;
+    } catch {
+      summaryText = ''; // 坏 JSON：当无摘要，不抛错。
+    }
+  }
+  const taught = lessons.join('；');
+  const body = summaryText ? `摘要：${summaryText}｜经验：${taught}` : taught;
+  return body.slice(0, maxLen);
+}
+
+/**
  * 知识库 writer（刀1 / P0-3）：把 Judge 验证过的经验文案追加进知识库文件。
  * - 只写安全内容（title + 正文片段，不含密钥/工具结果）；
  * - 文件缺失先以 `{"items":[]}` 种子创建；
@@ -140,7 +162,7 @@ export function maybeDepositLesson(input: LessonDepositInput): void {
       // 知识库 writer（刀1 / P0-3）：把 Judge 验证过的经验文案落盘为可召回条目（只写 title+正文片段，无密钥）。
       const taught = policy.lessonsFor(run);
       if (taught.length > 0) {
-        appendKnowledgeBaseItem({ title: session.title, body: taught.join('；'), tags: [session.project] });
+        appendKnowledgeBaseItem({ title: session.title, body: buildKnowledgeBody(session.summary ?? null, taught), tags: [session.project] });
       }
       const nextPolicy = deps.monotonicGate
         ? (deps.monotonicGate(policy, run, run.runId ?? 0) as import('../../repositories/policy.repository.js').Policy | null)

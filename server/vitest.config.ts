@@ -37,6 +37,9 @@ export default defineConfig({
       // 未采纳的判据草案：它们针对尚未实现的缺口，跑进全量回归必然红。
       // 命名上已经用 .candidate.ts 避开 include，这里再兜一层（有人改了后缀也不至于污染回归）。
       'candidates/**',
+      // 运行态快照副本：checkpoint 会把受保护文件整棵复制到 data/checkpoints/，
+      // 副本里的 *.test.ts 被扫进来会以「找不到 ./xxx.js」成批假失败（实测一次 5 个文件）。
+      'data/**',
     ],
     // 使用 forks pool 避免线程池竞争，singleFork 确保进程隔离
     // maxWorkers 由 CLI 覆盖：unit=4, integration=1

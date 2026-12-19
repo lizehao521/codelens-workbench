@@ -10,7 +10,7 @@ import type { OpenAICompatibleAdapter } from '../../providers/openai-compatible.
 import type { ToolRegistry } from '../tools/registry.service.js';
 import { ToolExecutor } from '../tools/executor.service.js';
 import type { ToolDefinition, ReviewFacts } from '../../types/tool.js';
-import type { AgentFinishReason } from '../../types/agent-events.js';
+import type { AgentFinishReason, AgentRunStage } from '../../types/agent-events.js';
 import type { Usage } from '../../types/index.js';
 import { ApprovalService } from './approval.service.js';
 import { AbortRegistry } from './abort-registry.js';
@@ -42,6 +42,7 @@ import { config } from '../../config/env.js';
 import { argsDigest } from '../../utils/digest.js';
 import { estimateAssistantTokens, estimateTextTokens } from './token-estimator.js';
 import { runGateway } from '../tools/security-gateway.js';
+import { recallConsolidationConfig } from '../memory/recall-consolidation-config.js';
 import { FallbackBudgetService } from './fallback-budget.service.js';
 import type { UpdateService } from './update.service.js';
 import type { JudgeService } from '../judge/judge.service.js';
@@ -64,6 +65,7 @@ import { SlotCircuitBreaker } from './slot-circuit-breaker.js';
 import { readSlotSettings } from './slot-config.js';
 import { recordShadowAudit } from '../rsi/cross-generation-bridge.js';
 import { runRefineSlot } from './run-slots.js';
+import { runPlanBranch } from '../plan/plan-branch.js';
 
 export interface AgentRunRequest {
   sessionId?: string;
@@ -212,7 +214,7 @@ export interface AgentLoopDeps {
 export type { TrialLock } from './agent-loop.helpers.js';
 export { resolveTrialTarget, selectFilesToSnapshot, selectCreatedFiles } from './agent-loop.helpers.js';
 
-interface RunLoopParams {
+export interface RunLoopParams {
   sse: SseWriter;
   session: SessionRow;
   req: AgentRunRequest;
@@ -478,12 +480,9 @@ export class AgentLoopService {
         return;
       }
       const runStatus: { value: 'ok' | 'error' } = { value: 'ok' };
-      await this.runLoop({
-        sse, session, req, apiKey, budget, usage, firstTokenMs, onFirstToken,
-        runId, decision, executor, contextManager, resolver, breaker, detector,
-        convergence, reportedCircuit, review, reviewCtx, turnSignal, traceId,
-        userMsg, isFallback, status: runStatus,
-      });
+      const loopP: RunLoopParams = { sse, session, req, apiKey, budget, usage, firstTokenMs, onFirstToken, runId, decision, executor, contextManager, resolver, breaker, detector, convergence, reportedCircuit, review, reviewCtx, turnSignal, traceId, userMsg, isFallback, status: runStatus };
+      if (req.executionMode === 'plan' && config.planDagEnabled) { const host = { insertMessage: (t: string) => this.deps.messages.insert({ sessionId: session.id, role: 'user' as const, content: t, tokens: estimateTextTokens(t) }), runLoop: (q: RunLoopParams) => this.runLoop(q), emitStage: (st: AgentRunStage, d: string | null) => sse.emitStage(st, d) }; if (await runPlanBranch(loopP, host)) return; }
+      await this.runLoop(loopP);
       traceStatus = runStatus.value;
     } catch (err) {
       // D7：流进行中会话被删除后，级联清理让 messages/tool_calls 的写入触发
@@ -561,6 +560,7 @@ export class AgentLoopService {
       excludeSessionId: session.id,
       maxHits: config.agentRecallMaxHits,
       maxChars: config.agentRecallMaxChars,
+      consolidation: recallConsolidationConfig(),
     });
     if (config.agentRecallEnabled) {
       // span 恒定留痕（含零命中）：零命中不进 report，唯 trace 能证明「确实开启且查过」。

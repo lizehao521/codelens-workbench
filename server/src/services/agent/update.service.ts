@@ -383,11 +383,9 @@ export class UpdateService {
     if (marked.overflow <= 0) return marked.lessons;
     const stats = this.readEffectiveness() ?? [];
     const scores = new Map(stats.map((s) => [s.lesson, lessonScore(s.passes, s.fails)]));
-    const victims = new Set(
-      [...marked.lessons]
-        .sort((a, b) => (scores.get(a) ?? 0.5) - (scores.get(b) ?? 0.5))
-        .slice(0, marked.overflow),
-    );
+    // 淘汰候选：按效力分升序取前 overflow 条（分数相同按原序，保持可复算）。
+    const victims = new Set([...marked.lessons]
+      .sort((a, b) => (scores.get(a) ?? 0.5) - (scores.get(b) ?? 0.5)).slice(0, marked.overflow));
     return marked.lessons.filter((lesson) => !victims.has(lesson));
   }
 }

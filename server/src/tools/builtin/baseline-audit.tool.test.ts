@@ -3,6 +3,9 @@
  * 同时满足 tool-discipline 的「每个内置工具必须有测试引用」要求。
  */
 import { describe, it, expect } from 'vitest';
+import os from 'node:os';
+import path from 'node:path';
+import { readAuditLog } from '../../services/rsi/baseline-audit.js';
 import { baselineDriftCheckTool, baselineAuditLogTool } from './baseline-audit.tool.js';
 
 describe('baseline-audit tools', () => {
@@ -31,13 +34,22 @@ describe('baseline-audit tools', () => {
     expect(typeof result.summary).toBe('string');
   });
 
-  it('baselineAuditLogTool 无审计日志 → ok=true + 空记录', async () => {
+  it('baselineAuditLogTool 读真实审计日志 → ok=true 且结构化输出', async () => {
     const result = await baselineAuditLogTool.handler({}, {
       sessionId: 's', toolCallId: 'c', callId: 'c', iteration: 0,
       sandboxRoot: '/nonexistent', signal: new AbortController().signal,
       reportProgress: () => {},
     } as any);
     expect(result.ok).toBe(true);
-    expect(result.summary).toContain('无重锚审计记录');
+    // 仓库已真实发生过重锚（审计日志非空），故不再断言「空记录」；
+    // 两个分支都必须是结构化输出，避免把「读到但渲染失败」误判为无记录。
+    expect(String(result.summary)).toMatch(/（无重锚审计记录）|最近 \d+ 条重锚审计:/);
+  });
+
+  it('空审计日志的口径由 readAuditLog 兜住：不存在的路径 → []', () => {
+    // 工具空分支的成立前提就是这个函数对缺失文件返回 []；单独钉住它，
+    // 免得测试自身的「空记录」断言绑死在仓库当前状态上。
+    const missing = path.join(os.tmpdir(), `codelens-audit-missing-${process.pid}.jsonl`);
+    expect(readAuditLog(missing)).toEqual([]);
   });
 });

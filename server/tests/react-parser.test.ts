@@ -107,4 +107,80 @@ describe('react-parser', () => {
     const text = `前奏${tagged('{"tool":"a","arguments":{}}')}尾声`;
     expect(stripConsumed(text)).toBe('前奏尾声');
   });
+
+  describe('XML function_calls / invoke 形式', () => {
+    const LT = String.fromCharCode(60);
+    const GT = String.fromCharCode(62);
+    const fcOpen = LT + 'function_calls' + GT;
+    const fcClose = LT + '/function_calls' + GT;
+    const invokeOpen = LT + 'invoke';
+    const invokeClose = LT + '/invoke' + GT;
+    const paramOpen = LT + 'parameter';
+    const paramClose = LT + '/parameter' + GT;
+
+    function invoke(name: string, params: Array<[string, string]>): string {
+      const body = params
+        .map(([k, v]) => `${paramOpen} name="${k}"${GT}${v}${paramClose}`)
+        .join('');
+      return `${invokeOpen} name="${name}"${GT}${body}${invokeClose}`;
+    }
+
+    it('XML 单 invoke：参数 JSON.parse 成功与失败并存', () => {
+      const xml = `${fcOpen}${invoke('fs.list', [['path', '.'], ['recursive', 'true']])}${fcClose}`;
+      const result = parseReactOutput(xml);
+      expect(result.kind).toBe('calls');
+      if (result.kind !== 'calls') return;
+      expect(result.toolCalls).toHaveLength(1);
+      expect(result.toolCalls[0].name).toBe('fs.list');
+      expect(result.toolCalls[0].arguments).toEqual({ path: '.', recursive: true });
+      expect(result.text).toBe('');
+    });
+
+    it('XML 单 invoke 无 parameter → arguments 为 {}', () => {
+      const xml = `${fcOpen}${invoke('time_now', [])}${fcClose}`;
+      const result = parseReactOutput(xml);
+      expect(result.kind).toBe('calls');
+      if (result.kind !== 'calls') return;
+      expect(result.toolCalls[0].name).toBe('time_now');
+      expect(result.toolCalls[0].arguments).toEqual({});
+    });
+
+    it('XML 多 invoke 全部收集', () => {
+      const xml =
+        `先看看。${fcOpen}` +
+        invoke('fs.list', [['path', '.']]) +
+        invoke('fs.read', [['path', 'a.txt'], ['raw', 'not-json']]) +
+        `${fcClose}`;
+      const result = parseReactOutput(xml);
+      expect(result.kind).toBe('calls');
+      if (result.kind !== 'calls') return;
+      expect(result.toolCalls.map((c) => c.name)).toEqual(['fs.list', 'fs.read']);
+      expect(result.toolCalls[1].arguments).toEqual({ path: 'a.txt', raw: 'not-json' });
+      expect(result.text).toBe('先看看。');
+    });
+
+    it('XML 与 tool_call JSON 混合全部收集', () => {
+      const mixed =
+        tagged('{"tool":"a","arguments":{"x":1}}') +
+        `${fcOpen}${invoke('b', [['y', '2']])}${fcClose}` +
+        tagged('{"tool":"c","arguments":{}}');
+      const result = parseReactOutput(mixed);
+      expect(result.kind).toBe('calls');
+      if (result.kind !== 'calls') return;
+      expect(result.toolCalls.map((c) => c.name)).toEqual(['a', 'b', 'c']);
+      expect(result.toolCalls[1].arguments).toEqual({ y: 2 });
+    });
+
+    it('tool_call JSON 回归：原有路径行为不变', () => {
+      const result = parseReactOutput(
+        `我来计算一下。${tagged('{"tool":"calc_evaluate","arguments":{"expression":"1+1"}}')}`,
+      );
+      expect(result.kind).toBe('calls');
+      if (result.kind !== 'calls') return;
+      expect(result.toolCalls).toHaveLength(1);
+      expect(result.toolCalls[0].name).toBe('calc_evaluate');
+      expect(result.toolCalls[0].arguments).toEqual({ expression: '1+1' });
+      expect(result.text).toBe('我来计算一下。');
+    });
+  });
 });

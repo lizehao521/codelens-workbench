@@ -686,7 +686,7 @@ export class OpenAICompatibleAdapter {
       if (!response.body) {
         throw new AppError(ErrorCode.UPSTREAM_ERROR, '上游未返回响应体');
       }
-      // S-1 无 chunk 超时：显式传经 clamp 的阈值，onIdle abort 上游（超时由看门狗抛出）。
+      // S-1 无 chunk 超时：显式传经 clamp 的阈值，onIdle abort 上游（超时由看门狗抛出）；推理预算耗尽的重试归 agent-loop，本层不重复。
       yield* parseUpstreamSSE(response.body, idleWatchdogOptions(relayAbort));
     } finally {
       signal?.removeEventListener('abort', relayAbort);

@@ -382,7 +382,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
 
   const mcpStore = new McpConfigStore(config.mcpConfigPath || undefined);
   const mcpManager = new McpManagerService(mcpStore, registry);
-  const mcpController = new McpController(mcpStore, mcpManager);
+  const mcpController = new McpController(mcpStore, mcpManager); mcpManager.connectEnabled(); // 启动即连 enabled 的 MCP server（内部 best-effort，不阻断启动）
 
   // 上游模型同步：装配 service（载入 DB 快照预热，重启首拉前不丢数据）
   const modelSyncLogPath =

@@ -21,6 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Db } from '../../repositories/db.js';
 import { judgeLoopOutput } from './scheduler-verdict.js';
+import { parseCron, nextCronTime, type CronSchedule } from './cron.js';
 
 export interface SchedulerConfig {
   /** 历史字段：cron 字符串仅存储/展示，当前 start() 不解析（按固定 intervalMs 调度）。 */
@@ -140,7 +141,7 @@ export interface AsyncTriggerResult {
 
 export class RsiSchedulerService {
   private db: Db;
-  private intervalId: ReturnType<typeof setInterval> | null = null;
+  private intervalId: ReturnType<typeof setInterval | typeof setTimeout> | null = null;
   /** 实例级在途闸：与模块级 isRunning 一起挡住并发（避免两次快速 async 调用竞态）。 */
   private inFlight = false;
 
@@ -174,7 +175,7 @@ export class RsiSchedulerService {
     }
     currentIntervalMs = intervalMs;
 
-    this.intervalId = setInterval(async () => {
+    const tick = async (): Promise<void> => {
       console.log(`[RSI Scheduler] 定时触发 @ ${new Date().toISOString()}`);
       try {
         const result = await runOnce('定时触发');
@@ -182,8 +183,41 @@ export class RsiSchedulerService {
       } catch (e) {
         this.logRun('cron', false, e instanceof Error ? e.message : String(e));
       }
-    }, intervalMs);
+    };
 
+    // cron 优先：解析成功就按 cron 算下一次触发；解析失败/为空回退固定间隔（并说明原因）。
+    let schedule: CronSchedule | null = null;
+    const cronExpr = currentConfig.cron?.trim();
+    if (cronExpr) {
+      try {
+        schedule = parseCron(cronExpr);
+      } catch (e) {
+        console.warn(
+          `[RSI Scheduler] cron "${cronExpr}" 解析失败，回退固定间隔 ${intervalMs}ms：` +
+            (e instanceof Error ? e.message : String(e)),
+        );
+      }
+    }
+
+    if (schedule) {
+      const scheduleNext = (): void => {
+        const next = nextCronTime(schedule as CronSchedule, new Date());
+        const delay = Math.max(1000, next.getTime() - Date.now());
+        currentIntervalMs = delay;
+        const timer = setTimeout(async () => {
+          this.intervalId = null;
+          await tick();
+          if (this.intervalId === null) scheduleNext();
+        }, delay);
+        if (typeof timer === 'object' && 'unref' in timer) timer.unref();
+        this.intervalId = timer;
+        console.log('[RSI] Scheduler started', { cron: cronExpr, nextRunAt: next.toISOString() });
+      };
+      scheduleNext();
+      return;
+    }
+
+    this.intervalId = setInterval(tick, intervalMs);
     console.log('[RSI] Scheduler started', { intervalMs, schedule: 'fixed-interval' });
   }
 

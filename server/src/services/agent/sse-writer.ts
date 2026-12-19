@@ -122,11 +122,13 @@ export class SseWriter {
   /**
    * 发一个阶段事件。同一阶段只发一次——connecting 由 controller 与 loop 双保险时不会重复，
    * 多轮迭代中的 reasoning / content 也不会把流刷成噪声。
+   * 例外：`plan:unit` 是「逐交付物」事件，同一 run 内必须按 unit-0 / unit-1… 多次出现，
+   * 靠 detail 区分，故对它不做去重（去重会把第 2 条起全部吞掉）。
    */
   emitStage(stage: AgentRunStage, detail: string | null = null): void {
     if (this.closed || this.res.writableEnded || this.res.destroyed) return;
     if (this.stageStartedAt === 0) this.beginRunStage();
-    if (this.emittedStages.has(stage)) return;
+    if (stage !== 'plan:unit' && this.emittedStages.has(stage)) return;
     this.emittedStages.add(stage);
     const now = Date.now();
     this.emit('stage', {
