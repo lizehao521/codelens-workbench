@@ -1,23 +1,23 @@
 // ContextOccupancyBar —— 上下文占用条（AC-11）：顶部常驻，>75% 琥珀、>88% 警示
 // 数据源：runStore.meta（服务端估算）；无 meta 时按本地消息 token 兜底估算。
-// BUG-3 修复：有消息的会话不再显示 0 —— 本地兜底按字符数估算（≈ 4 字符/token）。
+// BUG-3 修复：有消息的会话不再显示 0 —— 本地兜底按字符数估算。
+// CJK 口径对齐（功能真相裁决⑤）：中文不再按 4 字符/token 低估，改用与服务端
+// token-estimator.ts 一致的 CJK=1 / 拉丁=4，避免中文会话占用率系统性偏低。
 
 import { useMemo } from 'react';
 import { useRunStore } from '../../stores/runStore';
 import { useServerSessionStore } from '../../stores/serverSessionStore';
-import { fmtTokens, usagePercent } from '../../lib/tool-format';
+import { estimateTextTokensLocal, fmtTokens, usagePercent } from '../../lib/tool-format';
 import { cn } from '../../lib/cn';
 
 const AMBER_THRESHOLD = 75;
 const RED_THRESHOLD = 88;
-const CHARS_PER_TOKEN = 4; // 粗略估算：英文 ~4 字符/token，中文 ~1.5-2 字符/token，取保守值
 
 function estimateTokensFromMessages(messages: { content: string; tokens?: number }[]): number {
   return messages.reduce((acc, m) => {
     if (m.tokens && m.tokens > 0) return acc + m.tokens;
-    // 无 token 或 token=0 时，按内容字符数估算
-    const chars = (m.content ?? '').length;
-    return acc + Math.ceil(chars / CHARS_PER_TOKEN);
+    // 无 token 或 token=0 时，按内容字符数估算（CJK-aware，与服务端同口径）
+    return acc + estimateTextTokensLocal(m.content ?? '');
   }, 0);
 }
 

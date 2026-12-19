@@ -292,9 +292,9 @@ export function McpZone() {
                       <div key={toolName} className="rounded bg-bg-inset px-1.5 py-0.5 font-mono text-xs text-text-secondary">
                         <span className="flex items-center gap-1">
                           <span className="text-text-primary">{canonicalName}</span>
-                          {toolCache?.annotations?.readOnlyHint && <span className="text-success" title="只读">📖</span>}
-                          {toolCache?.annotations?.destructiveHint && <span className="text-danger" title="破坏性">⚠️</span>}
-                          {toolCache?.annotations?.idempotentHint && <span className="text-accent" title="幂等">🔁</span>}
+                          {toolCache?.annotations?.readOnlyHint && <span className="text-success" title="只读（服务端自报，仅供参考）">📖</span>}
+                          {toolCache?.annotations?.destructiveHint && <span className="text-danger" title="破坏性（服务端自报，仅供参考）">⚠️</span>}
+                          {toolCache?.annotations?.idempotentHint && <span className="text-accent" title="幂等（服务端自报，仅供参考）">🔁</span>}
                         </span>
                       </div>
                     );
@@ -306,12 +306,19 @@ export function McpZone() {
               {isExpanded && server.toolCache && server.toolCache.length > 0 && (
                 <div className="mt-2 space-y-2 border-t border-border-subtle pt-2">
                   <p className="text-xs font-medium text-text-secondary">工具详情（含 inputSchema 预览）</p>
+                  {/* 功能真相裁决②：annotations 是 MCP server 自报的提示，可被伪造，
+                      服务端已将其视为 advisory（destructive 才升 hard，未标注首次必人审）。
+                      这里明确告知用户不能把这些徽章当作已核实的安全等级。 */}
+                  <p className="flex items-start gap-1.5 rounded border border-warning/30 bg-warning-subtle px-2 py-1.5 text-[11px] leading-relaxed text-warning">
+                    <TriangleAlert size={11} className="mt-0.5 shrink-0" />
+                    <span>下方只读/破坏性/幂等标记来自 MCP Server <b>自报</b>，仅供参考、可被伪造。实际风险以本地审批策略为准：破坏性操作强制人工确认，未标注工具首次调用也需人审。</span>
+                  </p>
                   <div className="space-y-1.5">
                     {server.toolCache.map((tool) => (
                       <div key={tool.name} className="rounded bg-bg-secondary p-2 text-xs">
                         <div className="flex items-center gap-2 mb-1">
                           <span className="font-mono text-text-primary">{tool.name}</span>
-                          <span className="flex items-center gap-0.5 text-[10px]">
+                          <span className="flex items-center gap-0.5 text-[10px]" title="以下标记由 MCP Server 自报，仅供参考，实际审批以本地策略为准">
                             {tool.annotations?.readOnlyHint && <span className="px-1 py-0.5 rounded bg-success-subtle text-success">只读</span>}
                             {tool.annotations?.destructiveHint && <span className="px-1 py-0.5 rounded bg-danger-subtle text-danger">破坏性</span>}
                             {tool.annotations?.idempotentHint && <span className="px-1 py-0.5 rounded bg-accent-subtle text-accent">幂等</span>}

@@ -115,6 +115,13 @@ describe('数据源优先级：meta 权威，本地消息只兜底', () => {
     render(null, [msg(100, 'm1'), msg(200, 'm2'), msg(300, 'm3')]);
     expect(body()).toContain('600');
   });
+
+  it('功能真相⑤：中文兜底按 CJK=1 估算，不再按 4 字符/token 系统性低估', () => {
+    // 400 个汉字：旧口径 400/4=100，新口径应为 400（与服务端 token-estimator 一致）
+    const chinese = '中'.repeat(400);
+    render(null, [{ ...msg(0, 'm1'), content: chinese }]);
+    expect(body()).toContain('400');
+  });
 });
 
 describe('阈值边界（>=75 琥珀 / >=88 警示）', () => {

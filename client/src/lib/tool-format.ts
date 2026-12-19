@@ -43,6 +43,37 @@ export function formatGap(nextStartedAt: number | undefined, prevEndedAt: number
   return `间隔 ${(gap / 1000).toFixed(1)}s`;
 }
 
+/**
+ * 本地兜底的文本 token 估算 —— 与服务端 token-estimator.ts 同一口径（P1-3c）。
+ *
+ * 此前这里对所有文本按「4 字符/token」估算，中文被系统性低估约 4 倍：
+ * 一段 400 字的中文被算成 100 token，而现代分词器更接近 1 字 ≈ 1 token。
+ * 结果是中文会话的占用条长期偏低、在真正接近压缩阈值时毫无预警（服务端
+ * 用 CJK=1 触发 75% 压缩，前端却显示 20%）。这里对 CJK 用 1 字符/token、
+ * 拉丁仍用 4 字符/token，与服务端保持一致；仅在 meta 未到达时兜底使用。
+ */
+const LATIN_CHARS_PER_TOKEN = 4;
+const CJK_CHARS_PER_TOKEN = 1;
+
+function isCjkCodePoint(code: number): boolean {
+  return (
+    (code >= 0x2e80 && code <= 0x9fff) || // CJK 部首 + 统一汉字
+    (code >= 0xac00 && code <= 0xd7ff) || // 韩文音节
+    (code >= 0xf900 && code <= 0xfaff) || // CJK 兼容表意文字
+    (code >= 0xff00 && code <= 0xffef) // 全角/半角形式
+  );
+}
+
+export function estimateTextTokensLocal(text: string): number {
+  if (!text) return 0;
+  let cjk = 0;
+  for (const ch of text) {
+    if (isCjkCodePoint(ch.codePointAt(0) ?? 0)) cjk += 1;
+  }
+  const latin = text.length - cjk;
+  return Math.ceil(latin / LATIN_CHARS_PER_TOKEN + cjk / CJK_CHARS_PER_TOKEN);
+}
+
 /** token 数格式化：999 / 1.2k（沿用既有 lib/format 口径，此处独立导出便于测试） */
 export function fmtTokens(n: number): string {
   if (!Number.isFinite(n) || n < 0) return '0';
