@@ -86,9 +86,9 @@ export class RsiBridgeService {
     const prev = this.sessionLocks.get(sessionId) ?? Promise.resolve();
     const next = prev.then(fn);
     this.sessionLocks.set(sessionId, next);
-    next.finally(() => {
+    void next.finally(() => { // H-4: catch 派生 Promise，防 next reject 时 unhandledRejection
       if (this.sessionLocks.get(sessionId) === next) this.sessionLocks.delete(sessionId);
-    });
+    }).catch(() => {}); // 真实失败仍由 return next 交给调用方，勿在此吞
     return next;
   }
 

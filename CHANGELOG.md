@@ -6,6 +6,23 @@
 
 ## [Unreleased]
 
+## [2.77.0] - 2026-12-19
+
+### 文档（H6 文档口径对齐 · 只改文档不改源码）
+- **spec §2 P1「MCP 连接器」改已落地说法**：六端点已挂载、整组过 `managementGuard()`；**stdio only**、非 stdio 远程 MCP 与官方技能市场仍不做、未连接对模型完全不可见（AC-12）。AC-12 保留 P1 历史标注并加状态注。契约本体（§5 端点表、§9 验收标准正文）未改。
+- **spec §2 新增「实现现状补记」**：RSI 定时调度已实现并装配（`server/src/app.ts:237-238`；`scheduler.service.ts` + `cron.ts` + `scheduler-verdict.ts` + `scheduler-config.ts` + `rsi-scheduler.routes.ts`），触发为 cron/固定间隔 + 事件 + 手工端点；**诚实边界保留**：`scheduler_runs` 36 条重判 infra 34 / failed 2 / ok 0，成功率低，非「全自动自愈」。
+- **spec §13 变更记录**追加 2026-12-19 一条；**README** 新增「调度与 MCP 现状」两段（同样的诚实边界）；**CODELENS-MANUAL**：核对日期/版本口径更新（源码 2.77.0；8080 常驻实例本次未复核，沿用 2.32.0 记录）、`src/app.ts:199` 行号纠正为 `server/src/app.ts:237-238`、§8 API 地图补 MCP 六端点与调度三个端点（标注 UNEXEC）、§3 架构表补 MCP 行、§10 已知边界补「MCP 已落地但只有 stdio」。
+- 版本 2.76.0 → 2.77.0（四包 + 四 lock + README 两处 + 手册标题/版本段 + DEPLOY-RUNBOOK 示例 tag）。
+
+## [2.76.0] - 2026-12-19
+
+### 修复（症状急救 Workflow C）
+- **H1 版本真相源对齐**：根 / server / client / desktop 四个 `package.json` 及四份 `package-lock.json` 由 2.75.0 统一升至 2.76.0；README 两处过时的 2.30.0 与自述手册版本同步纠正。
+- **H2 措辞边界统一**：README「RSI 自我演进」章首补措辞边界声明，明确内部研发进展不构成对外承诺「自我改进闭环」完整体（遵产品宪法 §5）。
+- **H3 H-4 未捕获拒绝**：`rsi-bridge.service.ts` `withSessionLock` 的 `next.finally(...)` 补 `.catch()`，消除潜在 unhandledRejection（原体检点名文件有误，实际落点在此）。
+- **H4 验收口径标注**：README 门禁读数区分历史快照（提交 5709835 / CI #45）与宪法 §8.4 实测口径，去掉「变异体全杀」绝对措辞，标注 L2/L3 未建。
+- **H5 覆盖写缺口标注**：README 关键边界补「覆盖写无写前备份」缺口说明（仅标注，未改架构）。
+
 ## [2.32.0] - 2026-11-27
 
 ### 新增

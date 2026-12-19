@@ -31,7 +31,13 @@
 | 11 | 干预矩阵（打断 / 单步重试 / 从某步重跑 / 改参数重试） | AC-10 | 9.6 |
 | 12 | Token 成本与上下文占用显示（顶部占用条 + 任务结束成本） | AC-11 | 7.0 |
 
-**P1（优先级低于 P0；架构、API、UI 均已设计完毕）**：任务预设模板、执行记录导出 Markdown、**MCP 连接器**（§5 六端点与 UIUX §4.4 已设计，Phase 3 在 P0 跑通后按设计实现；**未连接时对模型完全不可见**，AC-12）、可编辑计划面板、多工作区、artifacts 面板。
+**P1（优先级低于 P0；架构、API、UI 均已设计完毕）**：任务预设模板、执行记录导出 Markdown、**MCP 连接器**（§5 六端点与 UIUX §4.4 已设计，**2026-12 已按设计落地**：`server/src/routes/mcp.routes.ts` 六端点已挂载、整组过 `managementGuard()`；**仍为 stdio only**，非 stdio 远程 MCP 按 §3 不做，MCP 官方技能市场按 §3 不做；**未连接时对模型完全不可见**，AC-12 不变）、可编辑计划面板、多工作区、artifacts 面板。
+
+**实现现状补记（2026-12-19，文档对齐，不改契约）**：
+
+- **RSI 定时调度已实现并装配**（不属于 §2 的 MVP/P1 功能清单，属内部研发旁路）：`server/src/services/rsi/scheduler.service.ts`（配套 `cron.ts`、`scheduler-verdict.ts`）、`server/src/config/scheduler-config.ts`、`server/src/routes/rsi-scheduler.routes.ts`；`server/src/app.ts:237-238` 在非 test 环境且 `RSI_SCHEDULER_ENABLED !== 'false'` 时启动 `runtime.scheduler.start(...)`。触发 = 定时（配置 `RSI_CRON` 且解析成功则按 cron 算下次，否则回退固定 `intervalMs`，默认 6 小时）+ 事件触发 + 手工端点 `POST /api/v1/rsi/scheduler/trigger`、`/trigger-async`；观测 `GET /api/v1/rsi/scheduler/status`（这些端点不在 §5 的 23 个前端可调用端点契约内）。
+- **诚实边界**：调度**已接线但真实成功率低**——`scheduler_runs` 36 条历史记录按终态重判为 infra 34 / failed 2 / ok 0（见 `docs/agent/CODELENS-MANUAL.md` 已知边界）；`ok` 假绿已由 `scheduler-verdict.ts` 修正。不得据此宣称「全自动自愈」。
+- **MCP**：见上 P1 段（已落地 / stdio only / 未连接不可见 / 无快照边界不变）。
 
 ## 3. 明确不做（Out-of-Scope — 锁定）
 
@@ -156,6 +162,8 @@
 | AC-12 | 若 MCP Server 未连接，其工具**必须**不进入下发给模型的工具清单（模型完全不可见），且不影响内置工具 | P1 |
 | AC-13 | 工具名双轨制：注册带点号工具 → 下发给 provider 的名字**必须**是下划线形式 → LLM 返回该名字**必须**能反查回规范名；反查失败返回 `TOOL_NOT_FOUND` 且不执行 | P0 |
 
+> **AC-12 状态（2026-12-19）**：优先级栏的 P1 是历史标注，未改；对应能力已落地（`mcp.routes.ts` 六端点，stdio only），本条验收标准照旧生效。
+
 ## 10. 边界与约束
 
 - 不支持 IE；Chrome/Safari/Firefox/Edge 最新两版；≥360px 响应式
@@ -227,3 +235,4 @@ curl -s http://localhost:8080/ | head -c 80
 | 2026-10-22 | `AgentRequest` 增 `resumeFromCallId` / `overrideArguments` 两字段 | AC-10 的「单步重试」「从某步重跑」此前无任何入口（`skipped` 状态已设计但无法触发）；不新增端点以免执行引擎一分为二 | §5、AC-10 |
 | 2026-10-22 | P1 条目补充「架构/API/UI 已设计完毕」说明 | 避免与 §5 六端点、AC-12 表面冲突（MCP 仍为 P1 优先级，非不做） | §2 |
 | 2026-10-22 | `provider_capabilities` 由 5 列扩为 12 列 | AC-01 要求探测结果持久化，5 列装不下 6 个能力字段 | §6 |
+| 2026-12-19 | §2 P1 段的「MCP 连接器」由「Phase 3 待实现」改为**已落地**口径（六端点已挂载、`managementGuard()`、stdio only、未连接不可见、非 stdio 不做）；AC-12 优先级栏保留 P1 历史标注并加状态注；§2 新增「实现现状补记」记录 RSI 定时调度已实现并装配（`app.ts:237-238`）及其诚实边界（成功率低）；**契约本体（§5 端点清单、§9 验收标准内容）未改** | 文档口径滞后于真实代码（H6 遗留），只对齐描述不动契约 | §2、§9（注） |

@@ -59,9 +59,11 @@ CI（GitHub Actions）双 job：`server`（typecheck + 验收套件 + krsi）、
 | 测试 | vitest + Playwright |
 | 部署 | 单容器 |
 
-版本以 `package.json` 为准（2.30.0），无自动同步脚本。
+版本以 `package.json` 为准（2.77.0），四包版本由 `version-consistency` 用例守一致。
 
 ## RSI 自我演进
+
+> 措辞边界（遵 `docs/design/产品宪法补丁.md` §5）：本节所述「自我演进 / 闭环 / 已落地」均为**内部研发旁路**的判据工程进展描述，**不构成对用户对外承诺产品具备"自我改进闭环"完整体**；对外承诺边界以本节末「关键边界」为准。
 
 RSI 模块（`server/src/services/rsi/` 60 文件）为近三个月主线，已落地跨代判决、一致性阴影旁路（仅审计）、failure 证据落表、diff 乙/丁、CHECKPOINT_ENABLED 实跑裁定与只读回读。
 
@@ -73,9 +75,17 @@ RSI 模块（`server/src/services/rsi/` 60 文件）为近三个月主线，已�
 - **进化策略技能库**：`SKILL_LIBRARY_ENABLED` 开关，5 条策略技能 seed，与 RSI 判决流程搭配。
 - **写权限边界**：连接器 token 只读无写权限；仓库写操作需用户 PAT，沙箱 DNS 污染 github.com 时按真实 IP 重试推送。
 
-**当前门禁**：全套 **231 文件 / 2332 tests** 全绿、双树 tsc 0、`git diff --check` 0、行数棘轮 33/33、变异体全杀；提交 `5709835` 推送后 CI #45（server + client 双 job）**success**。最新版本号以 `package.json` 为准（2.30.0）。
+**调度与 MCP 现状（2026-12-19 文档对齐，只对齐描述、未动代码）**：
 
-**关键边界（未变，勿误读为能力升级）**：**CHECKPOINT_ENABLED 默认关闭**、**diff 丁真实代际覆盖率增量为 0**、**sys.exec/MCP 无快照**、**diffGuard.el=1 仅必要条件**、**生产库无 rsi_generation_diff 表（只读回读返回 []/null）**、**rollback/INV-2 冻结（需真实数据+人工批准+可审计，不支持自动/多代回退）**、**一致性阴影旁路与 diff 乙不构成解封**、**账本补 3 条 verified 为事实归档非能力认定**、**产品不对外承诺"自我改进闭环"完整体**。里程碑 tag：`rsi-exp166-172`（c89cc71）、`rsi-exp166-172-final`（6ff42fa），收尾报告 `docs/handoff/2026-11-20/reports/rsi_pi_final_wrapup_report.html`。
+- **RSI 定时调度已实现并装配，但真实成功率低**：`server/src/services/rsi/scheduler.service.ts`（+ `cron.ts`、`scheduler-verdict.ts`、`config/scheduler-config.ts`、`routes/rsi-scheduler.routes.ts`），`server/src/app.ts:237-238` 在非 test 环境且未显式关闭时启动。触发方式为定时（配了 `RSI_CRON` 且解析成功按 cron 算下次，否则回退固定间隔，默认 6 小时）+ 事件触发 + 手工端点（`POST /api/v1/rsi/scheduler/trigger`、`/trigger-async`，观测 `GET /api/v1/rsi/scheduler/status`）。**边界照旧**：`scheduler_runs` 36 条历史记录按终态重判 infra 34 / failed 2 / ok 0，`ok` 假绿已修但**不代表能全自动自愈**，不要按「自动闭环」理解。
+- **MCP 连接器已落地（不再是待实现项）**：`server/src/routes/mcp.routes.ts` 六端点已挂载并整组过 `managementGuard()`，`server/src/services/mcp/` 五个模块齐备。**边界不变**：**仍是 stdio only**，远程 MCP（非 stdio）不做、MCP 官方技能市场不做；未连接时对模型完全不可见（AC-12）；`sys.exec/MCP 无快照`。
+
+**门禁读数（按测量范围与时间标注，勿混用）**：
+- 历史快照（提交 `5709835` / CI #45，2026-11 口径）：231 文件 / 2332 tests 全绿、双树 tsc 0、`git diff --check` 0、行数棘轮 33/33；变异探针 2/2（仅覆盖 3 处，**非「变异体全杀」**）。此为该次提交当时的记录，非当前实测值。
+- 当前可复核口径（`docs/design/产品宪法补丁.md` §8.4，2026-11-13 实测）：server `test:acceptance` 1507/1507（161 文件）、krsi 10/10、套件地板 3/3；client 136/136；e2e 14/14。变异探针 2/2 仅覆盖 3 处，**L2 语义 / L3 红队判据塔未建**。
+- 两组数字测试集与时间点不同，不可直接比较或合并为「全量全绿」。最新版本号以 `package.json` 为准（2.77.0）。
+
+**关键边界（未变，勿误读为能力升级）**：**CHECKPOINT_ENABLED 默认关闭**、**diff 丁真实代际覆盖率增量为 0**、**sys.exec/MCP 无快照**、**diffGuard.el=1 仅必要条件**、**生产库无 rsi_generation_diff 表（只读回读返回 []/null）**、**rollback/INV-2 冻结（需真实数据+人工批准+可审计，不支持自动/多代回退）**、**一致性阴影旁路与 diff 乙不构成解封**、**账本补 3 条 verified 为事实归档非能力认定**、**产品不对外承诺"自我改进闭环"完整体**、**覆盖写无写前备份（AC-04 仅要求覆盖前弹确认，未设计写前自动备份；依赖用户自行版本管理）**。里程碑 tag：`rsi-exp166-172`（c89cc71）、`rsi-exp166-172-final`（6ff42fa），收尾报告 `docs/handoff/2026-11-20/reports/rsi_pi_final_wrapup_report.html`。
 
 ## 代理手册
 
