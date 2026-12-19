@@ -23,6 +23,7 @@ import { migrateSchedulerConfig } from './config/scheduler-config.js';
 import { AppError, ErrorCode } from './utils/errors.js';
 import { recordFatal } from './utils/fatal-stats.js';
 import { createPlanController } from './plan-wiring.js';
+import { sweepStaleRuns } from './services/agent/stale-run-sweeper.js';
 
 /** Global safety net: prevent uncaught exceptions / unhandled rejections from crashing the process.
  * These are last-resort handlers; proper error handling should happen at the tool/middleware level.
@@ -243,6 +244,22 @@ if (isMainModule()) {
   // 注意：调度器只读 routines 表 —— 用户不显式创建 routine，这里什么都不会发生。
   if (config.nodeEnv !== 'test' && process.env.ROUTINE_SCHEDULER_ENABLED !== 'false') {
     runtime.proactive.scheduler.start();
+  }
+  // 陈旧 run 自愈：进程被杀 / 链条僵死会留下永久 running 的 run 与 tool_call。
+  // 启动时先结案一次（上次进程的遗留），之后每 5 分钟扫一遍（unref：不拖住进程退出）。
+  if (config.nodeEnv !== 'test' && process.env.STALE_RUN_SWEEPER_ENABLED !== 'false') {
+    const sweep = (): void => {
+      try {
+        const swept = sweepStaleRuns(runtime.db);
+        if (swept.runs > 0 || swept.toolCalls > 0) {
+          console.warn(`[self-heal] 结案陈旧 running：run ${swept.runs} 条、tool_call ${swept.toolCalls} 条`);
+        }
+      } catch (err) {
+        console.warn('[self-heal] 陈旧 run 清理失败:', err instanceof Error ? err.message : err);
+      }
+    };
+    sweep();
+    setInterval(sweep, 5 * 60 * 1000).unref();
   }
   const server = app.listen(config.port, config.host, () => {
     // eslint-disable-next-line no-console

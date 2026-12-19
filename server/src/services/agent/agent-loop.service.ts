@@ -19,7 +19,7 @@ import { ChannelRouter, type Channel } from './channel-router.service.js';
 import { resolveTrialTarget, selectFilesToSnapshot, selectCreatedFiles, type TrialLock } from './agent-loop.helpers.js';
 import { adaptOutputBudget, OUTPUT_BUDGET_MAX_RETRIES } from './output-budget.js';
 import { persistContinuation, shouldRetryTruncated, isReasoningOnlyTruncation } from './output-continuation.js';
-import { CircuitBreaker } from './circuit-breaker.js';
+import { CircuitBreaker } from './circuit-breaker.js'; import { executeBatchGuarded } from './tool-batch-deadline.js';
 import { unverifiedExecutionClaim } from './final-answer-evidence.js';
 import { ContextManager } from './context-manager.service.js';
 import { LoopDetector } from './loop-detector.js';
@@ -864,7 +864,7 @@ export class AgentLoopService {
         // 但必须在执行前记账——批次抛错（取消/内部异常）时若放在 await 之后，
         // 一次失败批次在观测上就等于「没调用过」，与「不伪造证据」相悖。
         budget.toolCallsUsed += resolved.items.length;
-        const outcomes = await executor.executeBatch(resolved.items, turnSignal);
+        const outcomes = await executeBatchGuarded(executor, resolved.items, turnSignal, this.deps.toolCalls, sse, budget.totalBudgetMs);
 
         // ── 执行后回填证据链（before/after + diff）─────────────────────────
         // 只对「本轮有写前快照」的工具做；失败不阻断主流程。

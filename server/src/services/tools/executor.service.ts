@@ -27,6 +27,7 @@ import { RETRYABLE_KINDS } from '../../types/error-kind.js';
 import { renderToolObservation, serializeToolData } from './observation-render.js';
 import { collectWriteSnapshots, restoreWriteSnapshots } from './file-batch.js';
 import { ERR_TOOL_ABORTED, ERR_TOOL_TIMEOUT, isTaskAbort, tagToolError } from './settle-error.js';
+import { ARTIFACT_OFFLOAD_DEADLINE_MS, TOOL_SETTLE_GRACE_MS, toolTimeoutOutcome, withDeadline } from './tool-deadline.js';
 /** 回灌渲染已拆到 observation-render.ts；re-export 维持既有调用方契约。 */
 export { clipToTokenBudget, OBSERVATION_MAX_TOKENS } from './observation-render.js';
 export interface ExecuteItemInput {
@@ -504,7 +505,13 @@ export class ToolExecutor {
       // none (its signal can never fire, which is exactly the orphan the audit
       // flagged); preferring `signal` makes "stop" reach an in-flight tool.
       const callSignal = signal ?? new AbortController().signal;
-      const outcome = await this.runHandler(definition, args, toolCall, callSignal, iteration);
+      // 硬闸：race 的腿都是 Promise，任一处不再 settle 都会让 tool_call 永久停在 running
+      //（Timeout 已被 finally 清掉）—— 用独立 timer 把本次尝试的结局钉死在窗口内。
+      const outcome = await withDeadline(
+        this.runHandler(definition, args, toolCall, callSignal, iteration),
+        definition.timeoutMs + TOOL_SETTLE_GRACE_MS,
+        () => toolTimeoutOutcome(definition.timeoutMs),
+      );
       const durationMs = Date.now() - startedAt;
 
       if (outcome.ok) {
@@ -578,7 +585,9 @@ export class ToolExecutor {
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
         const e = tagToolError(new Error('TOOL_TIMEOUT'), ERR_TOOL_TIMEOUT);
-        controller.abort(e); reject(e);
+        // 先结算再 abort：abort 的监听器抛错时（Node 走 uncaughtException），结算仍已完成。
+        reject(e);
+        try { controller.abort(e); } catch { /* 监听器抛错不得吞掉结算 */ }
       }, definition.timeoutMs);
     });
     try {
@@ -586,17 +595,7 @@ export class ToolExecutor {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       if (((err as { code?: unknown } | null | undefined)?.code === ERR_TOOL_TIMEOUT) || message === 'TOOL_TIMEOUT') {
-        return {
-          ok: false,
-          summary: `工具执行超时（${definition.timeoutMs}ms）`,
-          error: {
-            code: 'TOOL_TIMEOUT',
-            kind: 'timeout',
-            message: `工具在 ${definition.timeoutMs}ms 内未返回`,
-            suggestion: '可重试或调整参数',
-            retryable: true,
-          },
-        };
+        return toolTimeoutOutcome(definition.timeoutMs);
       }
       if (isTaskAbort(err, outerSignal)) {
         return {
@@ -626,7 +625,8 @@ export class ToolExecutor {
     const serialized = serializeToolData(outcome.data);
     const bytes = Buffer.byteLength(serialized, 'utf8');
     const truncated = serialized.length > INLINE_PREVIEW_CHARS;
-    const artifactPath = await this.maybeWriteArtifact(toolCall, serialized, truncated);
+    // 落盘必须有上限：它挂在 markFinished 之前，挂住就等于 tool_call 永久 running。
+    const artifactPath = await withDeadline(this.maybeWriteArtifact(toolCall, serialized, truncated), ARTIFACT_OFFLOAD_DEADLINE_MS, () => null);
     const result = this.deps.toolResults.insert({
       toolCallId: toolCall.id,
       inlinePreview: truncated ? serialized.slice(0, INLINE_PREVIEW_CHARS) : serialized || null,
@@ -702,7 +702,7 @@ export class ToolExecutor {
     const status = kind === 'timeout' ? 'timeout' : 'failed';
     const serialized = outcome.data === undefined ? '' : JSON.stringify(outcome.data);
     const truncated = serialized.length > INLINE_PREVIEW_CHARS;
-    const artifactPath = await this.maybeWriteArtifact(toolCall, serialized, truncated);
+    const artifactPath = await withDeadline(this.maybeWriteArtifact(toolCall, serialized, truncated), ARTIFACT_OFFLOAD_DEADLINE_MS, () => null);
     const result = this.deps.toolResults.insert({
       toolCallId: toolCall.id,
       inlinePreview: serialized.slice(0, INLINE_PREVIEW_CHARS) || null,
