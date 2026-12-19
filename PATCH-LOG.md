@@ -83,7 +83,7 @@
 
 ## 六、改动清单（文件 + 改前 → 改后）
 
-1. **版本 2.76.0 → 2.77.0（18 处）**：`package.json:3`、`server/package.json:3`、`client/package.json:4`、`desktop/package.json:4`（4）；四份 `package-lock.json` 各 2 处（顶层 + `packages[\"\"]`，8）；`README.md:62`、`README.md:81`（2）；`docs/agent/CODELENS-MANUAL.md:1`（标题）与 §12 版本段（2）；`docs/devops/DEPLOY-RUNBOOK.md:148`（tag 与 push 各一处）、`:155`（`ref=`）示例（2）。
+1. **版本 2.76.0 → 2.77.0（18 处）**：`package.json:3`、`server/package.json:3`、`client/package.json:4`、`desktop/package.json:4`（4）；四份 `package-lock.json` 各 2 处（顶层 + `packages[\"\"]`，8）；`README.md:62`、`README.md:86`（2）；`docs/agent/CODELENS-MANUAL.md:1`（标题）与 §12 版本段（2）；`docs/devops/DEPLOY-RUNBOOK.md:148`（tag 与 push 各一处）、`:155`（`ref=`）示例（2）。
 2. **`docs/agent/spec.md` §2（P1 段，原 34 行）**：改前「**MCP 连接器**（§5 六端点与 UIUX §4.4 已设计，Phase 3 在 P0 跑通后按设计实现；未连接时对模型完全不可见，AC-12）」→ 改后「已按设计落地：六端点已挂载、整组过 `managementGuard()`；**仍为 stdio only**，非 stdio 远程 MCP 按 §3 不做，官方技能市场按 §3 不做；未连接不可见，AC-12 不变」。
 3. **`docs/agent/spec.md` §2 新增「实现现状补记（2026-12-19）」**（新增 3 条要点）：调度文件的真实位置与装配点 `app.ts:237-238`、三种触发方式与三个端点（并注明**不在 §5 的 23 个前端可调用端点契约内**）、**诚实边界**（36 条重判 infra 34 / failed 2 / ok 0；不得据此宣称「全自动自愈」）、MCP 现状指向 P1 段。
 4. **`docs/agent/spec.md` §9 AC-12**：优先级栏 P1 原样保留；表下加一行状态注「P1 为历史标注、能力已落地、验收标准照旧生效」。
@@ -115,3 +115,47 @@
 3. **`scheduler_runs` 成功率低（ok 0/36）** 是能力问题不是文档问题；本轮按纪律只如实描述，**不修饰**。
 4. **第一轮遗留仍在**：手册工具数 28≠30、三文件越 300 行、8080 常驻旧构建（2.32.0）、spec 正文整体仍停 v2.0 口径（本轮只对齐 MCP/调度两处）。
 5. **`spec.md` §5 的「共 23 个端点」未把调度 3 个端点计入** → 上游文档自身口径（调度端点属内部研发面，不在前端契约内），本轮在 §2 补记里显式声明，未改 §5 表。
+
+---
+
+# 第三轮补丁 — H7 收尾三项（2026-12-19，交付 2.78.0）
+
+> 范围纪律：**只改注释 + 文档 + 版本号**，零逻辑改动；不改 `.git`、不 commit、不 push。基准 main @ `7b9d93f`（版本 2.77.0）。
+
+## 九、症状 → 归因 → 定位层
+
+| 项 | 症状（现象/原话） | 归因（改前证据） | 定位层 |
+|----|------------------|------------------|--------|
+| H7-① | 调度文件头注释仍称「本轮不解析 cron」，与真实代码自相矛盾 | `scheduler.service.ts:5`「固定间隔…本轮不解析 cron」、`:27`「cron 仅存储/展示，当前 start() 不解析」、`:48`「仅存储/展示…不参与调度解析」；而 `:188-199` 实际是「配了 `RSI_CRON` 且 `parseCron` 成功 → 按 cron 算下次；为空/解析失败 → 回退固定 `intervalMs`（默认 6h）」 | **知识错**（注释与实现漂移） |
+| H7-② | `check-manual-drift` 既有 FAIL：手册工具数 28 ≠ 注册表 30 | `docs/agent/CODELENS-MANUAL.md:31/:38/:40/:294` 写 28；`server/src/tools/builtin/index.ts` 的 `BUILTIN_TOOLS` 静态 30 条（含 `baselineDriftCheckTool`、`baselineAuditLogTool`） | **知识错**（文档读数过期） |
+| H7-③ | 第二轮改动清单行号笔误 | `PATCH-LOG.md:86` 写 `README.md:81`，而该版本行实际在 `README.md:86`（`:81` 是 MCP 段落） | **知识错**（记录笔误） |
+
+## 十、改动清单（文件 + 行 + 改前 → 改后）
+
+1. **`server/src/services/rsi/scheduler.service.ts`（3 行注释，行数不变）**
+   - `:5` 改前「定时触发（固定间隔 intervalMs，默认每 6 小时；本轮不解析 cron）」→ 改后「定时触发（cron 优先：配了 RSI_CRON 且解析成功按 cron 算下次；为空/解析失败回退固定间隔 intervalMs，默认 6h）」
+   - `:27` 改前「历史字段：cron 字符串仅存储/展示，当前 start() 不解析…」→ 改后「cron 表达式（可选）：配了且 parseCron 成功按 cron 调度；为空/解析失败回退固定 intervalMs（默认 6h）。」
+   - `:48` 改前「仅存储/展示（历史值，对应 6h 固定间隔；不参与调度解析）。」→ 改后「默认 cron 表达式（每 6 小时）；start() 优先按 cron 调度，解析失败/为空回退固定间隔。」
+   - 仅 3 行替换（`git diff --stat` = 3 insertions / 3 deletions），逻辑零改动；行数仍 333（脚本计 334，含尾行，与改前一致）。
+2. **`docs/agent/CODELENS-MANUAL.md`**
+   - `:31`「28 个内置工具」→「30 个内置工具」；`:38` 标题「能力面：28 个内置工具」→ 30；`:40`「`BUILTIN_TOOLS` 注册 28 个」→「注册 30 个（源码静态计数）」（顺手同节口径，未在派单点名但同属该数）。
+   - `:294` 诚实改法：改前「**28 个内置工具全部可用**（`/api/v1/tools` 实测 28）」→ 改后「**30 个内置工具**（源码 `BUILTIN_TOOLS` 静态计数；运行态上次实测 28，2026-12-03，本次未复核）」。
+3. **`PATCH-LOG.md:86`**：`` `README.md:62`、`README.md:81`（2） `` → `` `README.md:62`、`README.md:86`（2） ``；第一轮 `:35` 的 `README.md:81` 为当时历史引用，**未动**。
+4. **版本 2.77.0 → 2.78.0**：四包 `package.json`（4）；四份 `package-lock.json` 各 2 处（顶层 + `packages[""]`，8）；`README.md:62`、`:86`（2）；`CODELENS-MANUAL.md:1`（标题）、`:3`（核对行源码版本）、`:291`（§12 版本段）（3）；`DEPLOY-RUNBOOK.md:148`（tag + push 共 2 处）、`:155`（`ref=`，1）（3）。全仓 grep 复核：除 CHANGELOG/PATCH-LOG 历史条目外无 2.77.0 残留。
+5. **`CHANGELOG.md`**：新增 `[2.78.0] - 2026-12-19` 段（H7 三项 + 版本同步）。
+
+## 十一、回归结果
+
+- `node scripts/check-manual-drift.mjs`：**PASS**（版本 2.78.0 PASS、工具数 30 PASS、STALE 短语 0 命中，exit 0）——**清掉 HEAD 既有 FAIL**。
+- `node scripts/check-arch-drift.mjs`：**PASS**（架构文档以代码为准，当前版本 2.78.0）。
+- `node scripts/check-file-size.mjs`：3 处越线（`react-parser.ts` 366、`baseline-audit.ts` 301、`scheduler.service.ts` 334）——数量与行数均**与改前一致**，未新增、`scheduler.service.ts` 未涨行。
+- `node scripts/assert-env-docs.mjs`：**既有 FAIL 不变**（env.ts 61 键 / README 表 12 项，缺 50 键多 2 项），不在本轮范围。
+- `git diff --check`：**PASS**（0 输出）。
+- 版本静态断言（纯 node）：四包同版本 2.78.0；四份 lock 顶层与 `packages[""]` 均 2.78.0（与 `version-consistency.test.ts` 文件断言等价）。
+- `npm test` / `typecheck`：**未能执行**（沙箱 EALLOWREMOTE 禁装依赖，无 `node_modules`），属环境限制，非补丁问题。
+
+## 十二、遗留项
+
+1. 手册 `:261/:264/:299` 仍有旧快照表述（工具计数「28」、8080 旧构建「源码 28」、关键文件地图「19 个注册」）——属 2026-11-14/12-03 历史快照语境，本轮只对齐实时读数行（31/38/40/294），未改写历史记录。
+2. 第一轮遗留仍在：三文件越 300 行（存量豁免未纳入）、8080 常驻旧构建 2.32.0、spec 正文整体停 v2.0 口径。
+3. 调度 3 个端点仍未在真实实例实跑（UNEXEC）；`scheduler_runs` 成功率低是能力问题，非文档问题。

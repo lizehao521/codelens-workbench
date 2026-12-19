@@ -145,14 +145,14 @@ rm -f ./deploy_key ./deploy_key.pub    # 上传 secrets 后销毁
 
 ```bash
 # 本地/CI：在合并后的 main 提交上创建 tag（版本号与 server/client package.json 一致）
-git tag v2.77.0 && git push origin v2.77.0
+git tag v2.78.0 && git push origin v2.78.0
 ```
 
 触发 `release.yml`：preflight 校验 tag/版本/main 祖先/`ci-gate` success → build-push → 进入 `production`
 审批 → SSH 执行 `blue-green.sh deploy`。首次部署时 `active` 为空 → 脚本把 `green` 视作当前活跃（未运行、无镜像记录），
 启动 `blue`（8789）→ 健康 → 切 upstream 到 8789 → 复验 → 写 `active=blue`、清空 `previous`、停 `green`。
 
-也可在 Actions → **Release & Deploy** → Run workflow 选择 `mode=deploy`、`ref=v2.77.0` 触发同样的流程。
+也可在 Actions → **Release & Deploy** → Run workflow 选择 `mode=deploy`、`ref=v2.78.0` 触发同样的流程。
 
 ## 3. 日常发布流程
 

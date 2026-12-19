@@ -1,6 +1,6 @@
-# CodeLens 自述手册（v2.77.0）
+# CodeLens 自述手册（v2.78.0）
 
-> 最后核对：2026-12-19（源码 2.77.0；运行态 8080 = 2.32.0 —— 该常驻实例本次**未复核**，仍沿用 2026-12-03 的记录）。本文只写**当前实例上跑过的**事实；未执行的会标 UNEXEC。
+> 最后核对：2026-12-19（源码 2.78.0；运行态 8080 = 2.32.0 —— 该常驻实例本次**未复核**，仍沿用 2026-12-03 的记录）。本文只写**当前实例上跑过的**事实；未执行的会标 UNEXEC。
 > 读数时效：带日期的历史读数只作留痕；当前读数以 `node scripts/rsi-tick.mjs` 与 `node scripts/check-manual-drift.mjs` 为准。
 > `docs/agent/spec.md` 仍是唯一契约来源；本手册是“我是谁、我能做什么、我哪里还不行”的索引。
 
@@ -28,16 +28,16 @@ curl http://127.0.0.1:8080/api/health
 | HTTP | `server/src/app.ts`、`routes/` | `/api/v1` 单出口；`/api/rsi` 为兼容双轨，字节一致 |
 | 控制器 | `src/controllers/` | sessions / tools / skills / sandbox / runs / judge / checkpoints / rsi / mcp |
 | Agent 循环 | `src/services/agent/agent-loop.service.ts` | `run()` 驱动流式对话、工具调用、循环检测 |
-| 工具 | `src/tools/builtin/` | 28 个内置工具，注册表带 `name/wireName/risk` |
+| 工具 | `src/tools/builtin/` | 30 个内置工具，注册表带 `name/wireName/risk` |
 | 判据 | `src/services/judge/` | 判决、工具纪律三闸、归因 |
 | RSI | `src/services/rsi/`、`server/self-upgrade/` | 题集、变更域、提议与采纳；`scheduler.service.ts` 定时/事件/手工触发 |
 | MCP | `src/services/mcp/`、`src/routes/mcp.routes.ts` | stdio only 的 MCP Server 管理与工具适配（6 端点） |
 | 存储 | SQLite `server/data/codelens.db` | 36 张业务表（含迁移新增；SCHEMA_SQL 26） |
 | 前端 | `client/src/` | React + Vite；工作台、RSI 面板、审批、审计 |
 
-## 4. 能力面：28 个内置工具
+## 4. 能力面：30 个内置工具
 
-> 下表列核心 19 项；当前 `BUILTIN_TOOLS` 注册 28 个，完整清单以 `GET /api/v1/tools` 为准。
+> 下表列核心 19 项；当前 `BUILTIN_TOOLS` 注册 30 个（源码静态计数），完整清单以 `GET /api/v1/tools` 为准。
 
 | 工具 | 线上名 | 风险 | 用途 |
 |---|---|---|---|
@@ -288,10 +288,10 @@ docs/agent/spec.md                 唯一契约来源
 
 ## 12. 版本
 
-- 版本：**2.77.0**；分支 `main`
+- 版本：**2.78.0**；分支 `main`
 - 历史采纳（2.20.0）：`code-search`（G2-b 内容检索破零）、`fs-read-line-window`（补结题）、
   `project-instructions`（G1 仓库指令自动加载，Memory 维破零）
-- 当前工具：**28 个内置工具全部可用**（`/api/v1/tools` 实测 28）
+- 当前工具：**30 个内置工具**（源码 `BUILTIN_TOOLS` 静态计数；运行态上次实测 28，2026-12-03，本次未复核）
 - 尺子侧：派单证据落盘回读（`dispatch-evidence.mjs`）、余量 180s→300s、`code-search` 的 requireAllTargets 修正、
   `code-search` 的 K16 登记、G1 从属声明判据补强
 - 交接：**`docs/agent/HANDOFF-2026-11-14.md`**（状态、验证命令、剩余顺序、踩坑边界）

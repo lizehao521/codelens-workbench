@@ -2,7 +2,7 @@
  * RSI Scheduler Service — 定时/事件驱动触发 self-upgrade-loop。
  *
  * 职责：
- *   1. 定时触发（固定间隔 intervalMs，默认每 6 小时；本轮不解析 cron）
+ *   1. 定时触发（cron 优先：配了 RSI_CRON 且解析成功按 cron 算下次；为空/解析失败回退固定间隔 intervalMs，默认 6h）
  *   2. 事件触发：判据新增、围栏全绿、git push（通过 HTTP 端点）
  *   3. 手工触发 API：POST /api/v1/rsi/scheduler/trigger
  *   4. 复用 self-upgrade-loop.ts 的环境变量控制逻辑（AUTO_ROUND 等）
@@ -24,7 +24,7 @@ import { judgeLoopOutput } from './scheduler-verdict.js';
 import { parseCron, nextCronTime, type CronSchedule } from './cron.js';
 
 export interface SchedulerConfig {
-  /** 历史字段：cron 字符串仅存储/展示，当前 start() 不解析（按固定 intervalMs 调度）。 */
+  /** cron 表达式（可选）：配了且 parseCron 成功按 cron 调度；为空/解析失败回退固定 intervalMs（默认 6h）。 */
   cron?: string;
   /** 是否启用定时触发，默认 true */
   enabled?: boolean;
@@ -45,7 +45,7 @@ export interface SchedulerConfig {
 }
 
 const DEFAULT_CONFIG: Required<SchedulerConfig> = {
-  // 仅存储/展示（历史值，对应 6h 固定间隔；不参与调度解析）。
+  // 默认 cron 表达式（每 6 小时）；start() 优先按 cron 调度，解析失败/为空回退固定间隔。
   cron: '0 */6 * * *',
   enabled: true,
   maxWallMs: 90 * 60_000,
