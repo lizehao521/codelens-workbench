@@ -134,15 +134,6 @@ export class ToolCallRepository {
     );
   }
 
-  /** Pending rows of a session — used on recovery to abort orphaned executions. */
-  listPendingBySession(sessionId: string): ToolCallRow[] {
-    return this.db.all<ToolCallRow>(
-      `SELECT * FROM tool_calls WHERE session_id = ? AND status IN ('pending', 'running')
-        ORDER BY created_at ASC`,
-      [sessionId],
-    );
-  }
-
   markRunning(id: string): void {
     const now = Date.now();
     this.db.run(

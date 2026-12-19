@@ -102,9 +102,11 @@ export const fsGlobTool: ToolDefinition = {
     const regex = globToRegExp(pattern);
     const matches: string[] = [];
     let total = 0;
+    let aborted = false; // 中止早退（2026-12-20）：超时后不再把整棵树走完，返回部分结果
     const depthState = { truncated: false };
 
-    for await (const result of walkFiles(jail.absolutePath, ctx.sandboxRoot, { depthState })) {
+    for await (const result of walkFiles(jail.absolutePath, ctx.sandboxRoot, { depthState, signal: ctx.signal })) {
+      if (ctx.signal.aborted) { aborted = true; break; }
       // result is WalkFileResult with { file, skipped?, skipReason?, size? }
       // Skip files that were skipped (binary, size_exceeded)
       if (result.skipped) continue;
@@ -124,17 +126,19 @@ export const fsGlobTool: ToolDefinition = {
       }
     }
 
+    if (ctx.signal.aborted) aborted = true; // walk 自己停了（生成器结束不会再进循环体）也算早退
     matches.sort();
 
     const depthTruncated = (pattern.includes('**') || pattern.includes('/')) && depthState.truncated;
     return {
       ok: true,
-      summary: `glob "${pattern}" 命中 ${total} 个文件${matches.length < total ? `，返回前 ${matches.length} 个` : ''}${depthTruncated ? '，深度上限截断' : ''}`,
+      summary: `glob "${pattern}" 命中 ${total} 个文件${matches.length < total ? `，返回前 ${matches.length} 个` : ''}${depthTruncated ? '，深度上限截断' : ''}${aborted ? '（已中止，返回部分结果）' : ''}`,
       data: {
         matches,
         total,
         truncated: matches.length < total || depthTruncated,
         depthTruncated,
+        aborted,
       },
     };
   },

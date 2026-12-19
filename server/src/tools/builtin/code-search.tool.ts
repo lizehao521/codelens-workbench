@@ -172,6 +172,9 @@ export const codeSearchTool: ToolDefinition = {
     const perFileHits: Array<{ file: string; hits: SearchHit[] }> = [];
     let total = 0;
     let filesScanned = 0;
+    // 中止早退（2026-12-20）：超时后 handler 若还在跑，walk/读盘必须停 —— 否则「已超时」的第一遍继续扫盘、
+    // 重试又开一遍（本次事故里 fs 长尾的助燃剂）。aborted 随部分结果一并回执。
+    let aborted = false;
     // 并发 walk 的深度截断状态必须是本次调用局部的；模块级全局位会被并发工具调用互相覆盖。
     const depthState = { truncated: false };
 
@@ -184,10 +187,9 @@ export const codeSearchTool: ToolDefinition = {
       return result.hits;
     };
 
-    // 并发控制：并发数取**已校验的 config**（zod: int 1..16，默认 3）。
-    // 旧实现直接 `Number(process.env.AGENT_MAX_CONCURRENT ?? 3)`：`'abc'` → NaN、`'0'` → 0，
-    // p-limit 的 `activeCount < concurrency` 恒 false，任务永不启动 → 工具静默挂起，
-    // 只能等执行器超时收场。这与 AUDIT-021 在 middlewares/agent-concurrency.ts 修掉的是同一个坑。
+    // 并发控制：并发数取**已校验的 config**（zod: int 1..16，默认 3）。旧实现直接
+    // `Number(process.env.AGENT_MAX_CONCURRENT ?? 3)`：`'abc'` → NaN、`'0'` → 0，p-limit 的
+    // `activeCount < concurrency` 恒 false，任务永不启动 → 静默挂起等超时（同 AUDIT-021）。
     const limit = pLimit(config.maxConcurrentAgents);
 
     // path 可以直接指向一个文件：只检索该文件，不再要求它必须是目录。
@@ -224,11 +226,13 @@ export const codeSearchTool: ToolDefinition = {
         followSymlinks,
         skipBinaryAndLarge: true,
         depthState,
+        signal: ctx.signal,
       });
 
       // Use p-limit for concurrent file reading
       const filePromises: Array<Promise<void>> = [];
       for await (const walkResult of walker) {
+        if (ctx.signal.aborted) { aborted = true; break; }
         filesScanned++;
         const absoluteFile = walkResult.absolutePath ?? path.join(ctx.sandboxRoot, walkResult.file);
         // allowedDirs 在沙箱外时 walkResult.file 带 ../，下游不可用；统一回显绝对路径。
@@ -241,6 +245,7 @@ export const codeSearchTool: ToolDefinition = {
 
         // Limit concurrent file reads
         const promise = limit(async () => {
+          if (ctx.signal.aborted) { aborted = true; return; } // 排队期间已中止：别再读盘
           try {
             // 与单文件分支同一判定源，避免两套口径漂移（见上）。
             if (await isBinaryFile(absoluteFile)) {
@@ -262,6 +267,7 @@ export const codeSearchTool: ToolDefinition = {
 
       // Wait for all file reads to complete
       await Promise.all(filePromises);
+      if (ctx.signal.aborted) aborted = true; // walk 自己停了（生成器结束不会再进循环体）也算早退
     }
 
     // 归并：按文件路径稳定排序后再截断到 maxResults（同一条查询恒得同一输出）。
@@ -272,7 +278,7 @@ export const codeSearchTool: ToolDefinition = {
 
     return {
       ok: true,
-      summary: `code.search 命中 ${total} 处${hits.length < total ? `，返回前 ${hits.length} 处` : ''}${skipped.length > 0 ? `，跳过 ${skipped.length} 个文件` : ''}`,
+      summary: `code.search 命中 ${total} 处${hits.length < total ? `，返回前 ${hits.length} 处` : ''}${skipped.length > 0 ? `，跳过 ${skipped.length} 个文件` : ''}${aborted ? '（已中止，返回部分结果）' : ''}`,
       data: {
         hits,
         total,
@@ -280,21 +286,14 @@ export const codeSearchTool: ToolDefinition = {
         filesScanned,
         skipped: skipped.length > 0 ? skipped : undefined,
         depthTruncated,
+        aborted,
       },
     };
   },
 };/*
  * ── 测试运行备注（RSI 审查 NEW6 增补）────────────────────────────────────────
- * 测试目的：
- *   1) 检索正确性：单文件/目录两种入口、`glob` 过滤、二进制与超限文件跳过、`maxResults` 截断与 `total` 一致；
- *   2) 输入闸（本轮新增）：`regex:true` 下的嵌套无界量词（`(a+)+$`）与超长模式必须在 `new RegExp` **之前**
- *      被拒（`TOOL_INVALID_ARGS`），而定长组（`(a{2})+`）不得被误杀；
- *   3) 可复现性（本轮新增）：同一查询两次运行返回的命中序列必须逐条相同（按文件路径归并，不看并发完成顺序）。
- * 运行方式（仓库根）：
- *   cd server && npx vitest run tests/self-upgrade/code-search.test.ts
- * 预期结果：29/29 通过（本机实跑）。新增的 3 条断言在上面这份文件之外单独跑过（4/4：
- *   `(a+)+$` 被拒 / 201 字符被拒 / `(a{2})+` 放行 / 两次命中序列相同），
- *   因 `tests/` 属人所有，未落成永久用例 —— 需人工 promote 为 `tests/code-search-regex-gate.test.ts`。
- * 回归要点：`config.maxConcurrentAgents` 取代了裸 `process.env.AGENT_MAX_CONCURRENT`
- *   （`'0'`/`'abc'` 会让 p-limit 永不启动任务，工具表现为「静默挂起直到超时」）。
+ * 测试目的：1) 检索正确性（单文件/目录入口、`glob` 过滤、二进制与超限跳过、`maxResults` 截断与 `total` 一致）；
+ *   2) 输入闸：`regex:true` 下的嵌套无界量词（`(a+)+$`）与超长模式必须在 `new RegExp` **之前**被拒；3) 可复现性。
+ * 运行方式：`cd server && npx vitest run tests/self-upgrade/code-search.test.ts`（含 signal 早退用例）。
+ * 预期结果：全绿（29+ 例）。回归要点：`config.maxConcurrentAgents` 取代裸 `process.env.AGENT_MAX_CONCURRENT`（`'0'`/`'abc'` → p-limit 永不启动任务）。
  */

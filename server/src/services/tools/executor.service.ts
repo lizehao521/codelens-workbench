@@ -27,7 +27,7 @@ import { RETRYABLE_KINDS } from '../../types/error-kind.js';
 import { renderToolObservation, serializeToolData } from './observation-render.js';
 import { collectWriteSnapshots, restoreWriteSnapshots } from './file-batch.js';
 import { ERR_TOOL_ABORTED, ERR_TOOL_TIMEOUT, isTaskAbort, tagToolError } from './settle-error.js';
-import { ARTIFACT_OFFLOAD_DEADLINE_MS, TOOL_SETTLE_GRACE_MS, toolTimeoutOutcome, withDeadline } from './tool-deadline.js';
+import { ARTIFACT_OFFLOAD_DEADLINE_MS, REVIEW_SYNC_DEADLINE_MS, TOOL_SETTLE_GRACE_MS, approvalParkBoundMs, toolTimeoutOutcome, withDeadline, withDeadlineKeepingReject } from './tool-deadline.js';
 /** 回灌渲染已拆到 observation-render.ts；re-export 维持既有调用方契约。 */
 export { clipToTokenBudget, OBSERVATION_MAX_TOKENS } from './observation-render.js';
 export interface ExecuteItemInput {
@@ -103,22 +103,16 @@ function passReason(reason: string | undefined, pass: number, requiredPasses: nu
   if (requiredPasses <= 1) return base;
   return pass === requiredPasses ? `最终确认（第 ${pass}/${requiredPasses} 步）：${base}` : `第 ${pass}/${requiredPasses} 步确认：${base}`;
 }
-/**
- * P2-3: result integrity checksum. The column shipped but was hardwired to
- * null at both insert points, so the audit chain had no way to detect a
- * tampered or truncated result row. Payload-less results (no data) stay null
- * — there is nothing to verify.
- */
+/** P2-3: result integrity checksum — the column shipped but was hardwired to null at both
+ * insert points, so the audit chain could not detect a tampered result row. */
 function sha256Of(serialized: string): string | null {
   if (!serialized) return null;
   return createHash('sha256').update(serialized, 'utf8').digest('hex');
 }
 /**
- * 执行后的存在性 / 字节数投影。
- *
- * 复核只拿到这份事实，投影错了它会照着错事实指摘：afterExists 恒 false 时
- * overwrite 被描述成「文件写完就没了」，复核正确地判为不可逆删除并升级确认，
- * 无人值守必然超时。字节数按 fs.write 的真实写入口径算（utf8 编码后的 content）。
+ * 执行后的存在性 / 字节数投影。投影错了复核会照着错事实指摘（afterExists 恒 false 时
+ * overwrite 被描述成「文件写完就没了」→ 判为不可逆删除并升级确认，无人值守必然超时）；
+ * 字节数按 fs.write 的真实写入口径算（utf8 编码后的 content）。
  */
 function projectAfter(
   toolName: string,
@@ -189,10 +183,8 @@ export class ToolExecutor {
 
   /**
    * Runs a batch of calls; chunks of 4 in parallel, remainder serialized.
-   *
-   * `signal` is the task-level cancellation source (AUDIT-003). It is threaded
-   * down to every handler's `ctx.signal`; when absent the executor falls back to
-   * a per-call signal so handlers never receive an unusable one.
+   * `signal` is the task-level cancellation source (AUDIT-003), threaded down to every
+   * handler's `ctx.signal`; absent → a per-call signal (handlers never get an unusable one).
    */
   async executeBatch(items: ExecuteItemInput[], signal?: AbortSignal): Promise<Map<string, ExecutionOutcome>> {
     const outcomes = new Map<string, ExecutionOutcome>();
@@ -219,12 +211,9 @@ export class ToolExecutor {
     const sessionId = toolCall.session_id;
 
     // ── approval gate ────────────────────────────────────────────────────────
-    // AUDIT-005: `two_step` means the call must clear TWO independent
-    // confirmations. The gateway has always advertised the double gate for
-    // deleting the sandbox root (the one irreversible action in the catalogue),
-    // but nothing consumed the verdict — a single allow wiped everything. Each
-    // pass issues its own challenge, and a session grant never satisfies it
-    // (otherwise an earlier allow_session would open the door on later calls).
+    // AUDIT-005: `two_step` must clear TWO independent confirmations (the gateway advertised
+    // the double gate for deleting the sandbox root but nothing consumed the verdict — a single
+    // allow wiped everything). Each pass issues its own challenge; a session grant never satisfies it.
     const approvalMode = item.verdict.approvalMode;
     const requiredPasses = approvalMode === 'two_step' ? TWO_STEP_PASSES : 1;
     // R6 审批语义：`soft` 表示「可逆，默认放行 + 事后审结果」，不再前置打断；
@@ -270,21 +259,28 @@ export class ToolExecutor {
       let issuedGrantId: string | null = null;
       let issuedStep = item.iteration;
       for (let pass = 1; pass <= requiredPasses; pass += 1) {
-        const decision = await this.deps.approvals.requestApproval(
-          {
-            sessionId,
-            toolCall,
-            args: item.args,
-            digest: item.digest,
-            reason: passReason(item.verdict.reason, pass, requiredPasses),
-            effect: item.verdict.effect ?? null,
-            deadline: this.deps.approvalDeadline,
-            onIssued: (approvalId) => {
-              issuedGrantId = approvalId;
-              issuedStep = item.iteration;
+        // 审批 park 的硬闸：正常等待很长（到期时刻 = min(TTL, approvalDeadline)，prolong/revise
+        // 也被同一 deadline 夹住），所以上界取「到 approvalDeadline 的剩余时间 + 宽容窗」——
+        // 只有 park 的 resolve 丢失 / 写入永挂时才会触发，触发即按「过期」收口（调用未执行）。
+        const decision = await withDeadlineKeepingReject(
+          this.deps.approvals.requestApproval(
+            {
+              sessionId,
+              toolCall,
+              args: item.args,
+              digest: item.digest,
+              reason: passReason(item.verdict.reason, pass, requiredPasses),
+              effect: item.verdict.effect ?? null,
+              deadline: this.deps.approvalDeadline,
+              onIssued: (approvalId) => {
+                issuedGrantId = approvalId;
+                issuedStep = item.iteration;
+              },
             },
-          },
-          this.deps.sse,
+            this.deps.sse,
+          ),
+          approvalParkBoundMs(this.deps.approvalDeadline),
+          () => { console.warn(`[executor] 审批 park 超过上界，按过期收口: ${toolCall.call_id}`); return 'expired' as const; },
         );
         this.deps.onApprovalDecision?.({
           toolCall,
@@ -308,11 +304,10 @@ export class ToolExecutor {
           const kind: 'not_found' | 'timeout' = decision === 'reject' ? 'not_found' : 'timeout';
           return this.rejectOutcome(toolCall, message, code, kind);
         }
-        // A parameter revision re-arms the challenge under the SAME park, so an
-        // allow decision may now refer to a successor row carrying NEW arguments
-        // (the approval token binds the new args_digest). Every allow path must
-        // therefore resolve to the latest pending row of this callId — executing
-        // the stale row would run parameters the user never approved (P0-3).
+        // A parameter revision re-arms the challenge under the SAME park, so an allow decision
+        // may now refer to a successor row carrying NEW arguments (the token binds args_digest).
+        // Every allow path resolves to the latest pending row of this callId — executing the
+        // stale row would run parameters the user never approved (P0-3).
         if (decision === 'revised_direct' || decision === 'allow_once' || decision === 'allow_session') {
           // Not the last confirmation yet: go back and ask again. Executing here
           // would make the second step decorative.
@@ -331,12 +326,10 @@ export class ToolExecutor {
           }
           const successor = this.latestPendingByCallId(sessionId, toolCall.call_id);
           if (!successor) {
-            // P2-6: the approved row vanished (consumed by a concurrent path,
-            // e.g. a resume rewind). Returning null used to drop this call's
-            // observation entirely — but its assistant message still carries
-            // the tool_calls entry, so the next turn would go upstream with an
-            // orphaned call (HTTP 400). Synthesize a failure outcome instead,
-            // so exactly one role:tool message is always fed back.
+            // P2-6: the approved row vanished (consumed by a concurrent path, e.g. a resume
+            // rewind). Returning null used to drop this call's observation entirely, but its
+            // assistant message still carries the tool_calls entry → next turn goes upstream with
+            // an orphaned call (HTTP 400). Synthesize a failure outcome so exactly one is fed back.
             const message = '该调用已被其他路径处理，未能执行';
             this.deps.sse.emit('tool_result', {
               callId: toolCall.call_id,
@@ -389,22 +382,32 @@ export class ToolExecutor {
     // 若复核认定影响面被低估，则把发现写回审批理由并要求重新确认。
     const effect = item.verdict.effect;
     if (this.deps.reviewIrreversible && effect && !effect.reversible) {
-      const review = await this.deps.reviewIrreversible(plannedFacts(item));
+      // 复核也是无上限 await：挂住则 tool_call 停在 pending/approval 里不动。上界取
+      // 复核适配器的 2 倍超时窗口；到点按「未得出结论」处理（不升级风险，继续原审批流程）。
+      const review = await withDeadlineKeepingReject(
+        this.deps.reviewIrreversible(plannedFacts(item)),
+        REVIEW_SYNC_DEADLINE_MS,
+        () => { console.warn(`[executor] 不可逆复核超过上界 ${REVIEW_SYNC_DEADLINE_MS}ms，按未复核继续: ${toolCall.call_id}`); return null; },
+      );
       if (review) {
         this.deps.sse.emit('review_result', { callId: toolCall.call_id, result: review });
         if (review.status === 'underestimated') {
           const findings = review.findings.map((f) => f.claim).join('；') || '复核认为影响面可能被低估';
-          const decision = await this.deps.approvals.requestApproval(
-            {
-              sessionId,
-              toolCall,
-              args: item.args,
-              digest: item.digest,
-              reason: `复核提示（风险升级，需重新确认）：${findings}`,
-              effect,
-              deadline: this.deps.approvalDeadline,
-            },
-            this.deps.sse,
+          const decision = await withDeadlineKeepingReject(
+            this.deps.approvals.requestApproval(
+              {
+                sessionId,
+                toolCall,
+                args: item.args,
+                digest: item.digest,
+                reason: `复核提示（风险升级，需重新确认）：${findings}`,
+                effect,
+                deadline: this.deps.approvalDeadline,
+              },
+              this.deps.sse,
+            ),
+            approvalParkBoundMs(this.deps.approvalDeadline),
+            () => { console.warn(`[executor] 复核后重新确认超过上界，按过期收口: ${toolCall.call_id}`); return 'expired' as const; },
           );
           this.deps.onApprovalDecision?.({
             toolCall,
@@ -500,10 +503,9 @@ export class ToolExecutor {
     let attempt = 0;
     for (;;) {
       attempt += 1;
-      // AUDIT-003: the TASK-level signal is what the handler must observe. The
-      // per-attempt controller below is only a stand-in for callers that pass
-      // none (its signal can never fire, which is exactly the orphan the audit
-      // flagged); preferring `signal` makes "stop" reach an in-flight tool.
+      // AUDIT-003: the TASK-level signal is what the handler must observe; the per-attempt
+      // controller is only a stand-in for callers that pass none (its signal can never fire —
+      // exactly the orphan the audit flagged). Preferring `signal` makes "stop" reach a live tool.
       const callSignal = signal ?? new AbortController().signal;
       // 硬闸：race 的腿都是 Promise，任一处不再 settle 都会让 tool_call 永久停在 running
       //（Timeout 已被 finally 清掉）—— 用独立 timer 把本次尝试的结局钉死在窗口内。
@@ -519,16 +521,18 @@ export class ToolExecutor {
       }
 
       const kind = outcome.error?.kind ?? 'internal';
-      const retryable = RETRYABLE_KINDS.includes(kind) && outcome.error?.retryable !== false;
-      // AC-08 kind table：非幂等工具只有「天然只读」的 GET/HEAD 才允许自动重试，
-      // 覆盖 network/upstream/timeout/rate_limit 等所有 RETRYABLE_KINDS——
-      // 否则重试一个非幂等 POST/PUT（5xx/超时）会重复写副作用。
+      // 超时不再自动重试：它已经烧掉整个 timeoutMs 窗口，再试一次等于把单次调用放大成
+      // 2×窗口（code.search 15s → 30s 才落终态），还会把 fs 长尾再开一遍。重试预算只留给
+      // 「立刻失败」的 kind（upstream/network/rate_limit/mcp）。
+      const retryable = kind !== 'timeout' && RETRYABLE_KINDS.includes(kind) && outcome.error?.retryable !== false;
+      // AC-08 kind table：非幂等工具只有「天然只读」的 GET/HEAD 才允许自动重试
+      //（覆盖 network/upstream/rate_limit 等 RETRYABLE_KINDS；timeout 已在上一条里排除）
+      // 否则重试一个非幂等 POST/PUT（5xx）会重复写副作用。
       const method = typeof args.method === 'string' ? String(args.method).toUpperCase() : undefined;
       const idempotentSafe = definition.idempotent || (method !== undefined && ['GET', 'HEAD'].includes(method));
-      // P2-1: `mcp` is a RETRYABLE_KIND, but retrying a non-idempotent external
-      // write duplicates a side effect (MCP servers expose writes, deletes,
-      // payments). Read-only / idempotent-hinted MCP tools are registered
-      // idempotent by the adapter and may still auto-retry.
+      // P2-1: `mcp` is a RETRYABLE_KIND, but retrying a non-idempotent external write duplicates
+      // a side effect (MCP servers expose writes/deletes/payments). Idempotent-hinted MCP tools
+      // are registered idempotent by the adapter and may still auto-retry.
       const mcpSafe = definition.source !== 'mcp' || definition.idempotent;
       if (attempt === 1 && retryable && idempotentSafe && mcpSafe && this.deps.canRetry()) {
         this.deps.onRetryConsumed();
@@ -551,11 +555,9 @@ export class ToolExecutor {
     outerSignal: AbortSignal,
     iteration: number,
   ): Promise<ToolOutcome> {
-    // AUDIT-003: this is the ONE controller whose signal reaches the handler.
-    // Previously a second, local controller was created and only that orphan
-    // received the timer's abort, while `ctx.signal` came from a controller
-    // nothing ever aborted. A press of "stop" therefore left an already-approved
-    // write running to completion. Both cancellation sources now land here.
+    // AUDIT-003: this is the ONE controller whose signal reaches the handler. Previously a
+    // second local controller took the timer's abort while `ctx.signal` came from one nothing
+    // ever aborted, so "stop" left an already-approved write running. Both sources land here.
     const controller = new AbortController();
     // A34-B-1：aborted 腿必须覆盖「中止发生在 race 之后」。原实现只在构造时读一次
     // aborted、之后不监听，不响应 signal 的 handler 只能等 timeoutMs，还会被 catch
@@ -651,11 +653,9 @@ export class ToolExecutor {
       durationMs,
       resultId: result.id,
     });
-    // 喂给模型的内容两道闸，都收在 observation-render 里：先按**工具自己声明的
-    // 字符预算**裁（`maxResultChars` —— 它此前是死元数据：12 处声明、0 处读取，
-    // 正是 C2「加了模块但没人调用」），再按全局 token 硬顶裁。渲染层同时拿到
-    // 结构化 payload 与全量序列化，因此可以按语义取字段，而不是只能对一串 JSON
-    // 做字符前缀裁剪。审计链（sha256 / bytes / artifact）仍以全量 serialized 为准。
+    // 喂给模型的内容两道闸都收在 observation-render 里：先按工具自己声明的 `maxResultChars`
+    // 裁（它此前是死元数据：12 处声明、0 处读取 —— 正是 C2「加了模块但没人调用」），再按全局
+    // token 硬顶裁；渲染层拿到结构化 payload 因此能按语义取字段。审计链仍以全量 serialized 为准。
     const observation = renderToolObservation({
       toolName: toolCall.tool_name, source: definition.source,
       summary: outcome.summary,
@@ -677,10 +677,9 @@ export class ToolExecutor {
   }
 
   /**
-   * 溢出结果落盘；返回实际可引用的相对路径（失败则 null）。
-   * Awaited rather than fire-and-forget: the audit row must not advertise an
-   * artifact that failed to land, and the observation must not point the model
-   * at a missing file (P1-1). 抽成方法同时把 recordSuccess 的嵌套分支降下来。
+   * 溢出结果落盘；返回实际可引用的相对路径（失败则 null）。Awaited rather than
+   * fire-and-forget: the audit row must not advertise an artifact that failed to land, and the
+   * observation must not point the model at a missing file (P1-1). 抽出来同时降 recordSuccess 嵌套。
    */
   private async maybeWriteArtifact(
     toolCall: ToolCallRow,

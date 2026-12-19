@@ -76,7 +76,9 @@ export const fsListTool: ToolDefinition = {
       { dir: jail.absolutePath, prefix: '', depth: 0 },
     ];
     let complete = true;
+    let aborted = false;
     while (queue.length > 0) {
+      if (ctx.signal.aborted) { aborted = true; complete = false; break; } // 中止早退（2026-12-20）：不再逐层展开
       if (entries.length >= maxEntries) {
         complete = false;
         break;
@@ -92,6 +94,7 @@ export const fsListTool: ToolDefinition = {
         // 用 opendir 逐条读取而不是 readdir 一次性返回整个数组：百万级条目目录
         // 会在 maxEntries 生效前先被 readdir 装进内存（与 fs.read 同因）。
         for await (const entry of dirHandle) {
+          if (ctx.signal.aborted) { aborted = true; complete = false; break; }
           if (entries.length >= maxEntries) {
             complete = false;
             break;
@@ -135,8 +138,8 @@ export const fsListTool: ToolDefinition = {
 
     return {
       ok: true,
-      summary: `${jail.sandboxRelative}：${entries.length} 项${complete ? '' : '（已达上限）'}`,
-      data: { kind: 'directory', path: jail.sandboxRelative, entries, complete },
+      summary: `${jail.sandboxRelative}：${entries.length} 项${complete ? '' : aborted ? '（已中止，返回部分结果）' : '（已达上限）'}`,
+      data: { kind: 'directory', path: jail.sandboxRelative, entries, complete, aborted },
     };
   },
 };

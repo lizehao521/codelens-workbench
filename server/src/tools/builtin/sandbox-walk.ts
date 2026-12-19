@@ -170,9 +170,15 @@ export async function* walkFiles(
     skipBinaryAndLarge?: boolean; // Only for code.search; fs.glob should not skip
     /** 每次遍历独立的深度截断状态；并发 walk 不得共用模块级全局位。 */
     depthState?: { truncated: boolean };
+    /**
+     * 取消信号（2026-12-20）：超时/中止后遍历必须**停下来**，而不是把长尾跑完。
+     * 背景：工具已判超时，第一遍 walk 仍继续扫盘，重试又开一遍 → fs 长尾放大。
+     * aborted 即收尾（生成器直接结束），调用方拿到的是「部分结果」。
+     */
+    signal?: AbortSignal;
   } = {}
 ): AsyncGenerator<WalkFileResult> {
-  const { glob, skipDirs = SKIP_DIRS, maxFileSize = DEFAULT_MAX_FILE_SIZE, followSymlinks = false, skipBinaryAndLarge = false } = options;
+  const { glob, skipDirs = SKIP_DIRS, maxFileSize = DEFAULT_MAX_FILE_SIZE, followSymlinks = false, skipBinaryAndLarge = false, signal } = options;
 
   // MAX_DEPTH 只作为文档化的「期望深度」，不再是硬截断点：
   // 未显式指定 maxDepth 时按 HARD_DEPTH_LIMIT 继续展开，保证比 MAX_DEPTH 更深的
@@ -189,6 +195,7 @@ export async function* walkFiles(
   const realSandbox = await realpath(sandboxRoot).catch(() => path.resolve(sandboxRoot));
 
   async function* walk(currentDir: string, depth: number): AsyncGenerator<WalkFileResult> {
+    if (signal?.aborted) return; // 已取消：不再展开（超时后不许继续跑长尾）
     if (depth > depthLimit) {
       // 触达深度上限：不再展开。
       // 置位 depthTruncated 表示「可能有更深的结果被截断」。
@@ -209,6 +216,7 @@ export async function* walkFiles(
     }
 
     for (const entry of entries) {
+      if (signal?.aborted) return; // 逐条判：一次 readdir 可能返回上千项
       const fullPath = path.join(currentDir, entry.name);
 
       // Handle symlinks

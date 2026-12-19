@@ -10,7 +10,7 @@
  * 而主循环的停止条件只有 abort → run 永久 running、会话槽位不归还。
  *
  * 目的：钉住三件不变式
- *   (a) handler 永不 resolve → 在 timeoutMs 窗口内收口为 timeout（且重试窗口一并计入）；
+ *   (a) handler 永不 resolve → 在 timeoutMs 窗口内收口为 timeout（超时不再吃重试预算，只跑一遍）；
  *   (b) 结果落盘永挂 → 仍能收口，artifact 退化为 null，**不会**永久 running；
  *   (c) 执行器整批永不返回 → 批次硬闸补结局 + 收口 tool_call 行；
  *   外加：陈旧 running 行由自愈清理结案，且不误杀新鲜行。
@@ -118,16 +118,22 @@ describe('工具结算硬闸 (a): handler 永不 resolve', () => {
     expect(h.finished.at(-1)?.patch.status).toBe('timeout');
   }, 20_000);
 
-  it('重试打开：两次尝试都被兜住，最终仍是 timeout（不会永久 running）', async () => {
+  it('重试打开：超时不再自动重试（只跑一遍），仍收口为 timeout（不会永久 running）', async () => {
     const h = harness({ canRetry: true });
+    let runs = 0;
     const t0 = Date.now();
-    const outcomes = await h.executor.executeBatch([h.item('tc_b', () => new Promise(() => {}), 150)]);
+    const outcomes = await h.executor.executeBatch([
+      h.item('tc_b', () => { runs += 1; return new Promise(() => {}); }, 150),
+    ]);
 
     expect(Date.now() - t0).toBeLessThan(5_000);
     expect(outcomes.get('call_tc_b')?.status).toBe('timeout');
     expect(h.finished.some((f) => f.patch.status === 'timeout')).toBe(true);
     // 行一定被写成终态（不是留在 running）
     expect(h.rows.get('tc_b')?.status).toBe('timeout');
+    // 2026-12-20：已超时不再自动重试 —— 一次调用只烧一个 timeoutMs 窗口（15s 不许放大成 2×15s）
+    expect(runs).toBe(1);
+    expect(h.events.some((e) => e.name === 'tool_progress' && e.data.stage === 'retrying')).toBe(false);
   }, 20_000);
 });
 
