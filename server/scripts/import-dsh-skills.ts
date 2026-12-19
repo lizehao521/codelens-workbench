@@ -130,6 +130,14 @@ function extractSteps(body: string): string[] {
     }
   }
 
+  // Fallback 2: prose/EN skills with no numbered list — use "## " section headings as steps
+  if (steps.length === 0) {
+    for (const line of lines) {
+      const match = line.trim().match(/^##\s+(.+)$/);
+      if (match) steps.push(match[1].trim());
+    }
+  }
+
   return steps.slice(0, 12); // Respect maxSteps limit
 }
 

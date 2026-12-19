@@ -97,7 +97,7 @@ export const SECRET_PATTERNS: SecretPattern[] = [
   // OpenAI 风格密钥前缀（sk-…）。
   { id: 'openai_style_key', label: 'OpenAI 风格密钥前缀', re: /\bsk-[A-Za-z0-9_-]{16,}\b/ },
   // 长不透明 token：不含分隔符的 32 位以上随机串（哈希、base64、随机口令）。
-  { id: 'opaque_token', label: '长不透明 token', re: /\b[A-Za-z0-9_-]{32,}\b/ },
+  { id: 'opaque_token', label: '长不透明 token', re: /\b[A-Za-z0-9]{32,}\b/ },
   // 键值形态：api_key / apikey / api-key / secret / token / password 后面跟 : 或 =。
   { id: 'key_value_pair', label: '键值形态凭证', re: /\b(?:api[_-]?key|secret|token|password)\s*[:=]\s*\S+/i },
 ];

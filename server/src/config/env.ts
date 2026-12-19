@@ -132,7 +132,7 @@ const BASE_ENV_SCHEMA = {
   /** 运行轨迹埋点开关（Act/Judge/Update span 可回放）。 */
   OBSERVABILITY_ENABLED: z.string().default(''),
   /** 程序化技能库开关（技能列表与匹配）。 */
-  SKILL_LIBRARY_ENABLED: z.string().default(''),
+  SKILL_LIBRARY_ENABLED: z.string().default('true'),
   /** 每 IP 每日试用次数（TRIAL_MODE_ENABLED=true 时生效）；0 = 不限。 */
   TRIAL_DAILY_LIMIT: z.coerce.number().int().min(0).default(5),
   /**
