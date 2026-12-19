@@ -1,9 +1,13 @@
 /**
  * WorkProposalService —— B「自生工作提案」：机会发现 → **待批**（硬闸 1）。
  *
- * 两个扫描 job（source 枚举）：
- *   ① backlog-open：读 `.self-upgrade/backlog.json` 里未收口的条目；
- *   ② plan-active ：`agent_plans` 里非终态（draft / approved / running）的计划。
+ * 五个扫描 job（source 枚举 = PROPOSAL_SOURCES）：
+ *   ① backlog-open：读 `.self-upgrade/backlog.json` 里未收口的条目（已过环境残留过滤）；
+ *   ② plan-active ：`agent_plans` 里非终态（draft / approved / running）的计划；
+ *   ③ run-health  ：`agent_runs` 近 14 天失败模式聚合（status × finishReason，带数字证据）；
+ *   ④ tool-health ：`tool_calls` 近 14 天失败率越线的工具；
+ *   ⑤ token-trend ：`messages.tokens` 按日用量峰值（对日均的倍数）。
+ * 产出的 why 一律带数字证据；title 只写「模式身份」—— 数字变了不产生新提案（见 signals 文件）。
  * 产出永远是 status=pending —— 本服务**没有任何自动执行路径**：只有 approve()（人工点）
  * 才会创建会话并触发 run，且同样受每日预算闸约束（硬闸 2）。
  *
@@ -11,7 +15,6 @@
  * 被 reject 的条目仍在表里挡住同 key 插入 —— 「拒绝」必须是真的不再出现。
  */
 
-import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -22,11 +25,17 @@ import type {
   WorkProposalRow,
 } from '../../repositories/work-proposal.repository.js';
 import { AppError } from '../../utils/errors.js';
+import { dedupCandidates } from './work-proposal.residue.js';
+import { scanBacklog, scanActivePlans } from './work-proposal.legacy.js';
+import { scanRunHealth, scanToolHealth, scanTokenTrend } from './work-proposal.signals.js';
 import { readDailyBudget, type DailyBudget } from '../proactive/budget.service.js';
 import type { ProactiveRunner } from '../proactive/proactive-runner.service.js';
 
 /** 提案来源枚举（与 jobs 一一对应）。 */
-export const PROPOSAL_SOURCES = ['backlog-open', 'plan-active'] as const;
+export { OPEN_BACKLOG_STATUSES, scanBacklog, scanActivePlans } from './work-proposal.legacy.js';
+export type { ScanBacklogOpts } from './work-proposal.legacy.js';
+
+export const PROPOSAL_SOURCES = ['backlog-open', 'plan-active', 'run-health', 'tool-health', 'token-trend'] as const;
 export type ProposalSource = (typeof PROPOSAL_SOURCES)[number];
 
 export interface ProposalView {
@@ -64,13 +73,6 @@ export interface WorkProposalServiceDeps {
   env?: NodeJS.ProcessEnv;
 }
 
-/**
- * backlog 里算「未收口」的状态。
- * 规格书写的是「status=open」；实际仓库数据用的是 candidate / agent_actionable / human_only / done，
- * 没有字面量 open。因此这里把 open 与「还没 done、也不是 human_only」的状态都视作待办：
- * 字面 open 兼容，真实账本能扫出东西。human_only/done 不算（前者人来做，后者已做）。
- */
-export const OPEN_BACKLOG_STATUSES: readonly string[] = ['open', 'candidate', 'agent_actionable'];
 
 /** 单次扫描每个 job 最多新建多少条：避免 49 条 backlog 一次糊满待批列表。 */
 export const MAX_PER_SCAN = 10;
@@ -80,8 +82,11 @@ export const BUILTIN_SCAN_ROUTINE = {
   title: '每日工作提案扫描',
   cron: '0 9 * * *',
   prompt:
-    '执行一次工作提案扫描：调用 POST /api/v1/proposals/generate 生成待批的工作提案，' +
-    '然后逐条检查 backlog 与进行中的计划，指出最值得做的 1-3 项并说明理由。' +
+    '执行一次工作提案扫描：调用 POST /api/v1/proposals/generate 生成待批的工作提案。' +
+    '来源共 5 个：backlog-open（backlog 未收口条目，已剔除一次性环境事故残留）、' +
+    'plan-active（进行中的计划）、run-health（近 14 天 run 失败模式聚合）、' +
+    'tool-health（近 14 天工具失败率越线）、token-trend（按日 token 用量峰值）。' +
+    '然后读 GET /api/v1/proposals?status=pending，逐条看 why 里的数字，指出最值得做的 1-3 项并说明理由。' +
     '注意：不要自动执行任何提案，它们必须等人工批准。',
 } as const;
 
@@ -141,10 +146,24 @@ export class WorkProposalService {
   }
 
   /**
-   * 待批候选（纯读，无副作用）——两个 job 的扫描结果，已按来源稳定排序。
+   * 待批候选（纯读，无副作用）—— 五个源汇总后同批去重（同 source+title 只留一条）。
+   *
+   * 源与分功：
+   *   ① backlog-open ：backlog 未收口条目（已过环境残留过滤，见 work-proposal.residue.ts）
+   *   ② plan-active  ：agent_plans 非终态计划
+   *   ③ run-health   ：近 14 天 run 失败模式聚合（status × finishReason）
+   *   ④ tool-health  ：近 14 天失败率越线的工具
+   *   ⑤ token-trend  ：按日 token 用量峰值
    */
   scan(): ProposalCandidate[] {
-    return [...scanBacklog(this.backlogPath), ...scanActivePlans(this.db)];
+    const at = this.now().getTime();
+    return dedupCandidates([
+      ...scanBacklog(this.backlogPath, { now: at }),
+      ...scanActivePlans(this.db),
+      ...scanRunHealth(this.db, { now: at }),
+      ...scanToolHealth(this.db, { now: at }),
+      ...scanTokenTrend(this.db, { now: at }),
+    ]);
   }
 
   /**
@@ -210,56 +229,6 @@ export function defaultBacklogPath(): string {
   // 本文件在 server/src/services/work/ → 四层 '..' 到仓库根。
   const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
   return path.join(repoRoot, '.self-upgrade', 'backlog.json');
-}
-
-interface RawBacklogEntry {
-  id?: string;
-  status?: string;
-  updatedAt?: number;
-  createdAt?: number;
-  defects?: Array<{ symptom?: string; severity?: string; location?: string; source?: string }>;
-}
-
-/** job ①：backlog 里未收口的条目 → 候选提案。文件缺失/损坏 → 空列表（不报错）。 */
-export function scanBacklog(backlogPath: string): ProposalCandidate[] {
-  if (!existsSync(backlogPath)) return [];
-  let entries: RawBacklogEntry[];
-  try {
-    const parsed = JSON.parse(readFileSync(backlogPath, 'utf8')) as { entries?: RawBacklogEntry[] };
-    entries = Array.isArray(parsed.entries) ? parsed.entries : [];
-  } catch {
-    return [];
-  }
-  const open = entries.filter((e) => typeof e.status === 'string' && OPEN_BACKLOG_STATUSES.includes(e.status));
-  open.sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0) || String(a.id).localeCompare(String(b.id)));
-  return open.map((entry) => {
-    const defect = entry.defects?.[0];
-    const symptom = (defect?.symptom ?? '待处理缺陷').replace(/\s+/g, ' ').slice(0, 80);
-    const id = String(entry.id ?? 'unknown');
-    const count = entry.defects?.length ?? 0;
-    return {
-      source: 'backlog-open' as const,
-      title: `backlog：${symptom} [${id}]`.slice(0, 200),
-      why:
-        `backlog 条目 ${id} 状态为 ${String(entry.status)}，累计 ${count} 条缺陷记录` +
-        (defect?.location ? `（首个位于 ${defect.location}）` : '') +
-        '。收敛该条目可减少同类失败的重发。',
-    };
-  });
-}
-
-/** job ②：agent_plans 里非终态的计划 → 候选提案。 */
-export function scanActivePlans(db: Db): ProposalCandidate[] {
-  const rows = db.all<{ id: string; title: string; status: string; session_id: string }>(
-    `SELECT id, title, status, session_id FROM agent_plans
-      WHERE status IN ('draft', 'approved', 'running')
-      ORDER BY updated_at DESC, id ASC`,
-  );
-  return rows.map((plan) => ({
-    source: 'plan-active' as const,
-    title: `计划：${(plan.title || '未命名计划').slice(0, 120)} [${plan.id}]`.slice(0, 200),
-    why: `计划面板中的条目处于 ${plan.status}（会话 ${plan.session_id}）尚未收口，推进它可闭环该计划。`,
-  }));
 }
 
 /** approve 后写进会话的 user message。 */
