@@ -45,6 +45,7 @@ export function TopBar() {
       <div className="flex items-center gap-2">
         <Code2 size={20} className="text-accent app-brand-glow" />
         <span className="text-base font-semibold tracking-tight text-text-primary">CodeLens</span>
+        <span className="hidden text-xs text-text-tertiary sm:inline">本地 Agent 工作台</span>
       </div>
 
       <div className="mx-1 h-5 w-px bg-border" aria-hidden="true" />

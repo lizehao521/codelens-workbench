@@ -40,6 +40,11 @@ export function WorkbenchEmpty({
         <Wrench size={22} className="text-accent" />
       </div>
 
+      {/* 身份卡（外卡）：一句话说清我是谁 */}
+      <p className="text-center text-xs text-text-tertiary">
+        CodeLens · 本地 Agent 工作台 · BYOK · 工具可见 · 三档审批 · 缺闸即补闸
+      </p>
+
       {/* 未配 Key：3 步快速上手 */}
       {!hasKey && (
         <div className="w-full max-w-md space-y-2">
