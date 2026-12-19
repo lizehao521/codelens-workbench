@@ -1,4 +1,4 @@
-// SettingsModal（v2.0 六分区）—— ① 模型与密钥 ② 模型市场 ③ 工具管理 ④ MCP 连接器 ⑤ 安全边界 ⑥ 数据管理 ⑦ UI 插件
+// SettingsModal（v2.0 六分区）—— ① 模型与密钥 ② 模型市场 ③ 工具管理 ④ MCP 连接器 ⑤ 安全边界 ⑥ 数据管理 ⑦ UI 插件 ⑧ 例行任务（A 主动型）
 // spec §7：设置为模态；单文件 ≤300 行，各分区独立成件
 
 import { useState, useEffect } from 'react';
@@ -10,9 +10,10 @@ import { McpZone } from './McpZone';
 import { SecurityZone } from './SecurityZone';
 import { DataZone } from './DataZone';
 import { PluginsZone } from './PluginsZone';
+import { RoutinesZone } from './RoutinesZone';
 import { cn } from '../../lib/cn';
 
-type ZoneId = 'provider' | 'modelMarket' | 'tools' | 'mcp' | 'security' | 'data' | 'plugins';
+type ZoneId = 'provider' | 'modelMarket' | 'tools' | 'mcp' | 'routines' | 'security' | 'data' | 'plugins';
 
 const ZONES: { id: ZoneId; label: string }[] = [
   { id: 'provider', label: '模型与密钥' },
@@ -20,6 +21,7 @@ const ZONES: { id: ZoneId; label: string }[] = [
   { id: 'tools', label: '工具管理' },
   { id: 'mcp', label: 'MCP 连接器' },
   { id: 'plugins', label: 'UI 插件' },
+  { id: 'routines', label: '例行任务' },
   { id: 'security', label: '安全边界' },
   { id: 'data', label: '数据管理' },
 ];
@@ -65,6 +67,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
           {zone === 'mcp' && <McpZone />}
           {zone === 'security' && <SecurityZone />}
           {zone === 'data' && <DataZone />}
+          {zone === 'routines' && <RoutinesZone />}
           {zone === 'plugins' && <PluginsZone />}
         </div>
       </div>

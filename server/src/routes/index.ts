@@ -28,6 +28,8 @@ import { createRunsRoutes } from './runs.routes.js';
 import { createPlanRoutes } from './plan.routes.js';
 import { createPluginsRoutes } from './plugins.routes.js';
 import { createAnchorRoutes } from './anchors.routes.js';
+import { createProactiveRoutes } from './proactive.routes.js';
+import type { ProactiveServices } from '../services/proactive/proactive-wiring.js';
 import type { Db } from '../repositories/db.js';
 import type { AgentController } from '../controllers/agent.controller.js';
 import type { ApprovalController } from '../controllers/approval.controller.js';
@@ -79,6 +81,8 @@ export interface ApiRouterDeps {
   runs: RunsController;
   plans: PlanController;
   anchors: AnchorController;
+  /** 主动型（A 例行任务 / B 工作提案）：service 在 runtime 里装配，controller 在这里现建。 */
+  proactive: ProactiveServices;
   db: Db;
 }
 
@@ -113,6 +117,7 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   v1.use(createRunsRoutes({ runs: deps.runs }));
   v1.use('/plugins', createPluginsRoutes({ plugins: deps.plugins }));
   v1.use('/anchors', createAnchorRoutes({ anchors: deps.anchors }));
+  v1.use(createProactiveRoutes(deps.proactive));
   router.use('/v1', v1);
 
   return router;

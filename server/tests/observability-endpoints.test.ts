@@ -76,13 +76,21 @@ describe('可观测面端点接线（能力目录 / 轨迹 / 技能库 / 工作�
   });
 
   it('GET /api/v1/skills 能力未启用时返回 enabled=false 与空列表', async () => {
-    const app = createApp({ runtime, autoStartModelSync: false });
-    const res = await request(app).get('/api/v1/skills');
+    const disabledRuntime = createRuntime({
+      dbPath: path.join(tmpRoot, 'observability-skills-off.db'),
+      skillLibraryEnabled: false,
+    });
+    try {
+      const app = createApp({ runtime: disabledRuntime, autoStartModelSync: false });
+      const res = await request(app).get('/api/v1/skills');
 
-    expect(res.status).toBe(200);
-    expect(res.body.enabled).toBe(false);
-    expect(res.body.mode).toBe('list');
-    expect(res.body.skills).toEqual([]);
+      expect(res.status).toBe(200);
+      expect(res.body.enabled).toBe(false);
+      expect(res.body.mode).toBe('list');
+      expect(res.body.skills).toEqual([]);
+    } finally {
+      await disabledRuntime.close();
+    }
   });
 
   it('GET /api/v1/checkpoints 能力未启用时返回 enabled=false 与空列表', async () => {

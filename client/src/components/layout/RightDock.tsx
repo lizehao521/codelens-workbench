@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { RunInspector } from '../product/RunInspector';
+import { WorkProposalsSection } from '../product/WorkProposalsSection';
 import { PluginDock } from '../../plugins/PluginDock';
 import { listCheckpoints, listTraces, type CheckpointSummary, type TraceSummary } from '../../services/api';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -119,6 +120,7 @@ function CapabilityPanel() {
         </div>
       </section>
 
+      <WorkProposalsSection />
       <CheckpointsSection sessionId={sessionId} />
       <TracesSection />
     </div>

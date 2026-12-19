@@ -74,7 +74,7 @@ import { RunsController } from './controllers/runs.controller.js';
 import { PluginsController } from './controllers/plugins.controller.js';
 import { probeSandboxWritable } from './utils/sandbox-probe.js';
 import { RsiBridgeService } from './services/rsi/rsi-bridge.service.js';
-import { RsiSchedulerService, setRsiScheduler } from './services/rsi/scheduler.service.js';
+import { RsiSchedulerService, setRsiScheduler } from './services/rsi/scheduler.service.js'; import { createProactive, type ProactiveServices } from './services/proactive/proactive-wiring.js';
 import { AdaptRepository } from './services/fullstack-adapt/adapt.repository.js';
 import { AdaptService } from './services/fullstack-adapt/adapt.service.js';
 import { PageDesignService } from './services/fullstack-adapt/page-design.service.js';
@@ -92,7 +92,7 @@ import { assembleCodeReview } from './services/code-review/assembly.js'; import 
 
 export interface Runtime {
   db: Db;
-  scheduler: RsiSchedulerService;
+  scheduler: RsiSchedulerService; proactive: ProactiveServices; // 主动型（A 例行任务 / B 工作提案）：调度器 + 两个 service
   sandboxRoot: string;
   loop: AgentLoopService;
   abortRegistry: AbortRegistry;
@@ -143,6 +143,8 @@ export interface CreateRuntimeOptions {
   upstreamMaxRetries?: number;
   /** 测试注入：覆盖可观测面开关（默认取 env OBSERVABILITY_ENABLED）；生产不传，行为不变。 */
   observabilityEnabled?: boolean;
+  /** 测试注入：覆盖技能库开关（默认取 env SKILL_LIBRARY_ENABLED，默认 true）；生产不传，行为不变。 */
+  skillLibraryEnabled?: boolean;
 }
 
 export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
@@ -431,7 +433,8 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
 
   // 可观测面（只读）：三者都不在执行路径上（轨迹/技能库=数据面，能力目录=状态面）。
   // 能力目录每个事实都用 getter 现算而不是构造期快照 —— 否则「刚禁用工具、能力目录仍写已启用」会误导。
-  const skillLibrary = new SkillLibraryService({ db, enabled: config.skillLibraryEnabled }); seedSkills(skillLibrary, BUILTIN_STRATEGY_SKILLS); // 内置策略技能 seed（幂等；未启用静默 0）
+  const skillLibraryEnabled = opts.skillLibraryEnabled ?? config.skillLibraryEnabled;
+  const skillLibrary = new SkillLibraryService({ db, enabled: skillLibraryEnabled }); seedSkills(skillLibrary, BUILTIN_STRATEGY_SKILLS); // 内置策略技能 seed（幂等；未启用静默 0）
   // 工具启用判定与 ToolsController 共用同一份 ToolEnableContext；否则「工具管理显示禁用、能力目录算可用」会两边打架。
   const toolEnableCtx = { sandboxRoot: config.sandboxRoot, mcpConnected: false };
   const capabilityRegistry = new CapabilityRegistryService({
@@ -461,7 +464,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     trial: { enabled: config.trialModeEnabled, serverKeyConfigured: config.serverApiKey.length > 0 },
     observabilityEnabled,
     checkpointEnabled: config.checkpointEnabled,
-    skillLibraryEnabled: config.skillLibraryEnabled,
+    skillLibraryEnabled,
     approval: { enabled: true },
     memory: { enabled: true },
     modelSync: { enabled: config.modelSourceUrl.length > 0 },
@@ -477,9 +480,9 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   const runResumeService = new RunResumeService(runStateService, checkpointService);
   const runsController = new RunsController(runStateService, checkpointService, runResumeService, sessions);
 
-  let closed = false;
+  let closed = false; const proactive = createProactive({ db, loop, sessions }); // 主动型：装配 service + 60s 心跳（默认不启动）
   return {
-    db,
+    db, proactive,
     scheduler: rsiScheduler,
     sandboxRoot: config.sandboxRoot,
     loop,
@@ -522,7 +525,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
       closed = true;
       // 先取消所有在途 run：之后才关 DB，避免 run 在拆库过程中继续写。
       shutdownController.abort();
-      modelSync.stop();
+      modelSync.stop(); proactive.scheduler.stop(); // 主动型心跳随服务关闭停止
       await mcpManager.closeAll();
       db.close();
     },

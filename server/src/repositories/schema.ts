@@ -4,6 +4,7 @@ import { FULLSTACK_ADAPT_SCHEMA_DDL, applyFullstackAdaptMigration } from '../ser
 import { POST_SYNC_VERIFY_SCHEMA_DDL, applyPostSyncVerifyMigration } from '../services/post-sync-verify/migration.js';
 import { CODE_REVIEW_SCHEMA_DDL, applyCodeReviewMigration } from '../services/code-review/migration.js';
 import { applyTraceSpanSeqUnique, type MigrationDb } from './schema-migrations.js';
+import { PROACTIVE_SCHEMA_DDL, applyProactiveMigration } from './proactive-schema.js';
 export type { MigrationDb } from './schema-migrations.js';
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS sessions (
@@ -489,7 +490,7 @@ VALUES (1, '001-initial-agent-schema', 1761234567890);
 ${PLAN_SCHEMA_DDL}
 ${FULLSTACK_ADAPT_SCHEMA_DDL}
 ${POST_SYNC_VERIFY_SCHEMA_DDL}
-${CODE_REVIEW_SCHEMA_DDL}`;
+${CODE_REVIEW_SCHEMA_DDL}${PROACTIVE_SCHEMA_DDL}`;
 
 // D26：版本以 schema_migrations 表的最大值为准；不再暴露一个永远落后的常量。
 
@@ -784,7 +785,7 @@ export function applyMigrations(db: MigrationDb): number[] {
   }
 
   // 020：trace span 的 (trace_id, seq) 唯一约束（去重 + 建索引 + 版本记账）。
-  applyTraceSpanSeqUnique(db, applied);
+  applyTraceSpanSeqUnique(db, applied); applied.push(...applyProactiveMigration(db)); // 021 主动型（routines / work_proposals）
 
   return applied;
 }

@@ -142,6 +142,7 @@ export function createApp(options: AppOptions = {}): Express {
       plans: createPlanController(runtime.db),
       plugins: runtime.pluginsController,
       anchors: runtime.anchorController,
+      proactive: runtime.proactive,
       db: runtime.db,
     }),
   );
@@ -236,6 +237,12 @@ if (isMainModule()) {
   // 调度器实例在 createRuntime() 内已装配为 runtime.scheduler 单例。
   if (config.nodeEnv !== 'test' && process.env.RSI_SCHEDULER_ENABLED !== 'false') {
     void runtime.scheduler.start(migrateSchedulerConfig(runtime.db));
+  }
+  // 主动型 A（例行任务）60s 心跳：非测试环境且未显式关闭时启动。
+  // 表空 / 全 disabled = 零行为（硬闸 3）；与上面 RSI scheduler 完全独立（硬闸 4）。
+  // 注意：调度器只读 routines 表 —— 用户不显式创建 routine，这里什么都不会发生。
+  if (config.nodeEnv !== 'test' && process.env.ROUTINE_SCHEDULER_ENABLED !== 'false') {
+    runtime.proactive.scheduler.start();
   }
   const server = app.listen(config.port, config.host, () => {
     // eslint-disable-next-line no-console
