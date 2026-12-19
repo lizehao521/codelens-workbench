@@ -15,20 +15,26 @@ import {
 import { formatCountdown as fmtCd } from '../../lib/tool-format';
 import { submitApproval, reviseApproval, reissueApproval } from '../../services/api';
 import { cn } from '../../lib/cn';
+import { ApprovalFacts, riskHintOf, riskLabelOf } from './ApprovalFacts';
 
 /** AUDIT-009：剩余时间低于此阈值时自动续期，避免在场但慢速的用户被 5 分钟硬超时打败。 */
 const REISSUE_THRESHOLD_MS = 30_000;
-
-const RISK_LABEL: Record<ApprovalVM['risk'], string> = {
-  low: '低风险',
-  medium: '中风险',
-  high: '高风险',
-};
 
 const MODE_LABEL: Record<ApprovalVM['approvalMode'], string> = {
   soft: '建议确认',
   hard: '必须确认',
   two_step: '两步确认',
+};
+
+/**
+ * 功能真相落地（新手/无障碍共识）：确认模式的「讲人话」解释。
+ * 术语标签保留（团队规范需要），但补一句可访问的白话说明，
+ * 让第一次用的人不必查文档就知道「我为什么被拦、要做几次」。
+ */
+const MODE_HINT: Record<ApprovalVM['approvalMode'], string> = {
+  soft: '低风险操作会先执行、结果可事后查看；这里请你确认是防止误操作。',
+  hard: '这一步有不可逆影响，必须由你明确同意后才会执行。',
+  two_step: '高风险操作需要你分两次独立确认，防止一次误点就放行。',
 };
 
 export interface ToolApprovalBarProps {
@@ -55,7 +61,8 @@ export function ToolApprovalBar({ approval, onSettled }: ToolApprovalBarProps) {
   const locked = approval.receipt?.disabled === true;
   const mismatchCount = approval.mismatchCount;
   // 后端 risk/mode 枚举可能先行演进——未知值必须给兜底标签，风险提示不允许静默空白。
-  const riskLabel: string = RISK_LABEL[approval.risk] ?? '未知风险';
+  // 风险标签与提示统一走 ApprovalFacts 的纯函数，供首屏三要素条与头部复用同一口径。
+  const riskLabel: string = riskLabelOf(approval.risk);
   const modeLabel: string = MODE_LABEL[approval.approvalMode] ?? '未知确认模式';
   // AUDIT-005 客户端：两步确认进度与瞬时锁定
   const isTwoStep = approval.approvalMode === 'two_step';
@@ -65,6 +72,10 @@ export function ToolApprovalBar({ approval, onSettled }: ToolApprovalBarProps) {
   // AUDIT-009：临过期前自动续期，让在场但慢速的用户不会被 5 分钟硬超时自动驳回。
   // 必须置于 expired/locked/awaitingNextStep 声明之后（这些派生量供本 effect 依赖与判断）。
   const reissuedFor = useRef<string | null>(null);
+  // 功能真相落地（无障碍共识）：把「已自动续期」显示出来。此前续期静默发生，
+  // 在场的慢速用户不知道时间已被延长，反而更焦虑；显示一个明确标记即可缓解时间压力。
+  // 注意：不做假的「暂停倒计时」按钮——服务端 5 分钟令牌才是权威，前端暂停会制造虚假安全感。
+  const [renotice, setRenotice] = useState(false);
   useEffect(() => {
     const remaining = approval.expiresAt - now;
     if (
@@ -80,6 +91,7 @@ export function ToolApprovalBar({ approval, onSettled }: ToolApprovalBarProps) {
       void reissueApproval(approval.approvalId, approval.token)
         .then((r) => {
           useApprovalStore.getState().refresh(approval.callId, r.approvalToken, r.expiresAt);
+          setRenotice(true);
         })
         .catch(() => {
           /* 续期失败（如服务端已过期）则交给定时器自然过期，不重复重试 */
@@ -142,12 +154,20 @@ export function ToolApprovalBar({ approval, onSettled }: ToolApprovalBarProps) {
       {/* 头部：模式 + 风险 + 倒计时 */}
       <div className="flex items-center gap-2">
         <ShieldCheck size={14} className="shrink-0 text-warning" />
-        <span className="text-xs font-medium text-text-primary">{modeLabel}</span>
+        <span
+          className="text-xs font-medium text-text-primary"
+          title={MODE_HINT[approval.approvalMode] ?? modeLabel}
+          aria-label={`${modeLabel}：${MODE_HINT[approval.approvalMode] ?? ''}`}
+        >
+          {modeLabel}
+        </span>
         <span
           className={cn(
             'rounded px-1.5 py-0.5 text-xs',
             approval.risk === 'high' ? 'bg-danger-subtle text-danger' : 'bg-bg-inset text-text-secondary',
           )}
+          title={riskHintOf(approval.risk)}
+          aria-label={`${riskLabel}：${riskHintOf(approval.risk)}`}
         >
           {riskLabel}
         </span>
@@ -155,7 +175,22 @@ export function ToolApprovalBar({ approval, onSettled }: ToolApprovalBarProps) {
           <Timer size={11} />
           {expired ? '已过期' : fmtCd(remainMs)}
         </span>
+        {renotice && !expired && (
+          <span
+            className="shrink-0 rounded bg-success-subtle px-1 py-0.5 text-[10px] text-success"
+            title="你还在，我们已为你自动延长了审批时间，不用急"
+            role="status"
+            aria-live="polite"
+          >
+            已自动延长
+          </span>
+        )}
       </div>
+
+      {/* 移动端 / 无障碍共识：首屏三要素（状态 / 风险等级 / 影响范围）。
+          小屏首屏一眼可核实；风险与影响都带文字 + 图形 + 颜色冗余编码，不靠色相单独传意。
+          影响范围取自服务端 effect，绝不虚构原型里的「本次成本 ¥」——契约无此字段。 */}
+      <ApprovalFacts approval={approval} />
 
       {/* 两步确认进度（AUDIT-005）：明确「第几步 / 共几步」，避免被误读成重复弹窗 */}
       {isTwoStep && (
@@ -356,7 +391,11 @@ function DecisionButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors duration-150',
+        // 无障碍 / 移动端共识：触屏设备触控热区 ≥44px（WCAG 2.5.5 Target Size）。
+        // 视觉仍保持紧凑（py-1 + text-xs），仅触屏（hover:none）用 min-h 撑满可点区域；
+        // 鼠标设备维持原尺寸，与该仓库 CodeBlock/SessionItem 的既有写法一致。
+        'flex items-center justify-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors duration-150',
+        '[@media(hover:none)]:min-h-11 [@media(hover:none)]:justify-center',
         'disabled:cursor-not-allowed disabled:opacity-40',
         tone === 'danger'
           ? 'border border-border text-text-secondary hover:border-danger hover:text-danger'

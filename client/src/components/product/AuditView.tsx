@@ -495,6 +495,12 @@ export function AuditView({ runId }: Props) {
                 ? '将按 run 内全部快照写回/删除，不影响其他文件。'
                 : `只处理 ${pendingUndo.path}，不影响其他文件。`}
             </p>
+            {/* 功能真相裁决③：诚实划界——这是文件级快照恢复，不是「完全回到过去」。
+                服务端 checkpoint 只记录可枚举的文件内容，不撤销 rename，也无法回滚
+                命令/网络等外部副作用。明说边界，避免用户误以为撤销能抹掉一切。 */}
+            <p className="mt-2 rounded border border-warning/30 bg-warning-subtle px-2 py-1.5 text-[11px] leading-relaxed text-warning">
+              注意：这是<b>文件级</b>恢复，仅还原文件内容。已执行的文件重命名、以及命令 / 网络等外部副作用<b>不会被撤销</b>。
+            </p>
             <div className="mt-4 flex justify-end gap-2">
               <button
                 ref={cancelRef}
