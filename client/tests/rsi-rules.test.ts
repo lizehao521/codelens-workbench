@@ -19,7 +19,12 @@ const htmlPath = [
   resolve(process.cwd(), 'server/public/rsi-dashboard.html'),
 ].find((candidate) => existsSync(candidate));
 if (!htmlPath) throw new Error(`找不到 server/public/rsi-dashboard.html（cwd=${process.cwd()}）`);
-const html = readFileSync(htmlPath, 'utf8');
+const baseHtml = readFileSync(htmlPath, 'utf8');
+// 看板脚本已外置为同源文件（CSP script-src 'self' 会拦截内联脚本）：把外部脚本拼回来，
+// 下面这些源码级断言照旧对着完整脚本做。
+const scriptPath = htmlPath.replace(/rsi-dashboard\.html$/, 'rsi-dashboard.js');
+const externalScript = existsSync(scriptPath) ? readFileSync(scriptPath, 'utf8') : '';
+const html = baseHtml + '\n' + externalScript;
 
 describe('独立看板 HTML（C8 / AC-06 / AC-08）', () => {
   it('阻断项 A：契约加载与 overview 解耦，overview 失败仍渲染规则清单', () => {
@@ -57,10 +62,11 @@ describe('独立看板 HTML（C8 / AC-06 / AC-08）', () => {
     expect(order.R5).toBe(6);
   });
 
-  it('内嵌脚本语法可解析（解耦改动后防回归）', () => {
-    const block = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '';
-    expect(block.length).toBeGreaterThan(1000);
-    expect(() => new Function(block)).not.toThrow();
+  it('看板脚本已外置（CSP 拦截内联）且语法可解析', () => {
+    expect(baseHtml).not.toMatch(/<script>[\s\S]*?<\/script>/);
+    expect(baseHtml).toContain('src="/rsi-dashboard.js"');
+    expect(externalScript.length).toBeGreaterThan(1000);
+    expect(() => new Function(externalScript)).not.toThrow();
   });
 
   it('不再硬编码「排除 R1/R3/R4/R5/R6」列表', () => {

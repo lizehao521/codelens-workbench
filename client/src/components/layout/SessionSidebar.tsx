@@ -200,29 +200,15 @@ export function SessionSidebar({ onNavigate, className }: SessionSidebarProps) {
 
         {/* 片4：跨会话检索开关——命中旧会话的摘要结论/正文，可直接跳回。 */}
         <div className="mt-2 flex flex-col gap-1.5">
-          <button
-            type="button"
-            onClick={() => setCrossSearch((v) => !v)}
-            aria-pressed={crossSearch}
+          <button type="button" onClick={() => setCrossSearch((v) => !v)} aria-pressed={crossSearch}
             title={crossSearch ? '关闭跨会话检索（仅本地过滤）' : '跨会话检索：摘要与正文命中（含旧会话结论）'}
-            className={cn(
-              'flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] transition-colors duration-150',
-              crossSearch
-                ? 'bg-accent-subtle text-accent ring-1 ring-accent'
-                : 'text-text-tertiary hover:bg-bg-tertiary hover:text-text-secondary',
-            )}
-          >
-            <Search size={12} />
-            {crossSearch ? '跨会话检索：开' : '跨会话检索（含旧结论）'}
+            className={cn('flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] transition-colors duration-150',
+              crossSearch ? 'bg-accent-subtle text-accent ring-1 ring-accent' : 'text-text-tertiary hover:bg-bg-tertiary hover:text-text-secondary')}>
+            <Search size={12} />{crossSearch ? '跨会话检索：开' : '跨会话检索（含旧结论）'}
           </button>
-
-          <button
-            type="button"
-            onClick={() => setRecoverOpen(true)}
-            className="flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] text-text-tertiary transition-colors duration-150 hover:bg-bg-tertiary hover:text-text-secondary"
-          >
-            <KeyRound size={12} />
-            输入恢复码恢复会话
+          <button type="button" onClick={() => setRecoverOpen(true)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] text-text-tertiary transition-colors duration-150 hover:bg-bg-tertiary hover:text-text-secondary">
+            <KeyRound size={12} />输入恢复码恢复会话
           </button>
         </div>
       </div>

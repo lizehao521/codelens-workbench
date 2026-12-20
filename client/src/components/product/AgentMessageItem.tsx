@@ -35,17 +35,9 @@ export function AgentMessageItem({ message, onRetryStep, onRerunFrom, busy }: Ag
 
   return (
     <div className="flex gap-3 px-4 py-3">
-      <div
-        className={cn(
-          'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
-          isUser ? 'border border-border bg-bg-secondary text-text-secondary' : 'bg-accent text-text-on-accent',
-        )}
-      >
-        {isUser ? (
-          <User size={14} />
-        ) : (
-          <Sparkles size={14} />
-        )}
+      <div className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
+        isUser ? 'border border-border bg-bg-secondary text-text-secondary' : 'bg-accent text-text-on-accent')}>
+        {isUser ? <User size={14} /> : <Sparkles size={14} />}
       </div>
 
       <div className="min-w-0 flex-1">
