@@ -5,7 +5,8 @@
 #   /evo/  推演工作台（codelens-evolution-workbench/client/dist，/evo/api 反代到 5174）
 #   /rsi   RSI 自回归看板（server/public/rsi-dashboard.html）
 # 进程：主服务 8789 + 推演后端 5174（同机内部调用，不对外）
-DIR=/var/minis/workspace/codelens-workbench
+# 路径相对脚本自身：仓库放哪都能跑
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 PIDFILE=$DIR/codelens.pid
 LOG=$DIR/codelens.log
 EVO_DIR=$DIR/codelens-evolution-workbench

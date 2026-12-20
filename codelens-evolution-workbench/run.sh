@@ -3,7 +3,7 @@
 # 注意：已合并进统一入口 —— 在主仓库根目录 `sh run.sh start`，主服务 8789 同时托管 /evo/ 与 /evo/api。
 # 只有单独调推演前端（5173 dev server）时才需要本脚本。
 # 后端 API :5174（node dist/app.js）+ 前端 :5173（vite dev，/api 代理到 5174）
-DIR=/var/minis/workspace/codelens-workbench/codelens-evolution-workbench
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 API_PID=$DIR/api.pid
 WEB_PID=$DIR/web.pid
 LOG_API=$DIR/api.log

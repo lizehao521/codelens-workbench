@@ -1,27 +1,28 @@
 #!/bin/sh
-# CodeLens 进程守护：/api/health 不通 → 清残留 → 重启 node dist/app.js
-# 用法：sh scripts/watchdog.sh   （单次检查；可被 cron/minis-scheduled 周期调用）
-# 守护循环：while true; do sh scripts/watchdog.sh; sleep 30; done
+# CodeLens 进程守护：/api/health 不通 → 调 run.sh restart 拉起（主服务 + 推演后端）。
+# 用法：sh scripts/watchdog.sh   （单次检查；可被 cron / minis-scheduled / while 循环周期调用）
+#
+# 纪律：只探活 + 调 run.sh，不自己 pgrep/kill。
+# 旧版盯 8080、按 `pgrep -f 'node dist/app.js'` 全杀：合并入口后主服务与推演后端同为
+# `node dist/app.js`，会误杀推演后端；且实际启动命令带 --disable-warning 参数、端口是 8789，
+# 旧版永远判「挂了」又杀不掉、再起一个新进程撞端口。统一入口下由 run.sh 单点负责启停。
 
-ROOT="/var/minis/workspace/codelens-workbench"
-SERVER="$ROOT/server"
-LOG="/tmp/codelens.log"
-WLOG="/tmp/codelens-watchdog.log"
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+PORT="${PORT:-$(sed -n 's/^PORT=//p' "$ROOT/server/.env" 2>/dev/null | head -1 | tr -d '\r')}"
+PORT="${PORT:-8080}"
+HEALTH_URL="http://127.0.0.1:${PORT}/api/health"
+WLOG="$ROOT/watchdog.log"
 
-if curl -fsS -m 5 http://127.0.0.1:8080/api/health >/dev/null 2>&1; then
+if curl -fsS -m 5 "$HEALTH_URL" >/dev/null 2>&1; then
   exit 0
 fi
 
-echo "[watchdog] $(date '+%Y-%m-%d %H:%M:%S') health down → restart" >> "$WLOG"
-for pid in $(pgrep -f 'node dist/app\.js$' 2>/dev/null); do
-  kill "$pid" 2>/dev/null
-done
-sleep 1
-cd "$SERVER" || exit 1
-setsid nohup node dist/app.js > "$LOG" 2>&1 < /dev/null &
+echo "[watchdog] $(date '+%Y-%m-%d %H:%M:%S') health down ($HEALTH_URL) → run.sh restart" >> "$WLOG"
+sh "$ROOT/run.sh" restart >> "$WLOG" 2>&1
 sleep 5
-if curl -fsS -m 5 http://127.0.0.1:8080/api/health >/dev/null 2>&1; then
+if curl -fsS -m 5 "$HEALTH_URL" >/dev/null 2>&1; then
   echo "[watchdog] $(date '+%Y-%m-%d %H:%M:%S') restarted OK" >> "$WLOG"
-else
-  echo "[watchdog] $(date '+%Y-%m-%d %H:%M:%S') restart FAILED (see $LOG)" >> "$WLOG"
+  exit 0
 fi
+echo "[watchdog] $(date '+%Y-%m-%d %H:%M:%S') restart FAILED (see $ROOT/codelens.log / $ROOT/evo.log)" >> "$WLOG"
+exit 1
