@@ -63,12 +63,13 @@ export interface AppOptions {
 
 const CSP_DIRECTIVES: Record<string, string[]> = {
   'default-src': ["'self'"],
-  // RSI 看板只用到 jsdelivr 的 ECharts（E6：tailwind/unpkg 无引用，撤白名单收窄供应链面）
-  'script-src': ["'self'", 'cdn.jsdelivr.net'],
-  'style-src': ["'self'", "'unsafe-inline'", 'cdn.jsdelivr.net', 'fonts.googleapis.com'],
-  'img-src': ["'self'", 'data:', 'cdn.jsdelivr.net'],
-  'connect-src': ["'self'", 'cdn.jsdelivr.net'],
-  'font-src': ["'self'", 'data:', 'fonts.gstatic.com'],
+  // 全部资源同源：RSI 看板的 ECharts 已本地化到 /vendor/echarts.min.js（不依赖外网），
+  // 因此不再放行任何外部 CDN —— 供应链攻击面为零。
+  'script-src': ["'self'"],
+  'style-src': ["'self'", "'unsafe-inline'"],
+  'img-src': ["'self'", 'data:'],
+  'connect-src': ["'self'"],
+  'font-src': ["'self'", 'data:'],
 };
 
 export function createApp(options: AppOptions = {}): Express {
@@ -156,9 +157,30 @@ export function createApp(options: AppOptions = {}): Express {
   app.get('/api/rsi/rules', (_req, res) => runtime.rsiController.rules(_req, res));
   app.get('/api/rsi/overview', (req, res) => runtime.rsiController.overview(req, res));
 
+  // RSI 看板本地依赖（ECharts）—— 同源托管，离线可用；放在 SPA fallback 之前，
+  // 否则 /vendor/*.js 会被主工作台的 index.html 兜底吃掉。
+  const rsiVendorDir = path.join(process.cwd(), 'public', 'vendor');
+  if (existsSync(rsiVendorDir)) {
+    app.use('/vendor', express.static(rsiVendorDir, { index: false, maxAge: '7d' }));
+  }
+
   // RSI 看板静态页面 —— public/ 目录无论在 dist 还是 src 路径都能找到
   app.get('/rsi', (req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
+    // 不带 ?session= 时自动跳到最近更新的会话：新用户点 /rsi 不再只看到「session not found」。
+    // 库里一个会话都没有时才落到静态页（页面会展示规则契约与空态提示）。
+    const hasSession = typeof req.query.session === 'string' && req.query.session.trim() !== '';
+    if (!hasSession) {
+      try {
+        const latest = runtime.db.get<{ id: string }>(
+          'SELECT id FROM sessions ORDER BY updated_at DESC LIMIT 1',
+        );
+        if (latest?.id) {
+          res.redirect(302, `/rsi?session=${encodeURIComponent(latest.id)}`);
+          return;
+        }
+      } catch { /* 查询失败仍回落到静态页 */ }
+    }
     // cwd 在 dev (tsx) 和 build (node dist/app.js) 都是 server 根目录
     const htmlPath = path.join(process.cwd(), 'public', 'rsi-dashboard.html');
     if (existsSync(htmlPath)) { res.sendFile(htmlPath); return; }
@@ -213,6 +235,15 @@ export function createApp(options: AppOptions = {}): Express {
   }
 
   // 404 for API routes (must be after API router, before static/SPA fallback)
+  // RSI 看板脚本（同源外部文件）：CSP script-src 'self' 会拦截内联脚本，
+  // 旧版把整段 JS 写在 HTML 里 → 脚本根本没执行，看板永远停在「加载中…」。
+  app.get('/rsi-dashboard.js', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    const jsPath = path.join(process.cwd(), 'public', 'rsi-dashboard.js');
+    if (existsSync(jsPath)) { res.sendFile(jsPath); return; }
+    res.status(404).send('rsi dashboard script not found');
+  });
+
   app.use(notFoundHandler);
 
   const clientDir = options.clientDistDir ?? config.clientDistDir;
