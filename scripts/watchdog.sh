@@ -17,8 +17,17 @@ if curl -fsS -m 5 "$HEALTH_URL" >/dev/null 2>&1; then
   exit 0
 fi
 
-echo "[watchdog] $(date '+%Y-%m-%d %H:%M:%S') health down ($HEALTH_URL) → run.sh restart" >> "$WLOG"
-sh "$ROOT/run.sh" restart >> "$WLOG" 2>&1
+echo "[watchdog] $(date '+%Y-%m-%d %H:%M:%S') health down ($HEALTH_URL) → restart" >> "$WLOG"
+if [ "${WATCHDOG_USE_SYSTEMD:-0}" = "1" ] && command -v systemctl >/dev/null 2>&1; then
+  # systemd 托管模式：交给 systemd 重启两个 unit（不要再用 run.sh 的 setsid/pid 文件）
+  if [ "${WATCHDOG_USER_MODE:-0}" = "1" ]; then
+    systemctl --user restart codelens-evo.service codelens-main.service >> "$WLOG" 2>&1
+  else
+    systemctl restart codelens-evo.service codelens-main.service >> "$WLOG" 2>&1
+  fi
+else
+  sh "$ROOT/run.sh" restart >> "$WLOG" 2>&1
+fi
 sleep 5
 if curl -fsS -m 5 "$HEALTH_URL" >/dev/null 2>&1; then
   echo "[watchdog] $(date '+%Y-%m-%d %H:%M:%S') restarted OK" >> "$WLOG"
