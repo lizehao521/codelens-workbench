@@ -141,19 +141,19 @@ export function ComposerToolbar({ taskKind, onTaskKindChange, disabled }: Compos
     );
 
   return (
-    <div className="shrink-0 border-t border-border">
+    <div className="shrink-0">
       {/* 桌面端（>=768px）：保持现状 —— 一行摘要条 + 点击展开 */}
       <div className="hidden md:block">
-        <div className="flex items-center gap-1 px-2.5 py-1.5">
+        <div className="flex items-center gap-1 px-3 pb-1.5 pt-0.5">
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
             aria-label={expanded ? '收起编排选项' : '展开编排选项'}
             className={cn(
-              'flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-border px-2 py-1 text-left text-[11px] transition-colors duration-150',
-              'hover:border-accent hover:bg-accent-subtle',
-              expanded && 'border-accent bg-accent-subtle',
+              'flex min-w-0 flex-1 items-center gap-1.5 rounded-full border border-transparent bg-bg-inset px-3 py-1.5 text-left text-[11px] transition-colors duration-150',
+              'hover:bg-accent-subtle',
+              expanded && 'bg-accent-subtle text-accent',
             )}
           >
             <SlidersHorizontal size={11} className="shrink-0 text-accent" />
@@ -179,7 +179,7 @@ export function ComposerToolbar({ taskKind, onTaskKindChange, disabled }: Compos
       </div>
 
       {/* 移动端（<768px）：图标按钮 + 下拉菜单 */}
-      <div className="relative flex items-center gap-1 px-2.5 py-1.5 md:hidden">
+      <div className="relative flex items-center gap-1 px-3 pb-1.5 pt-0.5 md:hidden">
         <button
           type="button"
           onClick={() => (mobileOpen ? closeMobile() : setMobileOpen(true))}

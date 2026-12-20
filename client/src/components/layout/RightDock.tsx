@@ -53,11 +53,11 @@ export function RightDock({ className }: { className?: string }) {
   const [tab, setTab] = useState<DockTab>('run');
 
   return (
-    <div className={cn('flex h-full min-h-0 flex-col app-glass', className)}>
+    <div className={cn('flex h-full min-h-0 flex-col', className)}>
       <div
         role="tablist"
         aria-label="检视器视图"
-        className="flex h-9 shrink-0 items-center gap-0.5 border-b border-border px-2"
+        className="mx-3 mt-3 mb-2 flex shrink-0 items-center gap-0.5 rounded-xl bg-bg-inset p-1"
       >
         {TABS.map((item) => (
           <button
@@ -67,9 +67,9 @@ export function RightDock({ className }: { className?: string }) {
             aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
             className={cn(
-              'rounded px-2 py-1 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+              'flex-1 rounded-lg px-2 py-1.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
               tab === item.id
-                ? 'bg-accent-subtle font-medium text-accent'
+                ? 'bg-bg-secondary font-medium text-accent shadow-sm'
                 : 'text-text-secondary hover:text-text-primary',
             )}
           >
@@ -100,7 +100,7 @@ function CapabilityPanel() {
               type="button"
               onClick={() => openCapability(id)}
               aria-haspopup="dialog"
-              className="flex flex-col items-start gap-1 rounded-md border border-border bg-bg-primary p-2 text-left transition-colors duration-150 hover:border-accent hover:bg-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent shimmer-sweep"
+              className="flex flex-col items-start gap-1 rounded-xl border border-border bg-bg-primary p-2.5 text-left transition-colors duration-150 hover:border-accent hover:bg-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent shimmer-sweep"
             >
               <Icon size={16} className="text-accent" />
               <span className="text-xs font-medium text-text-primary">{label}</span>
@@ -111,12 +111,39 @@ function CapabilityPanel() {
             type="button"
             onClick={() => setSettingsOpen(true)}
             aria-haspopup="dialog"
-            className="flex flex-col items-start gap-1 rounded-md border border-border bg-bg-primary p-2 text-left transition-colors duration-150 hover:border-accent hover:bg-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent shimmer-sweep"
+            className="flex flex-col items-start gap-1 rounded-xl border border-border bg-bg-primary p-2.5 text-left transition-colors duration-150 hover:border-accent hover:bg-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent shimmer-sweep"
           >
             <KeyRound size={16} className="text-accent" />
             <span className="text-xs font-medium text-text-primary">模型与密钥</span>
             <span className="text-xs text-text-tertiary">Provider / BYOK</span>
           </button>
+        </div>
+      </section>
+
+      {/* 合并入口：推演工作台与 RSI 看板同源挂在主服务下，新标签页打开 */}
+      <section aria-label="推演与看板">
+        <SectionTitle icon={Route} title="推演与看板" />
+        <div className="grid grid-cols-2 gap-2">
+          <a
+            href="/evo/"
+            target="_blank"
+            rel="noreferrer"
+            className="flex flex-col items-start gap-1 rounded-xl border border-border bg-bg-primary p-2.5 text-left transition-colors duration-150 hover:border-accent hover:bg-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <Route size={16} className="text-accent" />
+            <span className="text-xs font-medium text-text-primary">推演工作台</span>
+            <span className="text-xs text-text-tertiary">A/B 对抗 · 探针 · 决策</span>
+          </a>
+          <a
+            href="/rsi"
+            target="_blank"
+            rel="noreferrer"
+            className="flex flex-col items-start gap-1 rounded-xl border border-border bg-bg-primary p-2.5 text-left transition-colors duration-150 hover:border-accent hover:bg-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <LineChart size={16} className="text-accent" />
+            <span className="text-xs font-medium text-text-primary">RSI 看板</span>
+            <span className="text-xs text-text-tertiary">跨代趋势 · 规则契约</span>
+          </a>
         </div>
       </section>
 

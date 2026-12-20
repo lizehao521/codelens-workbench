@@ -1,145 +1,153 @@
 /* ============================================================
    CodeLens Design Tokens — 唯一样式来源
-   来源：docs/phase1-uiux.md §3/§4/§6，Spec §8 锁定
-   铁律：组件层禁止裸色值（唯一例外 #fff/#000 仅允许出现在本文件 Token 定义处）
-   方向：Linear Aesthetic —— 近黑画布、微边(micro-border)、玻璃态、辉光、呼吸。
-   适配面：开发者工具 / AI 平台（frontend-design skill 主题选型）。
+   设计语言：「纸与墨」—— 暖纸画布、墨色文字、朱砂一点。
+   浅色 = 宣纸；深色 = 墨夜。朱砂（vermilion）是唯一强调色。
+   铁律：组件层禁止裸色值（唯一例外本文件 Token 定义处）。
    ============================================================ */
 
 @import "tailwindcss";
 
-/* ── 主题变量：深色（默认） ── */
+/* ── 主题变量：深色（墨夜，默认） ── */
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* 背景层（近黑画布；亮度递进表达层级，不用阴影） */
-  --c-bg-primary: #080808;
-  --c-bg-secondary: #0A0A0A;
-  --c-bg-tertiary: #151517;
-  --c-bg-inset: #030303;
+  /* 背景层（墨黑纸面；亮度递进表达层级，不用阴影） */
+  --c-bg-primary: #0F0E0C;
+  --c-bg-secondary: #171614;
+  --c-bg-tertiary: #23211D;
+  --c-bg-inset: #0A0908;
 
-  /* 前景层（off-white 降刺眼） */
-  --c-text-primary: #EDEDEF;
-  --c-text-secondary: #A1A1AA;
-  --c-text-tertiary: #71717A;
-  --c-text-on-accent: #FFFFFF;
+  /* 前景层（暖白，不刺眼） */
+  --c-text-primary: #EFEADF;
+  --c-text-secondary: #A8A092;
+  --c-text-tertiary: #756E62;
+  --c-text-on-accent: #1B0B05;
 
-  /* 边框层：micro-border（6-10% 白，近乎隐形的 Linear 细边） */
-  --c-border: rgba(255, 255, 255, 0.08);
-  --c-border-subtle: rgba(255, 255, 255, 0.04);
+  /* 边框层：暖调细线 */
+  --c-border: rgba(239, 234, 223, 0.11);
+  --c-border-subtle: rgba(239, 234, 223, 0.05);
 
-  /* 强调色 Indigo Glow（每屏可见使用 ≤ 2 处） */
-  --c-accent: #6366F1;
-  --c-accent-hover: #818CF8;
-  --c-accent-active: #4F46E5;
-  --c-accent-subtle: rgba(99, 102, 241, 0.16);
+  /* 强调色：朱砂 */
+  --c-accent: #FF6A3D;
+  --c-accent-hover: #FF8358;
+  --c-accent-active: #E5552B;
+  --c-accent-subtle: rgba(255, 106, 61, 0.14);
 
   /* 语义色 */
-  --c-success: #3FB950;
-  --c-warning: #D29922;
-  --c-danger: #F85149;
-  --c-success-subtle: rgba(63, 185, 80, 0.12);
-  --c-warning-subtle: rgba(210, 153, 34, 0.12);
-  --c-danger-subtle: rgba(248, 81, 73, 0.12);
+  --c-success: #5BC98A;
+  --c-warning: #E0A44A;
+  --c-danger: #FF6B5E;
+  --c-success-subtle: rgba(91, 201, 138, 0.12);
+  --c-warning-subtle: rgba(224, 164, 74, 0.12);
+  --c-danger-subtle: rgba(255, 107, 94, 0.12);
 
   /* diff 专用（内容层） */
-  --c-diff-add-bg: rgba(63, 185, 80, 0.12);
-  --c-diff-add-text: #3FB950;
-  --c-diff-del-bg: rgba(248, 81, 73, 0.12);
-  --c-diff-del-text: #F85149;
+  --c-diff-add-bg: rgba(91, 201, 138, 0.12);
+  --c-diff-add-text: #5BC98A;
+  --c-diff-del-bg: rgba(255, 107, 94, 0.12);
+  --c-diff-del-text: #FF6B5E;
 
   /* 语法高亮（内容渲染层，rehype-highlight 类名） */
-  --c-syntax-keyword: #FF7B72;
-  --c-syntax-string: #A5D6FF;
-  --c-syntax-comment: #8B949E;
-  --c-syntax-function: #D2A8FF;
-  --c-syntax-number: #79C0FF;
-  --c-syntax-builtin: #FFA657;
+  --c-syntax-keyword: #FF8A65;
+  --c-syntax-string: #A8D5A2;
+  --c-syntax-comment: #7A7367;
+  --c-syntax-function: #E8C07A;
+  --c-syntax-number: #8FC7E8;
+  --c-syntax-builtin: #D9A5E8;
 
   /* 阴影 */
-  --c-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.32);
-  --c-shadow-drag: 0 16px 40px rgba(0, 0, 0, 0.40);
+  --c-shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --c-shadow-drag: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --c-shadow-panel: 0 1px 0 rgba(239, 234, 223, 0.05), 0 18px 46px -18px rgba(0, 0, 0, 0.6);
 
-  /* ── Linear 效果层（玻璃态 / 辉光 / micro-edge 光 / 呼吸） ── */
-  --c-glass-bg: rgba(10, 10, 10, 0.55);
-  --c-glow-accent: rgba(99, 102, 241, 0.12);
-  --c-glow-accent-strong: rgba(99, 102, 241, 0.26);
-  --c-glow-accent-2: rgba(168, 85, 247, 0.10);
-  --c-edge-light: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
-  --c-shimmer: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
-  /* 环境光画布：双角辉光 + canvas 底色（永不扁平背景） */
+  /* ── 纸感效果层（玻璃态 / 辉光 / micro-edge 光 / 呼吸） ── */
+  --c-glass-bg: rgba(23, 22, 20, 0.72);
+  --c-glow-accent: rgba(255, 106, 61, 0.10);
+  --c-glow-accent-strong: rgba(255, 106, 61, 0.26);
+  --c-glow-accent-2: rgba(224, 164, 74, 0.07);
+  --c-edge-light: linear-gradient(90deg, transparent, rgba(239, 234, 223, 0.14), transparent);
+  --c-shimmer: linear-gradient(90deg, transparent, rgba(239, 234, 223, 0.07), transparent);
+  --c-grid-line: rgba(239, 234, 223, 0.028);
+  /* 环境光画布：朱砂角光 + 琥珀角光 + 32px 方格纸 + 墨底 */
   --c-ambient-canvas:
-    radial-gradient(60% 45% at 15% 0%, var(--c-glow-accent), transparent 70%),
-    radial-gradient(50% 40% at 100% 100%, var(--c-glow-accent-2), transparent 70%),
+    radial-gradient(55% 42% at 8% 0%, var(--c-glow-accent), transparent 70%),
+    radial-gradient(45% 38% at 100% 100%, var(--c-glow-accent-2), transparent 70%),
+    repeating-linear-gradient(0deg, var(--c-grid-line) 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(90deg, var(--c-grid-line) 0 1px, transparent 1px 32px),
     var(--c-bg-primary);
+  --c-ambient-canvas-size: auto, auto, auto, auto, auto;
 }
 
-/* ── 主题变量：浅色 ── */
+/* ── 主题变量：浅色（宣纸） ── */
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --c-bg-primary: #FAFAFA;
-  --c-bg-secondary: #FFFFFF;
-  --c-bg-tertiary: #F0F0F0;
-  /* inset 必须比 surface 更内凹：深色块是 #0A0A0A / #030303 两级，浅色块旧值同为 #FFFFFF，
-     导致 bg-bg-inset 与父容器同色、层级只剩一条 border（NEW22 T-02）。 */
-  --c-bg-inset: #F4F4F5;
+  --c-bg-primary: #F2EEE5;
+  --c-bg-secondary: #FBF9F4;
+  --c-bg-tertiary: #E9E3D6;
+  --c-bg-inset: #E2DACA;
 
-  --c-text-primary: #18181B;
-  --c-text-secondary: #52525B;
-  --c-text-tertiary: #71717A;
-  --c-text-on-accent: #FFFFFF;
+  --c-text-primary: #1C1A16;
+  --c-text-secondary: #56514A;
+  --c-text-tertiary: #847C6F;
+  --c-text-on-accent: #FFF8F1;
 
-  --c-border: rgba(0, 0, 0, 0.08);
-  --c-border-subtle: rgba(0, 0, 0, 0.04);
+  --c-border: rgba(28, 26, 22, 0.14);
+  --c-border-subtle: rgba(28, 26, 22, 0.065);
 
-  --c-accent: #4F46E5;
-  --c-accent-hover: #6366F1;
-  --c-accent-active: #4338CA;
-  --c-accent-subtle: rgba(79, 70, 229, 0.10);
+  --c-accent: #C2411C;
+  --c-accent-hover: #D4542B;
+  --c-accent-active: #A33515;
+  --c-accent-subtle: rgba(194, 65, 28, 0.10);
 
-  --c-success: #16A34A;
-  --c-warning: #D97706;
-  --c-danger: #DC2626;
-  --c-success-subtle: rgba(22, 163, 74, 0.08);
-  --c-warning-subtle: rgba(217, 119, 6, 0.10);
-  --c-danger-subtle: rgba(220, 38, 38, 0.08);
+  --c-success: #2E7D4F;
+  --c-warning: #A96A10;
+  --c-danger: #B3261E;
+  --c-success-subtle: rgba(46, 125, 79, 0.10);
+  --c-warning-subtle: rgba(169, 106, 16, 0.10);
+  --c-danger-subtle: rgba(179, 38, 30, 0.09);
 
-  --c-diff-add-bg: rgba(22, 163, 74, 0.10);
-  --c-diff-add-text: #16A34A;
-  --c-diff-del-bg: rgba(220, 38, 38, 0.08);
-  --c-diff-del-text: #DC2626;
+  --c-diff-add-bg: rgba(46, 125, 79, 0.10);
+  --c-diff-add-text: #2E7D4F;
+  --c-diff-del-bg: rgba(179, 38, 30, 0.08);
+  --c-diff-del-text: #B3261E;
 
-  --c-syntax-keyword: #CF222E;
-  --c-syntax-string: #0A3069;
-  --c-syntax-comment: #6E7781;
-  --c-syntax-function: #8250DF;
-  --c-syntax-number: #0550AE;
-  --c-syntax-builtin: #953800;
+  --c-syntax-keyword: #B33A1A;
+  --c-syntax-string: #2F6B4F;
+  --c-syntax-comment: #8A8273;
+  --c-syntax-function: #8A5A12;
+  --c-syntax-number: #1F5A8A;
+  --c-syntax-builtin: #7A3E8F;
 
-  --c-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.12);
-  --c-shadow-drag: 0 16px 40px rgba(0, 0, 0, 0.16);
+  --c-shadow-overlay: 0 10px 28px rgba(60, 45, 25, 0.14);
+  --c-shadow-drag: 0 22px 60px rgba(60, 45, 25, 0.20);
+  --c-shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 14px 34px -14px rgba(60, 45, 25, 0.22);
 
-  /* ── Linear 效果层（浅色） ── */
-  --c-glass-bg: rgba(255, 255, 255, 0.6);
-  --c-glow-accent: rgba(79, 70, 229, 0.10);
-  --c-glow-accent-strong: rgba(79, 70, 229, 0.18);
-  --c-glow-accent-2: rgba(138, 85, 247, 0.08);
-  --c-edge-light: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.06), transparent);
-  /* 浅色背景是 #FAFAFA/#FFFFFF，白色光扫零对比 → 浅色主题必须用暗色光扫，
-     否则 .shimmer-sweep 的悬停光扫完全不可见（NEW22 T-01）。 */
-  --c-shimmer: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.06), transparent);
+  /* ── 纸感效果层（浅色） ── */
+  --c-glass-bg: rgba(251, 249, 244, 0.72);
+  --c-glow-accent: rgba(194, 65, 28, 0.07);
+  --c-glow-accent-strong: rgba(194, 65, 28, 0.20);
+  --c-glow-accent-2: rgba(190, 140, 60, 0.09);
+  --c-edge-light: linear-gradient(90deg, transparent, rgba(28, 26, 22, 0.10), transparent);
+  --c-shimmer: linear-gradient(90deg, transparent, rgba(28, 26, 22, 0.05), transparent);
+  --c-grid-line: rgba(28, 26, 22, 0.035);
   --c-ambient-canvas:
-    radial-gradient(60% 45% at 15% 0%, var(--c-glow-accent), transparent 70%),
-    radial-gradient(50% 40% at 100% 100%, var(--c-glow-accent-2), transparent 70%),
+    radial-gradient(55% 42% at 8% 0%, var(--c-glow-accent), transparent 70%),
+    radial-gradient(45% 38% at 100% 100%, var(--c-glow-accent-2), transparent 70%),
+    repeating-linear-gradient(0deg, var(--c-grid-line) 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(90deg, var(--c-grid-line) 0 1px, transparent 1px 32px),
     var(--c-bg-primary);
+  --c-ambient-canvas-size: auto, auto, auto, auto, auto;
 }
 
 /* ── 静态 Token（双主题共用） ── */
 :root {
   --c-font-ui: "Inter", "Noto Sans SC", -apple-system, "Segoe UI", sans-serif;
   --c-font-mono: "JetBrains Mono", "Fira Code", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  /* 展示字体：标题 / 空态主视觉用衬线，给工具界面一点「刊物」气质 */
+  --c-font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia,
+    "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
 
   --c-motion-fast: 150ms;
   --c-motion-base: 250ms;
@@ -194,6 +202,7 @@
 @theme {
   --font-sans: var(--c-font-ui);
   --font-mono: var(--c-font-mono);
+  --font-display: var(--c-font-display);
 
   /* 字号阶梯（UIUX §4.2，px + rem 双写值） */
   --text-xs: 0.75rem;      /* 12px 徽章/时间戳/行号/语言标签 */
@@ -205,10 +214,12 @@
   --text-2xl: 2rem;        /* 32px 空状态主标题 */
   --text-code: 0.875rem;   /* 14px 代码 */
 
-  /* 圆角（上限 12px，禁止更大） */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  /* 圆角：纸片圆角为主，浮层可更圆 */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 24px;
 
   /* 字距场景（UIUX §4.3，用 arbitrary tracking 或下表） */
   --tracking-caps: 0.08em;
@@ -277,6 +288,7 @@
 
   --shadow-overlay: var(--c-shadow-overlay);
   --shadow-drag: var(--c-shadow-drag);
+  --shadow-panel: var(--c-shadow-panel);
 }
 
 /* ── 基础层 ── */

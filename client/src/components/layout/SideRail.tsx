@@ -1,5 +1,5 @@
-// 左侧能力导航（≥1024）——双轨分层入口：顶部「工作台 | 治理中心」轨道切换器，
-// 下方按当前轨道展开对应视图；治理面板快捷入口仍在底部。
+// 左侧能力导航（≥1024）—— 纸片式竖栏：顶部「工作台 | 治理中心」双轨切换，
+// 下方按当前轨道展开对应视图；治理面板快捷入口居中，设置沉底。
 // 只负责打开：视图写 workspaceView，能力写 activeModal，实际挂载统一在 CapabilityHost。
 
 import {
@@ -68,17 +68,15 @@ function RailButton({
       aria-current={active ? 'page' : undefined}
       title={hint}
       className={cn(
-        'flex flex-col items-center justify-center gap-1 rounded-md transition-all duration-200',
+        'flex flex-col items-center justify-center gap-1 rounded-xl transition-all duration-200',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-        wide
-          ? 'h-16 w-14 text-[13px]'
-          : 'h-14 w-16 text-xs',
+        wide ? 'h-14 w-[60px] text-[11px]' : 'h-12 w-[60px] text-[10px]',
         active
-          ? 'bg-accent-subtle text-accent app-glow-active'
+          ? 'bg-accent text-text-on-accent shadow-sm'
           : 'text-text-secondary hover:bg-bg-tertiary hover:text-text-primary',
       )}
     >
-      <Icon size={wide ? 19 : 20} strokeWidth={active ? 2.2 : 1.9} />
+      <Icon size={wide ? 18 : 16} strokeWidth={active ? 2.2 : 1.8} />
       <span className="whitespace-nowrap leading-none">{label}</span>
     </button>
   );
@@ -98,10 +96,14 @@ export function SideRail() {
   return (
     <nav
       aria-label="能力导航"
-      className="app-dualtrack hidden w-[76px] shrink-0 flex-col items-center gap-0.5 border-r border-border app-glass py-2 lg:flex"
+      className="app-dualtrack app-panel hidden w-[76px] shrink-0 flex-col items-center gap-0.5 py-3 lg:flex"
     >
-      {/* 双轨入口切换器：产品线 / 内核线，滑动光条指示当前轨道 */}
-      <div className="app-track-switch mb-1 flex w-full flex-col gap-0.5 rounded-xl p-1" role="tablist" aria-label="双轨入口">
+      {/* 双轨入口切换器：横向双按钮，选中即朱砂实底 */}
+      <div
+        className="flex w-full flex-col items-center gap-1 px-2"
+        role="tablist"
+        aria-label="双轨入口"
+      >
         {TRACKS.map(({ id, label, icon: Icon }) => {
           const active = trackId === id;
           return (
@@ -112,30 +114,21 @@ export function SideRail() {
               aria-selected={active}
               onClick={() => setWorkspaceView(id)}
               className={cn(
-                'app-track-btn flex h-12 w-full items-center justify-center gap-1.5 rounded-lg px-2 transition-all duration-300',
+                'flex h-10 w-full flex-col items-center justify-center gap-1 rounded-xl transition-all duration-200',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                 active
-                  ? 'app-track-btn-active text-accent'
+                  ? 'bg-accent-subtle text-accent'
                   : 'text-text-secondary hover:bg-bg-tertiary hover:text-text-primary',
               )}
             >
               <Icon size={15} strokeWidth={active ? 2.2 : 1.8} />
-              <span className="text-[13px] font-medium whitespace-nowrap leading-none">{label}</span>
+              <span className="whitespace-nowrap text-[10px] font-medium leading-none">{label}</span>
             </button>
           );
         })}
-        {/* 滑动光条：随选中轨道移动（丝滑） */}
-        <span
-          aria-hidden="true"
-          className={cn(
-            'app-track-indicator absolute inset-x-1 bottom-1 h-[2px] rounded-full bg-accent',
-            'transition-all duration-400 ease-out',
-            trackId === 'governance' ? 'bottom-auto top-auto opacity-0' : 'opacity-100',
-          )}
-        />
       </div>
 
-      <div className="my-1 h-px w-9 bg-border" aria-hidden="true" />
+      <div className="my-2 h-px w-8 bg-border" aria-hidden="true" />
 
       {/* 当前轨道的视图 */}
       {views.map(({ id, label, icon: Icon }) => (
@@ -150,7 +143,10 @@ export function SideRail() {
         />
       ))}
 
-      <div className="my-1 h-px w-9 bg-border" aria-hidden="true" />
+      <div className="my-2 flex w-full flex-col items-center gap-2">
+        <span className="h-px w-8 bg-border" aria-hidden="true" />
+        <span className="app-kicker leading-none text-text-tertiary">治理</span>
+      </div>
       <span className="sr-only">治理面板快捷入口</span>
 
       {CAPABILITIES.map(({ id, label, icon: Icon, hint }) => (
@@ -171,10 +167,10 @@ export function SideRail() {
         onClick={() => setSettingsOpen(true)}
         aria-haspopup="dialog"
         title="设置"
-        className="flex h-14 w-16 flex-col items-center justify-center gap-1 rounded-md text-text-secondary transition-colors duration-150 hover:bg-bg-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="flex h-12 w-[60px] flex-col items-center justify-center gap-1 rounded-xl text-text-secondary transition-colors duration-150 hover:bg-bg-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <Settings size={20} strokeWidth={1.9} />
-        <span className="whitespace-nowrap text-xs leading-none">设置</span>
+        <Settings size={18} strokeWidth={1.8} />
+        <span className="whitespace-nowrap text-[10px] leading-none">设置</span>
       </button>
     </nav>
   );

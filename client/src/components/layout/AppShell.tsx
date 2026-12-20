@@ -91,17 +91,17 @@ export function AppShell() {
     <div className="flex h-dvh flex-col overflow-hidden bg-bg-primary text-text-primary app-ambient">
       <TopBar />
 
-      <div className="relative flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1 lg:gap-2 lg:px-2 lg:pb-2">
         {/* 能力导航（≥1024）：主视图与治理入口 */}
         <SideRail />
 
         {/* 桌面会话栏（≥1024） */}
-        <aside className="hidden w-56 shrink-0 flex-col border-r border-border app-glass lg:flex">
+        <aside className="app-panel hidden w-60 shrink-0 flex-col lg:flex">
           <SessionSidebar />
         </aside>
 
         {/* 中栏：Agent 工作台（手机端仅 chat Tab 可见） */}
-        <section className={cn('flex min-w-0 flex-1 flex-col', mobileTab !== 'chat' && 'max-md:hidden')}>
+        <section className={cn('app-panel flex min-w-0 flex-1 flex-col', mobileTab !== 'chat' && 'max-md:hidden')}>
           {!hasApiKey && <NoKeyBanner onConfigure={() => setSettingsOpen(true)} />}
           <AgentWorkbench />
         </section>
@@ -109,7 +109,7 @@ export function AppShell() {
         {/* 右栏：运行 / 能力（手机端仅 tools Tab 可见） */}
         <section
           className={cn(
-            'flex w-full shrink-0 flex-col border-l border-border bg-bg-secondary md:w-[300px] xl:w-[320px]',
+            'app-panel flex w-full shrink-0 flex-col md:w-[300px] xl:w-[320px]',
             mobileTab !== 'tools' && 'max-md:hidden',
           )}
         >
@@ -183,7 +183,7 @@ function NoKeyBanner({ onConfigure }: { onConfigure: () => void }) {
   }, []);
 
   return (
-    <div className="flex shrink-0 items-center gap-2 bg-warning-subtle px-3 py-1.5 text-sm text-text-primary">
+    <div className="mx-3 mt-3 flex shrink-0 items-center gap-2 rounded-xl border border-warning bg-warning-subtle px-3 py-2 text-xs text-text-primary">
       <TriangleAlert size={16} className="shrink-0 text-warning" />
       <span className="min-w-0 flex-1 truncate">{trialBannerText(trial)}</span>
       <button

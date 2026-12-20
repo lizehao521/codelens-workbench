@@ -171,63 +171,65 @@ export function SessionSidebar({ onNavigate, className }: SessionSidebarProps) {
 
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
-      <div className="p-3 pb-2">
+      <div className="px-3 pb-2 pt-4">
         <button
           type="button"
           onClick={() => void handleCreate()}
           className={cn(
-            'flex w-full items-center justify-center gap-2 rounded-md border border-border bg-bg-tertiary',
-            'py-2 text-base font-medium text-text-primary transition-colors duration-150 hover:border-accent',
+            'flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-accent px-3',
+            'text-sm font-medium text-text-on-accent shadow-sm transition-all duration-150 hover:bg-accent-hover active:bg-accent-active',
           )}
         >
-          <MessageSquarePlus size={16} className="text-accent" />
+          <MessageSquarePlus size={16} />
           新建会话
         </button>
 
-        <div className="relative mt-2">
-          <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-tertiary" />
+        <div className="relative mt-2.5">
+          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜索会话（标题 / 模型）"
             aria-label="搜索会话"
             className={cn(
-              'w-full rounded-md border border-border bg-bg-primary py-1.5 pl-8 pr-2 text-sm text-text-primary',
-              'placeholder:text-text-tertiary transition-colors duration-150 focus:border-accent',
+              'w-full rounded-xl border border-transparent bg-bg-inset py-2 pl-8 pr-3 text-sm text-text-primary',
+              'placeholder:text-text-tertiary transition-colors duration-150 focus:border-accent focus:bg-bg-primary',
             )}
           />
         </div>
 
         {/* 片4：跨会话检索开关——命中旧会话的摘要结论/正文，可直接跳回。 */}
-        <button
-          type="button"
-          onClick={() => setCrossSearch((v) => !v)}
-          aria-pressed={crossSearch}
-          title={crossSearch ? '关闭跨会话检索（仅本地过滤）' : '跨会话检索：摘要与正文命中（含旧会话结论）'}
-          className={cn(
-            'mt-1.5 flex w-full items-center gap-1.5 rounded-md border py-1.5 text-xs transition-colors duration-150',
-            crossSearch
-              ? 'border-accent bg-accent-subtle text-accent'
-              : 'border-border text-text-secondary hover:border-accent hover:text-accent',
-          )}
-        >
-          <Search size={12} />
-          {crossSearch ? '跨会话检索：开' : '跨会话检索（含旧结论）'}
-        </button>
+        <div className="mt-2 flex flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCrossSearch((v) => !v)}
+            aria-pressed={crossSearch}
+            title={crossSearch ? '关闭跨会话检索（仅本地过滤）' : '跨会话检索：摘要与正文命中（含旧会话结论）'}
+            className={cn(
+              'flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] transition-colors duration-150',
+              crossSearch
+                ? 'bg-accent-subtle text-accent ring-1 ring-accent'
+                : 'text-text-tertiary hover:bg-bg-tertiary hover:text-text-secondary',
+            )}
+          >
+            <Search size={12} />
+            {crossSearch ? '跨会话检索：开' : '跨会话检索（含旧结论）'}
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setRecoverOpen(true)}
-          className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border border-border py-1.5 text-xs text-text-secondary transition-colors duration-150 hover:border-accent hover:text-accent"
-        >
-          <KeyRound size={13} />
-          输入恢复码恢复会话
-        </button>
+          <button
+            type="button"
+            onClick={() => setRecoverOpen(true)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] text-text-tertiary transition-colors duration-150 hover:bg-bg-tertiary hover:text-text-secondary"
+          >
+            <KeyRound size={12} />
+            输入恢复码恢复会话
+          </button>
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {listError && (
-          <div role="alert" className="mx-3 mb-2 rounded-md border border-danger bg-danger-subtle px-2.5 py-2">
+          <div role="alert" className="mx-3 mb-2 rounded-xl border border-danger bg-danger-subtle px-2.5 py-2">
             <p className="break-words text-xs text-danger">会话加载失败：{listError}</p>
             <button
               type="button"
@@ -288,8 +290,10 @@ export function SessionSidebar({ onNavigate, className }: SessionSidebarProps) {
           <ul className="flex flex-col pb-2">
             {grouped?.map(([project, items]) => (
               <div key={project}>
-                <div className="sticky top-0 z-10 bg-bg-primary px-3 pb-1 pt-2 text-[11px] font-medium text-text-tertiary">
-                  {project}
+                <div className="sticky top-0 z-10 flex items-center gap-2 bg-bg-secondary px-4 pb-1.5 pt-3">
+                  <span className="app-kicker leading-none text-text-tertiary">{project}</span>
+                  <span className="h-px flex-1 bg-border-subtle" aria-hidden="true" />
+                  <span className="font-mono text-[10px] text-text-tertiary">{items.length}</span>
                 </div>
                 {items.map((s) => (
                   <SessionItem

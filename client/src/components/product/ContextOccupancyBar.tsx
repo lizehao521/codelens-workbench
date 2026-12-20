@@ -42,10 +42,10 @@ export function ContextOccupancyBar() {
     tone === 'danger' ? 'text-danger' : tone === 'warning' ? 'text-warning' : 'text-text-tertiary';
 
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1">
-      <span className="shrink-0 text-xs text-text-tertiary">上下文</span>
+    <div className="flex shrink-0 items-center gap-2.5 px-4 pb-1 pt-3">
+      <span className="app-kicker shrink-0 leading-none text-text-tertiary">上下文</span>
       <div
-        className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-bg-inset"
+        className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-bg-inset"
         role="progressbar"
         aria-valuenow={percent}
         aria-valuemin={0}

@@ -1,6 +1,8 @@
 import type { Overview, Round, RoundDetail, Duel, ProbeCase, Decision, Stage, AgentRun, PipelineEvent, CandidateModule, OpsHealth, ParsedVerdict } from './types';
 
-const BASE = '';
+// 合并入口：应用挂在主服务 /evo 子路径下（vite base=/evo/），API 走同源 /evo/api 反代。
+// 独立开发（base 为 /）时退化为同源根路径，行为不变。
+const BASE = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
 const FETCH_TIMEOUT_MS = 15_000;
 
 async function get<T>(path: string): Promise<T> {

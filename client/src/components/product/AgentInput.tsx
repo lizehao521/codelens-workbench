@@ -65,7 +65,7 @@ export function AgentInput({ onSend, onStop, streaming, disabled, placeholder }:
   };
 
   return (
-    <div className="shrink-0 p-2.5">
+    <div className="shrink-0 px-3 pb-3 pt-1">
       {showHint && (
         <button
           type="button"
@@ -74,7 +74,7 @@ export function AgentInput({ onSend, onStop, streaming, disabled, placeholder }:
             setDismissed(true);
             textareaRef.current?.focus();
           }}
-          className="mb-1.5 flex w-full items-center gap-1.5 rounded-md border border-dashed border-border px-2 py-1 text-left text-[11px] text-text-secondary transition-colors hover:border-accent hover:text-accent"
+          className="mb-1.5 flex w-full items-center gap-1.5 rounded-xl border border-dashed border-border bg-bg-secondary/60 px-3 py-1.5 text-left text-[11px] text-text-secondary transition-colors hover:border-accent hover:text-accent"
           aria-live="polite"
         >
           <span className="min-w-0 flex-1 truncate">下一步：{suggestion}</span>
@@ -86,7 +86,7 @@ export function AgentInput({ onSend, onStop, streaming, disabled, placeholder }:
       )}
       <div
         className={cn(
-          'flex items-end gap-2 rounded-md border bg-bg-primary p-1.5 transition-colors duration-150',
+          'flex items-end gap-2 rounded-2xl border bg-bg-secondary p-2 shadow-overlay transition-colors duration-150',
           streaming ? 'border-accent' : 'border-border focus-within:border-accent',
         )}
       >
@@ -122,28 +122,28 @@ export function AgentInput({ onSend, onStop, streaming, disabled, placeholder }:
           disabled={disabled}
           placeholder={placeholder ?? '描述任务，Enter 发送 / Shift+Enter 换行'}
           aria-label="任务输入"
-          className="max-h-[200px] min-h-[24px] flex-1 resize-none bg-transparent px-1.5 py-1 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none disabled:opacity-50"
+          className="max-h-[200px] min-h-[28px] flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed text-text-primary placeholder:text-text-tertiary focus:outline-none disabled:opacity-50"
         />
         {streaming ? (
           <button
             type="button"
             onClick={onStop}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-danger-subtle text-danger transition-colors duration-150 hover:bg-danger hover:text-text-on-accent"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-danger-subtle text-danger transition-colors duration-150 hover:bg-danger hover:text-text-on-accent"
             aria-label="停止任务"
             title="停止任务"
           >
-            <Square size={13} />
+            <Square size={12} fill="currentColor" />
           </button>
         ) : (
           <button
             type="button"
             onClick={submit}
             disabled={!value.trim() || disabled}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-accent text-text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
             aria-label="发送任务"
             title="发送任务"
           >
-            <ArrowUp size={14} />
+            <ArrowUp size={16} strokeWidth={2.4} />
           </button>
         )}
       </div>

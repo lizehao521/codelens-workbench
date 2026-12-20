@@ -25,27 +25,31 @@ function summaryPreview(summary: ServerSession['summary']): string | null {
 export function SessionItem({ session, active, onSelect, onDelete }: SessionItemProps) {
   const summaryLine = summaryPreview(session.summary);
   return (
-    <li className="relative">
-      {active && <span className="absolute inset-y-0 left-0 w-0.5 bg-accent" aria-hidden="true" />}
+    <li className="relative px-2">
       <div
         className={cn(
-          'group flex items-center gap-2 pr-1 transition-colors duration-150',
+          'group relative flex items-center gap-2 rounded-xl pr-1 transition-colors duration-150',
           active ? 'bg-accent-subtle' : 'hover:bg-bg-tertiary',
         )}
       >
+        {active && (
+          <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" aria-hidden="true" />
+        )}
         <button
           type="button"
           onClick={onSelect}
-          className="min-w-0 flex-1 px-3 py-2 text-left"
+          className="min-w-0 flex-1 py-2 pl-3 pr-2 text-left"
           aria-current={active ? 'true' : undefined}
         >
-          <span className="block truncate text-sm text-text-primary">{session.title}</span>
+          <span className={cn('block truncate text-sm', active ? 'font-medium text-text-primary' : 'text-text-primary')}>
+            {session.title}
+          </span>
           {summaryLine && (
             <span className="mt-0.5 block truncate text-[11px] text-text-tertiary">
               📌 {summaryLine}
             </span>
           )}
-          <span className="mt-0.5 block text-xs text-text-tertiary">
+          <span className="mt-1 block font-mono text-[10px] text-text-tertiary">
             {formatRelativeTime(session.updatedAt)} · {session.messageCount} 条消息
             {session.degraded && ' · 已降级'}
           </span>

@@ -165,6 +165,53 @@ export function createApp(options: AppOptions = {}): Express {
     res.status(404).send('rsi dashboard not found at ' + htmlPath);
   });
 
+  // ── 推演工作台合并入口（/evo）──
+  // 单一入口：主服务 8789 同时托管推演前端静态产物（Vite base=/evo/），并把 /evo/api/*
+  // 反代到推演后端（独立进程 :5174，独立 SQLite）。推演后端未启动时返回 502，不影响主工作台。
+  const evoDistDir = path.resolve(process.cwd(), '..', 'codelens-evolution-workbench', 'client', 'dist');
+  const evoApiTarget = (process.env.EVO_API_TARGET ?? 'http://127.0.0.1:5174').replace(/\/$/, '');
+  app.use('/evo/api', async (req: Request, res: Response) => {
+    try {
+      const headers: Record<string, string> = {};
+      for (const name of ['content-type', 'accept', 'x-workbench-token']) {
+        const value = req.headers[name];
+        if (typeof value === 'string') headers[name] = value;
+      }
+      let body: string | undefined;
+      if (req.method !== 'GET' && req.method !== 'HEAD' && req.body !== undefined) {
+        body = JSON.stringify(req.body);
+        headers['content-type'] = 'application/json';
+      }
+      const upstream = await fetch(`${evoApiTarget}/api${req.url}`, {
+        method: req.method,
+        headers,
+        body,
+        signal: AbortSignal.timeout(30_000),
+      });
+      res.status(upstream.status);
+      const contentType = upstream.headers.get('content-type');
+      if (contentType) res.setHeader('content-type', contentType);
+      res.setHeader('cache-control', 'no-store');
+      res.end(Buffer.from(await upstream.arrayBuffer()));
+    } catch {
+      res.status(502).json({ error: { code: 'EVO_API_UNAVAILABLE', message: '推演工作台后端未启动（:5174）' } });
+    }
+  });
+  if (existsSync(evoDistDir)) {
+    app.use('/evo', express.static(evoDistDir, { index: 'index.html', maxAge: 0, setHeaders: cacheImmutableAssets }));
+    app.use('/evo', (req: Request, res: Response, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile('index.html', { root: evoDistDir }, (err) => {
+        next(err ?? new AppError(ErrorCode.NOT_FOUND, '页面不存在'));
+      });
+    });
+  } else {
+    app.get('/evo', (_req, res) => {
+      res.status(503).send('推演工作台尚未构建：cd codelens-evolution-workbench/client && npm run build');
+    });
+  }
+
   // 404 for API routes (must be after API router, before static/SPA fallback)
   app.use(notFoundHandler);
 

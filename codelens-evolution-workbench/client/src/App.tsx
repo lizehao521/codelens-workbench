@@ -46,7 +46,7 @@ export default function App() {
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand"><div className="brand-mark">Rπ</div><div className="brand-name">CodeLens 推演工作台</div></div>
+        <div className="brand"><div className="brand-mark">π</div><div className="brand-name">CodeLens 推演工作台</div></div>
         <div className="brand-sub">Rsi/π 自迭代闭环 · v1.0</div>
         <nav className="nav">
           {NAV.map(n => (

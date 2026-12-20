@@ -30,6 +30,26 @@ cd client && npm run test:e2e
 
 CI（GitHub Actions）双 job：`server`（typecheck + 验收套件 + krsi）、`client`（tsc + vitest + ui-static + 浏览器 e2e）。
 
+## 统一入口与 CLI
+
+一个入口 `http://127.0.0.1:8789`：`/` 主工作台、`/evo/` 推演工作台（`/evo/api` 反代到同机 5174）、`/rsi` RSI 自回归看板。
+主服务同时托管推演前端产物；推演后端由同一脚本拉起。
+
+```bash
+sh run.sh start|stop|status|restart   # 主服务 8789 + 推演后端 5174
+```
+
+终端入口 `codelens`（`bin/codelens.mjs`，`npm link` 或安装包装脚本到 PATH）：
+
+```bash
+codelens status                       # 入口/服务状态
+codelens start | stop | restart
+codelens health [--json]
+codelens sessions [list|show|new|rm|use]
+codelens ask "把 data 目录列出来"      # 终端流式跑一轮 Agent（CODELENS_API_KEY=... 或 --key）
+codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key 不落盘）
+```
+
 ## 环境变量（server/.env，均可空）
 
 | 变量 | 默认 | 说明 |

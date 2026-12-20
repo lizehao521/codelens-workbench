@@ -80,9 +80,46 @@
    铁律：只引用 design-tokens.css 的 Token 变量，禁止裸色值。
    ============================================================ */
 
-/* 环境光画布：双角辉光 + canvas 底色（永不扁平背景） */
+/* 环境光画布：朱砂角光 + 琥珀角光 + 方格纸（永不扁平背景） */
 .app-ambient {
   background-image: var(--c-ambient-canvas);
+}
+
+/* ── 纸片（panel）：浮动面板的统一表面 —— 圆角 + 细边 + 柔和投影 ── */
+.app-panel {
+  background-color: var(--c-bg-secondary);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--c-shadow-panel);
+  overflow: hidden;
+}
+@media (max-width: 1023px) {
+  .app-panel {
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+  }
+}
+
+/* 衬线展示字：用于品牌、空态主标题等「一句话」层级 */
+.app-serif {
+  font-family: var(--c-font-display);
+  letter-spacing: -0.01em;
+}
+
+/* 小标签（kicker）：等宽大写 + 宽字距，纸刊栏目味 */
+.app-kicker {
+  font-family: var(--c-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* 方格纸纹理（细网格，仅作局部背景） */
+.app-grid-paper {
+  background-image:
+    repeating-linear-gradient(0deg, var(--c-grid-line) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, var(--c-grid-line) 0 1px, transparent 1px 24px);
 }
 
 /* 玻璃态表面：半透明 + backdrop 模糊，环境光在背后透出 */
@@ -107,12 +144,12 @@
 
 /* 激活项辉光：选中导航的柔光外发光 */
 .app-glow-active {
-  box-shadow: 0 0 0 1px var(--c-accent), 0 0 18px var(--c-glow-accent-strong);
+  box-shadow: 0 0 0 1px var(--c-accent), 0 6px 20px -6px var(--c-glow-accent-strong);
 }
 
 /* 品牌图标辉光 */
 .app-brand-glow {
-  filter: drop-shadow(0 0 6px var(--c-glow-accent-strong));
+  filter: drop-shadow(0 2px 6px var(--c-glow-accent-strong));
 }
 
 /* 悬停光扫：卡片 hover 时一道细光从左扫到右 */

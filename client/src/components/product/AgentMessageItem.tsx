@@ -34,23 +34,25 @@ export function AgentMessageItem({ message, onRetryStep, onRerunFrom, busy }: Ag
   }, [segments, message.content]);
 
   return (
-    <div className="flex gap-2 px-3 py-2">
+    <div className="flex gap-3 px-4 py-3">
       <div
         className={cn(
-          'flex h-6 w-6 shrink-0 items-center justify-center rounded-full',
-          isUser ? 'bg-bg-inset' : 'bg-accent-subtle',
+          'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
+          isUser ? 'border border-border bg-bg-secondary text-text-secondary' : 'bg-accent text-text-on-accent',
         )}
       >
         {isUser ? (
-          <User size={13} className="text-text-secondary" />
+          <User size={14} />
         ) : (
-          <Sparkles size={13} className="text-accent" />
+          <Sparkles size={14} />
         )}
       </div>
 
       <div className="min-w-0 flex-1">
         {isUser ? (
-          <p className="whitespace-pre-wrap break-words text-sm text-text-primary">{message.content}</p>
+          <p className="inline-block whitespace-pre-wrap break-words rounded-2xl rounded-tl-md bg-bg-tertiary px-3.5 py-2 text-sm leading-relaxed text-text-primary">
+            {message.content}
+          </p>
         ) : (
           <AssistantSegments
             message={message}
