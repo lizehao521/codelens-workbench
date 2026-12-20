@@ -50,11 +50,15 @@ codelens ask "把 data 目录列出来"      # 终端流式跑一轮 Agent（COD
 codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key 不落盘）
 ```
 
-## 长期运行（Linux / systemd 开机自启）
+## 长期运行（开机自启）
 
-放到长期开机的 Linux 电脑（Node ≥ 22.5）：`sudo sh deploy/systemd/install-autostart.sh --build`
-会完成依赖安装/构建/生成 `server/.env`/写 systemd unit（主服务 + 推演后端 + 每 2 分钟探活自愈）并启用开机自启。
-配置清单、可选开关与备份见 [deploy/systemd/README.md](deploy/systemd/README.md)。
+放到长期开机的电脑（Node ≥ 22.5，仅本机使用）：
+
+- **Linux（systemd）**：`sudo sh deploy/systemd/install-autostart.sh --build`
+- **Windows（计划任务）**：管理员 PowerShell 执行 `powershell -ExecutionPolicy Bypass -File deploy\windows\install-autostart.ps1 -Build`（或右键 `deploy\windows\install-autostart.cmd` → 以管理员身份运行）
+
+两者都会完成依赖安装/构建、生成 `server/.env`、注册自启（主服务 + 推演后端 + 每 2 分钟探活自愈）。
+配置清单、可选开关与备份见 [deploy/systemd/README.md](deploy/systemd/README.md) / [deploy/windows/README.md](deploy/windows/README.md)。
 
 ## 环境变量（server/.env，均可空）
 
