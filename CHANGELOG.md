@@ -6,6 +6,11 @@
 
 ## [Unreleased]
 
+### 仓库门面（整理与装饰 · A 期）
+- **README 重写**：一句话定位、特性清单、文档导航表、安全与隐私章、RSI 措辞边界浓缩；补 CI / License / Node / TypeScript 徽章；删除过时环境变量全表（指向手册）
+- **新增 MIT LICENSE**（此前仓库无许可证，默认保留所有权利）
+- **package.json**：description 重写为中英双语门面口径，补 keywords
+
 ## [2.78.0] - 2026-12-19
 
 ### 文档与注释（H7 收尾三项 · 零逻辑改动）

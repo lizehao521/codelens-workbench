@@ -5,7 +5,19 @@
     "check:config"
   ],
   "private": true,
-  "description": "CodeLens - 编程 Agent Web 应用（React + Express 全栈）",
+  "description": "CodeLens — 本地 Agent 工作台：工具调用全透明可审批，BYOK，单用户可自托管（React + Express + Electron）",
+  "keywords": [
+    "ai-agent",
+    "agent-workbench",
+    "llm",
+    "function-calling",
+    "mcp",
+    "byok",
+    "self-hosted",
+    "react",
+    "express",
+    "electron"
+  ],
   "scripts": {
     "install:all": "npm install --prefix server && npm install --prefix client",
     "build": "npm run build --prefix client && npm run build --prefix server && node scripts/prepare-dist.mjs",
