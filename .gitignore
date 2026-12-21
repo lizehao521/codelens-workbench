@@ -173,3 +173,11 @@ junit-report/
 /deploy/.deploy/
 /deploy/codelens.env
 /deploy/*.env.local
+
+# ── 2026-12-22 仓库门面整理：误入库的本地产物与 IDE 配置 ──
+/.qwen/
+/.uploads/
+/.trae-html-share-packages/
+/nvidia-eval-hello.txt
+# 运行时截图（hash 命名）；正式画廊见 docs/assets/
+/.screenshots/

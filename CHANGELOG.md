@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+### 仓库门面（整理与装饰 · B 期）
+- **卫生**：移出误入库的本地产物（`.uploads/` 9 件用户上传、`.qwen/` IDE 本地配置、`.trae-html-share-packages/` 696KB 重复 zip、`nvidia-eval-hello.txt` eval 探针），`.gitignore` 补漏；`.self-upgrade/` 按 AGENTS.md §4 约定继续跟踪不动
+- **导航**：新增 `docs/README.md` 文档索引（344 份按目录导航；追加式归档，不搬迁不断链）
+- **协作件**：新增 `CONTRIBUTING.md` / `SECURITY.md` / ISSUE 模板 ×2 / issue config / PR 模板
+- **根目录收敛**：`LOCAL-RELAY.md` 迁入 `docs/devops/`
+
 ### 仓库门面（整理与装饰 · A 期）
 - **README 重写**：一句话定位、特性清单、文档导航表、安全与隐私章、RSI 措辞边界浓缩；补 CI / License / Node / TypeScript 徽章；删除过时环境变量全表（指向手册）
 - **新增 MIT LICENSE**（此前仓库无许可证，默认保留所有权利）

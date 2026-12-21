@@ -108,6 +108,9 @@ codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key �
 | [docs/decisions/](docs/decisions/) + [agent-decisions/](agent-decisions/) | ADR-001~025 决策记录 |
 | [docs/devops/DEPLOY-RUNBOOK.md](docs/devops/DEPLOY-RUNBOOK.md) | 部署与蓝绿发布手册 |
 | [AGENTS.md](AGENTS.md) | 仓库级操作规则（Agent 先读） |
+| [docs/README.md](docs/README.md) | **文档索引**（344 份按目录导航，追加式归档不搬迁） |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 贡献指南（门禁 / 提交规范 / 诚实纪律） |
+| [SECURITY.md](SECURITY.md) | 安全边界与漏洞报告 |
 | [CHANGELOG.md](CHANGELOG.md) | 变更日志 |
 
 ## 许可
