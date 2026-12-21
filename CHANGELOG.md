@@ -6,6 +6,13 @@
 
 ## [Unreleased]
 
+### 仓库门面（整理与装饰 · C 期）
+- **品牌**：`docs/assets/` 新增 banner.svg（纸与墨设计语言）+ logo.svg（透镜 `</>`）；README 头部挂 banner
+- **双语**：新增 `README.en.md`（英文门面，与中文版同构）
+- **提示词内容书**：新增 `docs/prompt-book/` 四卷——卷一方法论（10 纪律 + 反模式清单）/ 卷二 Agent 提示词包导览（16 槽位 A/B/S 路由）/ 卷三决策技能三件套内核 / 卷四比赛作品提示词模板（《寻觅》v2 实战提炼）
+- **发布手册**：新增 `docs/devops/RELEASE.md`（tag 发布流水线三段 + 回滚铁律）
+- **卫生续**：清除 `deliverables/` 下 GBK 乱码重复副本 5 件（4 件内容哈希级一致；B01 乱码版为 v1.0.0 旧版，正确版 v1.1.0 保留）
+
 ### 仓库门面（整理与装饰 · B 期）
 - **卫生**：移出误入库的本地产物（`.uploads/` 9 件用户上传、`.qwen/` IDE 本地配置、`.trae-html-share-packages/` 696KB 重复 zip、`nvidia-eval-hello.txt` eval 探针），`.gitignore` 补漏；`.self-upgrade/` 按 AGENTS.md §4 约定继续跟踪不动
 - **导航**：新增 `docs/README.md` 文档索引（344 份按目录导航；追加式归档，不搬迁不断链）

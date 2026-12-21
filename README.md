@@ -81,7 +81,7 @@ codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key �
 | 测试 | vitest + Playwright |
 | 部署 | 单容器（CI → GHCR → 蓝绿发布，见 [发布流水线](.github/workflows/release.yml)） |
 
-版本以 `package.json` 为准（当前 2.78.0），四包版本由 `version-consistency` 用例守一致。
+版本以 `package.json` 为准（当前 2.78.0），四包版本由 `version-consistency` 用例守一致。rsion-consistency` 用例守一致。
 
 ## 安全与隐私
 
@@ -109,6 +109,7 @@ codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key �
 | [docs/devops/DEPLOY-RUNBOOK.md](docs/devops/DEPLOY-RUNBOOK.md) | 部署与蓝绿发布手册 |
 | [AGENTS.md](AGENTS.md) | 仓库级操作规则（Agent 先读） |
 | [docs/README.md](docs/README.md) | **文档索引**（344 份按目录导航，追加式归档不搬迁） |
+| [docs/prompt-book/](docs/prompt-book/) | **提示词内容书**（方法论 / Agent 提示词包 / 决策技能 / 比赛模板四卷） |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 贡献指南（门禁 / 提交规范 / 诚实纪律） |
 | [SECURITY.md](SECURITY.md) | 安全边界与漏洞报告 |
 | [CHANGELOG.md](CHANGELOG.md) | 变更日志 |
@@ -116,3 +117,7 @@ codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key �
 ## 许可
 
 [MIT](LICENSE)。变更历史见 [CHANGELOG.md](CHANGELOG.md)。
+
+---
+
+[English version](./README.en.md) · 文档总索引 [docs/README.md](docs/README.md) · 发布流程 [docs/devops/RELEASE.md](docs/devops/RELEASE.md)
