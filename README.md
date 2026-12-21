@@ -1,5 +1,7 @@
 # CodeLens — 看得见的本地 Agent 工作台
 
+![CodeLens](docs/assets/banner.svg)
+
 [![CI](https://github.com/lizehao521/codelens-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/lizehao521/codelens-workbench/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/Node-%E2%89%A5%2022.5-green)](https://nodejs.org)
@@ -81,7 +83,7 @@ codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key �
 | 测试 | vitest + Playwright |
 | 部署 | 单容器（CI → GHCR → 蓝绿发布，见 [发布流水线](.github/workflows/release.yml)） |
 
-版本以 `package.json` 为准（当前 2.78.0），四包版本由 `version-consistency` 用例守一致。rsion-consistency` 用例守一致。
+版本以 `package.json` 为准（当前 2.78.0），四包版本由 `version-consistency` 用例守一致。
 
 ## 安全与隐私
 
