@@ -109,17 +109,7 @@
 
 import { createHash } from 'node:crypto';
 import {
-  chmod,
-  copyFile,
-  lstat,
-  mkdir,
-  open,
-  readFile,
-  readdir,
-  realpath,
-  rm,
-  stat,
-  unlink,
+  chmod, copyFile, lstat, mkdir, open, readFile, readdir, realpath, rm, stat, unlink,
 } from 'node:fs/promises';
 // Dirent / Stats 是**类型**，它们由 node:fs 声明（node:fs/promises 只在运行时导出函数，
 // 不重新导出这两个类型）；从 promises 里 import type 会直接编译失败。
@@ -132,6 +122,7 @@ import { AppError } from '../../utils/errors.js';
 import { prefixedId } from '../../utils/hash.js';
 import { lineDiff, renderUnified } from '../../tools/builtin/text-diff.tool.js';
 import { orderSnapshotsForRestore } from './checkpoint-restore-order.js';
+import { resolveRetentionLimits, pruneLimit } from './checkpoint-retention.js';
 
 /**
  * 一个待捕获文件：**清单里记什么** 与 **实际从哪复制** 是两件事。
@@ -291,6 +282,9 @@ export interface CheckpointServiceOptions {
   maxFiles: number;
   /** 单次快照最多总字节（单位 MB）；0 = 不限。 */
   maxBytes: number;
+  /** 证据链保留（prune 默认值）：0 = 不限；缺省 20 run / 200 MB（CHECKPOINT_MAX_RUNS / CHECKPOINT_RETENTION_MB）。 */
+  retentionMaxRuns?: number;
+  retentionMaxMb?: number;
   /** 快照正文目录；缺省为 <db 同级>/checkpoints。 */
   blobRoot?: string;
 }
@@ -340,6 +334,7 @@ export class CheckpointService {
   private readonly enabledFlag: boolean;
   private readonly maxFiles: number;
   private readonly maxBytes: number;
+  private readonly retention: { maxRuns: number; maxBytes: number };
   private readonly blobRoot: string;
 
   constructor(opts: CheckpointServiceOptions) {
@@ -352,6 +347,8 @@ export class CheckpointService {
       Number.isFinite(opts.maxBytes) && opts.maxBytes > 0
         ? Math.floor(opts.maxBytes * 1024 * 1024)
         : 0;
+    // 保留策略默认值来自配置（CHECKPOINT_MAX_RUNS / CHECKPOINT_RETENTION_MB；0 = 不限）。
+    this.retention = resolveRetentionLimits(opts.retentionMaxRuns, opts.retentionMaxMb);
     this.blobRoot = path.resolve(opts.blobRoot ?? defaultBlobRoot(opts.db));
   }
 
@@ -973,13 +970,14 @@ export class CheckpointService {
   }
 
   /**
-   * 保留策略：默认最多 20 个 run 或 200 MB，先到先淘汰。
+   * 保留策略：默认最多 20 个 run 或 200 MB，先到先淘汰（缺省来自 CHECKPOINT_MAX_RUNS /
+   * CHECKPOINT_RETENTION_MB，0 = 不限；显式 opts 优先，同样 0 / 负数 = 不限）。
    * 淘汰只删正文（blob），保留行与 diff 摘要（status='pruned'）；
    * pinned 永不淘汰。legacy 会话快照（无 runId）不参与此策略。
    */
   async prune(opts: { maxRuns?: number; maxBytes?: number } = {}): Promise<{ evictedRuns: string[]; evictedCheckpoints: number }> {
-    const maxRuns = opts.maxRuns ?? 20;
-    const maxBytes = opts.maxBytes ?? 200 * 1024 * 1024;
+    const maxRuns = pruneLimit(opts.maxRuns, this.retention.maxRuns);
+    const maxBytes = pruneLimit(opts.maxBytes, this.retention.maxBytes);
     const runs = this.repo.listActiveRunsOldest();
     const evicted = new Set<string>();
 

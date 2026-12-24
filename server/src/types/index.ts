@@ -153,15 +153,6 @@ export interface ProviderInfo {
   eolDetectionRules?: EolDetectionRule[];
 }
 
-export interface ProviderInfo {
-  id: string;
-  name: string;
-  baseUrl: string;
-  models: ProviderModel[];
-  defaultModel: string;
-  docsUrl: string;
-}
-
 /** Static per-provider capability defaults; probed rows take precedence. */
 export interface ProviderCapabilities {
   nativeTools: boolean;

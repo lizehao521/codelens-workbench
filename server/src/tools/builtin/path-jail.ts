@@ -28,6 +28,7 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { access, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import { danglingLinkRejection, danglingLinkRejectionSync } from './dangling-link-guard.js';
 import { hardlinkRejection, hardlinkRejectionSync } from './hardlink-guard.js';
 import { isAbsoluteCandidate, validateInput, type PathRejectCode } from './path-lexical.js';
 
@@ -70,7 +71,6 @@ function computeVerdict(root: string, realTarget: string, forWrite: boolean): Ja
   }
   return { ok: true, absolutePath: realTarget, sandboxRelative: relative };
 }
-
 
 /** Realpath of the sandbox root, resolved once per call (root may be a symlink itself). */
 function realSandboxRoot(sandboxRoot: string): string {
@@ -124,7 +124,7 @@ export function resolveInSandbox(
   }
 
   const verdict = computeVerdict(root, realTarget, forWrite);
-  if (verdict.ok) return hardlinkRejectionSync(realTarget) ?? verdict;
+  if (verdict.ok) return (forWrite ? danglingLinkRejectionSync(resolved, root) : null) ?? hardlinkRejectionSync(realTarget) ?? verdict;
   // 沙箱根内失败：尝试已白名单的 allowDirs（每个都是已校验 + realpath 的绝对目录）。
   //
   // 只对**绝对**候选生效 —— 这是既有契约，`tests/tool-fs-path-hint.test.ts` 开头写着
@@ -171,7 +171,7 @@ export async function resolveInSandboxAsync(
   }
 
   const verdict = computeVerdict(root, realTarget, forWrite);
-  if (verdict.ok) return (await hardlinkRejection(realTarget)) ?? verdict;
+  if (verdict.ok) return (forWrite ? await danglingLinkRejection(resolved, root) : null) ?? (await hardlinkRejection(realTarget)) ?? verdict;
   // 与同步分支同一契约：allowDirs 只兜底**绝对**候选（相对路径永远是沙箱根的事）。
   if (absolute && allowedDirs && allowedDirs.length > 0) {
     const alt = await tryAllowedDirsAsync(candidate, forWrite, allowedDirs, fs);
@@ -296,8 +296,9 @@ function tryAllowedDirsSync(candidate: string, forWrite: boolean, allowedDirs: s
     } else {
       realTarget = dirResolved;
     }
-    const v = computeVerdict(realSandboxRoot(dir), realTarget, forWrite);
-    if (v.ok) return v;
+    const decisionRoot = realSandboxRoot(dir);
+    const v = computeVerdict(decisionRoot, realTarget, forWrite);
+    if (v.ok) return danglingLinkRejectionSync(dirResolved, decisionRoot) ?? v;
   }
   return null;
 }
@@ -321,8 +322,9 @@ async function tryAllowedDirsAsync(
     }
     // 判决根必须 realpath（与主路径同口径）：dir 本身是软链或 8.3 短名时，
     // 拿未解析的 dir 去 relative 会得出以 '..' 开头的相对路径 → 合法写入被误拒。
-    const v = computeVerdict(await realSandboxRootAsync(dir, fs), realTarget, forWrite);
-    if (v.ok) return v;
+    const decisionRoot = await realSandboxRootAsync(dir, fs);
+    const v = computeVerdict(decisionRoot, realTarget, forWrite);
+    if (v.ok) return (await danglingLinkRejection(dirResolved, decisionRoot)) ?? v;
   }
   return null;
 }
@@ -332,7 +334,7 @@ export function nearestExistingAncestorSync(target: string): string {
   let ancestor = path.dirname(target);
   let rest = path.basename(target);
   for (;;) {
-    if (existsSync(ancestor)) return path.join(realpathSync(ancestor), rest);
+    try { if (existsSync(ancestor)) return path.join(realpathSync(ancestor), rest); } catch { /* 悬空链/竞态：继续上溯，交给悬空软链闸判 */ }
     const parent = path.dirname(ancestor);
     // 到根仍不存在：不再上溯，也不在此处编造路径，交给越界判决。
     if (parent === ancestor) return target;
@@ -345,7 +347,7 @@ export async function nearestExistingAncestorAsync(target: string, fs: JailFs = 
   let ancestor = path.dirname(target);
   let rest = path.basename(target);
   for (;;) {
-    if (await fs.exists(ancestor)) return path.join(await fs.realpath(ancestor), rest);
+    try { if (await fs.exists(ancestor)) return path.join(await fs.realpath(ancestor), rest); } catch { /* 悬空链/竞态：继续上溯，交给悬空软链闸判 */ }
     const parent = path.dirname(ancestor);
     if (parent === ancestor) return target;
     rest = path.join(path.basename(ancestor), rest);

@@ -29,7 +29,7 @@ import { dedupCandidates } from './work-proposal.residue.js';
 import { scanBacklog, scanActivePlans } from './work-proposal.legacy.js';
 import { scanRunHealth, scanToolHealth, scanTokenTrend } from './work-proposal.signals.js';
 import { readDailyBudget, type DailyBudget } from '../proactive/budget.service.js';
-import type { ProactiveRunner } from '../proactive/proactive-runner.service.js';
+import type { ProactiveRunner, ProactiveRunResult } from '../proactive/proactive-runner.service.js';
 
 /** 提案来源枚举（与 jobs 一一对应）。 */
 export { OPEN_BACKLOG_STATUSES, scanBacklog, scanActivePlans } from './work-proposal.legacy.js';
@@ -188,14 +188,25 @@ export class WorkProposalService {
     if (!claimed || claimed.status !== 'approved') {
       throw new AppError('VALIDATION_ERROR', '该提案状态已变化，不能批准', 409);
     }
-    const result = await this.runner.start({
-      title: row.title.slice(0, 200),
-      prompt: proposalPrompt(row),
-      source: 'proposal',
-      onSettled: (settled) => {
-        if (settled.started) this.repo.markDone(id, Date.now());
-      },
-    });
+    let result: ProactiveRunResult;
+    try {
+      result = await this.runner.start({
+        title: row.title.slice(0, 200),
+        prompt: proposalPrompt(row),
+        source: 'proposal',
+        onSettled: (settled) => {
+          if (settled.started) this.repo.markDone(id, Date.now());
+        },
+      });
+    } catch (err) {
+      // 异常路径与 started=false 同构：reopen 回 pending —— 否则提案卡死在 approved（再 approve 会 409），
+      // 「已批准但什么都没发生」且无法自愈。
+      const reverted = this.repo.reopen(id) ?? claimed;
+      const message = err instanceof Error ? err.message : String(err);
+      throw new AppError('INTERNAL_ERROR', `提案执行失败：${message}`, 500, {
+        proposalStatus: reverted.status,
+      });
+    }
     if (!result.started) {
       // 会话没建成 / run 没发出去：回到 pending，别让提案卡在「已批准但什么都没发生」。
       const reverted = this.repo.reopen(id) ?? claimed;

@@ -234,20 +234,11 @@ export class CallResolver {
         }
       }
       if (!gate.ok) {
-        const kind = gate.code === 'SECURITY_DENIED' ? 'security' : 'invalid_args';
-        const row = this.insertSynthetic(
-          sessionId,
-          messageId,
-          call,
-          iteration,
-          channel,
-          kind,
-          gate.message,
-          canonical,
-          def.displayName,
-          def.category,
-          def.source,
-        );
+        // R34-C3：策略拒绝归类——此前 BUDGET_DENIED / CONTRACT_DENIED 落 invalid_args，
+        // 观察语成了「参数不合法…请修正参数后重试」（假归因误导模型）。除 INVALID_ARGS 外一律 policy → security。
+        const kind = gate.code === 'INVALID_ARGS' ? 'invalid_args' : 'security';
+        const code = gate.code === 'INVALID_ARGS' ? 'TOOL_INVALID_ARGS' : `TOOL_${gate.code}`;
+        const row = this.insertSynthetic(sessionId, messageId, call, iteration, channel, kind, gate.message, canonical, def.displayName, def.category, def.source);
         this.deps.sse.emit('tool_call', {
           callId: row.call_id,
           name: canonical,
@@ -270,7 +261,7 @@ export class CallResolver {
           durationMs: 0,
           resultId: '',
           error: {
-            code: kind === 'security' ? 'TOOL_SECURITY_DENIED' : 'TOOL_INVALID_ARGS',
+            code,
             kind,
             message: gate.message,
             retryable: false,
@@ -280,9 +271,13 @@ export class CallResolver {
           callId: row.call_id,
           toolName: canonical,
           observation:
-            kind === 'security'
+            gate.code === 'SECURITY_DENIED'
               ? `工具 ${canonical} 被安全策略拒绝：${gate.message}。同一目标在本任务内不要重试。`
-              : `工具 ${canonical} 参数不合法：${gate.message}。请修正参数后重试。`,
+              : gate.code === 'BUDGET_DENIED'
+                ? `工具 ${canonical} 被预算守卫拒绝：${gate.message}。本会话预算已不足，请勿重试同一工具，直接收尾或告知用户。`
+                : gate.code === 'CONTRACT_DENIED'
+                  ? `工具 ${canonical} 被权限契约拒绝：${gate.message}。同一目标在本任务内不要重试。`
+                  : `工具 ${canonical} 参数不合法：${gate.message}。请修正参数后重试。`,
           errorKind: kind,
         });
         continue;

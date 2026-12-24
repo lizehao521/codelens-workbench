@@ -13,32 +13,13 @@ export const DEFAULT_MAX_DEPTH = 20;
 
 /**
  * 绝对遍历深度上限。默认深度只是软限制：比 MAX_DEPTH 更深的匹配文件依然会被列出，
- * 直到触达本上限。触达时置位 depthTruncated，调用方可通过 wasDepthTruncated()
- * 得知「结果可能不完整」，不会静默丢弃。
+ * 直到触达本上限。触达时置位本次遍历的 depthState.truncated（调用方经 options.depthState
+ * 读回「结果可能不完整」，不共享模块级全局位），不会静默丢弃。
  */
 export const HARD_DEPTH_LIMIT = 64;
 
-let depthTruncated = false;
-
-/** 上一次（或当前）遍历是否因深度上限被截断（显式信号，替代静默丢弃）。 */
-export function wasDepthTruncated(): boolean {
-  return depthTruncated;
-}
-
-/** 清空深度截断标志，供调用方在开始新一轮遍历前重置。 */
-export function resetDepthTruncation(): void {
-  depthTruncated = false;
-}
-
 /** Maximum file size for code.search (10 MiB default). */
 export const DEFAULT_MAX_FILE_SIZE = 10 * 1024 * 1024;
-
-/**
- * Check if a directory name should be skipped.
- */
-export function shouldSkipDir(name: string): boolean {
-  return SKIP_DIRS.includes(name as (typeof SKIP_DIRS)[number]);
-}
 
 /**
  * Binary file detection: read first 512 bytes, check for null byte or high-bit byte ratio > 30%.
@@ -186,7 +167,6 @@ export async function* walkFiles(
   const depthLimit = options.maxDepth !== undefined ? options.maxDepth : HARD_DEPTH_LIMIT;
   const depthState = options.depthState ?? { truncated: false };
   depthState.truncated = false;
-  depthTruncated = false;
 
   // Windows 的 tmpdir 常是 8.3 短路径（ADMINI~1），而 path-jail 的 realpath 返回长路径
   // （Administrator）。两者直接做 path.relative 会算出 ../../../../../Administrator/...。
@@ -203,7 +183,6 @@ export async function* walkFiles(
       const userMaxDepth = options.maxDepth;
       if (userMaxDepth === undefined || userMaxDepth > 0) {
         depthState.truncated = true;
-        depthTruncated = true;
       }
       return;
     }

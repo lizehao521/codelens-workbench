@@ -13,6 +13,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { CompletedItem, VerificationRecord, CheckerContext } from './types.js';
+import { resolveRepoRoot } from './repo-layout.js';
 
 /** 决策日志文件名。 */
 const DECISIONS_LOG_FILE = 'codelens-decisions-log.md';
@@ -66,7 +67,8 @@ export async function checkDecisionLog(
   // items 未直接用于核查（核查基于决策日志文件实证），但保留形参以匹配接口
   void items;
 
-  const sandboxRoot = ctx.sandboxRoot;
+  // R6-C15：统一经 resolveRepoRoot 归一化（sandboxRoot 可能是仓库根或其 server 目录）
+  const sandboxRoot = resolveRepoRoot(ctx.sandboxRoot);
   const logPath = findDecisionsLog(sandboxRoot);
 
   if (!logPath) {

@@ -38,8 +38,9 @@ export class McpController {
       toolCache,
       lastHeartbeat,
       reconnectAttempts,
-      lastError: null,
-      connectedAt: status === 'connected' ? Date.now() : null,
+      // 轮 26：三字段来自 manager 真值（旧实现 lastError 恒 null、connectedAt 恒「此刻」、status 两态）。
+      lastError: this.manager.lastErrorOf(config.id),
+      connectedAt: this.manager.connectedAtOf(config.id),
     };
   }
 
@@ -79,6 +80,12 @@ export class McpController {
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', '至少提供一个字段', 400);
     const config = this.store.patch(params.data.id, parsed.data);
     if (!config) throw new AppError('MCP_SERVER_NOT_FOUND', 'MCP Server 配置不存在', 404);
+    if (parsed.data.enabled === false) {
+      // 契约（openapi）：enabled=false 必须断开并把其工具从注册表摘除。旧实现只改 store，
+      // 已连接 server 被禁用后仍对模型可见可调用。disconnect 的「摘表 + 注销」是同步段，
+      // 这里不阻塞响应（路由是同步 handler，asyncHandler 计数闸钉死 13）。
+      void this.manager.disconnect(config.id);
+    }
     res.json({ server: this.view(config) });
   }
 
@@ -102,8 +109,10 @@ export class McpController {
     if (result.status === 'failed') {
       throw new AppError('MCP_CONNECT_FAILED', `连接失败：${result.error ?? '未知错误'}`, 502);
     }
-    const config = this.store.get(params.data.id)!;
-    res.json({ server: this.view({ ...config, enabled: true }) });
+    // 连接成功 = 启用：持久化 enabled=true。重启 connectEnabled() 与心跳断连后的
+    // #scheduleReconnect 都读这个位（旧实现只在视图里伪造 enabled:true，store 仍 false）。
+    const config = this.store.patch(params.data.id, { enabled: true }) ?? this.store.get(params.data.id)!;
+    res.json({ server: this.view(config) });
   }
 
   async disconnect(req: Request, res: Response): Promise<void> {
@@ -113,7 +122,8 @@ export class McpController {
       throw new AppError('MCP_SERVER_NOT_FOUND', 'MCP Server 配置不存在', 404);
     }
     const result = await this.manager.disconnect(params.data.id);
-    const config = this.store.get(params.data.id)!;
+    // 断开 = 停用：持久化 enabled=false，避免重启后 connectEnabled() 又把它连回来。
+    const config = this.store.patch(params.data.id, { enabled: false }) ?? this.store.get(params.data.id)!;
     res.json({ server: { ...this.view(config), status: result.status, tools: result.tools } });
   }
 }

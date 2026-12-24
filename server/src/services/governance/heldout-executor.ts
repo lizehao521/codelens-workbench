@@ -71,13 +71,19 @@ export function createPinnedProbeExecutor(deps: PinnedProbeDeps): ProbeExecutor 
       const content = result.content ?? '';
       const ok = tools.filter((t) => t.ok).length;
       const assess = deps.assess ?? defaultAssess;
+      // F-5a / R46-C1：usage 缺失按 maxTokens 的**上界之外**估算（预算闸不得因缺 usage 永不触发）。
+      // 判据是 `tokensUsed <= maxTokens → 1`（heldout-service.ts:119），恰好等于上限仍算通过 ——
+      // 旧写法把缺失 usage 折成上限值，等于给缺账单的探针白送满效率分（budget.efficiency 是
+      // probe-budget 的 critical 判据 → 细判在这条判据上等于关闭）。故缺失/非有限一律取
+      // maxTokens + 1（严格越线，fail-closed）。
+      const declared = (result.usage?.promptTokens ?? 0) + (result.usage?.completionTokens ?? 0);
+      const tokensUsed = Number.isFinite(declared) && declared > 0 ? declared : task.maxTokens + 1;
       return {
         taskId: task.id,
         toolSuccessRate: tools.length === 0 ? 1 : ok / tools.length,
         terminal: content.trim().length > 0,
         semanticScore: assess(task.message, content),
-        // F-5a：usage 缺失按 maxTokens 上界估算（预算闸不得因缺 usage 永不触发）
-        tokensUsed: (result.usage?.promptTokens ?? 0) + (result.usage?.completionTokens ?? 0) || task.maxTokens,
+        tokensUsed,
         maxTokens: task.maxTokens,
       };
     },

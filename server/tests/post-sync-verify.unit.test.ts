@@ -9,7 +9,7 @@
  *  - checkWorkbench 五要素核查
  *  - checkDecisionLog 连续/缺号
  *  - trackUncompleted 五类追踪/状态四值/红线标识
- *  - renderDocument 三段式结构/范围过滤/敏感信息脱敏/结论四值
+ *  - renderDocument 三段式结构/范围过滤/敏感信息脱敏/结论三值
  *  - VerifyRepository.saveRecord/getRecord 往返无损
  *  - errors.ts 新错误码
  *
@@ -39,13 +39,26 @@ import type {
   CheckerContext,
 } from '../src/services/post-sync-verify/types.js';
 
+// ── R6-C7 形状断言 helper：收敛四处重复的「字段非空 + 枚举包含」断言 ──
+function expectRecordShape(r: VerificationRecord): void {
+  expect(r.实证路径).not.toBe('');
+  expect(['验证通过', '待验证']).toContain(r.结论);
+  expect(r.备注).not.toBe('');
+}
+function expectTrackingShape(r: TrackingItem): void {
+  expect(r.追踪编号).not.toBe('');
+  expect(r.落地前置条件).not.toBe('');
+  expect(['是', '否']).toContain(r.红线约束标识);
+  expect(r.阻塞原因).not.toBe('');
+}
+const trackCtx = { sandboxRoot: process.cwd() };
+
 // ── loadVerifyConfig 测试数据 ──
 
 describe('loadVerifyConfig（任务 1.2）', () => {
   it('空 env 返回默认值', () => {
     const cfg = loadVerifyConfig({});
     expect(cfg.reportPath).toBe('codelens-sync-and-status-report.md');
-    expect(cfg.outputDir).toBe('');
     expect(cfg.timeoutMs).toBe(60000);
   });
 
@@ -57,11 +70,9 @@ describe('loadVerifyConfig（任务 1.2）', () => {
   it('自定义值生效', () => {
     const cfg = loadVerifyConfig({
       POST_SYNC_VERIFY_REPORT_PATH: 'custom.md',
-      POST_SYNC_VERIFY_OUTPUT_DIR: '/tmp/out',
       POST_SYNC_VERIFY_TIMEOUT_MS: '30000',
     });
     expect(cfg.reportPath).toBe('custom.md');
-    expect(cfg.outputDir).toBe('/tmp/out');
     expect(cfg.timeoutMs).toBe(30000);
   });
 
@@ -195,10 +206,7 @@ describe('checkBaseline（任务 4.2）', () => {
   it('每条记录含非空实证路径 + 结论二值', async () => {
     const ctx: CheckerContext = { sandboxRoot, signal: new AbortController().signal };
     const records = await checkBaseline([], ctx);
-    for (const r of records) {
-      expect(r.实证路径).not.toBe('');
-      expect(['验证通过', '待验证']).toContain(r.结论);
-    }
+    for (const r of records) expectRecordShape(r);
   });
 
   it('六项基线名称完整', async () => {
@@ -235,11 +243,7 @@ describe('checkDeliverables（任务 4.1）', () => {
     const records = await checkDeliverables(items, ctx);
     expect(records.length).toBeGreaterThanOrEqual(5);
     // 每条含非空实证路径 + 结论二值 + 备注空时填"无"
-    for (const r of records) {
-      expect(r.实证路径).not.toBe('');
-      expect(['验证通过', '待验证']).toContain(r.结论);
-      expect(r.备注).not.toBe('');
-    }
+    for (const r of records) expectRecordShape(r);
   });
 });
 
@@ -257,10 +261,7 @@ describe('checkWorkbench（任务 4.3）', () => {
     const ctx: CheckerContext = { sandboxRoot, signal: new AbortController().signal };
     const records = await checkWorkbench(items, ctx);
     expect(records).toHaveLength(5);
-    for (const r of records) {
-      expect(r.实证路径).not.toBe('');
-      expect(['验证通过', '待验证']).toContain(r.结论);
-    }
+    for (const r of records) expectRecordShape(r);
   });
 });
 
@@ -301,7 +302,7 @@ describe('trackUncompleted（任务 5.1）', () => {
       { category: '派单顽疾', rawText: 'D-36 D-22 D-44 模型吞字', sectionRef: '3.4' },
       { category: '合并缺口', rawText: '推演工作台纳入仓库', sectionRef: '3.5' },
     ];
-    const records = trackUncompleted(items);
+    const records = trackUncompleted(items, trackCtx);
     expect(records).toHaveLength(5);
     const statuses = records.map((r) => r.当前状态);
     // 状态严格四值
@@ -309,12 +310,7 @@ describe('trackUncompleted（任务 5.1）', () => {
       expect(['待授权', '待排期', '待确认', '已缓解未根治']).toContain(s);
     }
     // 每条含非空追踪编号/落地前置条件/红线约束标识
-    for (const r of records) {
-      expect(r.追踪编号).not.toBe('');
-      expect(r.落地前置条件).not.toBe('');
-      expect(['是', '否']).toContain(r.红线约束标识);
-      expect(r.阻塞原因).not.toBe('');
-    }
+    for (const r of records) expectTrackingShape(r);
   });
 
   it('红线约束标识：未promote候选=是，其余=否', () => {
@@ -325,7 +321,7 @@ describe('trackUncompleted（任务 5.1）', () => {
       { category: '派单顽疾', rawText: 'D-36', sectionRef: '3.4' },
       { category: '合并缺口', rawText: '合并', sectionRef: '3.5' },
     ];
-    const records = trackUncompleted(items);
+    const records = trackUncompleted(items, trackCtx);
     expect(records[0]!.红线约束标识).toBe('是');
     expect(records[1]!.红线约束标识).toBe('否');
     expect(records[2]!.红线约束标识).toBe('否');
@@ -394,18 +390,17 @@ describe('renderDocument（任务 6.1）', () => {
     expect(doc).toContain('[SSH地址已脱敏]');
   });
 
-  it('结论取值四值', () => {
+  it('结论取值三值（R7·R6-NEW-3 收窄：无生产者的「追踪中」已移除）', () => {
     const allConclusions: VerificationRecord[] = [
       { 编号: 'c1', 结论: '验证通过', 时间戳: 't', 范围: '全部', 备注: '无', 实证路径: 'p' },
       { 编号: 'c2', 结论: '待验证', 时间戳: 't', 范围: '全部', 备注: '无', 实证路径: 'p' },
-      { 编号: 'c3', 结论: '追踪中', 时间戳: 't', 范围: '全部', 备注: '无', 实证路径: 'p' },
       { 编号: 'c4', 结论: '异常', 时间戳: 't', 范围: '全部', 备注: '无', 实证路径: 'p' },
     ];
     const doc = renderDocument('t', '全部', allConclusions, []);
     expect(doc).toContain('验证通过');
     expect(doc).toContain('待验证');
-    expect(doc).toContain('追踪中');
     expect(doc).toContain('异常');
+    expect(doc).not.toContain('追踪中');
   });
 });
 
@@ -518,7 +513,7 @@ describe('trackUncompleted 阻塞原因（补充断言）', () => {
     const items: UncompletedItem[] = [
       { category: '未promote候选', rawText: '`a121-monotonic-accept.candidate.ts`', sectionRef: '3.1' },
     ];
-    const records = trackUncompleted(items);
+    const records = trackUncompleted(items, trackCtx);
     expect(records[0]!.阻塞原因).toBe('无');
   });
 
@@ -526,7 +521,7 @@ describe('trackUncompleted 阻塞原因（补充断言）', () => {
     const items: UncompletedItem[] = [
       { category: '降级观察项', rawText: 'D-05 D-07', sectionRef: '3.2' },
     ];
-    const records = trackUncompleted(items);
+    const records = trackUncompleted(items, trackCtx);
     expect(records[0]!.当前状态).toBe('待排期');
   });
 
@@ -534,23 +529,23 @@ describe('trackUncompleted 阻塞原因（补充断言）', () => {
     const items: UncompletedItem[] = [
       { category: '环境遗留', rawText: 'Node 版本漂移', sectionRef: '3.3' },
     ];
-    const records = trackUncompleted(items);
+    const records = trackUncompleted(items, trackCtx);
     expect(records[0]!.当前状态).toBe('待确认');
   });
 
   it('派单顽疾状态=已缓解未根治', () => {
     const items: UncompletedItem[] = [
-      { category: '派单顽疾', rawText: 'D-36 模型吞字', sectionRef: '3.4' },
+      { category: '派单顽疾', rawText: 'D-36 模型吞字 已缓解未根治', sectionRef: '3.4' },
     ];
-    const records = trackUncompleted(items);
+    const records = trackUncompleted(items, trackCtx);
     expect(records[0]!.当前状态).toBe('已缓解未根治');
   });
 
   it('合并缺口状态=待排期', () => {
     const items: UncompletedItem[] = [
-      { category: '合并缺口', rawText: '推演工作台纳入仓库', sectionRef: '3.5' },
+      { category: '合并缺口', rawText: '推演工作台纳入仓库 待排期', sectionRef: '3.5' },
     ];
-    const records = trackUncompleted(items);
+    const records = trackUncompleted(items, trackCtx);
     expect(records[0]!.当前状态).toBe('待排期');
   });
 });
@@ -567,8 +562,6 @@ describe('checkBaseline 备注填充（补充断言）', () => {
   it('每条备注非空', async () => {
     const ctx: CheckerContext = { sandboxRoot: process.cwd(), signal: new AbortController().signal };
     const records = await checkBaseline([], ctx);
-    for (const r of records) {
-      expect(r.备注).not.toBe('');
-    }
+    for (const r of records) expect(r.备注).not.toBe('');
   });
 });

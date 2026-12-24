@@ -191,9 +191,9 @@ export function escapeRegExp(input: string): string {
  *   ② 整闸 `checkRegexPattern`：走构建产物 `dist/utils/regex-safety.js`（`dist/` 已被 .gitignore 忽略），
  *      或按下面 G4 缺口把它写成 vitest 判据。
  * 预期结果（NEW17 实测；本轮以 ① + 全模块复算复核，8 例全对）：前 4 例 ok:false，中间 2 例 ok:true，后 2 例 ok:false。
- * 已知缺口（NEW18 / G4）：**本模块没有任何 vitest 判据** —— 全库检索 `checkRegexPattern` /
- *   `hasAmbiguousAlternation` 在 tests/ 下 0 命中。这条 ReDoS 闸的唯一验证面就是上面这段手工命令；
- *   要进 CI 需新增判据（属 D4，须人 promote）。
+ * 已知缺口（NEW18 / G4）：**本模块此前没有任何 vitest 判据** —— 全库检索 `checkRegexPattern` /
+ *   `hasAmbiguousAlternation` 在 tests/ 下 0 命中。这条 ReDoS 闸的唯一验证面曾是上面这段手工命令。
+ *   轮 11 已补 `server/tests/regex-safety-gate.test.ts`（含变异探针：关掉交替分支 → 7 条转红）。
  * 回归信号（改坏必须转红）：
  *   1. 把 `hasPrefixOverlappingAlternatives` 的分支清洗去掉 → `(a*|a)+` 变 ok:true，红；
  *   2. 把「无界上下文」改成「无条件」检查 → `^(a|b)+$` 变 ok:false，红（误杀）。

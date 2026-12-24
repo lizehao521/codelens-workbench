@@ -10,6 +10,8 @@
  *   任何 messages / 计划 / 推理都不在类型里，调用方无法顺手塞进去。
  * - temperature 0、maxTokens 400，输出 JSON；解析失败按 unexec，不猜测。
  * - 每次调用都记录真实 prompt/completion token 与 latency，落 `agent_reviews`。
+ * - R48-C2：删除 0 引用的 `listByRun`（全仓 src/tests/client/scripts/docs 无调用方 → 废弃单，
+ *   写侧 `agent_reviews` 仍由 db-maintenance 保留期管理）。
  */
 
 import type { Db } from '../../repositories/db.js';
@@ -202,36 +204,5 @@ export class ReviewService {
         Date.now(),
       ],
     );
-  }
-
-  /** 供测试/报告查询：按 run 查复核开销。 */
-  listByRun(runId: string): Array<{
-    callId: string;
-    mode: string;
-    status: string;
-    promptTokens: number;
-    completionTokens: number;
-    latencyMs: number;
-  }> {
-    return this.db
-      .all<{
-        call_id: string;
-        mode: string;
-        status: string;
-        prompt_tokens: number;
-        completion_tokens: number;
-        latency_ms: number;
-      }>(
-        'SELECT call_id, mode, status, prompt_tokens, completion_tokens, latency_ms FROM agent_reviews WHERE run_id = ? ORDER BY created_at ASC',
-        [runId],
-      )
-      .map((r) => ({
-        callId: r.call_id,
-        mode: r.mode,
-        status: r.status,
-        promptTokens: r.prompt_tokens,
-        completionTokens: r.completion_tokens,
-        latencyMs: r.latency_ms,
-      }));
   }
 }

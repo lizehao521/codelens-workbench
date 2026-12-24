@@ -4,10 +4,18 @@ import type { Db } from '../../repositories/db.js';
 import { newUuid } from '../../utils/hash.js';
 import { escapeRegExp } from '../../utils/regex-safety.js';
 
+/** LIKE 字面量转义：`%`、`_` 与 ESCAPE 字符 `\` 三字符按字面量匹配（ESCAPE '\'）。 */
+export function escapeLike(input: string): string {
+  return input.replace(/[%_\\]/g, (m) => '\\' + m);
+}
+
+/** 锚点来源枚举白名单（R15-C6 / P-13：控制器按它做 fail-closed 校验，不再裸强转）。 */
+export const ANCHOR_SOURCE_TYPES = ['code', 'doc', 'explicit', 'tool_result'] as const;
+
 export interface AnchorRow {
   id: string;
   session_id: string;
-  source_type: 'code' | 'doc' | 'explicit' | 'tool_result';
+  source_type: (typeof ANCHOR_SOURCE_TYPES)[number];
   slug: string;
   title: string;
   content: string;
@@ -114,19 +122,20 @@ export class AnchorRepository {
     const terms = query.trim().split(/\s+/).filter((t) => t.length > 0);
     if (terms.length === 0) return [];
 
-    // Build a simple scoring query: count term occurrences in title + content
-    const likeClauses = terms.map(() => '(title LIKE ? OR content LIKE ?)').join(' OR ');
+    // Build a simple scoring query: count term occurrences in title + content.
+    // R13-C4：term 是用户输入的字面量，先转义 LIKE 通配符（% / _ / \）再包 %。
+    const likeClauses = terms.map(() => "(title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\')").join(' OR ');
     const params: (string | number)[] = [];
     // SELECT clause params (2 per term) - must match SQL placeholder order
     for (const term of terms) {
-      const likeTerm = `%${term}%`;
+      const likeTerm = `%${escapeLike(term)}%`;
       params.push(likeTerm, likeTerm);
     }
     // session_id for WHERE clause
     params.push(sessionId);
     // WHERE clause params (2 per term)
     for (const term of terms) {
-      const likeTerm = `%${term}%`;
+      const likeTerm = `%${escapeLike(term)}%`;
       params.push(likeTerm, likeTerm);
     }
     // LIMIT
@@ -134,7 +143,7 @@ export class AnchorRepository {
 
     const rows = this.db.all<AnchorRow & { match_count: number }>(
       `SELECT *, (
-         ${terms.map(() => '((title LIKE ?) + (content LIKE ?))').join(' + ')}
+         ${terms.map(() => "((title LIKE ? ESCAPE '\\') + (content LIKE ? ESCAPE '\\'))").join(' + ')}
        ) AS match_count
        FROM anchors
        WHERE session_id = ? AND (${likeClauses})
@@ -155,8 +164,8 @@ export class AnchorRepository {
    */
   searchBySlugPrefix(sessionId: string, slugPrefix: string, limit = 10): AnchorRow[] {
     return this.db.all<AnchorRow>(
-      'SELECT * FROM anchors WHERE session_id = ? AND slug LIKE ? ORDER BY created_at DESC LIMIT ?',
-      [sessionId, `${slugPrefix}%`, limit],
+      "SELECT * FROM anchors WHERE session_id = ? AND slug LIKE ? ESCAPE '\\' ORDER BY created_at DESC LIMIT ?",
+      [sessionId, `${escapeLike(slugPrefix)}%`, limit],
     );
   }
 

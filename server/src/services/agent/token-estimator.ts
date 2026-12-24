@@ -17,14 +17,27 @@ const CJK_CHARS_PER_TOKEN = 1;
 export function estimateTextTokens(text: string): number {
   if (!text) return 0;
   let cjk = 0;
+  /**
+   * CJK 字符占用的 UTF-16 码元数（BMP 1、扩展区 2）。
+   * latin 必须按码元扣而不是按字符数扣：`text.length - cjk` 会把扩展区汉字的代理对
+   * 另一半算成 Latin（2 码元 → 0.5 token），而扩展区汉字实际 ≈ 1 token/字 —— 低估 4×。
+   */
+  let cjkUnits = 0;
   for (const ch of text) {
     const code = ch.codePointAt(0) ?? 0;
-    if (code >= 0x2e80 && code <= 0x9fff) cjk += 1;
-    else if (code >= 0xac00 && code <= 0xd7ff) cjk += 1;
-    else if (code >= 0xf900 && code <= 0xfaff) cjk += 1;
-    else if (code >= 0xff00 && code <= 0xffef) cjk += 1;
+    const isCjk =
+      (code >= 0x2e80 && code <= 0x9fff) || // CJK 部首 / 假名 / 统一表意 / 谚文兼容等
+      (code >= 0xac00 && code <= 0xd7ff) || // 谚文音节
+      (code >= 0xf900 && code <= 0xfaff) || // CJK 兼容表意
+      (code >= 0xff00 && code <= 0xffef) || // 全角
+      (code >= 0x20000 && code <= 0x2fa1f) || // SIP：CJK 扩展 B–F + 兼容增补
+      (code >= 0x30000 && code <= 0x3134f); // CIP：CJK 扩展 G
+    if (isCjk) {
+      cjk += 1;
+      cjkUnits += ch.length;
+    }
   }
-  const latin = text.length - cjk;
+  const latin = text.length - cjkUnits;
   return Math.ceil(latin / LATIN_CHARS_PER_TOKEN + cjk / CJK_CHARS_PER_TOKEN);
 }
 
@@ -51,10 +64,20 @@ export function estimateMessagesTokens(
   return total;
 }
 
-/** Occupancy ratio against the context window, clamped to [0, 2]. */
+/**
+ * Occupancy ratio against the context window, clamped to [0, 2].
+ *
+ * R49-C1：数值口径 = **有限非负**（把「clamped to [0, 2]」从注释变成事实）。
+ * 旧实现只挡 `contextWindow <= 0` —— NaN 窗口（`NaN <= 0` 为 false）除出 **NaN**，
+ * 负的 estimatedTokens 直接返回 **负数**（越出 [0,2]）。NaN 占用率是**静默 fail-open**：
+ * 写闸投影 `occupancy >= 0.9` 与 75% 压缩触发对 NaN 恒 false → 该拦的写入不拦、
+ * 该压的不压；硬限文案 `Math.round(occupancy * 100)` 还会打出「NaN%」。
+ * 唯一保留的高位：`estimatedTokens = +Infinity` → 顶格 2（errs high，宁可多压一次）。
+ */
 export function occupancyRatio(estimatedTokens: number, contextWindow: number): number {
-  if (contextWindow <= 0) return 0;
-  return Math.min(2, estimatedTokens / contextWindow);
+  if (!Number.isFinite(estimatedTokens)) return estimatedTokens > 0 ? 2 : 0; // +Inf → 顶格；NaN / -Inf → 0
+  if (!Number.isFinite(contextWindow) || contextWindow <= 0) return 0; // 不可算（NaN / ±Inf / 0 / 负）→ 0
+  return Math.min(2, Math.max(0, estimatedTokens / contextWindow));
 }
 
 /**
@@ -65,6 +88,12 @@ export function occupancyRatio(estimatedTokens: number, contextWindow: number): 
  * prompt that the heuristic can misjudge. Older rows' usage is ignored: their
  * prompts were smaller, and after a compaction they describe a view that no
  * longer exists (which would only over-estimate).
+ *
+ * R47-C1：数值口径 = **有限正数**（与 R46-C2 的 usage_json 读侧同口径）。
+ * 旧守卫只判 `typeof === 'number' && > 0` —— 合法 JSON 的 `1e999` 解析成 Infinity
+ * 照样通过 → 地板变 Infinity → occupancyRatio 恒被夹到 2 → 每轮进压缩分支
+ * （一次 LLM 摘要调用）且 `estimatedTokensBefore: Infinity` 进 SSE（序列化成 null）。
+ * 非有限 / 非正 / 非数字一律按「这行没给」，继续向前找。
  */
 export function latestPromptUsage(rows: Array<{ usage_json?: string | null }>): number {
   for (let i = rows.length - 1; i >= 0; i -= 1) {
@@ -72,7 +101,7 @@ export function latestPromptUsage(rows: Array<{ usage_json?: string | null }>): 
     if (!raw) continue;
     try {
       const usage = JSON.parse(raw) as { promptTokens?: unknown };
-      if (typeof usage.promptTokens === 'number' && usage.promptTokens > 0) return usage.promptTokens;
+      if (typeof usage.promptTokens === 'number' && Number.isFinite(usage.promptTokens) && usage.promptTokens > 0) return usage.promptTokens;
     } catch {
       /* malformed usage row: keep scanning */
     }
@@ -157,7 +186,11 @@ export interface ContextBudgetResult<T> {
 export function applyContextBudget<T extends BudgetableMessage>(
   input: T[],
   limitTokens: number,
-  options: { keepTail?: number; truncateAt?: number } = {},
+  /**
+   * R36-C1：`tools` = 随请求发送的 provider tool schema（native 每轮数千 token）。
+   * 此前没有这个口子 → 瘦身后重算的 estimatedTokens 把 tools 抹掉 → overBudget 恒假。
+   */
+  options: { keepTail?: number; truncateAt?: number; tools?: unknown } = {},
 ): ContextBudgetResult<T> {
   const keepTail = Math.max(0, options.keepTail ?? 8);
   const truncateAt = Math.max(1, options.truncateAt ?? TOOL_OUTPUT_TRUNCATE_TOKENS);
@@ -175,13 +208,13 @@ export function applyContextBudget<T extends BudgetableMessage>(
   // 阶段 2：从最旧的工具往返组开始丢弃。system 与压缩摘要锚点（前两条）永不丢。
   let droppedToolGroups = 0;
   const guardFrom = Math.min(2, messages.length);
-  let estimatedTokens = estimateMessagesTokens(messages);
+  let estimatedTokens = estimateMessagesTokens(messages, options.tools);
   while (estimatedTokens > limitTokens) {
     const range = oldestToolExchange(messages, guardFrom, Math.max(0, messages.length - keepTail));
     if (!range) break;
     messages = [...messages.slice(0, range.start), ...messages.slice(range.end)];
     droppedToolGroups += 1;
-    estimatedTokens = estimateMessagesTokens(messages);
+    estimatedTokens = estimateMessagesTokens(messages, options.tools);
   }
 
   return { messages, estimatedTokens, truncatedOutputs, droppedToolGroups };

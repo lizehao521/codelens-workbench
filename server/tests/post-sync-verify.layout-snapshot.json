@@ -1,0 +1,296 @@
+{
+  "baseline": [
+    {
+      "编号": "已完成-基线-全量vitest",
+      "结论": "待验证",
+      "备注": "仅核查 tests/ 文件数（实测 1，报告未解析，数量不一致），未真正执行 vitest，结论待验证",
+      "实证路径": "<ROOT>\\tests"
+    },
+    {
+      "编号": "已完成-基线-CI判据通道",
+      "结论": "待验证",
+      "备注": "仅核查判据入口文件数（实测 1，报告未解析，数量不一致），未真正执行判据通道，结论待验证",
+      "实证路径": "<ROOT>\\tests\\self-upgrade"
+    },
+    {
+      "编号": "已完成-基线-typecheck",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\tsconfig.json"
+    },
+    {
+      "编号": "已完成-基线-行数棘轮",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\scripts\\file-size-baseline.json"
+    },
+    {
+      "编号": "已完成-基线-写真探针",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\server\\candidates"
+    }
+  ],
+  "deliverables": [
+    {
+      "编号": "已完成-审计闭环-A-1",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-2",
+      "结论": "待验证",
+      "备注": "A-2 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-3",
+      "结论": "待验证",
+      "备注": "A-3 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-4",
+      "结论": "待验证",
+      "备注": "A-4 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-5",
+      "结论": "待验证",
+      "备注": "A-5 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-6",
+      "结论": "待验证",
+      "备注": "A-6 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-7",
+      "结论": "待验证",
+      "备注": "A-7 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-8",
+      "结论": "待验证",
+      "备注": "A-8 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-9",
+      "结论": "待验证",
+      "备注": "A-9 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-10",
+      "结论": "待验证",
+      "备注": "A-10 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-11",
+      "结论": "待验证",
+      "备注": "A-11 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-12",
+      "结论": "待验证",
+      "备注": "A-12 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-13",
+      "结论": "待验证",
+      "备注": "A-13 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-14",
+      "结论": "待验证",
+      "备注": "A-14 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-15",
+      "结论": "待验证",
+      "备注": "A-15 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-审计闭环-A-16",
+      "结论": "待验证",
+      "备注": "A-16 交付物文件未找到",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-落地模块-permission-contract.ts",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\server\\src\\services\\governance\\permission-contract.ts"
+    },
+    {
+      "编号": "已完成-落地模块-decision-audit.ts",
+      "结论": "待验证",
+      "备注": "模块文件未找到: decision-audit.ts",
+      "实证路径": "<ROOT>\\server\\src\\services\\governance\\decision-audit.ts"
+    },
+    {
+      "编号": "已完成-落地模块-revocation-registry.ts",
+      "结论": "待验证",
+      "备注": "模块文件未找到: revocation-registry.ts",
+      "实证路径": "<ROOT>\\server\\src\\services\\governance\\revocation-registry.ts"
+    },
+    {
+      "编号": "已完成-落地模块-contract-gate.ts",
+      "结论": "待验证",
+      "备注": "模块文件未找到: contract-gate.ts",
+      "实证路径": "<ROOT>\\server\\src\\services\\governance\\contract-gate.ts"
+    },
+    {
+      "编号": "已完成-落地模块-contract-authority.ts",
+      "结论": "待验证",
+      "备注": "模块文件未找到: contract-authority.ts",
+      "实证路径": "<ROOT>\\server\\src\\services\\governance\\contract-authority.ts"
+    },
+    {
+      "编号": "已完成-落地模块-budget-guard.ts",
+      "结论": "待验证",
+      "备注": "budget 文件未找到: budget-guard.ts",
+      "实证路径": "<ROOT>\\server\\src\\services\\governance\\budget-guard.ts"
+    },
+    {
+      "编号": "已完成-落地模块-budget-authority.ts",
+      "结论": "待验证",
+      "备注": "budget 文件未找到: budget-authority.ts",
+      "实证路径": "<ROOT>\\server\\src\\services\\governance\\budget-authority.ts"
+    },
+    {
+      "编号": "已完成-落地模块-budget-gate.ts",
+      "结论": "待验证",
+      "备注": "budget 文件未找到: budget-gate.ts",
+      "实证路径": "<ROOT>\\server\\src\\services\\governance\\budget-gate.ts"
+    },
+    {
+      "编号": "已完成-落地模块-output-continuation.ts",
+      "结论": "待验证",
+      "备注": "output 文件未找到: output-continuation.ts",
+      "实证路径": "<ROOT>\\server\\src\\services\\governance\\output-continuation.ts"
+    },
+    {
+      "编号": "已完成-落地模块-output-budget.ts",
+      "结论": "待验证",
+      "备注": "output 文件未找到: output-budget.ts",
+      "实证路径": "<ROOT>\\server\\src\\services\\governance\\output-budget.ts"
+    },
+    {
+      "编号": "已完成-落地模块-gateway叠加",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\server\\src\\services\\tools\\security-gateway.ts"
+    },
+    {
+      "编号": "已完成-基线-全量vitest",
+      "结论": "待验证",
+      "备注": "仅核查 tests/ 文件数（实测 1，报告未解析，数量不一致），未真正执行 vitest，结论待验证",
+      "实证路径": "<ROOT>\\tests"
+    },
+    {
+      "编号": "已完成-基线-CI判据通道",
+      "结论": "待验证",
+      "备注": "仅核查判据入口文件数（实测 1，报告未解析，数量不一致），未真正执行判据通道，结论待验证",
+      "实证路径": "<ROOT>\\tests\\self-upgrade"
+    },
+    {
+      "编号": "已完成-基线-typecheck",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\tsconfig.json"
+    },
+    {
+      "编号": "已完成-基线-行数棘轮",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\scripts\\file-size-baseline.json"
+    },
+    {
+      "编号": "已完成-基线-写真探针",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\server\\candidates"
+    },
+    {
+      "编号": "已完成-工作台-前端",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\codelens-evolution-workbench\\client"
+    },
+    {
+      "编号": "已完成-工作台-后端",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\codelens-evolution-workbench\\server"
+    },
+    {
+      "编号": "已完成-工作台-视图",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\codelens-evolution-workbench\\client\\src"
+    },
+    {
+      "编号": "已完成-工作台-端点",
+      "结论": "验证通过",
+      "备注": "解析到 10/10 个 /api/ops/* 期望端点（已剔除注释）",
+      "实证路径": "<ROOT>\\codelens-evolution-workbench\\server\\src\\ops-router.ts"
+    },
+    {
+      "编号": "已完成-工作台-数据源",
+      "结论": "待验证",
+      "备注": "数据源文件数=2",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    },
+    {
+      "编号": "已完成-决策留痕",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop\\codelens-decisions-log.md"
+    }
+  ],
+  "workbench": [
+    {
+      "编号": "已完成-工作台-前端",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\codelens-evolution-workbench\\client"
+    },
+    {
+      "编号": "已完成-工作台-后端",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\codelens-evolution-workbench\\server"
+    },
+    {
+      "编号": "已完成-工作台-视图",
+      "结论": "验证通过",
+      "备注": "无",
+      "实证路径": "<ROOT>\\codelens-evolution-workbench\\client\\src"
+    },
+    {
+      "编号": "已完成-工作台-端点",
+      "结论": "验证通过",
+      "备注": "解析到 10/10 个 /api/ops/* 期望端点（已剔除注释）",
+      "实证路径": "<ROOT>\\codelens-evolution-workbench\\server\\src\\ops-router.ts"
+    },
+    {
+      "编号": "已完成-工作台-数据源",
+      "结论": "待验证",
+      "备注": "数据源文件数=2",
+      "实证路径": "<ROOT>\\docs\\audit\\codelens-rsi-loop"
+    }
+  ]
+}

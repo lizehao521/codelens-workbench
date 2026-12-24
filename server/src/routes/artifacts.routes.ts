@@ -10,12 +10,12 @@
 
 import { Router } from 'express';
 import type { ArtifactsController } from '../controllers/artifacts.controller.js';
+import { asyncHandler } from '../utils/async-handler.js';
 
 export function createArtifactsRoutes(deps: { artifacts: ArtifactsController }): Router {
   const router = Router();
   router.get('/sessions/:sessionId/artifacts', (req, res) => deps.artifacts.list(req, res));
-  router.get('/sessions/:sessionId/artifacts/:id', (req, res, next) => {
-    void deps.artifacts.detail(req, res).catch(next);
-  });
+  // R16-C1（P-01）：detail 是异步的，统一经 asyncHandler 把 rejection 交给 express 错误中间件。
+  router.get('/sessions/:sessionId/artifacts/:id', asyncHandler((req, res) => deps.artifacts.detail(req, res)));
   return router;
 }

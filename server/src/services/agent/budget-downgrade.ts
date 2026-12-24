@@ -29,9 +29,14 @@ export interface ThinkingDowngradeInput {
  */
 export function decideThinkingDowngrade(p: ThinkingDowngradeInput): 0 | 1 | 2 | 3 | null {
   if (!p.enabled) return null;
-  if (p.tokenBudget <= 0) return null; // 无预算：无法计算比例，也避免除零
+  // R49-C2：数值口径 = **有限**（算不出比例就不降档）。旧守卫只判 `tokenBudget <= 0`：
+  // NaN 预算（`NaN <= 0` 为 false）→ `used / NaN = NaN` → `NaN < ratio` 也是 false →
+  // 反而落进降档分支（调用点还记下 ratio = 0 的降档记录，文案「预算使用 0% ≥ 90%」自相矛盾）。
+  if (!Number.isFinite(p.tokenBudget) || p.tokenBudget <= 0) return null; // 非有限 / 非正 = 无预算
   if (p.current <= 0) return null; // 已到底：无可降
-  if (p.used / p.tokenBudget < p.ratio) return null;
+  // `!(比例 >= ratio)`：比例算不出来（used 或 ratio 是 NaN）一律不触发（fail-closed）；
+  // `used = +Infinity` 真的爆表 → 触发（往省成本方向 errs）。
+  if (!(p.used / p.tokenBudget >= p.ratio)) return null;
   return Math.max(0, p.current - 1) as 0 | 1 | 2 | 3;
 }
 

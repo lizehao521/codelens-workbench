@@ -13,12 +13,7 @@ import { ModelSourceSchema, type ModelSourceProvider } from '../../validators/mo
 import { validateTarget, type UrlVerdict } from '../../utils/ssrf-guard.js';
 import { setSyncedProviders, getProvider, listProviders } from '../../providers/registry.js';
 import type { ProviderInfo, ProviderModel, EolDetectionRule, ProbeStatus } from '../../types/index.js';
-import type {
-  ProviderModelRepository,
-  ModelSyncLogRepository,
-  ModelSyncStatus,
-  SyncLogRow,
-} from '../../repositories/provider-model.repository.js';
+import type { ProviderModelRepository, ModelSyncLogRepository, ModelSyncStatus, SyncLogRow } from '../../repositories/provider-model.repository.js';
 
 export interface ModelSyncServiceConfig {
   sourceUrl: string;

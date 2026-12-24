@@ -203,7 +203,7 @@ function trialBannerText(trial: TrialStatus | null): string {
     if (trial.budgetExceeded) return '今日试用额度已用完，请配置自己的 API Key';
     // 试用锁定上游：显式告诉用户「现在用的是谁」，避免用户以为可以随便换上游。
     const model = trial.trialUpstream?.model ? `（固定模型 ${trial.trialUpstream.model}）` : '';
-    if (trial.remainingRuns === null) return `已启用免费试用${model}；配置自己的 API Key 可无限使用`;
+    if (trial.remainingRuns === null) return `已接入服务端上游${model}；配置自己的 API Key 可覆盖`;
     if (trial.remainingRuns > 0) {
       return `免费试用${model}：今日还可 ${trial.remainingRuns} 次；配置自己的 API Key 可无限使用`;
     }

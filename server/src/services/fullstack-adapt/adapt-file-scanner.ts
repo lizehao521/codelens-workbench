@@ -47,11 +47,15 @@ const FRONTEND_PREFIXES = ['client/', 'client\\'];
 /** 后端层目录前缀 → 后端层。 */
 const BACKEND_PREFIXES = ['server/', 'server\\'];
 
-/** 10 种支持扩展名（前端 5 + 后端 5，.json 共用）。 */
+/** 10 种支持扩展名（前端 5 + 后端 5，.json 共用）+ .env.example（模板，非密钥）。 */
 const SUPPORTED_EXT = new Set([
   '.ts', '.tsx', '.css', '.html', '.json',
   '.js', '.mjs', '.cjs',
+  '.env.example',
 ]);
+
+/** .env.example 模板文件（只放行模板；`.env` 等真实密钥文件仍 UNSUPPORTED）。 */
+const ENV_EXAMPLE_EXT = '.env.example';
 
 /** 扩展名 → 默认层归属（路径前缀不匹配时兜底）。 */
 const EXT_DEFAULT_LAYER: Readonly<Record<string, AdaptLayer>> = {
@@ -61,8 +65,10 @@ const EXT_DEFAULT_LAYER: Readonly<Record<string, AdaptLayer>> = {
   '.js': '后端层', '.mjs': '后端层', '.cjs': '后端层',
 };
 
-/** path 的扩展名（小写，含点）。 */
+/** path 的扩展名（小写，含点）。`.env.example` 是模板文件，按整名认扩展名（否则会被算成 `.example`）。 */
 function extOf(rel: string): string {
+  const base = rel.slice(Math.max(rel.lastIndexOf('/'), rel.lastIndexOf('\\')) + 1);
+  if (base.toLowerCase() === ENV_EXAMPLE_EXT) return ENV_EXAMPLE_EXT;
   const dot = rel.lastIndexOf('.');
   return dot >= 0 ? rel.slice(dot).toLowerCase() : '';
 }

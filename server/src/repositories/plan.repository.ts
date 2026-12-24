@@ -78,15 +78,6 @@ export class PlanRepository {
     );
   }
 
-  /** 会话里当前处于「可执行」状态（approved/running）的计划，至多一条。 */
-  getActiveBySession(sessionId: string): PlanRow | undefined {
-    return this.db.get<PlanRow>(
-      `SELECT * FROM agent_plans WHERE session_id = ? AND status IN ('approved', 'running')
-       ORDER BY created_at DESC, rowid DESC LIMIT 1`,
-      [sessionId],
-    );
-  }
-
   /** 更新步骤与标题（编辑面板的主写入）；返回实际更新的行数。 */
   updateSteps(id: string, title: string, stepsJson: string, updatedAt: number): number {
     return this.db.run(
@@ -100,14 +91,6 @@ export class PlanRepository {
     return this.db.run(
       `UPDATE agent_plans SET status = ?, updated_at = ? WHERE id = ?`,
       [status, updatedAt, id],
-    ).changes;
-  }
-
-  /** 绑定/解绑 run（执行开始时写入 run_id）。 */
-  setRunId(id: string, runId: string | null, updatedAt: number): number {
-    return this.db.run(
-      `UPDATE agent_plans SET run_id = ?, updated_at = ? WHERE id = ?`,
-      [runId, updatedAt, id],
     ).changes;
   }
 

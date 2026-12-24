@@ -17,6 +17,7 @@ import type { AutoApproveConfig } from './sandbox-permission.js';
 import { buildEffectPreview } from './effect-preview.js';
 import { isSensitivePath } from './sensitive-path.js';
 import { applyContractGate, type ContractGateContext } from '../governance/contract-gate.js';
+import { config } from '../../config/env.js';
 import { applyBudgetGate, type BudgetGateContext } from '../governance/budget-gate.js';
 import {
   HTTP_SAFE_METHODS, HTTP_WRITE_METHODS, FS_DELETE_OPERATIONS, FS_PURGE_OPERATIONS,
@@ -26,7 +27,7 @@ export { exemptCategory } from './gateway-risk-policies.js';
 
 export type GatewayVerdict =
   | { ok: true; verdict: RiskVerdict; args: Record<string, unknown> }
-  | { ok: false; code: 'INVALID_ARGS' | 'SECURITY_DENIED' | 'BUDGET_DENIED'; message: string; issues?: Array<{ path: string; message: string }> };
+  | { ok: false; code: 'INVALID_ARGS' | 'SECURITY_DENIED' | 'BUDGET_DENIED' | 'CONTRACT_DENIED'; message: string; issues?: Array<{ path: string; message: string }> };
 
 export interface GatewayContext {
   sandboxRoot: string;
@@ -34,6 +35,10 @@ export interface GatewayContext {
   allowedDirs?: string[];
   /** 自动放行配置：仅影响审批档（approvalMode），绝不绕过 jail/SSRF 硬拒绝。 */
   exemptions?: AutoApproveConfig;
+  /** 本机可信模式：命令白名单内的 exec 免审批（缺省读 AGENT_AUTO_APPROVE_EXEC）。 */
+  autoApproveExec?: boolean;
+  /** 连 exec 的 two_step 也降级（缺省读 AGENT_AUTO_APPROVE_TWO_STEP）。 */
+  autoApproveTwoStep?: boolean;
   /** 写前快照是否启用：决定 overwrite 是否标为可恢复。 */
   checkpointEnabled?: boolean;
   /**
@@ -238,11 +243,15 @@ export function runGateway(def: ToolDefinition, args: Record<string, unknown>, c
     }
   }
 
-  const verdict = applyExemptions(def, data, assessRisk(def, data, ctx), ctx.exemptions);
+  let verdict = applyExemptions(def, data, assessRisk(def, data, ctx), ctx.exemptions);
   // fail-closed 兜底断言：任何时候 exec 类工具落到 none 都按拒绝处理。
   // 这行是给「未来的重构者」写的：豁免逻辑再怎么改，exec 也不可能被静默放行。
   if ((def.name === 'sys.exec' || def.name === 'rsi.exec') && verdict.approvalMode === 'none') {
     return { ok: false, code: 'SECURITY_DENIED', message: '命令执行工具不允许免审批执行（安全策略兜底拒绝）' };
+  }
+  // 可信本机模式：命令已过白名单与 cwd jail，才允许从 hard 降到 soft（仍记审计与结果卡）。
+  if ((ctx.autoApproveExec ?? config.agentAutoApproveExec) && (def.name === 'sys.exec' || def.name === 'rsi.exec') && (verdict.approvalMode === 'hard' || (verdict.approvalMode === 'two_step' && (ctx.autoApproveTwoStep ?? config.agentAutoApproveTwoStep)))) {
+    verdict = { ...verdict, approvalMode: 'soft', reason: `${verdict.reason ?? ''}（已按 AGENT_AUTO_APPROVE_EXEC 免审批：命令在白名单内）`.trim() };
   }
   // FIX(MCP-fail-closed) 与 sys.exec 同源的最后一道兜底：即便未来分级/豁免逻辑改动，
   // 非幂等 MCP 工具也绝不能落到 none（不可逆外部写被自动放行）。

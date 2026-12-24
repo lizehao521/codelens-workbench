@@ -27,6 +27,12 @@ export const CROSS_ORIGIN_CREDENTIAL_HEADERS: readonly string[] = [
   'x-access-token',
   'x-csrf-token',
   'x-xsrf-token',
+  // R16-C2（P-02）：云厂商的「裸 *-key」凭据头 —— 显式登记，不放宽成 `*-key` 通配。
+  // 理由：裸 `*-key` 通配会误伤 cache-key / idempotency-key / x-vendor-key 一类普通头；
+  // 这些头是已知凭据（Azure APIM 订阅密钥 / Azure Functions 密钥），登记后跨源必剥。
+  'ocp-apim-subscription-key',
+  'x-subscription-key',
+  'x-functions-key',
 ];
 
 /** 默认端口归一化后比较：`https://a.com` 与 `https://a.com:443` 是同源。 */
@@ -69,6 +75,8 @@ export function stripCrossOriginCredentials(
     if (!sameOrigin && CROSS_ORIGIN_CREDENTIAL_HEADERS.includes(lower)) continue;
     // 枚举表可以不全，模式不能漏：x-goog-api-key / x-amz-security-token / *-token 等
     // 云厂商与自定义凭据头按「分隔符 + 敏感词」兜住（不误伤 tokenizer 这类同前缀词）。
+    // 裸 *-key（无 api-key 词根、无分隔符敏感词）**不做通配** —— 会误伤 cache-key /
+    // idempotency-key 一类普通头；已知的 Azure 裸 *-key 凭据头走上面的显式枚举登记。
     if (!sameOrigin && /(?:^|[-_])(api[-_]?key|token|secret|password|passwd|credential|signature|authorization)(?:[-_]|$)/i.test(lower)) continue;
     out[key] = value;
   }
@@ -81,7 +89,8 @@ export function stripCrossOriginCredentials(
  *           `https://a.com` 与 `https://a.com:443` 判成跨源（否则每次跳转都悄悄掉认证）。
  * 运行方式（仓库根）：
  *   cd server && npx vitest run tests/redirect-headers.test.ts
- *   （该用例目前**不在** tests/ 里 —— tests/ 属人所有，需人工 promote；在此之前用下面的探针复核）
+ *   （用例已 promote 到 `server/tests/redirect-headers.test.ts`；R40-C4 校正旧注记
+ *     「该用例目前不在 tests/ 里」——那句是 R16 之前的状态）
  * 探针（无需 tsx，Node ≥22.6 直跑 TS；一行执行，避免续行符）：
  *   cd server && node --experimental-strip-types --input-type=module -e "import('./src/utils/redirect-headers.ts').then(m=>{const a=new URL('https://a.com/x');const b=new URL('https://b.com/y');console.log(JSON.stringify(m.stripCrossOriginCredentials({Authorization:'Bearer t',Accept:'text/plain'},a,b)));})"
  * 预期结果：

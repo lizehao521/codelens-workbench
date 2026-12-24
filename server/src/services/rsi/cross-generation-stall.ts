@@ -25,13 +25,14 @@ export { normalizeFailureSignature } from './cross-generation-stall.signature.js
 /**
  * 判断 diff 文本是否为零有效变更。
  *
- * 零有效 diff 定义：
- *   - 仅注释变化（块注释、行注释）
- *   - 仅空白变化（空格、tab、空行）
- *   - diff 文本为空
+ * 零有效 diff 定义（判据口径，三种情形互不等价但后果相同）：
+ *   - 仅注释变化（行注释、单行块注释、跨行块注释）
+ *   - 仅空白变化（空格、tab、空行、缩进）
+ *   - diff 文本为空 / 只有文件头 / 没有任何 +/- 行
  *
- * 实现策略：剥离所有注释与空白后，比较剩余内容是否为空。
- * 对 unified diff 格式，只关注 +/- 行。
+ * 实现策略：把 `-` 侧与 `+` 侧**分别**规范化（剥注释 + 去空白）后比较两侧是否相等，
+ * 相等即零有效 diff。旧实现把两侧拼成一个串再判空，等价于「只有两侧都被剥成空串
+ * 才算零变更」，于是缩进变化与跨行注释变化都被误判成有效变更（R1-L1/R1-L2）。
  */
 export function isZeroEffectiveDiff(diff: DiffInput): boolean {
   const { diffText } = diff;
@@ -41,52 +42,92 @@ export function isZeroEffectiveDiff(diff: DiffInput): boolean {
   }
 
   // 提取 unified diff 中的实际变更行（+/- 开头，排除 +++/--- 文件头）
-  const changedLines = diffText
-    .split('\n')
-    .filter((line) => {
-      const trimmed = line.trimStart();
-      return (
-        (trimmed.startsWith('+') && !trimmed.startsWith('+++')) ||
-        (trimmed.startsWith('-') && !trimmed.startsWith('---'))
-      );
-    })
-    .map((line) => line.trimStart().slice(1)); // 去掉 +/- 前缀
+  const removed: string[] = [];
+  const added: string[] = [];
+  for (const line of diffText.split('\n')) {
+    const trimmed = line.trimStart();
+    if (trimmed.startsWith('+++') || trimmed.startsWith('---')) {
+      continue;
+    }
+    if (trimmed.startsWith('+')) {
+      added.push(trimmed.slice(1));
+    } else if (trimmed.startsWith('-')) {
+      removed.push(trimmed.slice(1));
+    }
+  }
 
-  // 如果没有任何 +/- 行，视为零有效 diff
-  if (changedLines.length === 0) {
+  // 没有任何 +/- 行（空文本、仅文件头、纯空白）→ 零有效 diff
+  if (removed.length === 0 && added.length === 0) {
     return true;
   }
 
-  // 对变更行剥离注释与空白
-  const stripped = changedLines
-    .map((line) => stripCommentsAndWhitespace(line))
-    .join('');
-
-  return stripped.length === 0;
+  return normalizeSide(removed) === normalizeSide(added);
 }
 
 /**
- * 剥离单行中的行注释（// ...）与所有空白。
- * 注意：不处理跨行块注释（块注释由调用方在 join 后处理）。
+ * 一侧变更行的规范化：整侧剥注释（可跨行）后去掉所有空白。
+ * 两侧规范化结果相等 ⇒ 本次 diff 只动了注释和/或空白。
  */
-function stripCommentsAndWhitespace(line: string): string {
-  // 去掉行注释
-  const noLineComment = line.replace(/\/\/.*$/, '');
-  // 去掉块注释（单行内的完整块注释）
-  const noBlockComment = noLineComment.replace(/\/\*[^*]*\*\//g, '');
-  // 去掉所有空白
-  return noBlockComment.replace(/\s+/g, '');
+function normalizeSide(lines: readonly string[]): string {
+  return stripComments(lines.join('\n')).replace(/\s+/g, '');
 }
 
 /**
- * 对多行文本剥离所有注释（含跨行块注释）与空白。
- * 用于非 unified diff 格式的纯文本比较。
+ * 剥离注释；字符串字面量内的 `//`、`/*` 不算注释。
+ *
+ * 三个必须同时成立的条件（任一缺失都会造出新的漏判）：
+ *   1. 跨行块注释必须能剥 —— 整侧文本一起扫，`/*` 与 `*\/` 分处两行也成立；
+ *   2. 必须字符串感知 —— `"http://a"` 里的 `//` 不是注释，URL 改动是真变更；
+ *   3. 未闭合块注释吞到结尾 —— 与 JS 解析器一致，避免把注释体当代码。
  */
-function stripAllCommentsAndWhitespace(text: string): string {
-  return text
-    .replace(/\/\*[\s\S]*?\*\//g, '') // 跨行块注释
-    .replace(/\/\/.*$/gm, '')           // 行注释
-    .replace(/\s+/g, '');               // 所有空白
+function stripComments(text: string): string {
+  let out = '';
+  let quote: '"' | "'" | '`' | null = null;
+  let index = 0;
+  while (index < text.length) {
+    const char = text.charAt(index);
+    const next = text.charAt(index + 1);
+
+    if (quote !== null) {
+      out += char;
+      if (char === '\\') {
+        out += next;
+        index += 2;
+        continue;
+      }
+      if (char === quote) {
+        quote = null;
+      }
+      index += 1;
+      continue;
+    }
+
+    if (char === '"' || char === "'" || char === '`') {
+      quote = char;
+      out += char;
+      index += 1;
+      continue;
+    }
+    if (char === '/' && next === '/') {
+      const newline = text.indexOf('\n', index);
+      if (newline < 0) {
+        break;
+      }
+      index = newline; // 保留换行，空白稍后统一去除
+      continue;
+    }
+    if (char === '/' && next === '*') {
+      const end = text.indexOf('*/', index + 2);
+      if (end < 0) {
+        break;
+      }
+      index = end + 2;
+      continue;
+    }
+    out += char;
+    index += 1;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

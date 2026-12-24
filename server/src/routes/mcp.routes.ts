@@ -3,6 +3,7 @@
 import { Router } from 'express';
 import type { McpController } from '../controllers/mcp.controller.js';
 import { managementGuard } from '../middlewares/management-guard.js';
+import { asyncHandler } from '../utils/async-handler.js';
 
 export function createMcpRoutes(controller: McpController): Router {
   const router = Router();
@@ -11,8 +12,9 @@ export function createMcpRoutes(controller: McpController): Router {
   router.get('/mcp/servers', (req, res) => controller.list(req, res));
   router.post('/mcp/servers', (req, res) => controller.create(req, res));
   router.patch('/mcp/servers/:id', (req, res) => controller.patch(req, res));
-  router.delete('/mcp/servers/:id', (req, res, next) => void controller.remove(req, res).catch(next));
-  router.post('/mcp/servers/:id/connect', (req, res, next) => void controller.connect(req, res).catch(next));
-  router.post('/mcp/servers/:id/disconnect', (req, res, next) => void controller.disconnect(req, res).catch(next));
+  // R16-C1（P-01）：三个异步写端点统一经 asyncHandler 包装（rejection → next(err)）。
+  router.delete('/mcp/servers/:id', asyncHandler((req, res) => controller.remove(req, res)));
+  router.post('/mcp/servers/:id/connect', asyncHandler((req, res) => controller.connect(req, res)));
+  router.post('/mcp/servers/:id/disconnect', asyncHandler((req, res) => controller.disconnect(req, res)));
   return router;
 }

@@ -58,7 +58,10 @@ export function makeSink(limitBytes: number): Sink {
     },
     text(): string {
       const tail = tailSlice();
-      if (total <= usable) return head.toString('utf8') + tail.toString('utf8');
+      // 未截断（total ≤ usable）时 head + tail 覆盖全部字节：必须先拼回 Buffer 再解码。
+      // 分开 toString 会把被 headLimit 切断的多字节字符在接缝处解码成 U+FFFD
+      // （实测 makeSink(1000) + 798 字节中文：truncated=false 却出现替换符）。
+      if (total <= usable) return Buffer.concat([head, tail]).toString('utf8');
       const headText = utf8TrimIncompleteTail(head).toString('utf8');
       const tailText = utf8TrimIncompleteHead(tail).toString('utf8');
       return `${headText}\n…已截断 ${total - usable} 字节…\n${tailText}`;

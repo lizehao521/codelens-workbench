@@ -52,11 +52,6 @@ function secret(): string {
   return ephemeralSecret;
 }
 
-/** 清掉进程内临时密钥（测试用：避免用例之间共享同一把隐式密钥）。 */
-export function resetEphemeralApprovalSecret(): void {
-  ephemeralSecret = null;
-}
-
 function sign(plainPayload: string, key: string): string {
   return createHmac('sha256', key).update(plainPayload).digest('base64url').slice(0, SIG_LENGTH);
 }
@@ -188,6 +183,6 @@ export function verifyApprovalToken(
  *           且临时密钥**不写进 process.env**（子进程 env 里看不到）。
  * 运行方式（仓库根）：cd server && node node_modules/vitest/vitest.mjs run \
  *           tests/hmac-token.test.ts
- * 预期结果：8/8 通过。用例间如共用临时密钥，先调 `resetEphemeralApprovalSecret()`。
+ * 预期结果：8/8 通过。
  * 安全断言（建议补）：`process.env.__CODELENS_APPROVAL_SECRET__` 应为 undefined。
  */

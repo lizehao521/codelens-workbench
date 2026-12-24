@@ -343,10 +343,3 @@ export const fsWriteTool: ToolDefinition = {
     };
   },
 };
-
-/** Exported for tests: read a file back inside the sandbox (used by executor recall). */
-export async function readSandboxFile(sandboxRoot: string, rel: string, forWrite = false, allowedDirs?: string[]): Promise<Buffer> {
-  const jail = await resolveInSandboxAsync(sandboxRoot, rel, forWrite, undefined, allowedDirs);
-  if (!jail.ok) throw new Error(jail.message);
-  return readFile(jail.absolutePath);
-}

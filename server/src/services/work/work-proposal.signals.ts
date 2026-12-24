@@ -6,7 +6,7 @@
  * 只有跨过阈值的**模式**才成提案：单次事故是噪音，重复出现的模式才是该做的活。
  *
  *   run-health  ：`agent_runs` 最近 RUN_DAYS 天（最多 RUN_MAX_ROWS 条）的失败模式
- *                  → 按 `status` + `state_json.finishReason` 分组；同组 >= RUN_MIN_FALURE 次成提案
+ *                  → 按 `status` + `state_json.finishReason` 分组；同组 >= RUN_MIN_FAILURE 次成提案
  *   tool-health ：`tool_calls` 最近 TOOL_DAYS 天按 tool_name 聚：调用量 >= TOOL_MIN_CALLS 且
  *                  失败率（failed / timeout / rejected 占全部调用）>= TOOL_FAIL_RATE 成提案
  *   token-trend ：`messages.tokens` 按（本地）日聚：最近日用量 >= TOKEN_MIN_DAILY 且
@@ -26,7 +26,7 @@ const MS_PER_DAY = 86_400_000;
 /** run-health：窗口天数 / 报入上限条数 / 同模式最少出现次数。 */
 export const RUN_DAYS = 14;
 export const RUN_MAX_ROWS = 50;
-export const RUN_MIN_FALURE = 2;
+export const RUN_MIN_FAILURE = 2;
 
 /** tool-health：窗口天数 / 最少调用量 / 失败率线。 */
 export const TOOL_DAYS = 14;
@@ -57,7 +57,7 @@ function percent(n: number, total: number): string {
 }
 
 /** 从 state_json 里取 finishReason（解析失败 → 'unknown'；缺陷不抛错）。 */
-export function finichReasonOf(stateJson: string | null): string {
+export function finishReasonOf(stateJson: string | null): string {
   if (!stateJson) return 'unknown';
   try {
     const parsed = JSON.parse(stateJson) as { finishReason?: string };
@@ -88,10 +88,17 @@ export function scanRunHealth(db: Db, opts: SourceScanOpts = {}): ProposalCandid
   );
   const total = rows.length;
   if (total === 0) return [];
+  // R20-C4（P-15）：LIMIT 截断时 rows.length 不是窗口内总次数 —— 另查 COUNT(*) 拿真窗口总数，
+  // 越上限就在 why 里明说「共 N 次 / 仅最近 50 次参与聚合」，别把 50 冒充成窗口总量。
+  const windowTotal = db.get<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM agent_runs WHERE started_at >= ?`,
+    [since],
+  )?.n ?? total;
+  const truncated = windowTotal > total;
   const groups: RunGroup[] = [];
   for (const row of rows) {
     if (row.status !== 'error' && row.status !== 'aborted') continue;
-    const reason = finichReasonOf(row.state_json);
+    const reason = finishReasonOf(row.state_json);
     const key = `${row.status}/${reason}`;
     const found = groups.find((g) => g.key === key);
     if (found) {
@@ -104,12 +111,15 @@ export function scanRunHealth(db: Db, opts: SourceScanOpts = {}): ProposalCandid
   const sorted = groups.sort((a, b) => a.key.localeCompare(b.key));
   const out: ProposalCandidate[] = [];
   for (const group of sorted) {
-    if (group.hits < RUN_MIN_FALURE) continue;
+    if (group.hits < RUN_MIN_FAILURE) continue;
     out.push({
       source: 'run-health' as const,
       title: `run 健康：${group.status} / finishReason=${group.reason} 反复失败`,
       why:
-        `近 ${String(opts.windowDays ?? RUN_DAYS)} 天 ${String(total)} 次 run 里，` +
+        `近 ${String(opts.windowDays ?? RUN_DAYS)} 天 ` +
+        (truncated
+          ? `共 ${String(windowTotal)} 次 run（统计上限 ${String(RUN_MAX_ROWS)} 条，仅最近 ${String(total)} 次参与聚合），`
+          : `${String(total)} 次 run 里，`) +
         `${group.status}（finishReason=${group.reason}）出现 ${String(group.hits)} 次，` +
         `占全部失败 run 的 ${percent(group.hits, failed)}（失败 run 共 ${String(failed)} 次）。` +
         '这一类失败是可归类、可修的代码路径；先确认复现条件再动手。',

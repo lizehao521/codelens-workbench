@@ -44,7 +44,7 @@ interface LiveServer {
   capabilities: McpCapabilities;
   toolCache: McpToolCacheEntry[];
   heartbeatTimer?: ReturnType<typeof setInterval>;
-  lastHeartbeat: number;
+  lastHeartbeat: number; connectedAt: number;
 }
 
 export class McpManagerService {
@@ -54,8 +54,8 @@ export class McpManagerService {
   /** 重连计时器与尝试次数独立于 live：初始连接失败时 live 还不存在，旧实现因此永不重试。 */
   private readonly reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly reconnectAttemptCounts = new Map<string, number>();
+  private readonly lastErrors = new Map<string, string>(); // 最近一次连接失败原因（failed 态依据；成功 / 主动断开后清空）
 
-  // Heartbeat configuration
   private readonly heartbeatIntervalMs: number;
   private readonly maxReconnectAttempts = 5;
   private readonly maxReconnectDelayMs = 60_000;
@@ -93,8 +93,12 @@ export class McpManagerService {
   }
 
   statusOf(serverId: string): McpStatus {
-    return this.live.has(serverId) ? 'connected' : 'disconnected';
+    if (this.live.has(serverId)) return 'connected';
+    if (this.connecting.has(serverId)) return 'connecting';
+    return this.lastErrors.has(serverId) ? 'failed' : 'disconnected'; // 四态：connected > connecting > failed > disconnected
   }
+  connectedAtOf(serverId: string): number | null { return this.live.get(serverId)?.connectedAt ?? null; } // 连接完成时刻（稳定，不随请求变；未连接 null）
+  lastErrorOf(serverId: string): string | null { return this.lastErrors.get(serverId) ?? null; } // 最近失败原因；成功 / 断开后清空
 
   /** Connects (or reconnects) a server and registers its tools. */
   async connect(serverId: string): Promise<{ status: McpStatus; tools: string[]; error?: string }> {
@@ -165,11 +169,11 @@ export class McpManagerService {
         tools,
         capabilities,
         toolCache,
-        lastHeartbeat: Date.now(),
+        lastHeartbeat: Date.now(), connectedAt: Date.now(),
       };
       this.live.set(serverId, liveServer);
       transport = undefined; // ownership transferred
-      this.reconnectAttemptCounts.delete(serverId);
+      this.reconnectAttemptCounts.delete(serverId); this.lastErrors.delete(serverId);
 
       // Start heartbeat
       this.#startHeartbeat(serverId);
@@ -180,7 +184,7 @@ export class McpManagerService {
         try { await transport.close(); } catch { /* best-effort */ }
       }
       this.registry.unregisterByMcpServer(serverId);
-      const message = err instanceof Error ? err.message : String(err);
+      const message = err instanceof Error ? err.message : String(err); this.lastErrors.set(serverId, message.slice(0, 300));
       // Schedule auto-reconnect if server is enabled（不依赖 live 是否存在：
       // 初始连接失败时 live 还没建立，旧实现因此直接 return、永不重试）。
       if (config.enabled) {
@@ -273,15 +277,15 @@ export class McpManagerService {
   }
 
   /** Marks a server as failed and cleans up. */
-  async #markFailed(serverId: string, _error: string): Promise<void> {
-    this.#clearReconnect(serverId);
+  async #markFailed(serverId: string, error: string): Promise<void> {
+    this.#clearReconnect(serverId); this.lastErrors.set(serverId, error);
     this.reconnectAttemptCounts.delete(serverId);
     await this.#dropLive(serverId);
   }
 
   /** Disconnects and unregisters the server's tools (they vanish for the model). */
   async disconnect(serverId: string): Promise<{ status: McpStatus; tools: string[] }> {
-    this.#clearReconnect(serverId); this.reconnectAttemptCounts.delete(serverId);
+    this.#clearReconnect(serverId); this.reconnectAttemptCounts.delete(serverId); this.lastErrors.delete(serverId);
     await this.#dropLive(serverId);
     return { status: 'disconnected', tools: [] };
   }
@@ -312,7 +316,7 @@ export class McpManagerService {
   /** Closes every live client (process shutdown). */
   async closeAll(): Promise<void> {
     for (const serverId of [...this.reconnectTimers.keys()]) this.#clearReconnect(serverId);
-    this.reconnectAttemptCounts.clear();
+    this.reconnectAttemptCounts.clear(); this.lastErrors.clear();
     for (const serverId of [...this.live.keys()]) {
       await this.disconnect(serverId);
     }

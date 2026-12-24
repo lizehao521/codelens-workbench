@@ -226,7 +226,9 @@ GOROOT=/opt/go1.25 冲突，/usr/local/go 默认。远端 git@github.com:lizehao
 
 ### 3.3 环境遗留
 
-内容。
+状态：待确认
+落地前置条件：宿主侧恢复 Node + 固化 GOROOT=/opt/go1.25 验收 env
+阻塞原因：Node 版本漂移 + GOROOT 冲突
 
 ### 3.4 派单/模型侧顽疾
 

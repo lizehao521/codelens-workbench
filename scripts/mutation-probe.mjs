@@ -195,18 +195,22 @@ if (taskTotal !== null) {
   console.log(`逐题变异覆盖：${realTasks.length}/${taskTotal} 题（另有基础设施变异 ${coveredTasks.has('_infra') ? 2 : 0} 个）`);
 }
 
-// 计算变异得分
+// 计算变异得分（R9-C4）：mutationScore 与 killedRatio 是同一个读数（killed / ran）。
+// 旧写法把同一个除法抄了两行 —— 看起来像两个独立指标，实际两个阈值门的是同一
+// 比例（默认 --min-score=80 恒被 --min-killed=90 蕴含，等于一个死旋钮）。
+// 只算一次，阈值并列检查，报错文案写清是同一读数。
 const killed = ran - failed;
-const mutationScore = ran > 0 ? Math.round((killed / ran) * 100) : 100;
 const killedRatio = ran > 0 ? Math.round((killed / ran) * 100) : 100;
+const mutationScore = killedRatio;
 
 console.log(`变异探针统计：运行 ${ran}，被杀 ${killed}，存活 ${failed}，变异得分 ${mutationScore}%，杀灭率 ${killedRatio}%`);
 
-// 阈值检查
-const scorePass = mutationScore >= MUTATION_SCORE_THRESHOLD;
-const ratioPass = killedRatio >= KILLED_RATIO_THRESHOLD;
-if (!scorePass || !ratioPass) {
-  console.error(`[FAIL] 未达阈值：mutation score ${mutationScore}% < ${MUTATION_SCORE_THRESHOLD}% 或 killed ratio ${killedRatio}% < ${KILLED_RATIO_THRESHOLD}%`);
+// 阈值检查：两个门限对同一比例取更严者（min-score 只有在设得比 min-killed 更严时才起作用）
+const ratioPass = killedRatio >= MUTATION_SCORE_THRESHOLD && killedRatio >= KILLED_RATIO_THRESHOLD;
+if (!ratioPass) {
+  console.error(
+    `[FAIL] 未达阈值：变异得分/杀灭率（同一读数）${killedRatio}% 低于 min-score=${MUTATION_SCORE_THRESHOLD}% 或 min-killed=${KILLED_RATIO_THRESHOLD}%`,
+  );
   envError = true;
 }
 

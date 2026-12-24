@@ -44,6 +44,7 @@ const ORPHAN_TABLES = [
 
 export class DbMaintenanceService {
   private timer?: NodeJS.Timeout;
+  private initialTimer?: NodeJS.Timeout;
   private readonly log: (message: string) => void;
 
   constructor(
@@ -113,13 +114,20 @@ export class DbMaintenanceService {
     if (this.timer) return;
     const hours = this.options.maintenanceIntervalHours ?? 6;
     if (hours <= 0) return;
-    const initial = setTimeout(() => this.runSafely(), 60_000);
-    initial.unref();
+    // 首轮那 60s 也要可取消：stop() 必须清掉它，否则停服后仍会跑一次维护
+    // （且 start→stop→start 会残留旧 initial，导致 60s 内连跑两轮）。
+    this.initialTimer = setTimeout(() => {
+      this.initialTimer = undefined;
+      this.runSafely();
+    }, 60_000);
+    this.initialTimer.unref();
     this.timer = setInterval(() => this.runSafely(), hours * 3_600_000);
     this.timer.unref();
   }
 
   stop(): void {
+    if (this.initialTimer) clearTimeout(this.initialTimer);
+    this.initialTimer = undefined;
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
   }

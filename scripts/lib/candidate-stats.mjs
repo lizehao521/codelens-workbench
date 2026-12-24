@@ -54,3 +54,21 @@ export function computeCandidateStats(specs, doneIds) {
     total: specs.length,
   };
 }
+
+/**
+ * 把三桶读数显式化成四桶（R9-C3）。
+ *
+ * 为什么需要：`scripts/rsi-tick.mjs` 曾用「spec 总数 − 候选 − 作废」反推「已完成」。
+ * 未知 status（既非 candidate/rejected/undefined 的 spec）在 computeCandidateStats
+ * 里被保守忽略 → 不进任何一桶 → 反推时被算成「已完成」。读数于是替一份没做完、
+ * 也没作废的 spec 说了谎（与本题上游修过的「读数虚高」同一病根）。
+ *
+ * 口径：done 只认 doneIds 过滤后的结果；剩下的全部进 unknown，四桶相加 === total。
+ */
+export function specBucketCounts(stats) {
+  const done = stats.doneCount ?? 0;
+  const rejected = stats.rejectedCount ?? 0;
+  const candidates = stats.candidates ?? 0;
+  const unknown = Math.max(0, (stats.total ?? 0) - done - rejected - candidates);
+  return { candidates, rejected, done, unknown };
+}

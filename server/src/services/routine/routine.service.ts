@@ -120,13 +120,13 @@ export class RoutineService {
     if (input.cron !== undefined) patch.cron = normalizeCron(input.cron, this.now());
     if (input.enabled !== undefined) {
       patch.enabled = input.enabled;
+      // 不变量（与 create 同口径）：enabled=false ⇒ nextRunAt=null（不排程）。
       // 打开开关时重算 nextRunAt：否则一条停用很久的 routine 会在启用瞬间
       // 因「nextRunAt 早已过期」立刻触发一次（用户没按运行键，却烧了钱）。
-      if (input.enabled) patch.nextRunAt = this.nextRunAt(patch.cron ?? current.cron, at);
-      else patch.nextRunAt = current.nextRunAt;
+      patch.nextRunAt = input.enabled ? this.nextRunAt(patch.cron ?? current.cron, at) : null;
     } else if (patch.cron) {
-      // 改 cron 之后旧 nextRunAt 已无意义：立刻按新表达式递推。
-      patch.nextRunAt = this.nextRunAt(patch.cron, at);
+      // 改 cron 之后旧 nextRunAt 已无意义：按新表达式递推；disabled 的条目保持 null（不排程）。
+      patch.nextRunAt = current.enabled === 1 ? this.nextRunAt(patch.cron, at) : null;
     }
     const updated = this.repo.patch(id, patch);
     if (!updated) throw new AppError('NOT_FOUND', '例行任务不存在或已删除', 404);
@@ -149,7 +149,7 @@ export class RoutineService {
     const now = this.now();
     const budget = readDailyBudget(this.db, now, this.env);
     if (budget.exhausted) {
-      this.repo.markSkip(row.id, skipReason(budget), now.getTime(), this.safeNextRunAt(row.cron, now.getTime()));
+      this.repo.markSkip(row.id, skipReason(budget), now.getTime(), this.scheduleNext(row, now.getTime()));
       throw new AppError(
         'BUDGET_EXCEEDED',
         `今日 token 预算已用尽（${budget.used}/${budget.limit}），例行任务未触发；明天自动重置或提高 ROUTINE_DAILY_TOKEN_BUDGET`,
@@ -159,10 +159,10 @@ export class RoutineService {
     const result = await this.runner.start({ title: row.title, prompt: row.prompt, source: 'routine' });
     if (!result.started) {
       const reason = result.error ?? '启动失败';
-      this.repo.markSkip(row.id, `触发失败：${reason}`.slice(0, 300), now.getTime(), this.safeNextRunAt(row.cron, now.getTime()));
+      this.repo.markSkip(row.id, `触发失败：${reason}`.slice(0, 300), now.getTime(), this.scheduleNext(row, now.getTime()));
       throw new AppError('INTERNAL_ERROR', `例行任务触发失败：${reason}`, 500);
     }
-    const updated = this.repo.markRun(row.id, now.getTime(), this.safeNextRunAt(row.cron, now.getTime()));
+    const updated = this.repo.markRun(row.id, now.getTime(), this.scheduleNext(row, now.getTime()));
     return { routine: toView(updated ?? row), sessionId: result.sessionId };
   }
 
@@ -203,6 +203,11 @@ export class RoutineService {
       }
     }
     return out;
+  }
+
+  /** disabled 的条目永不排程（不变量：enabled=false ⇒ nextRunAt=null）。 */
+  private scheduleNext(row: { cron: string; enabled: number }, at: number): number | null {
+    return row.enabled === 1 ? this.safeNextRunAt(row.cron, at) : null;
   }
 
   /** 校验并递推下一次触发时刻（ms）。非法 cron 抛 AppError 400。 */

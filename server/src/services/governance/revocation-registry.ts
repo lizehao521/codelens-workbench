@@ -52,7 +52,8 @@ export class RevocationRegistry {
     if (!this.entries.has(id)) {
       this.entries.set(id, { revokeVersion: 0, rootId, revokeSignature: null });
     }
-    if (rootId) {
+    // R12-C4：自环（rootId === id）不建边；否则 revoke 的级联会沿环无限递归。
+    if (rootId && rootId !== id) {
       if (!this.children.has(rootId)) this.children.set(rootId, new Set());
       this.children.get(rootId)!.add(id);
     }
@@ -84,17 +85,20 @@ export class RevocationRegistry {
     return true;
   }
 
-  /** 按 rootId 树深度优先级联撤销后代。 */
-  private cascadeRevoke(rootId: string, version: number): void {
+  /** 按 rootId 树深度优先级联撤销后代（visited 防环，R12-C4）。 */
+  private cascadeRevoke(rootId: string, version: number, visited = new Set<string>()): void {
+    if (visited.has(rootId)) return; // 环路/自环重入直接停（此前无限递归 → 栈溢出）
+    visited.add(rootId);
     const kids = this.children.get(rootId);
     if (!kids) return;
     for (const kid of kids) {
+      if (visited.has(kid)) continue;
       const e = this.entries.get(kid);
       if (e && version > e.revokeVersion) {
         e.revokeVersion = version;
         e.revokeSignature = null;
       }
-      this.cascadeRevoke(kid, version);
+      this.cascadeRevoke(kid, version, visited);
     }
   }
 

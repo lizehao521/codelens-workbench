@@ -83,14 +83,29 @@ export class ProactiveAgentRunner implements ProactiveRunner {
         if (!result.ok) {
           console.warn(`[proactive] run 未成功（${req.source}, session=${sessionId}）：${result.error ?? '未知原因'}`);
         }
-        req.onSettled?.({ sessionId, started: result.ok, error: result.ok ? undefined : result.error });
+        notifySettled(req, { sessionId, started: result.ok, error: result.ok ? undefined : result.error });
       })
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : String(err);
         console.warn(`[proactive] run 异常（${req.source}, session=${sessionId}）：${message}`);
-        req.onSettled?.({ sessionId, started: false, error: message });
+        notifySettled(req, { sessionId, started: false, error: message });
       });
 
     return { sessionId, started: true };
+  }
+}
+
+/**
+ * 回写调用方钩子：**只调一次、异常吞掉**（契约）。
+ * 旧实现把 `req.onSettled?.()` 直接写在 `.then()` 里：钩子自己抛错会被 `.catch()` 接住再调一次
+ * （「成功」被污染成「失败」），第二次仍可能抛成 unhandledRejection——「异常被吞掉」只是注释。
+ */
+export function notifySettled(req: ProactiveRunRequest, result: ProactiveRunResult): void {
+  try {
+    req.onSettled?.(result);
+  } catch (err) {
+    console.warn(
+      `[proactive] onSettled 回调异常（${req.source}）：${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 }

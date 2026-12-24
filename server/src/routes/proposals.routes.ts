@@ -12,12 +12,14 @@
 
 import { Router } from 'express';
 import type { WorkProposalController } from '../controllers/work-proposal.controller.js';
+import { asyncHandler } from '../utils/async-handler.js';
 
 export function createProposalsRoutes(controller: WorkProposalController): Router {
   const router = Router();
   router.get('/proposals', (req, res) => controller.list(req, res));
   router.post('/proposals/generate', (req, res) => controller.generate(req, res));
-  router.post('/proposals/:id/approve', (req, res, next) => void controller.approve(req, res).catch(next));
+  // R16-C1（P-01）：approve 是异步的，统一经 asyncHandler 包装。
+  router.post('/proposals/:id/approve', asyncHandler((req, res) => controller.approve(req, res)));
   router.post('/proposals/:id/reject', (req, res) => controller.reject(req, res));
   return router;
 }

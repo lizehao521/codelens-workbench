@@ -37,6 +37,8 @@ export interface CompactionDeps {
   sse: SseWriter;
   /** Cheap-model completion for the summary; falls back to the main model. */
   summarize: (prompt: string, system: string) => Promise<string>;
+  /** R35-C3：压缩摘要落盘后同步 sessions 计数（message_count / total_tokens）；缺省不记（旧调用方零影响）。 */
+  bumpCounters?: (messageCountDelta: number, tokensDelta: number) => void;
 }
 
 /** Splits DB rows into LLM-bound messages, pairing tool calls with results. */
@@ -181,7 +183,7 @@ export class ContextManager {
     let droppedToolGroups = 0;
     if (hardLimit > 0 && estimated > hardLimit) {
       const beforeTrim = estimated;
-      const trimmed = applyContextBudget(messages, hardLimit);
+      const trimmed = applyContextBudget(messages, hardLimit, { tools }); // R36-C1：硬限估算含 tools schema（此前不带 tools → overBudget 恒假 / occupancy 低估）
       messages = trimmed.messages;
       estimated = trimmed.estimatedTokens;
       truncatedToolOutputs = trimmed.truncatedOutputs;
@@ -277,16 +279,7 @@ export class ContextManager {
         // AC-09 promises to retain. Seating it at `boundarySeq` keeps history order
         // truthful: below it everything is covered by the summary, above it still live.
         const boundarySeq = live[keepFromAligned]?.seq ?? (live[live.length - 1]?.seq ?? 0) + 1;
-        this.deps.messages.insertAt(
-          {
-            sessionId,
-            role: 'user',
-            content: summaryMessage.content,
-            isSummary: true,
-            tokens: estimateTextTokens(summary),
-          },
-          boundarySeq,
-        );
+        const summaryTokens = estimateTextTokens(summary); this.deps.messages.insertAt({ sessionId, role: 'user', content: summaryMessage.content, isSummary: true, tokens: summaryTokens }, boundarySeq); this.deps.bumpCounters?.(1, summaryTokens); // R35-C4：摘要行也计入 sessions 计数（此前只落 messages 表）
         return { ok: true, summaryMessage, tail, removedCount: head.length, before };
       }
       // Fidelity failed — capture missing sections for retry (attempt 0 only)

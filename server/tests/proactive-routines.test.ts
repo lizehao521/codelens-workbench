@@ -140,6 +140,37 @@ describe('cron 校验与 nextRunAt 递推', () => {
     expect(() => service.create({ title: '  ', prompt: 'p', cron: '* * * * *' })).toThrowError(/title/);
     expect(() => service.create({ title: 't', prompt: '', cron: '* * * * *' })).toThrowError(/prompt/);
   });
+
+  it('不变量：enabled=false ⇒ nextRunAt=null（禁用清空）', () => {
+    const now = new Date('2026-03-05T10:00:30.000');
+    const svc = makeService({}, () => now);
+    const created = svc.create({ title: 't', prompt: 'p', cron: '0 9 * * *' });
+    expect(created.nextRunAt).toBeTypeOf('number');
+    const off = svc.update(created.id, { enabled: false });
+    expect(off.enabled).toBe(false);
+    expect(off.nextRunAt).toBeNull();
+  });
+
+  it('不变量：disabled 时改 cron 不写 nextRunAt（仍是 null，不排程）', () => {
+    const now = new Date('2026-03-05T10:00:30.000');
+    const svc = makeService({}, () => now);
+    const created = svc.create({ title: 't', prompt: 'p', cron: '0 9 * * *', enabled: false });
+    expect(created.nextRunAt).toBeNull();
+    const patched = svc.update(created.id, { cron: '30 4 * * *' });
+    expect(patched.enabled).toBe(false);
+    expect(patched.cron).toBe('30 4 * * *');
+    expect(patched.nextRunAt).toBeNull();
+  });
+
+  it('不变量：disabled 时手动 run 只记 lastRunAt，不排程（nextRunAt=null）', async () => {
+    const now = new Date('2026-03-05T10:00:30.000');
+    const svc = makeService({ ROUTINE_DAILY_TOKEN_BUDGET: '0' }, () => now);
+    const created = svc.create({ title: 't', prompt: 'p', cron: '0 9 * * *', enabled: false });
+    const result = await svc.runNow(created.id);
+    expect(result.sessionId).toBe('session-1');
+    expect(result.routine.lastRunAt).toBe(now.getTime());
+    expect(result.routine.nextRunAt).toBeNull();
+  });
 });
 
 describe('到期触发（tick）', () => {

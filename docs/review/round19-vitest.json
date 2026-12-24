@@ -1,0 +1,32 @@
+{
+  "round": 19,
+  "date": "2026-12-22",
+  "files": 467,
+  "totalTests": 3795,
+  "passedTests": 3795,
+  "failedTests": 0,
+  "pendingTests": 0,
+  "totalSuites": 1443,
+  "passedSuites": 1443,
+  "failedSuites": 0,
+  "success": true,
+  "baselinePrev": {
+    "round": 18,
+    "files": 459,
+    "tests": 3767
+  },
+  "delta": {
+    "files": 8,
+    "tests": 28
+  },
+  "newTestFiles": [
+    "tests/fullstack-adapt-check-failures.test.ts",
+    "tests/fullstack-adapt-route-conflict.test.ts",
+    "tests/fullstack-adapt-config-consistency.test.ts",
+    "tests/fullstack-adapt-env-example.test.ts",
+    "tests/fullstack-adapt-page-id.test.ts",
+    "tests/fullstack-adapt-severity-filter.test.ts",
+    "tests/fullstack-adapt-page-design-adversary.test.ts",
+    "tests/fullstack-adapt-repository-json.test.ts"
+  ]
+}

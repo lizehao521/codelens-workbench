@@ -207,20 +207,25 @@ export class MessageRepository {
    * Rewinds the message log for AC-10 resume. Messages are append-only for audit,
    * but a resume re-runs history with different context — the stale tail is
    * replaced by fresh rows, and the superseded tool_calls are kept as `skipped`.
+   *
+   * R33-C2：返回 `{ removed, tokens }`（被删行数 + 被删行 token 合计）——调用方据此
+   * 同款回落 `sessions.message_count` / `total_tokens`（此前只回条数，计数器只增不减）。
    */
-  deleteAfter(sessionId: string, messageId: string | null): number {
-    if (!messageId) return 0;
+  deleteAfter(sessionId: string, messageId: string | null): { removed: number; tokens: number } {
+    const none = { removed: 0, tokens: 0 };
+    if (!messageId) return none;
     const rows = this.listBySession(sessionId);
     const index = rows.findIndex((row) => row.id === messageId);
-    if (index < 0) return 0;
+    if (index < 0) return none;
     const stale = rows.slice(index + 1);
-    if (stale.length === 0) return 0;
+    if (stale.length === 0) return none;
     this.db.transaction(() => {
       for (const row of stale) {
         this.db.run('DELETE FROM messages WHERE id = ?', [row.id]);
       }
     });
-    return stale.length;
+    const tokens = stale.reduce((n, row) => n + (Number.isFinite(row.tokens) ? row.tokens : 0), 0);
+    return { removed: stale.length, tokens };
   }
 
   deleteById(messageId: string): boolean {
@@ -230,6 +235,8 @@ export class MessageRepository {
   /**
    * AUDIT-028 对账：按 messages.usage_json 聚合精确 prompt/completion 用量
    * （区别于 sessions.total_tokens 的 estimateTextTokens 估值）。损坏 JSON 按 0 计。
+   * R46-C2：数值口径 = **有限非负**（`-5` / `1e999`→Infinity 这类合法 JSON 里的非法数值
+   * 同样按 0 计）—— 否则 usage 端点会吐出负 token 账 / 合计 Infinity（序列化后成 null）。
    */
   usageBySession(sessionId: string): {
     promptTokens: number;
@@ -252,14 +259,16 @@ export class MessageRepository {
       promptTokens: number;
       completionTokens: number;
     }> = [];
+    const finiteNonNeg = (v: unknown): number =>
+      typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0;
     for (const row of rows) {
       let prompt = 0;
       let completion = 0;
       if (row.usage_json) {
         try {
           const parsed = JSON.parse(row.usage_json) as { promptTokens?: unknown; completionTokens?: unknown };
-          prompt = typeof parsed.promptTokens === 'number' ? parsed.promptTokens : 0;
-          completion = typeof parsed.completionTokens === 'number' ? parsed.completionTokens : 0;
+          prompt = finiteNonNeg(parsed.promptTokens);
+          completion = finiteNonNeg(parsed.completionTokens);
         } catch {
           // 损坏的 usage_json 按 0 计
         }

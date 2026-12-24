@@ -10,16 +10,15 @@
 
 import { Router } from 'express';
 import type { RunsController } from '../controllers/runs.controller.js';
+import { asyncHandler } from '../utils/async-handler.js';
 
 export function createRunsRoutes(deps: { runs: RunsController }): Router {
   const router = Router();
   router.get('/runs', (req, res) => deps.runs.list(req, res));
   router.get('/runs/:runId/audit', (req, res) => deps.runs.audit(req, res));
-  // resume 是 async：必须把 rejection 交给 next，否则服务层异常会让请求悬挂
-  // （客户端收不到 5xx，只能等超时）。
-  router.post('/runs/:runId/resume', (req, res, next) => {
-    void deps.runs.resume(req, res).catch(next);
-  });
+  // resume 是 async：R16-C1 统一经 asyncHandler 把 rejection 交给 next，
+  // 否则服务层异常会让请求悬挂（客户端收不到 5xx，只能等超时）。
+  router.post('/runs/:runId/resume', asyncHandler((req, res) => deps.runs.resume(req, res)));
   router.get('/runs/:runId', (req, res) => deps.runs.get(req, res));
   return router;
 }

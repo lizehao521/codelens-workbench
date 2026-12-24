@@ -21,7 +21,10 @@ export function clipToTokenBudget(text: string, maxTokens: number): string {
     if (estimateTextTokens(text.slice(0, mid)) <= maxTokens) lo = mid;
     else hi = mid - 1;
   }
-  return text.slice(0, lo);
+  // 切点不得落在代理对中间：lo 前一位是高代理（0xD800–0xDBFF）时后退一码元。
+  // 否则返回串以孤立高代理收尾（无效 UTF-16），JSON/上游都会把它变成替换符或报错。
+  const prev = lo > 0 ? text.charCodeAt(lo - 1) : 0;
+  return text.slice(0, prev >= 0xd800 && prev <= 0xdbff ? lo - 1 : lo);
 }
 
 /** 工具结果的结构化摘要，用于渲染层判断「怎么把这些数据讲给模型听」。 */

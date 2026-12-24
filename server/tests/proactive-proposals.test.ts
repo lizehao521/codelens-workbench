@@ -40,11 +40,17 @@ let messages: MessageRepository;
 let backlogPath: string;
 let runnerCalls: ProactiveRunRequest[];
 let failNextStart: string | null;
+let throwNextStart: string | null;
 let service: WorkProposalService;
 
 const mockRunner: ProactiveRunner = {
   async start(req) {
     runnerCalls.push(req);
+    if (throwNextStart) {
+      const boom = throwNextStart;
+      throwNextStart = null;
+      throw new Error(boom);
+    }
     if (failNextStart) {
       const error = failNextStart;
       failNextStart = null;
@@ -79,6 +85,7 @@ beforeEach(() => {
   backlogPath = path.join(dir, 'backlog.json');
   runnerCalls = [];
   failNextStart = null;
+  throwNextStart = null;
   service = new WorkProposalService({ repo, db, runner: mockRunner, backlogPath, env: {} });
 });
 
@@ -213,6 +220,18 @@ describe('状态流转（pending → approved / rejected）', () => {
     await expect(service.approve(proposal.id)).rejects.toMatchObject({ status: 500 });
     expect(service.list('pending')).toHaveLength(1);
     expect(service.list('approved')).toHaveLength(0);
+  });
+
+  it('approve 但 runner.start 抛错 → 500 且状态回 pending（不得卡死在 approved）', async () => {
+    writeBacklog([openBacklogEntry('b1', 'open')]);
+    const [proposal] = service.generate().created;
+    throwNextStart = 'runner exploded';
+    await expect(service.approve(proposal.id)).rejects.toMatchObject({ status: 500 });
+    expect(service.list('pending')).toHaveLength(1);
+    expect(service.list('approved')).toHaveLength(0);
+    // 回滚后可以再次 approve（状态机没有卡死）
+    const again = await service.approve(proposal.id);
+    expect(again.proposal.status).toBe('approved');
   });
 
   it('不存在的 id → 404', async () => {

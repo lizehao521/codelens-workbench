@@ -1,0 +1,49 @@
+{
+  "round": 20,
+  "date": "2026-12-22",
+  "command": "node node_modules/vitest/vitest.mjs run (cwd=server)",
+  "exitCode": 0,
+  "files": 469,
+  "suites": {
+    "total": 1447,
+    "passed": 1447,
+    "failed": 0
+  },
+  "tests": {
+    "total": 3808,
+    "passed": 3808,
+    "failed": 0,
+    "pending": 0
+  },
+  "baselinePrev": {
+    "round": 19,
+    "files": 467,
+    "tests": 3795
+  },
+  "delta": {
+    "files": 2,
+    "tests": 13
+  },
+  "newTestFiles": [
+    "tests/fullstack-adapt-merge-json-guard.test.ts (4)",
+    "tests/fullstack-adapt-env-source-redaction.test.ts (5)"
+  ],
+  "touchedTestFiles": [
+    "tests/work-proposal-sources.test.ts (+2)",
+    "tests/work-proposal-residue.test.ts (rename-only)",
+    "src/services/rsi/cron.test.ts (+1)",
+    "tests/scripts/gate-self-tests.test.ts (+1 gate entry)"
+  ],
+  "reanchorDryRun": {
+    "baseline": 624,
+    "scanned": 712,
+    "drift": 5,
+    "missing": 0,
+    "added": 88
+  },
+  "d4": {
+    "touchedPathsProtectedHits": 0,
+    "baselineWritten": false,
+    "guardianCommand": "node scripts/reanchor-baseline.mjs --apply --reason=\"<逐条核对 5 漂移已理解>\""
+  }
+}

@@ -79,8 +79,8 @@ export function judgeProcessDeath(e: ProcessDeathEvidence): ProcessDeathVerdict 
     return { terminated: true, kind: 'zombie', detail: 'state=Z（僵尸），已终止待 wait' };
   }
 
-  // 4) X/x 死亡态
-  if (e.state === 'X' || e.state === 'x') {
+  // 4) 其余死亡态（X/x；Z 已在上面单独成案，DEAD_STATES 是 Z/X/x 的单一枚举来源）
+  if (e.state !== undefined && DEAD_STATES.has(e.state)) {
     return { terminated: true, kind: 'dead-state', detail: `state=${e.state}，内核已标记死亡` };
   }
 

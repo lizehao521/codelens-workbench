@@ -4,7 +4,7 @@
  */
 
 import type { Db } from '../../repositories/db.js';
-import type { InsertAnchorInput, AnchorRow } from './anchor.repository.js';
+import { escapeLike, type InsertAnchorInput, type AnchorRow } from './anchor.repository.js';
 
 let _db: Db;
 
@@ -73,8 +73,9 @@ export class AnchorService {
       params.push(sourceType);
     }
     if (query) {
-      sql += ' AND (title LIKE ? OR content LIKE ?)';
-      const q = `%${query}%`;
+      // R13-C4：query 是字面量关键词，先转义 LIKE 通配符（% / _ / \）。
+      sql += " AND (title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\')";
+      const q = `%${escapeLike(query)}%`;
       params.push(q, q);
     }
     sql += ' ORDER BY created_at DESC LIMIT ?';
@@ -87,7 +88,8 @@ export class AnchorService {
     return this.db.raw.prepare('SELECT * FROM anchors WHERE session_id = ? AND slug = ?').get(sessionId, slug as string) as AnchorRow | undefined;
   }
 
-  async deleteBySession(sessionId: string): Promise<number> {
+  /** R13-C5：纯同步 DB 删除——此前 async 让 controller 把 Promise 塞进 res.json（deleted:{}）。 */
+  deleteBySession(sessionId: string): number {
     const result = this.db.raw.prepare('DELETE FROM anchors WHERE session_id = ?').run(sessionId);
     return Number(result.changes);
   }

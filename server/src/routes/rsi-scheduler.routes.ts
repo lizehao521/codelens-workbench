@@ -7,6 +7,7 @@
 
 import { Router, type Request, type Response } from 'express';
 import type { RsiSchedulerService } from '../services/rsi/scheduler.service.js';
+import { asyncHandler } from '../utils/async-handler.js';
 
 export function createRsiSchedulerRoutes(
   getScheduler: () => RsiSchedulerService | null
@@ -14,7 +15,10 @@ export function createRsiSchedulerRoutes(
   const router = Router();
 
   // POST /v1/rsi/scheduler/trigger —— 手工触发一次 self-upgrade-loop
-  router.post('/rsi/scheduler/trigger', async (req: Request, res: Response) => {
+  // R16-C1（P-01）：异步 handler 统一经 asyncHandler 包装（内部 try/catch 仍保留自己的 500 文案）。
+  router.post(
+    '/rsi/scheduler/trigger',
+    asyncHandler(async (req: Request, res: Response) => {
     const scheduler = getScheduler();
     if (!scheduler) {
       res.status(503).json({ error: 'Scheduler not initialized' });
@@ -27,7 +31,8 @@ export function createRsiSchedulerRoutes(
     } catch (e) {
       res.status(500).json({ error: String(e) });
     }
-  });
+    }),
+  );
 
   // POST /v1/rsi/scheduler/trigger-async —— 异步触发（立即返回，循环后台跑）
   // 专供 rsi.exec 60s 硬超时窗口内的自动化循环：只返回受理回执，
@@ -45,7 +50,9 @@ export function createRsiSchedulerRoutes(
   });
 
   // GET /v1/rsi/scheduler/status —— 观测面
-  router.get('/rsi/scheduler/status', async (_req: Request, res: Response) => {
+  router.get(
+    '/rsi/scheduler/status',
+    asyncHandler(async (_req: Request, res: Response) => {
     const scheduler = getScheduler();
     if (!scheduler) {
       res.status(503).json({ error: 'Scheduler not initialized' });
@@ -57,7 +64,8 @@ export function createRsiSchedulerRoutes(
     } catch {
       res.json(scheduler.getStatus());
     }
-  });
+    }),
+  );
 
   return router;
 }

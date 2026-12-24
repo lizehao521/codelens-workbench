@@ -9,8 +9,9 @@
  * 判决是「证据」，会话没了也要留着复盘；轨迹是「过程回放」，会话没了它就没有
  * 回放的对象 —— 留着它只会变成无人认领的孤儿数据。
  *
- * 本文件只放 SQL 与行结构。seq 的分配与 span_count 的自增属于业务语义，
- * 住在 service（它要连同事务边界一起管），仓储不做编号决策。
+ * 本文件只放 SQL 与行结构。span 的 seq 分配与 span_count 回写合在 `appendSpan`
+ * 一条语句/一个事务里（MAX(seq)+1 + COUNT(*)）：这是唯一的 span 写入路径，
+ * 不再提供「调用方自己算 seq」的非原子写入口（轮 18 已删除 insertSpan）。
  */
 
 import type { Db } from './db.js';
@@ -89,35 +90,18 @@ export class TraceRepository {
     );
   }
 
-  /** 写一条 span。调用方负责保证 seq 唯一且 span_count 同步更新。 */
-  insertSpan(input: InsertSpanInput): void {
-    this.db.run(
-      `INSERT INTO agent_trace_spans (id, trace_id, seq, kind, name, status, detail, duration_ms, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        input.id,
-        input.traceId,
-        input.seq,
-        input.kind,
-        input.name,
-        input.status,
-        input.detail,
-        input.durationMs,
-        input.createdAt,
-      ],
-    );
-  }
-
   /**
    * 原子追加一条 span：seq 在同一条 INSERT 里现算（MAX(seq)+1），并把 span_count
-   * 在同一事务内回读修正为真实行数。
+   * 在同一事务内回读修正为真实行数。**这是 span 写入的唯一路径**（TraceService.
+   * recordSpan 已改走这里；原来的 insertSpan 非原子写路径已在轮 18 删除）。
    *
    * 为什么需要它：`insertSpan(seq=调用方读 span_count+1)` + `setSpanCount` 独立 UPDATE
-   * 是两个窗口，并发下两个 span 会拿到同一 seq；配合原来的普通索引不会报错，
-   * 回放顺序被静默破坏。这里把「算 seq + 写入」合进一条语句（SQLite 整句原子），
-   * 重复 seq 由 uq_agent_trace_spans_trace_seq 约束直接暴露，而不是静默错乱。
+   * 是两个窗口，并发/缓存漂移下两个 span 会拿到同一 seq；配合普通索引不会报错，
+   * 回放顺序被静默破坏（有 UNIQUE 约束时则是插入抛错被 catch 吞成 null —— span 静默丢失）。
+   * 这里把「算 seq + 写入」合进一条语句（SQLite 整句原子），重复 seq 由
+   * uq_agent_trace_spans_trace_seq 约束直接暴露，而不是静默错乱。
    *
-   * @returns 实际写入的 seq。保留 insertSpan 原样，调用方可逐步迁移到本方法。
+   * @returns 实际写入的 seq。
    */
   appendSpan(input: Omit<InsertSpanInput, 'seq'>): number {
     return this.db.transaction(() => {

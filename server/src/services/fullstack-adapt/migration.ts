@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS adapt_plans (
 );
 
 -- page_designs：页面设计稿表。component_structure / interface_mappings 为 JSON 列。
+-- 对抗记录（disputes/verdicts + 裁决元数据）同表持久化（迁移 022 增列）：页面设计的
+-- designId 不是 planId，旧实现写 adapt_plans 会 0 行受影响、记录静默丢失。
 CREATE TABLE IF NOT EXISTS page_designs (
   id                   TEXT PRIMARY KEY,
   page_id              TEXT NOT NULL,
@@ -44,7 +46,14 @@ CREATE TABLE IF NOT EXISTS page_designs (
   interface_mappings   TEXT NOT NULL,
   design_status        TEXT NOT NULL DEFAULT '待确认'
                        CHECK (design_status IN ('待确认', '已确认', '已落地', '已冲突')),
-  adversary_record_id  TEXT
+  adversary_record_id  TEXT,
+  adversary_enabled    INTEGER NOT NULL DEFAULT 0,
+  adversary_round_limit   INTEGER NOT NULL DEFAULT 0,
+  adversary_actual_rounds INTEGER NOT NULL DEFAULT 0,
+  adversary_converged  INTEGER NOT NULL DEFAULT 0,
+  adversary_degraded   INTEGER NOT NULL DEFAULT 0,
+  disputes             TEXT NOT NULL DEFAULT '[]',
+  verdicts             TEXT NOT NULL DEFAULT '[]'
 );
 
 -- adapt_changes：变更清单表。changes 为 JSON 列（AdaptChange[]）。
@@ -74,6 +83,7 @@ export interface FullstackAdaptMigrationDb {
   exec(sql: string): void;
   run(sql: string, params?: unknown): unknown;
   get<T>(sql: string, params?: unknown): T | undefined;
+  all<T>(sql: string, params?: unknown): T[];
 }
 
 /**
@@ -90,6 +100,33 @@ export function applyFullstackAdaptMigration(db: FullstackAdaptMigrationDb): num
       [Date.now()],
     );
     return [11];
+  }
+  return [];
+}
+
+/**
+ * 022：page_designs 补对抗记录列（旧库 CREATE TABLE IF NOT EXISTS 不补列，必须显式 ADD）。
+ * 新库已在 FULLSTACK_ADAPT_SCHEMA_DDL 的 page_designs DDL 里带上这些列；这里只补旧库。
+ * @returns 若本次新应用了 version=22 则返回 [22]，否则返回空数组。
+ */
+export function applyPageDesignAdversaryMigration(db: FullstackAdaptMigrationDb): number[] {
+  const cols = db.all<{ name: string }>('PRAGMA table_info(page_designs)');
+  if (cols.length > 0 && !cols.some((c) => c.name === 'adversary_enabled')) {
+    db.exec('ALTER TABLE page_designs ADD COLUMN adversary_enabled INTEGER NOT NULL DEFAULT 0');
+    db.exec('ALTER TABLE page_designs ADD COLUMN adversary_round_limit INTEGER NOT NULL DEFAULT 0');
+    db.exec('ALTER TABLE page_designs ADD COLUMN adversary_actual_rounds INTEGER NOT NULL DEFAULT 0');
+    db.exec('ALTER TABLE page_designs ADD COLUMN adversary_converged INTEGER NOT NULL DEFAULT 0');
+    db.exec('ALTER TABLE page_designs ADD COLUMN adversary_degraded INTEGER NOT NULL DEFAULT 0');
+    db.exec("ALTER TABLE page_designs ADD COLUMN disputes TEXT NOT NULL DEFAULT '[]'");
+    db.exec("ALTER TABLE page_designs ADD COLUMN verdicts TEXT NOT NULL DEFAULT '[]'");
+  }
+  const v22 = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM schema_migrations WHERE version = 22');
+  if ((v22?.n ?? 0) === 0) {
+    db.run(
+      `INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (22, '022-page-design-adversary-record', ?)`,
+      [Date.now()],
+    );
+    return [22];
   }
   return [];
 }

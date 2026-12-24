@@ -21,6 +21,7 @@ import { resolveInSandboxAsync } from '../../tools/builtin/path-jail.js';
 import { AppError } from '../../utils/errors.js';
 import type { CompletedItem, VerificationRecord, VerifyRange, CheckerContext } from './types.js';
 import { checkRedline } from './redline-verifier.js';
+import { resolveRepoRoot } from './repo-layout.js';
 
 /** 基线项定义：名称 + 报告声称值 + 核查方法。 */
 interface BaselineSpec {
@@ -200,10 +201,11 @@ export async function checkBaseline(
 ): Promise<readonly VerificationRecord[]> {
   // 路径解析（只读 forWrite=false）
   const jail = await resolveInSandboxAsync(ctx.sandboxRoot, '.', false, undefined, ctx.allowedDirs ? [...ctx.allowedDirs] : undefined);
-  const root = jail.ok ? jail.absolutePath : ctx.sandboxRoot;
   if (!jail.ok) {
     throw new AppError('REPORT_PARSE_FAILED', `REPORT_PARSE_FAILED: sandbox 路径解析失败: ${jail.message}`);
   }
+  // R6-C15：统一经 resolveRepoRoot 归一化（sandboxRoot 可能是仓库根或其 server 目录）
+  const root = resolveRepoRoot(jail.absolutePath);
 
   // rawText 用于提取报告声称值（取第一项的 rawText 作为基线声称来源）
   const rawText = items.length > 0 ? (items[0]?.rawText ?? '') : '';

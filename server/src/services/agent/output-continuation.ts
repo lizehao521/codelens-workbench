@@ -60,8 +60,12 @@ export function persistContinuation(p: {
   retryCount: number;
   maxRetries: number;
   estimateTokens: (text: string, reasoning: string) => number;
+  /** R32-C2：与主入口同款的消息计数回调（sessions.bumpCounters）；缺省不记（旧调用方零影响）。 */
+  bumpCounters?: (messageCountDelta: number, tokensDelta: number) => void;
 }): number {
-  const { messages, sse, sessionId, turn, next, retryCount, maxRetries, estimateTokens } = p;
+  const { messages, sse, sessionId, turn, next, retryCount, maxRetries, estimateTokens, bumpCounters } = p;
+  const assistantTokens = estimateTokens(turn.text, turn.reasoning);
+  const promptTokens = estimateTokens(CONTINUATION_PROMPT, '');
   messages.insert({
     sessionId,
     role: 'assistant',
@@ -70,9 +74,11 @@ export function persistContinuation(p: {
     reasoningContent: turn.reasoning || null,
     finishReason: 'length',
     usageJson: JSON.stringify(turn.usage),
-    tokens: estimateTokens(turn.text, turn.reasoning),
+    tokens: assistantTokens,
   });
-  messages.insert({ sessionId, role: 'user', content: CONTINUATION_PROMPT });
+  bumpCounters?.(1, assistantTokens);
+  messages.insert({ sessionId, role: 'user', content: CONTINUATION_PROMPT, tokens: promptTokens });
+  bumpCounters?.(1, promptTokens);
   sse.emitStage(
     'budget_adapted',
     `输出被推理耗尽（finish_reason=length）：已落盘 ${turn.text.length} 字截断正文，` +

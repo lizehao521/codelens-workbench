@@ -60,12 +60,12 @@ export class PageDesignService {
       throw new AppError('VALIDATION_ERROR', 'STRUCTURE_UNINFERRABLE: 无可用源码，结构不可推断', 400);
     }
     // 路由推断：从前端路由文件提取 React Router 约定式路由，从后端路由文件提取 Express 路由
-    const routePaths = this.inferRoutes(sources);
-    if (routePaths.size === 0) {
+    const routeList = this.inferRoutes(sources);
+    if (routeList.length === 0) {
       throw new AppError('VALIDATION_ERROR', 'STRUCTURE_UNINFERRABLE: 无法推断路由结构', 400);
     }
     // 路由路径唯一性校验 → ROUTE_CONFLICT
-    const routeList = [...routePaths];
+    // 注意：inferRoutes 必须返回**含重复**的列表（不能先去重）——否则本分支恒不可达。
     const seen = new Set<string>();
     for (const r of routeList) {
       if (seen.has(r)) {
@@ -80,7 +80,9 @@ export class PageDesignService {
       atomic: [{ name: 'Button', path: 'src/components/atomic/Button.tsx' }],
     };
     // 接口映射：前端页面 ↔ 后端 API 端点
-    const interfaceMappings = this.buildInterfaceMappings(sources, routeList);
+    // pageId 先于映射生成并下发：映射的 pageId 必须归属所属页面（旧实现每条映射各自 randomUUID → 不属于任何页面）。
+    const pageId = randomUUID();
+    const interfaceMappings = this.buildInterfaceMappings(sources, routeList, pageId);
     // 一致性校验：含数据交互的页面全部标注接口映射（禁止遗漏 §5.2.1.7）
     // 不一致（缺失/冲突）→ INTERFACE_CONFLICT（spec §5.2.1.5 / §5.2.3.3）
     for (const m of interfaceMappings) {
@@ -90,7 +92,7 @@ export class PageDesignService {
     }
     const design: PageDesign = {
       designId: randomUUID(),
-      pageId: randomUUID(),
+      pageId,
       pageType: request.pageType,
       routePath: routeList[0] ?? '/',
       componentStructure,
@@ -116,34 +118,42 @@ export class PageDesignService {
     };
     const advResult = await this.adversary.adversarialDesign(advReq, ctx);
     await this.repo.savePageDesign(advResult.pageDesign);
+    let pageDesign = advResult.pageDesign;
     if (advResult.record) {
-      await this.repo.saveAdversaryRecord(advResult.record, advResult.pageDesign.designId);
+      // 对抗记录落 page_designs 自己的列（旧实现写 adapt_plans → 0 行受影响、静默丢弃）。
+      const recordId = await this.repo.savePageDesignAdversaryRecord(advResult.record, pageDesign.designId);
+      pageDesign = { ...pageDesign, adversaryRecordId: recordId };
     }
-    return { pageDesign: advResult.pageDesign, adversaryRecord: advResult.record };
+    return { pageDesign, adversaryRecord: advResult.record };
   }
 
-  /** 从扫描文件推断路由路径（前端 React Router + 后端 Express）。 */
-  private inferRoutes(sources: { relativePath: string; content: string; layer: string; skipReason?: string }[]): Set<string> {
-    const routes = new Set<string>();
+  /**
+   * 从扫描文件推断路由路径（前端 React Router + 后端 Express）。
+   *
+   * 返回**列表而非 Set**：调用方要靠重复项触发 ROUTE_CONFLICT。
+   * 旧实现返回 Set → 重复被静默去重 → `ROUTE_CONFLICT` 分支恒不可达（空转）。
+   */
+  private inferRoutes(sources: { relativePath: string; content: string; layer: string; skipReason?: string }[]): string[] {
+    const routes: string[] = [];
     for (const f of sources) {
       if (f.skipReason) continue;
       // React Router 约定式路由：path='...'
       const frontRe = /path\s*=\s*['"]([^'"]+)['"]/g;
       let m: RegExpExecArray | null;
       if (f.layer === '前端层') {
-        while ((m = frontRe.exec(f.content)) !== null) routes.add(m[1]!);
+        while ((m = frontRe.exec(f.content)) !== null) routes.push(m[1]!);
       }
       // Express 路由：router.get('/x')、app.use('/x')
       const backRe = /(?:router|app)\s*\.\s*(?:get|post|put|patch|delete|use)\s*\(\s*['"]([^'"]+)['"]/g;
       if (f.layer === '后端层') {
-        while ((m = backRe.exec(f.content)) !== null) routes.add(m[1]!);
+        while ((m = backRe.exec(f.content)) !== null) routes.push(m[1]!);
       }
     }
     return routes;
   }
 
-  /** 构建接口映射：前端页面 ↔ 后端 API 端点。 */
-  private buildInterfaceMappings(sources: { relativePath: string; content: string; layer: string; skipReason?: string }[], routeList: string[]): InterfaceMapping[] {
+  /** 构建接口映射：前端页面 ↔ 后端 API 端点。pageId 为所属页面的 pageId（全部映射共用）。 */
+  private buildInterfaceMappings(sources: { relativePath: string; content: string; layer: string; skipReason?: string }[], routeList: string[], pageId: string): InterfaceMapping[] {
     const mappings: InterfaceMapping[] = [];
     // 前端 API 调用端点
     const frontEndpoints: { method: string; path: string }[] = [];
@@ -168,7 +178,7 @@ export class PageDesignService {
     for (const fe of frontEndpoints) {
       const consistency: InterfaceConsistency = backSet.has(`${fe.method}:${fe.path}`) ? '一致' : '缺失';
       mappings.push({
-        pageId: randomUUID(),
+        pageId,
         method: fe.method as HttpMethod,
         path: fe.path,
         fieldMapping: '自动映射',

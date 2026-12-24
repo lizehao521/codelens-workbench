@@ -2,6 +2,7 @@
 
 import { Router } from 'express';
 import type { JudgeController } from '../controllers/judge.controller.js';
+import { asyncHandler } from '../utils/async-handler.js';
 
 export function createJudgeRoutes(controller: JudgeController): Router {
   const router = Router();
@@ -11,9 +12,8 @@ export function createJudgeRoutes(controller: JudgeController): Router {
   router.get('/judge/runs/:id/replay', (req, res) => controller.replay(req, res));
   router.get('/judge/runs/:id', (req, res) => controller.getRun(req, res));
   // 深判是唯一的写端点：追加一行子判决，绝不改动原行。
-  router.post('/judge/runs/:id/deep-judge', (req, res, next) => {
-    void controller.deepJudge(req, res).catch(next);
-  });
+  // R16-C1（P-01）：异步 handler 统一经 asyncHandler 包装。
+  router.post('/judge/runs/:id/deep-judge', asyncHandler((req, res) => controller.deepJudge(req, res)));
   router.get('/judge/selfcheck', (req, res) => controller.selfCheck(req, res));
   router.get('/judge/effectiveness', (req, res) => controller.effectiveness(req, res));
   // 洞察视图：只读聚合（四层状态 / 两档分布 / 深判花费 / 经验注入）。

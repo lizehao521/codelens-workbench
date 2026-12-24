@@ -88,6 +88,13 @@ export function suiteFloor(prev: SuiteScore[], cur: SuiteScore[]): SuiteFloorRes
       continue;
     }
     if (c.total !== p.total) {
+      // R2-L1：题数变了 = 题面变了，不可比。
+      // 旧实现只看 c.passed >= p.passed，于是「13 题→15 题」这种扩题，
+      // 若旧题本全对、新加的 2 题没做对（13/15），会被当成回退——
+      // 拿题面变化罚被测者。反过来「15→13 题」也一律不可比。
+      // 已知边界：若扩题后旧题也丢分，本条不红（单看聚合数分辨不了
+      // 「旧题丢分」还是「新题丢分」）——要红得靠题面指纹，而套件级
+      // 现在没有指纹，如实记下。
       incomparable.push(`${p.id} 题数 ${p.total}→${c.total}`);
       continue;
     }

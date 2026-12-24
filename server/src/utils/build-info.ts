@@ -112,12 +112,7 @@ export function getBuildHash(): string {
   return cachedBuildHash;
 }
 
-/** Reset cache (for testing). */
-export function resetBuildInfoCache(): void {
-  cachedFileInfo = undefined;
-  cachedGitCommit = undefined;
-  cachedBuildHash = undefined;
-}/*
+/*
  * ── 测试运行备注（RSI 审查 NEW2 增补）──────────────────────────────────────
  * 测试目的：/api/health 的 gitCommit/buildHash 读数必须来自构建产物或 git，
  *           且在两者都不可用时稳定降级为 'unknown'（不得抛错、不得每次重试）。
@@ -125,5 +120,4 @@ export function resetBuildInfoCache(): void {
  *           tests/health.controller.test.ts
  * 预期结果：3/3 通过。人为破坏 dist/build-info.json（写 `{"gitCommit":123}`）时，
  *           读数应回落 git 兜底或 'unknown'，**不应**把数字当字符串返回。
- * 备注：`resetBuildInfoCache()` 是跨用例隔离的唯一入口（三态缓存），先调用再断言。
  */

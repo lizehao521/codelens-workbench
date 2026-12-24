@@ -8,8 +8,9 @@
  */
 
 import type { Db } from '../../repositories/db.js';
-import { budgetUnfinished } from './run-budget-copy.js';
+import { budgetUnfinished } from './run-budget-copy.js'; import { sanitizeBudgetRecord } from './run-budget-caliber.js';
 import { buildRunReport } from './run-state-report.js';
+import { sanitizeCost } from './run-cost-caliber.js'; import { finiteTokenCount } from '../../providers/usage-number.js';
 import type {
   RunApprovalRecord,
   RunBudgetAdjustmentRecord,
@@ -19,10 +20,7 @@ import type {
   RunDegradedSlotRecord,
   RunErrorRecord,
   RunFileChangeRecord,
-  RunRecallRecord, RunReport,
-  RunStageName,
-  RunStateData,
-  RunThinkingDowngradeRecord, RunToolRecord,
+  RunRecallRecord, RunReport, RunStageName, RunStateData, RunThinkingDowngradeRecord, RunToolRecord,
 } from '../../types/run-state.js';
 
 export interface RunStateStartInput {
@@ -36,7 +34,7 @@ export interface RunStateStartInput {
 export interface RunStateServiceOptions {
   /** true = 每轮都出汇报卡；false（默认）= 仅有实质变化时出。 */
   everyRun?: boolean;
-  /** 成本触发阈值（prompt+completion）。 */
+  /** 成本触发阈值（prompt+completion）。R50-C3：已接线到 buildRunReport（非有限 / ≤0 = 关闭）。 */
   costTokenThreshold?: number;
 }
 
@@ -66,11 +64,9 @@ const DEFAULT_STATE = (input: RunStateStartInput): RunStateData => ({
   cutoff: null,
 });
 
-
 export class RunStateService {
   private readonly everyRun: boolean;
   private readonly costTokenThreshold: number;
-
 
   constructor(
     private readonly db: Db,
@@ -192,7 +188,7 @@ export class RunStateService {
     return this.enqueueWrite(runId, () => {
       const state = this.read(runId);
       if (!state) return;
-      state.cost = { ...state.cost, ...cost };
+      state.cost = sanitizeCost({ ...state.cost, ...cost }); // R50-C2：写侧口径 = 有限非负（脏数字不得入账）
       this.write(state);
     });
   }
@@ -202,8 +198,11 @@ export class RunStateService {
     return this.enqueueWrite(runId, () => {
       const state = this.read(runId);
       if (!state) return;
-      state.cost.reviewPromptTokens += promptTokens;
-      state.cost.reviewCompletionTokens += completionTokens;
+      state.cost = sanitizeCost({
+        ...state.cost,
+        reviewPromptTokens: finiteTokenCount(state.cost.reviewPromptTokens, 0) + finiteTokenCount(promptTokens, 0),
+        reviewCompletionTokens: finiteTokenCount(state.cost.reviewCompletionTokens, 0) + finiteTokenCount(completionTokens, 0),
+      }); // R50-C2：复核用量入账同口径
       this.write(state);
     });
   }
@@ -293,12 +292,13 @@ export class RunStateService {
       state.endedAt = endedAt;
       state.status = status;
       state.finishReason = finishReason;
-      state.cost.promptTokens = usage.promptTokens;
-      state.cost.completionTokens = usage.completionTokens;
-      state.cost.durationMs = endedAt - state.startedAt;
+      // R50-C2 口径 + R52-C3：durationMs 也并入 sanitizeCost（旧直写把 NaN / 负值落 state_json；legacy 缺 startedAt → 0）。
+      state.cost = sanitizeCost({ ...state.cost, promptTokens: usage.promptTokens, completionTokens: usage.completionTokens, durationMs: endedAt - state.startedAt });
 
       // A：收尾截止点 —— 从 RunState 自身事实推导，不另起统计。
-      const budget = state.budget;
+      // R54-C2：finish 侧走同一净化口径（未知 kind → null，不把不可归因记录留成预算证据；cutoff.unfinished 不再丢字段）。
+      const budget = sanitizeBudgetRecord(state.budget);
+      state.budget = budget;
       const cutoff: RunCutoffRecord = {
         lastStage: state.stages[state.stages.length - 1]?.stage ?? null,
         completedToolCalls: state.tools.length,
@@ -315,7 +315,7 @@ export class RunStateService {
 
   /** 报告构建已抽到 run-state-report.ts；保留薄委托以兼容既有调用点。 */
   buildReport(state: RunStateData, detail?: string | null): RunReport {
-    return buildRunReport(state, { everyRun: this.everyRun, detail });
+    return buildRunReport(state, { everyRun: this.everyRun, detail, costTokenThreshold: this.costTokenThreshold });
   }
 
   get(runId: string): RunStateData | null {
@@ -333,10 +333,12 @@ export class RunStateService {
   }
 
   list(sessionId: string, limit = 50): Array<{ runId: string; status: string; startedAt: number; summary: string | null }> {
+    // R38-C1：LIMIT 只收整数（SQLite 对小数 / 非有限值抛 datatype mismatch）→ 内部再兜一层。
+    const safeLimit = Number.isFinite(limit) ? Math.min(Math.max(Math.trunc(limit), 1), 200) : 50;
     return this.db
       .all<{ run_id: string; status: string; started_at: number; report_json: string | null }>(
         `SELECT run_id, status, started_at, report_json FROM agent_runs WHERE session_id = ? ORDER BY started_at DESC LIMIT ?`,
-        [sessionId, limit],
+        [sessionId, safeLimit],
       )
       .map((row) => {
         let summary: string | null = null;

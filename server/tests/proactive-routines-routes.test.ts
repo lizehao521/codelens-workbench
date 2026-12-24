@@ -20,7 +20,7 @@ import { RoutineController } from '../src/controllers/routine.controller.js';
 import { createRoutinesRoutes } from '../src/routes/routines.routes.js';
 import { errorHandler } from '../src/middlewares/error-handler.js';
 import { AppError } from '../src/utils/errors.js';
-import { readDailyBudget } from '../src/services/proactive/budget.service.js';
+import { dailyTokenBudgetLimit, readDailyBudget } from '../src/services/proactive/budget.service.js';
 import type { ProactiveRunner, ProactiveRunRequest } from '../src/services/proactive/proactive-runner.service.js';
 
 let dir: string;
@@ -112,6 +112,23 @@ describe('预算闸（硬闸 2）', () => {
     const next = readDailyBudget(db, tomorrow, {});
     expect(next.used).toBe(0);
     expect(next.day).not.toBe(today.day);
+  });
+
+  it('边界：used === limit 即耗尽（>=，不是 >）；remaining 归零', () => {
+    const now = new Date();
+    const session = sessions.create({ provider: 'openai', model: 'gpt-4o-mini' });
+    messages.insert({ sessionId: session.id, role: 'assistant', content: 'edge', tokens: 100 });
+    const budget = readDailyBudget(db, now, { ROUTINE_DAILY_TOKEN_BUDGET: '100' });
+    expect(budget.used).toBe(100);
+    expect(budget.exhausted).toBe(true);
+    expect(budget.remaining).toBe(0);
+  });
+
+  it('env 非法（abc / 负数）→ 回落默认 50000；小数上限取整', () => {
+    expect(dailyTokenBudgetLimit({ ROUTINE_DAILY_TOKEN_BUDGET: 'abc' })).toBe(50_000);
+    expect(dailyTokenBudgetLimit({ ROUTINE_DAILY_TOKEN_BUDGET: '-5' })).toBe(50_000);
+    expect(dailyTokenBudgetLimit({ ROUTINE_DAILY_TOKEN_BUDGET: '100.9' })).toBe(100);
+    expect(dailyTokenBudgetLimit({})).toBe(50_000);
   });
 
   it('手动 run：预算超限 → 429 BUDGET_EXCEEDED 且不调 runner', async () => {

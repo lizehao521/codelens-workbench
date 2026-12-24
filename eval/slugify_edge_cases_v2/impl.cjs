@@ -1,0 +1,1 @@
+module.exports = { slugify: function slugify(str) { if (typeof str !== 'string') return ''; return str.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/-+/g, '-'); } };

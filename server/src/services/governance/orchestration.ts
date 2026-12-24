@@ -51,7 +51,13 @@ export const defaultGovernance: GovernancePort = {
     return extra.length === 0 ? [...new Set(requested)] : null; // 越权即拒
   },
   narrowSandbox(parent, requested) {
-    return (SANDBOX_RANK[requested] ?? 0) <= (SANDBOX_RANK[parent] ?? 0) ? requested : parent;
+    // R12-C5：等级比较方向修正 —— rank 越大越严（strict=3 … permissive=1）。
+    // 只许「至少一样严」（rr >= pr）；更松的请求收敛回父级；未知 profile 一律 fail-closed 返回 null
+    //（此前：更松的请求反而被放行 → strict 可被 fork 成 permissive；未知 profile 因 ?? 0 被当最严格）。
+    const pr = SANDBOX_RANK[parent];
+    const rr = SANDBOX_RANK[requested];
+    if (pr === undefined || rr === undefined) return null;
+    return rr >= pr ? requested : parent;
   },
 };
 
@@ -150,6 +156,11 @@ export function topoSortDAG(nodes: string[], edges: [string, string][]): string[
   nodes.forEach(n => { adj.set(n, new Set()); indeg.set(n, 0); });
   const seen = new Set<string>();
   for (const [u, v] of edges) {
+    // R15-C4（P-06）：引用未知节点的边 fail-closed —— 此前源未知 → adj.get(u)! TypeError，
+    // 目标未知 → indeg.get(v)!+1 得 NaN 静默丢边（返回不完整拓扑序）。未知节点一律显式报错。
+    if (!adj.has(u) || !indeg.has(v)) {
+      throw new Error(`Unknown node in edge: ${String(u)} -> ${String(v)}`);
+    }
     const ek = `${u}->${v}`;
     if (seen.has(ek)) continue; // 去重，避免入度重复计数
     seen.add(ek);

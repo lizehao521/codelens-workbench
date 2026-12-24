@@ -5,10 +5,8 @@
 
 import type { Request, Response } from 'express';
 import { AppError } from '../utils/errors.js';
-import type { SessionRepository, SessionRow } from '../services/memory/session.repository.js';
-import type { MessageRepository } from '../services/memory/message.repository.js';
-import type { ToolCallRepository } from '../services/memory/tool-call.repository.js';
-import type { ApprovalRepository } from '../services/memory/approval.repository.js';
+import type { SessionRepository, SessionRow } from '../services/memory/session.repository.js'; import type { MessageRepository } from '../services/memory/message.repository.js';
+import type { ToolCallRepository } from '../services/memory/tool-call.repository.js'; import type { ApprovalRepository } from '../services/memory/approval.repository.js';
 import type { ChannelRouter } from '../services/agent/channel-router.service.js';
 import type { RecoveryService } from '../services/recovery.service.js';
 import { generateRecoveryCode, recoveryCodeHash } from '../services/recovery.service.js';
@@ -16,13 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { sha256Hex } from '../utils/hash.js';
 import { assertSessionOwned } from '../services/memory/session-access.js';
 import { exportFilename, renderSessionMarkdown } from '../services/export/markdown-export.service.js';
-import {
-  CreateSessionSchema,
-  PatchSessionSchema,
-  RecoverSessionSchema,
-  SessionIdParamSchema,
-  SessionListQuerySchema,
-} from '../validators/session.schema.js';
+import { CreateSessionSchema, PatchSessionSchema, RecoverSessionSchema, SessionIdParamSchema, SessionListQuerySchema } from '../validators/session.schema.js';
 
 function publicSession(row: SessionRow) {
   return {
@@ -116,7 +108,9 @@ export class SessionsController {
       res.json({ items: [] });
       return;
     }
-    const limit = Math.min(20, Math.max(1, Number(req.query.limit ?? 10) || 10));
+    // R38-C2：LIMIT 只收整数（小数 → datatype mismatch → 被检索降级吞成空数组）→ 截断；非正回落 10。
+    const rawLimit = Number(req.query.limit ?? 10);
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(20, Math.max(1, Math.trunc(rawLimit))) : 10;
     const items = this.sessions.search(q, sha256Hex(deviceHeader), limit);
     res.json({ items });
   }

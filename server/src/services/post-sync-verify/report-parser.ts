@@ -4,11 +4,12 @@
  * 按 Markdown 章节结构解析同步结果报告：
  *  - 第二章"已完成清单"提取 5 类已完成项（审计闭环/落地模块/验收基线/推演工作台/决策留痕）
  *  - 第三章"未完成/待办清单"提取 5 类未完成项（未promote候选/降级观察项/环境遗留/派单顽疾/合并缺口）
- *  - 第一章"同步状态核查"提取同步状态核查结论列表
+ *  - 第一章"同步状态核查"提取同步状态核查结论列表（R6-C9：当前仅解析留档，验证流程不消费）
  * 每项保留 category / rawText / sectionRef。
  *
  * pure function 无副作用。
- * 报告缺章节时抛出 AppError('REPORT_PARSE_FAILED', 'REPORT_PARSE_FAILED: ...')。
+ * 报告缺章节时抛出 AppError('REPORT_PARSE_FAILED', 'REPORT_PARSE_FAILED: ...')
+ * （三章同口径：第一章缺失同样抛错，见 R6-C8）。
  */
 
 import { AppError } from '../../utils/errors.js';
@@ -65,8 +66,12 @@ export function parseReport(content: string, reportPath: string): SyncReport {
   // 2. 按主章节切分
   const sections = splitMajorSections(lines);
 
-  // 3. 解析同步状态核查（第一章）
-  const syncStatus = parseSyncStatusTable(sections.get(SYNC_STATUS_MAJOR_PREFIX) ?? []);
+  // 3. 解析同步状态核查（第一章）：与二/三章同口径——章节缺失必须抛错，不得静默成空数组（R6-C8）
+  const syncStatusLines = sections.get(SYNC_STATUS_MAJOR_PREFIX);
+  if (!syncStatusLines || syncStatusLines.length === 0) {
+    throw new AppError('REPORT_PARSE_FAILED', 'REPORT_PARSE_FAILED: 缺少 同步状态核查章节');
+  }
+  const syncStatus = parseSyncStatusTable(syncStatusLines);
 
   // 4. 解析已完成清单（第二章）
   const completedItems = parseSubsections<CompletedCategory>(

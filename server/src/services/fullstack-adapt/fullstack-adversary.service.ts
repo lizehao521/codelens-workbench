@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto';
 import { OpenAICompatibleAdapter } from '../../providers/openai-compatible.adapter.js';
 import type { ProviderCapabilities, UpstreamMessage } from '../../types/index.js';
 import { scanFiles } from './adapt-file-scanner.js';
+import { buildAdversarySourceBlock } from './source-redaction.js';
 import type { AdaptConfig, AdaptDimension } from './config.js';
 import type {
   AdaptPlan,
@@ -35,6 +36,8 @@ import type {
   AdaptDimensionCoverage,
 } from './types.js';
 import { AppError } from '../../utils/errors.js';
+import { computeCoverage } from './coverage-calculator.js';
+export { computeCoverage };
 
 const CAPS: ProviderCapabilities = {
   nativeTools: false,
@@ -83,29 +86,6 @@ function parseJson<T>(content: string): T | null {
   } catch {
     return null;
   }
-}
-
-/** 从变更清单计算维度覆盖：关闭→'已禁用'，有→变更清单，否则→'通过'。 */
-export function computeCoverage(
-  changes: AdaptChange[],
-  dimensions: Readonly<Record<AdaptDimension, boolean>>,
-): AdaptDimensionCoverage {
-  const c: AdaptDimensionCoverage = {
-    目录结构: '通过',
-    配置一致性: '通过',
-    接口契约: '通过',
-    依赖对齐: '通过',
-    路由映射: '通过',
-  };
-  for (const dim of DIMENSIONS) {
-    if (!dimensions[dim]) {
-      c[dim] = '已禁用';
-      continue;
-    }
-    const dc = changes.filter((ch) => ch.dimension === dim);
-    c[dim] = dc.length > 0 ? dc : '通过';
-  }
-  return c;
 }
 
 export class FullstackAdversaryService {
@@ -237,7 +217,7 @@ export class FullstackAdversaryService {
     if (sources.length === 0) throw new AppError('VALIDATION_ERROR', 'ADVERSARY_NO_SOURCE: 无可用源码', 400);
     const primary: UpstreamMessage[] = [{ role: 'system', content: PRIMARY_SYSTEM }];
     const challenger: UpstreamMessage[] = [{ role: 'system', content: CHALLENGER_SYSTEM }];
-    const st = sources.map((f) => `### 路径: ${f.relativePath}\n\`\`\`\n${f.content}\n\`\`\``).join('\n\n');
+    const st = buildAdversarySourceBlock(sources);
     primary.push({ role: 'user', content: `## 工程源码文件\n\n${st}\n\n请执行五维度适配，输出 JSON 适配方案。` });
     let planJson: { adaptPlan?: Partial<AdaptPlan> } | null;
     try {
@@ -282,7 +262,7 @@ export class FullstackAdversaryService {
     if (sources.length === 0) throw new AppError('VALIDATION_ERROR', 'ADVERSARY_NO_SOURCE: 无可用源码', 400);
     const primary: UpstreamMessage[] = [{ role: 'system', content: PRIMARY_DESIGN_SYSTEM }];
     const challenger: UpstreamMessage[] = [{ role: 'system', content: CHALLENGER_SYSTEM }];
-    const st = sources.map((f) => `### 路径: ${f.relativePath}\n\`\`\`\n${f.content}\n\`\`\``).join('\n\n');
+    const st = buildAdversarySourceBlock(sources);
     primary.push({ role: 'user', content: `## 工程源码文件\n\n${st}\n\n请执行页面设计，输出 JSON 页面设计稿。` });
     let designJson: { pageDesign?: Partial<PageDesign> } | null;
     try {

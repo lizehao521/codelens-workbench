@@ -1,0 +1,59 @@
+{
+  "round": 21,
+  "date": "2026-12-22",
+  "command": "node node_modules/vitest/vitest.mjs run (cwd=server)",
+  "exitCode": 0,
+  "files": 469,
+  "suites": {
+    "total": 1448,
+    "passed": 1448,
+    "failed": 0
+  },
+  "tests": {
+    "total": 3809,
+    "passed": 3809,
+    "failed": 0,
+    "pending": 0
+  },
+  "baselinePrev": {
+    "round": 20,
+    "files": 469,
+    "suites": 1447,
+    "tests": 3808
+  },
+  "delta": {
+    "files": 0,
+    "suites": 1,
+    "tests": 1
+  },
+  "newTestFiles": [
+    "tests/scripts/scan-capabilities.test.ts (6)"
+  ],
+  "deletedTestFiles": [
+    "src/services/agent/stale-run-reaper.test.ts (5, R21-C2 废弃)"
+  ],
+  "scanner": {
+    "command": "node scripts/review/scan-capabilities.mjs --json",
+    "toolsRegistered": 30,
+    "routesMounted": "27/27",
+    "timerFiles": 8,
+    "cliCount": 73,
+    "wiringTargets": 461,
+    "testOnly": 7,
+    "zeroRef": 0
+  },
+  "reanchorDryRun": {
+    "baseline": 712,
+    "scanned": 713,
+    "drift": 0,
+    "missing": 0,
+    "added": 1,
+    "addedItems": ["tests/scripts/scan-capabilities.test.ts"],
+    "checkExit": 0
+  },
+  "d4": {
+    "changedPathsChecked": 8,
+    "protectedHits": 0,
+    "baselineWritten": false
+  }
+}

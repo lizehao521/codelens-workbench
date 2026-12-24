@@ -91,7 +91,7 @@ export const postSyncVerifyTool: ToolDefinition = {
     if (!verifyService) {
       return { ok: false, summary: 'LLM_UNAVAILABLE', error: { code: 'LLM_UNAVAILABLE', kind: 'upstream', message: '验证服务未装配', retryable: false } };
     }
-    const reportPath = String(args.reportPath ?? 'codelens-sync-and-status-report.md');
+    const reportPath = String(args.reportPath ?? verifyService.defaultReportPath);
     const rangeRaw = String(args.range ?? '全部');
     const range: VerifyRange = RANGES.includes(rangeRaw as VerifyRange) ? (rangeRaw as VerifyRange) : '全部';
 

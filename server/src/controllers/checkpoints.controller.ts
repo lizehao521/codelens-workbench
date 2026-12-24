@@ -5,9 +5,10 @@
  *  - GET  /checkpoints?sessionId=  → { enabled, checkpoints }
  *  - POST /checkpoints/:id/rollback → { enabled: true, report }
  *
- * 回滚是本能力**唯一的写操作**，因此走双重闸门（顺序固定）：
- *  1. 能力未启用              → 409 { enabled: false, error: { code: 'CAPABILITY_DISABLED', message } }
- *  2. 未带显式确认头           → 400 { error: '需要显式头 x-codelens-confirm: rollback 以确认回滚' }
+ * 回滚是本能力的主要写操作，走双重闸门（顺序固定）：pin / getRun / rollbackRun
+ * 与 rollback 同构地先判能力开关：
+ *  1. 能力未启用              → 409 { enabled: false, error: { code: 'CAPABILITY_DISABLED', message, hint } }
+ *  2. 未带显式确认头           → 400 { error: { code: 'CONFIRM_HEADER_REQUIRED', message } }
  *  3. 两闸都过 → 执行回滚 → 200 { enabled: true, report: { ok, restored[], failed[] } }
  *
  * 为什么确认头是强制的：回滚会**覆盖工作区文件**。一次误点、一次脚本重放、
@@ -16,8 +17,9 @@
  * 这是能力开关之外的第二道锁——开关管的是「有没有这个能力」，确认头管的是
  * 「这一次是不是真的要动手」。
  *
- * 本 controller 不吞错误：快照不存在等情形以 404 + `{ error }` 表达，
- * 与本端点另外两个闸门保持同一套 body 形状（扁平的 error 字符串）。
+ * 本 controller 不吞错误：快照不存在等情形以 404 + `{ error: { code, message } }` 表达，
+ * 与两个闸门（409 / 400）同一套错误壳。R29-C5 精炼：旧文案写「扁平的 error 字符串」，
+ * 与实现（对象 `{ code, message }`）已漂移，现按代码校正（零行为变化）。
  *
  * ── 响应体里 `report` 的语义边界（前端展示要靠它）──────────────────────
  * `report.restored` 表示「这些文件的**内容**已还原到快照时的状态」，
@@ -170,6 +172,13 @@ export class CheckpointsController {
 
   /** POST /checkpoints/:id/pin → 重要节点永久保留（不进 20 run / 200 MB 淘汰）。 */
   pin(req: Request, res: Response): void {
+    // R29-C3：与 rollback / rollbackRun / getRun 同构的能力闸门（未启用 → 409）。
+    // 旧实现没有这道闸：未启用时对一个不存在的 id 报 404 CHECKPOINT_NOT_FOUND，
+    // 把「能力没开」说成「快照不存在」；且未启用时不应改写保留位。
+    if (!this.service.enabled) {
+      res.status(409).json({ enabled: false, error: { code: 'CAPABILITY_DISABLED', message: 'CHECKPOINT_ENABLED 未开启', hint: '在 server/.env 设置 CHECKPOINT_ENABLED=1 后重启服务即可启用工作区快照' } });
+      return;
+    }
     const id = typeof req.params.id === 'string' ? req.params.id : '';
     this.assertCheckpointOwned(id, req);
     const body = (req.body ?? {}) as { pinned?: unknown };

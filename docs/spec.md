@@ -196,7 +196,7 @@ data: {"code":"UPSTREAM_ERROR","message":"上游服务暂时不可用"}
 |----|------------|------|------|
 | EventSource 无法用于本产品 SSE | browser-native-eventsource | EventSource 只支持 GET 且不能带自定义 Header，而 SSE 端点需 POST 大体量 body + Key 头 | fetch + ReadableStream 手读事件流（`services/stream.ts`） |
 | 流式退化为一次性返回 | nginx-proxy-buffering | 反向代理默认缓冲响应 | 部署必配 `proxy_buffering off;` |
-| Express 5 async 错误不冒泡 | express-5-async | Express 5 不再自动捕获 async handler 的 rejection | 统一 asyncHandler 包装 |
+| Express 5 只自动接「返回的」promise rejection | express-5-async | Express 5 把 handler 返回的 rejected promise 转 next(err)；块体 async / `void p.catch(...)` 不 return 的写法会丢 rejection（请求挂死） | 统一 asyncHandler 显式包装（不依赖是否 return） |
 | 大会话序列化阻塞主线程 | localStorage-bigjson | localStorage 同步 API，大对象序列化卡 UI | 流式期间不写盘；写入前体积估算；节流 |
 | LLM 输出 XSS | react-markdown-raw-html | 模型输出含原始 HTML 时 dangerouslySetInnerHTML 会执行 | react-markdown 默认禁原始 HTML（skipHtml），不引入 marked+DOMPurify 组合 |
 | Monaco 移动端不可用 | monaco-editor-mobile | 官方明确不支持移动浏览器 | CodeMirror 6 |

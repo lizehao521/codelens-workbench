@@ -19,6 +19,7 @@ import {
   assemble, retrieveWithBudget,
   type ResourceDescriptor, type ResourceBundle, type MemoryTier, type RetrievalBudget,
 } from './resource-memory.js';
+import { estimateTextTokens } from '../agent/token-estimator.js';
 
 /** 编排层：校验依赖 DAG 并给出拓扑序。重复边去重、有环抛错（沿用内核 fail-closed）。 */
 export function assertDAG(nodes: string[], edges: [string, string][]): string[] {
@@ -44,7 +45,7 @@ export function retrieveMemory(
   return retrieveWithBudget(query, store, budget);
 }
 
-/** B2：技能定义 → 资源描述符（token 按 4 字符/粗估，sourceId=技能名）。 */
+/** B2：技能定义 → 资源描述符（token 走全库 CJK 口径 estimateTextTokens：CJK 1 token/字；sourceId=技能名）。 */
 export function skillResourceDescriptors(
   skills: Array<{ name: string; description?: string; steps?: string[] }>,
 ): ResourceDescriptor[] {
@@ -55,7 +56,8 @@ export function skillResourceDescriptors(
       kind: 'skill' as const,
       path: `skill:${s.name}`,
       content,
-      tokens: Math.max(1, Math.ceil(content.length / 4)),
+      // DEBATE-C5：旧口径 len/4 把中文技能低估 3.1–3.95× → 与全库计量口径（CJK 1 token/字）对齐。
+      tokens: Math.max(1, estimateTextTokens(content)),
       sourceId: s.name,
     };
   });

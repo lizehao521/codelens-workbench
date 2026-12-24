@@ -128,16 +128,41 @@ describe('isZeroEffectiveDiff', () => {
     expect(isZeroEffectiveDiff(diff)).toBe(true);
   });
 
-  it('仅空白变化 → 零有效 diff', () => {
+  // R1-Q1：旧用例标题写「仅空白变化」但断言体是空行对空行，测的并非缩进噪声。
+  // 命门用例：缩进变化（两侧都含真实语句）必须判零有效 diff。
+  it('仅缩进变化（真实语句）→ 零有效 diff', () => {
     const diff = makeDiff(
       '--- a/src/foo.ts\n+++ b/src/foo.ts\n-  const x = 1;\n+    const x = 1;\n',
     );
-    // 注意：这里 - 和 + 行内容相同（仅缩进不同），剥离空白后相同
-    // 但由于我们只检查剥离后是否为空字符串，有实际语句则不为空
-    // 这个用例实际有语句内容，所以不是零有效 diff
-    // 修正：纯空白行变化
+    expect(isZeroEffectiveDiff(diff)).toBe(true);
+  });
+
+  it('仅空白行变化 → 零有效 diff', () => {
     const wsDiff = makeDiff('--- a/src/foo.ts\n+++ b/src/foo.ts\n-\n+\n');
     expect(isZeroEffectiveDiff(wsDiff)).toBe(true);
+  });
+
+  // R1-L2：跨行块注释整段重排属「仅注释变化」，旧实现按行剥离判成有效变更。
+  it('跨行块注释变化 → 零有效 diff', () => {
+    const diff = makeDiff(
+      '--- a/src/foo.ts\n+++ b/src/foo.ts\n-/* 旧说明\n-   第二行 */\n+/* 新说明\n+   仍第二行 */\n',
+    );
+    expect(isZeroEffectiveDiff(diff)).toBe(true);
+  });
+
+  // 反例护栏：字符串里的 // 不是注释，URL 改动是真变更（防止修 L2 时剥过头）。
+  it('字符串内的 // 不算注释：URL 改动 → 非零有效 diff', () => {
+    const diff = makeDiff(
+      '--- a/src/foo.ts\n+++ b/src/foo.ts\n-const url = "http://a.example";\n+const url = "http://b.example";\n',
+    );
+    expect(isZeroEffectiveDiff(diff)).toBe(false);
+  });
+
+  it('注释变化 + 实际语句变化 → 仍判非零有效 diff', () => {
+    const diff = makeDiff(
+      '--- a/src/foo.ts\n+++ b/src/foo.ts\n-/* 旧注释 */\n+/* 新注释 */\n-const x = 1;\n+const x = 2;\n',
+    );
+    expect(isZeroEffectiveDiff(diff)).toBe(false);
   });
 
   it('有实际语句变化 → 非零有效 diff', () => {

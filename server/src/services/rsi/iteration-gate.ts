@@ -1,28 +1,11 @@
 /**
- * iteration-gate.ts — 每轮迭代的量化判据与去留决策。
+ * iteration-gate.ts — 每轮迭代的量化判据与去留决策（纯函数）。
  *
- * ── 它回答什么问题 ────────────────────────────────────────
- * 「这一轮算不算达标？接下来是继续、重试、回滚、还是要人？」——
- * 在这之前，这个问题由脚本里的 if 语句零散回答（`if (fence.ok) upgrade else 继续下一轮`），
- * 于是有三个说不清的地方：
- *   1. **「没跑到」和「跑红了」混在一个 false 里**（宣言 C4：UNEXEC 既不等于 PASS 也不等于 FAIL）；
- *   2. **护栏变差没有硬出口**：指标回退时仍然只是「再来一轮」，而再来一轮很可能继续回退；
- *   3. **越权改动没有触发条件**：改成 `allowed` 之外的文件只报 WARN，不阻断。
- *
- * 这里把它收敛成一张**判据表 + 一个决策函数**：每条判据有阈值、有取值、有违反后的动作，
- * 输出是可枚举的五个决策之一，前端据此渲染，人据此复核。
- *
- * ── 五个决策 ─────────────────────────────────────────────
- *   continue  本轮达标，进入下一代
- *   retry     未达标但可再试（同域、同题、带诊断）
- *   rollback  必须回滚（护栏回退 / 越权 / 拒收）——**不做"再试一次"的自我安慰**
- *   escalate  升级人审（触及需要批的域，或决策依据不足）
- *   halt      停机（判据层被动 / 连续同码）
- *
- * ── 为什么 rollback 优先于 retry ──────────────────────────
- * 「再试一次」的前提是**上一轮没把地基弄坏**。护栏指标回退、改动越域、
- * manifest 被拒收，这三种情况下盘上的状态已经不可信，
- * 继续在坏地基上叠加改动，只会把问题埋得更深。
+ * 五个决策：continue / retry / rollback / escalate / halt。
+ * 三条硬规矩：
+ *   1) UNEXEC ≠ PASS：没跑到的闸记 unexec，不并入 false；
+ *   2) rollback 优先于 retry：护栏回退 / 越权 / 拒收时盘上状态已不可信；
+ *   3) D4（判据层）永不自动 continue，必须回滚并升级人审。
  */
 
 import type { ChangeDomainId, IterationTrigger } from './change-domain.js';
@@ -96,12 +79,7 @@ export interface IterationResult {
 /** 覆盖率下限，与 judge/types.ts 的口径一致（那边是 0.5）。 */
 const MIN_COVERAGE = 0.5;
 
-/**
- * 评估一轮迭代。
- *
- * **纯函数**：同样的输入永远同样的结论。所以它可以被单测覆盖，
- * 也可以拿历史账本回放（"如果当时用这套判据，结论会是回滚还是继续"）。
- */
+/** 评估一轮迭代：纯函数，可单测，也可用历史账本回放。 */
 export function evaluateIteration(input: IterationInput): IterationResult {
   const criteria: CriterionOutcome[] = [];
   const rollbackReasons: string[] = [];
@@ -127,6 +105,9 @@ export function evaluateIteration(input: IterationInput): IterationResult {
   };
 
   // ── G1 跨代判定 ───────────────────────────────────────────
+  //
+  // 闸名写期望式（verdict = improved），正文说事实（verdict = error）；
+  // 两者混写会产出「必须回滚：跨代判定为 improved」这类自相矛盾的账本行。
   add(
     'G1',
     '跨代判定为 improved',
@@ -137,6 +118,14 @@ export function evaluateIteration(input: IterationInput): IterationResult {
     input.verdict === 'skipped',
     input.verdict === 'skipped' ? '首次运行无上一代可对账' : undefined,
   );
+  // 拒收/无法评估必须自带可审计理由，否则 rollback 正文只能借 rollbackReasons[0] 顶替。
+  if (input.verdict === 'refused' || input.verdict === 'error') {
+    rollbackReasons.push(
+      input.verdict === 'refused'
+        ? '跨代判定为 refused —— 尺子自己不可信，本轮改动不能保留'
+        : '本轮没有被真正评估（verdict = error）—— 无从证明变好，不保留改动',
+    );
+  }
 
   // ── G2 护栏不得回退（硬判据）───────────────────────────────
   add(
@@ -188,12 +177,9 @@ export function evaluateIteration(input: IterationInput): IterationResult {
     'retry',
   );
 
-  // ── G6 尝试次数：耗尽后的动作要按"本轮有没有做对"分叉 ──────
-  //
-  // 原来这里一律 onFail='rollback'，于是「第 3/3 次把题做对了、其余闸全绿」
-  // 也会被判定为"必须回滚"——把一个已验证的改进撤掉，是比留着它更大的损失。
-  // 预算耗尽只说明"这题花光了重试次数"，它和"地基被弄坏"（G2 护栏回退 /
-  // G4 越域 / verdict=refused）不是一回事，后者才配 rollback。
+  // ── G6 尝试次数：耗尽后的动作按「本轮有没有做对」分叉 ──────
+  // 预算耗尽 ≠ 地基被弄坏：全绿且已改进时只升级人审，不把已验证的改进撤掉；
+  // 只有护栏回退 / 越域 / 拒收这类才配 rollback。
   const priorFail = criteria.some((c) => c.status === 'fail');
   const priorUnexec = criteria.some((c) => c.status === 'unexec');
   const exhaustedButClean =
@@ -222,15 +208,12 @@ export function evaluateIteration(input: IterationInput): IterationResult {
     );
   }
 
-  // ── 决策：按"从硬到软"的顺序取第一个命中的动作 ─────────────
-  //
-  // 顺序不是随便排的：越权与护栏回退必须压过一切"再试一次"的冲动，
-  // 否则会出现「指标一直退、系统一直试」的死亡螺旋。
+  // ── 决策：按「从硬到软」取第一个命中 ───────────────────────
+  // 越权与护栏回退必须压过「再试一次」，否则会出现「指标一直退、系统一直试」。
   const hardRollback = criteria.find((c) => c.status === 'fail' && c.onFail === 'rollback');
   const anyFail = criteria.find((c) => c.status === 'fail');
 
-  // FIX(M)：D4（判据层）禁止自动改——哪怕 humanApproved=true 也不能 continue。
-  // 原 needsHuman 只覆盖 D2/D3，domain='D4' 落到 continue，等于让被测者改判据。
+  // FIX(M)：D4 禁止自动改——humanApproved 也不能 continue（原 needsHuman 只覆盖 D2/D3）。
   const isD4 = input.domain === 'D4';
   // 需要人批的域但没批 → 升级，而不是直接跑
   const needsHuman =
@@ -248,8 +231,17 @@ export function evaluateIteration(input: IterationInput): IterationResult {
     decision = 'escalate';
     headline = `${input.domain} 域改动需要人工批准后才能执行`;
   } else if (hardRollback) {
+    // 判决正文必须说清是哪一道闸、为什么，不能拿 rollbackReasons[0] 顶替。
+    //
+    // 旧实现：`headline = 必须回滚：${rollbackReasons[0] ?? hardRollback.name}`。
+    // 缺陷（RSI-REVIEW-LOG-NEW 轮1 R1-X1）：G1 在 verdict=refused/error 时
+    // onFail='rollback'，但它自己不往 rollbackReasons push，于是 headline 落到
+    // rollbackReasons[0]——哪怕那条理由是别的闸留下的。实测账本里 99 条
+    // infra/UPSTREAM_UNREACHABLE（上游未配置）行的正文全是「必须回滚：跨代判定
+    // 为 improved」，与本行 actual「verdict = error」自相矛盾，审计读者会把
+    // 「上游没配置」误读成「曾判定改进然后回滚」。
     decision = 'rollback';
-    headline = `必须回滚：${rollbackReasons[0] ?? hardRollback.name}`;
+    headline = `必须回滚：${rollbackReasons[0] ?? `${hardRollback.name}：${hardRollback.actual}`}`;
   } else if (anyFail) {
     // 剩下的 fail 有各自的动作，不能一律当"可重试"：
     // 例如 G6 在"本轮已改进、只是预算用尽"时给的是 escalate，
@@ -276,6 +268,14 @@ export function evaluateIteration(input: IterationInput): IterationResult {
     0,
     Math.min(1, (input.gates.filter((g) => g.status === 'pass').length / total) * (input.coverage >= MIN_COVERAGE ? 1 : 0.6)),
   );
+
+  // ── 判决与理由的自洽闸（防「回滚却没有理由」）─────────────────
+  //
+  // rollback 必须有可消费的理由数据，否则上层只能从 headline 反解。上面的
+  // G1 兜底只修了正文，这里补结构：缺理由时补一条指向命中闸的记录。
+  if (decision === 'rollback' && rollbackReasons.length === 0 && hardRollback) {
+    rollbackReasons.push(`${hardRollback.name}：${hardRollback.actual}`);
+  }
 
   return { decision, headline, criteria, rollbackReasons, confidence };
 }

@@ -10,7 +10,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import type { ApprovalDiffItem, EffectItem, EffectPreview, ToolDefinition, ToolApprovalMode, RiskVerdict } from '../../types/tool.js';
+import type { ApprovalDiffItem, EffectItem, EffectPreview, ToolDefinition, RiskVerdict } from '../../types/tool.js';
 import { resolveInSandbox } from '../../tools/builtin/path-jail.js';
 import { lineDiff, renderUnified } from '../../tools/builtin/text-diff.tool.js';
 
@@ -278,10 +278,4 @@ export function buildEffectPreview(
   }
 
   return null;
-}
-
-/** 是否必须在执行前同步等复核结论。 */
-export function requiresPreReview(effect: EffectPreview | null, mode: ToolApprovalMode): boolean {
-  if (!effect) return mode === 'hard' || mode === 'two_step';
-  return !effect.reversible;
 }

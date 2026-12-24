@@ -2,6 +2,13 @@
 /**
  * CI 门禁聚合脚本 —— 供包 4/5/6 复用的统一入口。
  *
+ * 现状（轮 9 · R9-C6 正名）：**本脚本没有被任何工作流调用**。真正跑在 CI 里的
+ * 是 `.github/workflows/ci.yml`（static / server-gates / client-test …）与
+ * `nightly.yml`；两者的门禁清单已与本文件的 GATES 分叉（ci.yml 另有
+ * check-arch-drift / check-eval-config / check-suite-floor / check-task-metadata /
+ * check-runtime-view / check-terminal-returns / test:ci-guards 等）。
+ * 本脚本只作**本地可选**的全量聚合入口：不要把它的 GATES 当成 CI 的合同清单。
+ *
  * 用法：
  *   node scripts/ci-aggregate.mjs           # 全跑：typecheck + test + mutation + e2e
  *   node scripts/ci-aggregate.mjs --only=mutation,typecheck

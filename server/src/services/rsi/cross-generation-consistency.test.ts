@@ -164,4 +164,23 @@ describe('buildConsistencyShadow（B 项阴影旁路）', () => {
     const v = buildConsistencyShadow(shuffled, 'improved');
     expect(v.violations[0]?.gens).toEqual([2, 3]);
   });
+
+  // R1-L4：inv1Eligible 只在 verdict==='improved' 时才能 emit INV-1，前置条件由函数自校验。
+  it('inv1Eligible=true 但 verdict 非 improved → 不 emit INV-1（护栏自带前置校验）', () => {
+    const v = buildConsistencyShadow(rows('a', 'b'), 'not_improved', 'complete', true);
+    expect(v.violations.some((x) => x.inv === 'INV-1')).toBe(false);
+  });
+
+  it('inv1Eligible=true 且 improved → emit INV-1，gens 指向当代', () => {
+    const v = buildConsistencyShadow(rows('a', 'b'), 'improved', 'complete', true);
+    const inv1 = v.violations.find((x) => x.inv === 'INV-1');
+    expect(inv1?.sev).toBe('contradiction');
+    expect(inv1?.gens).toEqual([2]);
+  });
+
+  it('inv1Eligible=true 且 improved 但无行 → INV-1 的 gens 为空数组，不伪造 generation 0', () => {
+    const v = buildConsistencyShadow([], 'improved', 'complete', true);
+    const inv1 = v.violations.find((x) => x.inv === 'INV-1');
+    expect(inv1?.gens).toEqual([]);
+  });
 });

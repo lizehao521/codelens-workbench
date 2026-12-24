@@ -5,12 +5,12 @@
  * 所有字段有默认值，测试环境可被打红（C3：默认值也是判据）。
  *
  * 本文件是 AdaptDimension / AdaptLevel / AdaptChangeType 的唯一定义来源；
- * env.ts 的 AppConfig 经 `import type` 引用此处类型（类型擦除，无运行时环）；
  * types.ts re-export 此处定义供服务层统一消费。
  *
- * FULLSTACK_ADAPT_SCHEMA / FullstackAdaptConfig / mapFullstackAdaptConfig 是 env.ts 的
- * FULLSTACK_ADAPT_* zod 字段、AppConfig 字段与 buildConfig 映射的唯一定义来源，
- * 供 env.ts 以展开方式合并（file-size 棘轮：把净增压在 config.ts 侧，env.ts 只留引用行）。
+ * FULLSTACK_ADAPT_SCHEMA 是 env.ts 的 FULLSTACK_ADAPT_* zod 字段的唯一定义来源，
+ * 供 env.ts 以展开方式合并（启动期校验：范围 / 默认值）。
+ * 运行时的消费入口是 loadAdaptConfig(process.env)（容错回落，不抛错）。
+ * 轮 25 R25-C2：AppConfig 里写-only 的影子字段（fullstackAdapt*）与 mapFullstackAdaptConfig 已删除。
  */
 import { z } from 'zod';
 
@@ -45,34 +45,6 @@ export const FULLSTACK_ADAPT_SCHEMA = {
   FULLSTACK_ADAPT_DESIGN_LANGUAGE: z.string().max(16).default('zh-CN'),
   FULLSTACK_ADAPT_MAX_FILE_BYTES: z.coerce.number().int().min(1).max(1048576).default(1048576),
 } as const;
-
-/** FULLSTACK_ADAPT_* 经 zod 解析后的字段类型（供 mapFullstackAdaptConfig 入参标注）。 */
-export type FullstackAdaptEnvFields = z.infer<z.ZodObject<typeof FULLSTACK_ADAPT_SCHEMA>>;
-
-/** AppConfig 中 fullstack-adapt 段的字段定义（6 字段，env.ts 的 AppConfig extends 此接口）。 */
-export interface FullstackAdaptConfig {
-  fullstackAdaptDimensions: Record<AdaptDimension, boolean>;
-  fullstackAdaptAdversaryRounds: number;
-  fullstackAdaptDisputeThreshold: number;
-  fullstackAdaptConfirmTimeoutMs: number;
-  fullstackAdaptDesignLanguage: string;
-  fullstackAdaptMaxFileBytes: number;
-}
-
-/**
- * 从 zod 解析后的 env 数据构建 FullstackAdaptConfig 段。
- * 与 env.ts 原 buildConfig 内 6 行映射逐字段等价。
- */
-export function mapFullstackAdaptConfig(env: FullstackAdaptEnvFields): FullstackAdaptConfig {
-  return {
-    fullstackAdaptDimensions: JSON.parse(env.FULLSTACK_ADAPT_DIMENSIONS) as Record<AdaptDimension, boolean>,
-    fullstackAdaptAdversaryRounds: env.FULLSTACK_ADAPT_ADVERSARY_ROUNDS,
-    fullstackAdaptDisputeThreshold: env.FULLSTACK_ADAPT_ADVERSARY_DISPUTE_THRESHOLD,
-    fullstackAdaptConfirmTimeoutMs: env.FULLSTACK_ADAPT_CONFIRM_TIMEOUT_MS,
-    fullstackAdaptDesignLanguage: env.FULLSTACK_ADAPT_DESIGN_LANGUAGE,
-    fullstackAdaptMaxFileBytes: env.FULLSTACK_ADAPT_MAX_FILE_BYTES,
-  };
-}
 
 const DEFAULT_ADAPT_DIMENSIONS: Readonly<Record<AdaptDimension, boolean>> = {
   目录结构: true,

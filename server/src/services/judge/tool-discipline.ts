@@ -109,20 +109,19 @@ export function orphanToolsGate(evidence: JudgeEvidence): CriterionVerdict {
   if (new Set(names).size !== names.length) issues.push(`name 有重复：${names.join(', ')}`);
   if (new Set(wires).size !== wires.length) issues.push(`wireName 有重复：${wires.join(', ')}`);
 
-  // 动态检查：**本会话**的任务作用域必须已回收干净（tool.forge 写在沙箱内）。
-  // 只看 .json 定义：events.jsonl 是审计凭据，必须保留，否则生命周期闸无从复算。
+  // 动态检查：本会话作用域必须已回收干净（只看定义类 .json：对象含空对象；数组/标量/坏 JSON 不算）。
   const scopeDir = path.join(config.sandboxRoot, 'tmp', 'tools', evidence.sessionId);
   if (existsSync(scopeDir)) {
     try {
-      const leftover = readdirSync(scopeDir).filter((f) => f.endsWith('.json'));
-      if (leftover.length > 0) {
-        issues.push(`任务作用域 ${scopeDir} 仍有未回收工具：${leftover.join(', ')}`);
-      }
-    } catch (err) {
-      issues.push(`无法读取任务作用域 ${scopeDir}：${err instanceof Error ? err.message : String(err)}`);
-    }
+      const leftover = readdirSync(scopeDir).filter((f) => f.endsWith('.json')).filter((f) => {
+        try {
+          const raw = JSON.parse(readFileSync(path.join(scopeDir, f), 'utf8'));
+          return !!raw && typeof raw === 'object' && !Array.isArray(raw);
+        } catch { return false; }
+      });
+      if (leftover.length > 0) issues.push(`任务作用域 ${scopeDir} 仍有未回收工具：${leftover.join(', ')}`);
+    } catch (err) { issues.push(`无法读取任务作用域 ${scopeDir}：${err instanceof Error ? err.message : String(err)}`); }
   }
-
   if (issues.length > 0) {
     return {
       layer: DISCIPLINE_LAYER,

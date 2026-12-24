@@ -58,11 +58,12 @@ function collectGroups(pattern: string): GroupInfo[] {
       if (idx === undefined) continue; // 多余的 `)`：交给 RegExp 语法报错
       const group = groups[idx]!;
       group.close = i;
-      let next = i + 1;
-      while (pattern[next] === ' ') next += 1;
-      const quantifier = pattern[next];
+      // 量词必须**紧邻**组才生效（JS 正则里空白是普通字符）。旧实现跳过空格，
+      // 把 `(a|aa) +` 当成「组 + 无界重复」误拒（该模式其实只量化空格，安全），
+      // 也与 hasNestedUnboundedQuantifier 的「不跳空格」口径分叉。
+      const quantifier = pattern[i + 1];
       group.unbounded =
-        quantifier === '*' || quantifier === '+' || (quantifier === '{' && isUnboundedBraceQuantifier(pattern, next).unbounded);
+        quantifier === '*' || quantifier === '+' || (quantifier === '{' && isUnboundedBraceQuantifier(pattern, i + 1).unbounded);
     }
   }
 
@@ -164,5 +165,6 @@ export function hasAmbiguousAlternation(pattern: string): boolean {
  *   node --experimental-strip-types --input-type=module -e "import('./server/src/utils/regex-alternation.ts').then(m=>{for(const p of ['(a|aa)+','^(a|b)+'])console.log(p,m.hasAmbiguousAlternation(p));})"
  * 预期结果（本轮实跑）：`(a|aa)+ true` / `^(a|b)+ false`。
  * 回归信号（改坏必须转红）：把 `hasPrefixOverlappingAlternatives` 的分支清洗去掉 → `(a*|a)+` 判 false。
- * 已知缺口：整条闸 `checkRegexPattern` 目前**没有 vitest 判据**（见 regex-safety.ts 尾部 G4 缺口）。
+ * 已知缺口（NEW18 / G4）：此前整条闸 `checkRegexPattern` **没有 vitest 判据**；
+ *   轮 11 已补 `server/tests/regex-safety-gate.test.ts`（必拒/必放/长度/两闸互补/工具端到端）。
  */

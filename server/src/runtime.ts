@@ -4,89 +4,49 @@
  * (routes → controllers → services); app.ts stays assembly-only.
  */
 
-import fs from "fs";
-import { mkdirSync } from 'node:fs';
-import path from 'node:path';
-import { createDb, type Db } from './repositories/db.js';
-import { SCHEMA_SQL, applyMigrations } from './repositories/schema.js';
-import { config } from './config/env.js';
-import { SessionRepository } from './services/memory/session.repository.js';
-import { MessageRepository } from './services/memory/message.repository.js';
-import { ToolCallRepository } from './services/memory/tool-call.repository.js';
-import { ToolResultRepository } from './services/memory/tool-result.repository.js';
-import { ApprovalRepository } from './services/memory/approval.repository.js';
-import { ProviderCapabilityRepository } from './services/memory/provider-capability.repository.js';
-import { AnchorRepository } from './services/memory/anchor.repository.js';
-import { AnchorService, DefaultAnchorExtractor } from './services/memory/anchor.service.js';
-import { ProviderModelRepository, ModelSyncLogRepository } from './repositories/provider-model.repository.js';
-import { ModelSyncService, type ValidateUrl } from './services/model-sync/model-sync.service.js';
-import { ToolRegistry } from './services/tools/registry.service.js';
-import { BUILTIN_TOOLS } from './tools/builtin/index.js';
-import { AbortRegistry } from './services/agent/abort-registry.js';
-import { AgentLoopService } from './services/agent/agent-loop.service.js';
-import { UpdateService } from './services/agent/update.service.js';
-import { JudgeService } from './services/judge/judge.service.js';
-import { ruleSemanticAssessor } from './services/judge/semantic.js';
-import { JudgeController } from './controllers/judge.controller.js';
-import { PolicyController } from './controllers/policy.controller.js';
-import { RsiController } from './controllers/rsi.controller.js';
-import { RsiApplyController } from './controllers/rsi-apply.controller.js';
-import { RsiVerifyController } from './controllers/rsi-verify.controller.js';
-import { RsiProposalsController } from './controllers/rsi-proposals.controller.js';
+import fs from "fs"; import { mkdirSync } from 'node:fs';
+import path from 'node:path'; import { createDb, type Db } from './repositories/db.js';
+import { SCHEMA_SQL, applyMigrations } from './repositories/schema.js'; import { config } from './config/env.js';
+import { SessionRepository } from './services/memory/session.repository.js'; import { MessageRepository } from './services/memory/message.repository.js';
+import { ToolCallRepository } from './services/memory/tool-call.repository.js'; import { ToolResultRepository } from './services/memory/tool-result.repository.js';
+import { ApprovalRepository } from './services/memory/approval.repository.js'; import { ProviderCapabilityRepository } from './services/memory/provider-capability.repository.js';
+import { AnchorService } from './services/memory/anchor.service.js'; import { ProviderModelRepository, ModelSyncLogRepository } from './repositories/provider-model.repository.js';
+import { ModelSyncService, type ValidateUrl } from './services/model-sync/model-sync.service.js'; import { ToolRegistry } from './services/tools/registry.service.js';
+import { BUILTIN_TOOLS } from './tools/builtin/index.js'; import { AbortRegistry } from './services/agent/abort-registry.js';
+import { AgentLoopService } from './services/agent/agent-loop.service.js'; import { UpdateService } from './services/agent/update.service.js';
+import { JudgeService } from './services/judge/judge.service.js'; import { ruleSemanticAssessor } from './services/judge/semantic.js';
+import { JudgeController } from './controllers/judge.controller.js'; import { PolicyController } from './controllers/policy.controller.js';
+import { RsiController } from './controllers/rsi.controller.js'; import { RsiApplyController } from './controllers/rsi-apply.controller.js';
+import { RsiVerifyController } from './controllers/rsi-verify.controller.js'; import { RsiProposalsController } from './controllers/rsi-proposals.controller.js';
 import { RsiReflectionController } from './controllers/rsi-reflection.controller.js';
-import { AnchorController } from './controllers/anchor.controller.js';
-import { ApprovalService } from './services/agent/approval.service.js';
-import { FallbackBudgetService } from './services/agent/fallback-budget.service.js';
-import { TrialHealthService } from './services/agent/trial-health.service.js';
-import { startDbMaintenance } from './services/maintenance/db-maintenance.service.js';
-import { resolveApprovalSecret } from './utils/approval-secret.js';
-import { setApprovalSecret } from './utils/hmac.js';
-import { RecoveryService } from './services/recovery.service.js';
-import { McpConfigStore } from './services/mcp/mcp-config.store.js';
-import { McpManagerService } from './services/mcp/mcp-manager.service.js';
-import { OpenAICompatibleAdapter } from './providers/openai-compatible.adapter.js';
-import { resolveBaseUrl } from './providers/registry.js';
-import { AgentController } from './controllers/agent.controller.js';
-import { ApprovalController } from './controllers/approval.controller.js';
-import { SessionsController } from './controllers/sessions.controller.js';
-import { ToolsController } from './controllers/tools.controller.js';
-import { McpController } from './controllers/mcp.controller.js';
-import { ProvidersController } from './controllers/providers.controller.js';
-import { HealthController } from './controllers/health.controller.js';
-import { SandboxPermissionsController } from './controllers/sandbox-permissions.controller.js';
+import { AnchorController } from './controllers/anchor.controller.js'; import { ApprovalService } from './services/agent/approval.service.js';
+import { FallbackBudgetService } from './services/agent/fallback-budget.service.js'; import { TrialHealthService } from './services/agent/trial-health.service.js';
+import { startDbMaintenance } from './services/maintenance/db-maintenance.service.js'; import { resolveApprovalSecret } from './utils/approval-secret.js';
+import { setApprovalSecret } from './utils/hmac.js'; import { RecoveryService } from './services/recovery.service.js';
+import { McpConfigStore } from './services/mcp/mcp-config.store.js'; import { McpManagerService } from './services/mcp/mcp-manager.service.js';
+import { OpenAICompatibleAdapter } from './providers/openai-compatible.adapter.js'; import { resolveBaseUrl } from './providers/registry.js';
+import { AgentController } from './controllers/agent.controller.js'; import { ApprovalController } from './controllers/approval.controller.js';
+import { SessionsController } from './controllers/sessions.controller.js'; import { ToolsController } from './controllers/tools.controller.js';
+import { McpController } from './controllers/mcp.controller.js'; import { ProvidersController } from './controllers/providers.controller.js';
+import { HealthController } from './controllers/health.controller.js'; import { SandboxPermissionsController } from './controllers/sandbox-permissions.controller.js';
 import { SandboxPermissionService } from './services/tools/sandbox-permission.service.js'; import { ArtifactsController } from './controllers/artifacts.controller.js'; import { ArtifactService } from './services/artifacts/artifact.service.js'; import { ContractAuthority } from './services/governance/contract-authority.js'; import { BudgetAuthority } from './services/governance/budget-authority.js'; import { createMonotonicApplyHookFromJudgeRepo } from './services/governance/monotonic-gate.js'; import { createHeldoutShadow } from './services/governance/heldout-executor.js';
-import { CapabilityRegistryService } from './services/capability/capability-registry.service.js';
-import { CapabilitiesController } from './controllers/capabilities.controller.js';
-import { TraceService } from './services/observability/trace.service.js';
-import { TracesController } from './controllers/traces.controller.js';
-import { SkillLibraryService } from './services/skills/skill-library.service.js';
-import { BUILTIN_STRATEGY_SKILLS } from './services/skills/builtin-strategy-skills.js';
-import { seedSkills } from './services/skills/seed-strategy-skills.js';
-import { SkillsController } from './controllers/skills.controller.js';
-import { CheckpointService } from './services/tx/checkpoint.service.js';
-import { CheckpointsController } from './controllers/checkpoints.controller.js';
-import { ReviewService } from './services/agent/review.service.js';
-import { RunStateService } from './services/agent/run-state.service.js';
-import { RunResumeService } from './services/agent/run-resume.service.js';
-import { SandboxGrantService } from './services/tools/sandbox-grant.service.js';
-import { SandboxGrantsController } from './controllers/sandbox-grants.controller.js';
-import { RunsController } from './controllers/runs.controller.js';
-import { PluginsController } from './controllers/plugins.controller.js';
-import { probeSandboxWritable } from './utils/sandbox-probe.js';
+import { CapabilityRegistryService } from './services/capability/capability-registry.service.js'; import { CapabilitiesController } from './controllers/capabilities.controller.js';
+import { TraceService } from './services/observability/trace.service.js'; import { TracesController } from './controllers/traces.controller.js';
+import { SkillLibraryService } from './services/skills/skill-library.service.js'; import { BUILTIN_STRATEGY_SKILLS } from './services/skills/builtin-strategy-skills.js';
+import { seedSkills } from './services/skills/seed-strategy-skills.js'; import { SkillsController } from './controllers/skills.controller.js';
+import { CheckpointService } from './services/tx/checkpoint.service.js'; import { CheckpointsController } from './controllers/checkpoints.controller.js';
+import { ReviewService } from './services/agent/review.service.js'; import { RunStateService } from './services/agent/run-state.service.js';
+import { RunResumeService } from './services/agent/run-resume.service.js'; import { SandboxGrantService } from './services/tools/sandbox-grant.service.js';
+import { SandboxGrantsController } from './controllers/sandbox-grants.controller.js'; import { RunsController } from './controllers/runs.controller.js';
+import { PluginsController } from './controllers/plugins.controller.js'; import { probeSandboxWritable } from './utils/sandbox-probe.js';
 import { RsiBridgeService } from './services/rsi/rsi-bridge.service.js';
 import { RsiSchedulerService, setRsiScheduler } from './services/rsi/scheduler.service.js'; import { createProactive, type ProactiveServices } from './services/proactive/proactive-wiring.js';
-import { AdaptRepository } from './services/fullstack-adapt/adapt.repository.js';
-import { AdaptService } from './services/fullstack-adapt/adapt.service.js';
-import { PageDesignService } from './services/fullstack-adapt/page-design.service.js';
-import { AdaptMergeService } from './services/fullstack-adapt/adapt-merge.service.js';
-import { FullstackAdversaryService } from './services/fullstack-adapt/fullstack-adversary.service.js';
-import { loadAdaptConfig } from './services/fullstack-adapt/config.js';
-import { setAdaptService } from './tools/builtin/fullstack-adapt.tool.js';
-import { setPageDesignService } from './tools/builtin/page-design.tool.js';
-import { setMergeAdaptService } from './tools/builtin/merge-adapt.tool.js';
-import { VerifyService } from './services/post-sync-verify/verify.service.js';
-import { VerifyRepository } from './services/post-sync-verify/report.repository.js';
-import { loadVerifyConfig } from './services/post-sync-verify/config.js';
+import { AdaptRepository } from './services/fullstack-adapt/adapt.repository.js'; import { AdaptService } from './services/fullstack-adapt/adapt.service.js';
+import { PageDesignService } from './services/fullstack-adapt/page-design.service.js'; import { AdaptMergeService } from './services/fullstack-adapt/adapt-merge.service.js';
+import { FullstackAdversaryService } from './services/fullstack-adapt/fullstack-adversary.service.js'; import { loadAdaptConfig } from './services/fullstack-adapt/config.js';
+import { setAdaptService } from './tools/builtin/fullstack-adapt.tool.js'; import { setPageDesignService } from './tools/builtin/page-design.tool.js';
+import { setMergeAdaptService } from './tools/builtin/merge-adapt.tool.js'; import { VerifyService } from './services/post-sync-verify/verify.service.js';
+import { VerifyRepository } from './services/post-sync-verify/report.repository.js'; import { loadVerifyConfig } from './services/post-sync-verify/config.js';
 import { setPostSyncVerifyService } from './tools/builtin/post-sync-verify.tool.js';
 import { assembleCodeReview } from './services/code-review/assembly.js'; import { resolveChallengerCreds } from './services/code-review/challenger-creds.js';
 
@@ -179,7 +139,6 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   const capabilities = new ProviderCapabilityRepository(db);
   const providerModels = new ProviderModelRepository(db);
   const modelSyncLog = new ModelSyncLogRepository(db);
-  const anchors = new AnchorRepository(db);
 
   const registry = new ToolRegistry();
   registry.registerAll(BUILTIN_TOOLS);
@@ -201,9 +160,11 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     enabled: config.checkpointEnabled,
     maxFiles: config.checkpointMaxFiles,
     maxBytes: config.checkpointMaxBytes,
+    // 保留策略：CHECKPOINT_MAX_RUNS / CHECKPOINT_RETENTION_MB（0 = 不限；缺省 20 run / 200 MB）
+    retentionMaxRuns: config.checkpointMaxRuns,
+    retentionMaxMb: config.checkpointRetentionMb,
   });
   // Anchor service: extraction, storage, and retrieval of context anchors.
-  const anchorExtractor = new DefaultAnchorExtractor();
   const anchorService = new AnchorService(db);
   // ── fullstack-adapt 服务装配（在 CheckpointService 之后追加，依赖 checkpointService 供回滚）──
   const adaptConfig = loadAdaptConfig(process.env);
@@ -286,7 +247,8 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   // D33：数据保留 + WAL checkpoint + freelist 空间回收（文件库才需要；内存库跳过）。
   startDbMaintenance(db, dbPath !== ':memory:', config.retentionDays, config.dbMaintenanceIntervalHours);
   // RunState：run 级结构化状态 + 模板化汇报卡（默认仅实质变化时出）。
-  const runStateService = new RunStateService(db, { everyRun: config.runReportEvery });
+  // R51-C2：成本阈值从代码常量（?? 8000）变成 env 可调（RUN_REPORT_COST_THRESHOLD，0 = 关闭）。
+  const runStateService = new RunStateService(db, { everyRun: config.runReportEvery, costTokenThreshold: config.runReportCostThreshold });
   // 证据链保留策略在 run 收尾后异步执行；保留配置挂到 runtime 上供后续 endpoint 调用。
   // 试用锁定：无 BYOK Key 的请求固定走服务端上游（默认 NVIDIA；TRIAL_BASE_URL 非空则走自建网关，源码不写死地址）。
   const trialLock =
@@ -310,6 +272,11 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   // R4：真实最小生成探测（max_tokens=1），失败只 warn；结果缓存 5 分钟。
   if (config.nodeEnv !== 'test' && trialLock) void trialHealth.checkOnce();
   const heldout = createHeldoutShadow(db as never, policy, adapter); // P1-6/P2：影子评估（HELDOUT_SHADOW=1 开启，默认关零行为）
+
+  // 技能库（DEBATE-C4 接线）：构造必须在 loop 之前 —— loop 的 buildSystemPrompt 消费 deps.skillLibrary
+  // （按 req.message 匹配 topK=3 → 「【相关技能…】」段；SKILL_LIBRARY_ENABLED 默认 true）。
+  const skillLibraryEnabled = opts.skillLibraryEnabled ?? config.skillLibraryEnabled;
+  const skillLibrary = new SkillLibraryService({ db, enabled: skillLibraryEnabled }); seedSkills(skillLibrary, BUILTIN_STRATEGY_SKILLS); // 内置策略技能 seed（幂等；未启用静默 0）
 
   const loop = new AgentLoopService({
     sessions,
@@ -350,6 +317,8 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     trace: traceService,
     // 工作区快照：loop 在每轮文件修改前捕获本轮将改动的文件；未启用时不捕获。
     checkpoint: checkpointService,
+    // 技能库注入（DEBATE-C4）：buildSystemPrompt 按 req.message 匹配 topK=3 → 注入技能段。
+    skillLibrary,
     // 工作区外目录授权：越界访问先弹一次，放行后并入 allowedDirs。
     grants: sandboxGrants, contractAuthority, budgetAuthority, // A-14/15：仅签发契约/预算的会话叠加校验
     // 独立复核 + RunState：旁路能力，异常不阻断主流程。
@@ -383,7 +352,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   const pluginsController = new PluginsController();
 
   const mcpStore = new McpConfigStore(config.mcpConfigPath || undefined);
-  const mcpManager = new McpManagerService(mcpStore, registry);
+  const mcpManager = new McpManagerService(mcpStore, registry, { heartbeatIntervalMs: config.mcpHeartbeatIntervalMs });
   const mcpController = new McpController(mcpStore, mcpManager); mcpManager.connectEnabled(); // 启动即连 enabled 的 MCP server（内部 best-effort，不阻断启动）
 
   // 上游模型同步：装配 service（载入 DB 快照预热，重启首拉前不丢数据）
@@ -429,12 +398,10 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   const rsiVerifyController = new RsiVerifyController(db);
   const rsiProposalsController = new RsiProposalsController(db);
   const rsiReflectionController = new RsiReflectionController(db);
-  const anchorController = new AnchorController(anchorService);
+  const anchorController = new AnchorController(anchorService, sessions);
 
-  // 可观测面（只读）：三者都不在执行路径上（轨迹/技能库=数据面，能力目录=状态面）。
+  // 能力目录 = 状态面（只读）；轨迹 / 技能库已接进 loop 执行路径（trace / skillLibrary，DEBATE-C4）。
   // 能力目录每个事实都用 getter 现算而不是构造期快照 —— 否则「刚禁用工具、能力目录仍写已启用」会误导。
-  const skillLibraryEnabled = opts.skillLibraryEnabled ?? config.skillLibraryEnabled;
-  const skillLibrary = new SkillLibraryService({ db, enabled: skillLibraryEnabled }); seedSkills(skillLibrary, BUILTIN_STRATEGY_SKILLS); // 内置策略技能 seed（幂等；未启用静默 0）
   // 工具启用判定与 ToolsController 共用同一份 ToolEnableContext；否则「工具管理显示禁用、能力目录算可用」会两边打架。
   const toolEnableCtx = { sandboxRoot: config.sandboxRoot, mcpConnected: false };
   const capabilityRegistry = new CapabilityRegistryService({

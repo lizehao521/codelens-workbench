@@ -33,12 +33,14 @@ export function checkConfigConsistency(files: ScannedFile[], config: AdaptConfig
       const bd = JSON.parse(backPkg.content) as { dependencies?: Record<string, string> };
       const fdDeps = fd.dependencies ?? {};
       const bdDeps = bd.dependencies ?? {};
-      const allKeys = new Set([...Object.keys(fdDeps), ...Object.keys(bdDeps)]);
-      for (const key of allKeys) {
+      // 只比**共同依赖**（交集）：单侧依赖的缺失归 dependency-alignment 维度报，
+      // 本维度拿并集比会把每条单侧依赖都误报成「共同依赖版本不一致：… / 缺失」。
+      for (const key of Object.keys(fdDeps)) {
+        if (!Object.prototype.hasOwnProperty.call(bdDeps, key)) continue;
         const fv = fdDeps[key];
         const bv = bdDeps[key];
         if (fv !== bv) {
-          result.push(suggest('package.json', 1, `共同依赖 ${key} 版本不一致：前端 ${fv ?? '缺失'} / 后端 ${bv ?? '缺失'}`));
+          result.push(suggest('package.json', 1, `共同依赖 ${key} 版本不一致：前端 ${fv} / 后端 ${bv}`));
         }
       }
     } catch {
@@ -67,9 +69,9 @@ export function checkConfigConsistency(files: ScannedFile[], config: AdaptConfig
       result.push(suggest(vite.relativePath, 1, 'vite.config.ts 未显式配置端口，建议统一端口声明'));
     }
   }
-  // .env.example 键名对齐
-  const frontEnv = files.find((f) => f.relativePath === 'client/.env.example' || f.relativePath.endsWith('/.env.example'));
-  const backEnv = files.find((f) => f.relativePath === 'server/.env.example' || f.relativePath.endsWith('/server/.env.example'));
+  // .env.example 键名对齐（精确到层：server 的模板不得当前端，反之亦然）
+  const frontEnv = files.find((f) => !f.skipReason && (f.relativePath === 'client/.env.example' || f.relativePath.endsWith('/client/.env.example')));
+  const backEnv = files.find((f) => !f.skipReason && (f.relativePath === 'server/.env.example' || f.relativePath.endsWith('/server/.env.example')));
   if (frontEnv && backEnv) {
     const frontKeys = new Set(frontEnv.content.split('\n').map((l) => l.split('=')[0]?.trim()).filter((k) => k && !k.startsWith('#')));
     const backKeys = new Set(backEnv.content.split('\n').map((l) => l.split('=')[0]?.trim()).filter((k) => k && !k.startsWith('#')));

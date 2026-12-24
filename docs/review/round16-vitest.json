@@ -1,0 +1,24 @@
+{
+  "round": 16,
+  "command": "node node_modules/vitest/vitest.mjs run --reporter=json --outputFile=../docs/review/round16-vitest.raw.json (cwd=server)",
+  "exit": 0,
+  "success": true,
+  "numTotalTestSuites": 1403,
+  "numPassedTestSuites": 1403,
+  "numFailedTestSuites": 0,
+  "numTotalTests": 3719,
+  "numPassedTests": 3719,
+  "numFailedTests": 0,
+  "numPendingTests": 0,
+  "testFiles": 449,
+  "baselineRound15": { "testFiles": 447, "tests": 3701 },
+  "delta": { "testFiles": 2, "tests": 18 },
+  "deltaDetail": {
+    "tests/async-handler-wiring.test.ts (新)": 7,
+    "tests/artifacts-read-guard.test.ts (新)": 3,
+    "tests/redirect-headers.test.ts (+4)": 4,
+    "tests/proactive-run-target.test.ts (+3)": 3,
+    "tests/artifacts-panel.test.ts (+1，另 C5 三例拆至 artifacts-read-guard)": 1
+  },
+  "note": "原始 JSON 报告体量大（含每用例结果），已在此仅保留汇总计数；原始文件已收敛为占位。"
+}

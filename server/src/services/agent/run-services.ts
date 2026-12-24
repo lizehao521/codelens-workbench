@@ -20,7 +20,7 @@ import type { RunStateService } from './run-state.service.js';
 
 type ExecutorBase = Pick<
   ExecutorDeps,
-  'toolCalls' | 'toolResults' | 'approvals' | 'sse' | 'sandboxRoot' | 'allowedDirs' | 'planWriteProvider' | 'writeScope'
+  'toolCalls' | 'toolResults' | 'approvals' | 'sse' | 'sandboxRoot' | 'allowedDirs' | 'planWriteProvider' | 'writeScope' | 'contextOccupancy' | 'finishReason' | 'budgetAuthority'
 >;
 
 export function buildToolExecutor(
@@ -89,10 +89,12 @@ export function buildContextManager(input: {
   model: string;
   sse: SseWriter;
   turnSignal: AbortSignal;
+  bumpCounters?: (messageCountDelta: number, tokensDelta: number) => void;
 }): ContextManager {
-  const { messages, channelRouter, adapter, baseUrl, apiKey, model, sse, turnSignal } = input;
+  const { messages, channelRouter, adapter, baseUrl, apiKey, model, sse, turnSignal, bumpCounters } = input;
   return new ContextManager({
     messages,
+    bumpCounters,
     resolveContextWindow: (provider, modelId) =>
       channelRouter.resolveCapabilities(provider, modelId).contextWindow,
     sse,

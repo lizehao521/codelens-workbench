@@ -59,6 +59,31 @@ describe('loop-budget · checkTermination', () => {
     expect(checkTermination(b, 999_999).kind).toBe('continue');
   });
 
+  it('显式硬闸只在阈值处触发，且记录真实预算种类/分母', () => {
+    const byIterations = createBudget({ iteration: 11, maxIterations: 12 });
+    expect(checkTermination(byIterations).kind).toBe('continue');
+    byIterations.iteration = 12;
+    const iter = checkTermination(byIterations);
+    expect(iter.kind === 'stop' && iter.budget).toEqual({ kind: 'iterations', limit: 12, used: 12, atStep: 12 });
+
+    const byTime = createBudget({ startedAt: 1000, hardWallClockMs: 30_000 });
+    expect(checkTermination(byTime, 0, 0, 30_999).kind).toBe('continue');
+    const time = checkTermination(byTime, 0, 0, 31_000);
+    expect(time.kind === 'stop' && time.budget).toEqual({ kind: 'wall_clock', limit: 30_000, used: 30_000, atStep: 0 });
+
+    const byTokens = createBudget({ hardTokenBudget: 40_000 });
+    expect(checkTermination(byTokens, 39_999).kind).toBe('continue');
+    const tokens = checkTermination(byTokens, 40_000);
+    expect(tokens.kind === 'stop' && tokens.budget).toEqual({ kind: 'tokens', limit: 40_000, used: 40_000, atStep: 0 });
+    expect(tokens.kind === 'stop' && tokens.finishReason).toBe('budget_exhausted');
+  });
+
+  it('0 关闭硬闸；abort 优先级高于三个硬闸', () => {
+    expect(checkTermination(createBudget({ iteration: 999, startedAt: 0, maxIterations: 0, hardWallClockMs: 0, hardTokenBudget: 0 }), 999_999, 0, 999_999)).toEqual({ kind: 'continue' });
+    const result = checkTermination(createBudget({ iteration: 99, aborted: true, maxIterations: 1, hardWallClockMs: 1, hardTokenBudget: 1 }), 100, 0, 1_000);
+    expect(result.kind === 'stop' && result.finishReason).toBe('aborted');
+  });
+
   it('stops on user abort', () => {
     const t = checkTermination(createBudget({ aborted: true }));
     expect(t.kind).toBe('stop');

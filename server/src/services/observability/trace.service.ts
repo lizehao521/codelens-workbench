@@ -185,9 +185,11 @@ export class TraceService {
   /**
    * 记录一条 span。
    *
-   * seq 由服务内部按当前轨迹的 span_count 递增分配，并与 span_count 的回写
-   * 放在**同一个事务**里：span 与计数要么一起进去，要么都不进去。
-   * 因此不变式恒为 `span_count = 该轨迹的 span 条数 = 最大 seq`。
+   * seq 与 span_count 都由仓储的 `appendSpan` 在同一条语句里现算：seq 取该轨迹
+   * 现有 `MAX(seq)+1`（不依赖可漂移的 `span_count` 缓存），span_count 回读
+   * `COUNT(*)` 修正为真实行数。因此不变式恒为
+   * `span_count = 该轨迹的 span 条数 = 最大 seq`（即便历史库的缓存计数已经漂移，
+   * 下一次写入就会自愈）。
    *
    * 降级规则（都不抛错）：
    *  - 未启用 → null
@@ -216,11 +218,9 @@ export class TraceService {
         // 两种情况都不该让主链路报错。
         if (!trace) return null;
 
-        const seq = trace.span_count + 1;
-        this.repo.insertSpan({
+        const seq = this.repo.appendSpan({
           id: spanId,
           traceId,
-          seq,
           kind,
           name,
           status,
@@ -228,7 +228,6 @@ export class TraceService {
           durationMs,
           createdAt,
         });
-        this.repo.setSpanCount(traceId, seq);
 
         return {
           spanId,

@@ -107,7 +107,9 @@ const byDim = {};
 for (const t of tasks) byDim[t.strengthens] = (byDim[t.strengthens] ?? 0) + 1;
 
 if (!QUIET) {
-  console.log(`题数 ${tasks.length}：` + Object.entries(byDim).map(([k, v]) => `${k}=${v}`).join(' ') || '无');
+  // R9-C5：`+` 的优先级高于 `||`，旧写法 `'题数 N：' + join(...) || '无'` 的兜底
+  // 是死分支（左侧永远是字符串）。把 `||` 挪进模板里，空题集时才真的走「无」。
+  console.log(`题数 ${tasks.length}：${Object.entries(byDim).map(([k, v]) => `${k}=${v}`).join(' ') || '无'}`);
   if (coverage) {
     console.log(`账本覆盖（只报不判）：${coverage.covered}/${coverage.done}`);
     if (coverage.missing.length) {

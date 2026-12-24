@@ -18,12 +18,8 @@ import type { ToolDefinition, ToolOutcome } from '../../types/tool.js';
 import { config } from '../../config/env.js';
 import { resolveInSandboxAsync } from './path-jail.js';
 import { killProcessTree } from './process-tree.js';
-import {
-  buildExecEnv,
-  evaluateExecCommand,
-  resolveExecTimeout,
-  resolveExecutable,
-} from './sys-exec.policy.js';
+import { buildExecEnv, evaluateExecCommand, resolveExecTimeout, resolveExecutable } from './sys-exec.policy.js';
+import { execSpawnSpec, resolveCmdShim } from './exec-cmd-shim.js';
 import { makeSink } from './sys-exec.sink.js';
 
 /** stdout 上限 8 KB、stderr 4 KB；头尾各保一半，绝不静默丢尾。 */
@@ -131,7 +127,7 @@ export const sysExecTool: ToolDefinition = {
     }
 
     // ── 可执行文件解析：白名单内的逻辑名 → PATH 上的绝对路径 ─────────────
-    const execPath = resolveExecutable(policy.command);
+    const execPath = resolveExecutable(policy.command) ?? resolveCmdShim(policy.command);
     if (!execPath) {
       return fail(
         'EXEC_NOT_FOUND',
@@ -154,6 +150,9 @@ export const sysExecTool: ToolDefinition = {
     const timeoutMs = resolveExecTimeout(args.timeoutMs);
     ctx.reportProgress('exec', `执行 ${policy.command}（${execArgs.length} 个参数，超时 ${timeoutMs}ms）`);
 
+    const spec = execSpawnSpec(execPath, execArgs);
+    if ('error' in spec) return fail('EXEC_ARGS_REJECTED', 'security', spec.error);
+
     return await new Promise<ToolOutcome>((resolve) => {
       const outSink = makeSink(EXEC_STDOUT_CAP);
       const errSink = makeSink(EXEC_STDERR_CAP);
@@ -164,7 +163,7 @@ export const sysExecTool: ToolDefinition = {
       let timer: NodeJS.Timeout | undefined;
       let settleGuard: NodeJS.Timeout | undefined;
 
-      const child = spawn(execPath, execArgs, {
+      const child = spawn(spec.file, spec.args, {
         cwd: jail.absolutePath,
         env,
         shell: false, // 硬约束：绝不解释 args

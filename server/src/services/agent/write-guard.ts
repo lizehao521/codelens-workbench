@@ -19,6 +19,7 @@
  *     检查 —— 类型错误留给写入后的 type_check / 测试，避免把闸门做重。
  */
 
+import path from 'node:path';
 import ts from 'typescript';
 import { evaluatePlanAdmission, type AdmissionItem } from '../plan/plan-admission.js';
 
@@ -121,13 +122,25 @@ export const FS_WRITE_OPERATIONS = new Set(['create', 'overwrite', 'append', 're
  * 老调用方行为不变；只有显式 declare 了范围的 run 才受约束。
  * 前缀比较统一成正斜杠 + 去尾斜杠，路径要么精确相等、要么是「前缀 + /」的子路径，
  * 避免 `/src/utils` 误匹配 `/src/utilss`。
+ *
+ * 词法自归一（R40-C1）：路径与前缀都先 `posix.normalize` 折叠 `.` / `..` 段，
+ * 不接受调用方已归一的前提（`./src/x.ts` 曾被判越界、`src/../../etc/passwd`
+ * 曾被判放行）；归一后仍以 `..` 开头（上跳段）的一律 fail-closed 拒绝。
  */
+function normalizeRelPath(p: string): string {
+  return path.posix.normalize(p.replace(/\\/g, '/')).replace(/\/+$/, '');
+}
+
 export function writeScopeFor(relPath: string, allowedPrefixes?: readonly string[] | null): WriteGateVerdict {
   if (!allowedPrefixes || allowedPrefixes.length === 0) return { allowed: true };
-  const norm = relPath.replace(/\\/g, '/');
+  const norm = normalizeRelPath(relPath);
+  // 上跳段 fail-closed：归一后仍以 `..` 开头说明路径想跳出声明范围，直接拒绝。
+  if (norm === '..' || norm.startsWith('../')) {
+    return { allowed: false, reason: `NOT_RUN：写入路径 ${relPath} 含上跳段（..），不接受` };
+  }
   const inScope = allowedPrefixes.some((prefix) => {
-    const np = prefix.replace(/\\/g, '/').replace(/\/+$/, '');
-    if (!np) return false;
+    const np = normalizeRelPath(prefix);
+    if (!np || np === '.' || np === '..' || np.startsWith('../')) return false;
     return norm === np || norm.startsWith(`${np}/`);
   });
   if (inScope) return { allowed: true };

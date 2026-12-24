@@ -42,13 +42,6 @@ export function getFatalStats(): FatalStats {
     total: state.uncaughtException + state.unhandledRejection,
   };
 }
-
-/** 测试用：清零（避免用例之间互相污染）。 */
-export function resetFatalStats(): void {
-  state.uncaughtException = 0;
-  state.unhandledRejection = 0;
-  state.lastAt = 0;
-}
 /*
  * ── 测试运行备注（RSI 审查 NEW4 增补）──────────────────────────────────────
  * 测试目的：证明「全局兜底不退出」不等于「健康面永远 ok」：

@@ -9,6 +9,12 @@ export const HTTP_WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export const FS_DELETE_OPERATIONS = new Set(['delete']);
 // 清空目录内容（保留目录本身）属于批量销毁，需两步确认（two_step）。
 export const FS_PURGE_OPERATIONS = new Set(['purge']);
+/**
+ * 「改写/摧毁已有内容」的操作集合 —— 与 security-gateway.ts 的 high/hard 档一一对应：
+ * delete（不可逆）、overwrite（目标已存在时不可逆）、replace（目标已存在时破坏性同级）。
+ * 三者归入同一个豁免键 fsDestructive，用户打开「免审批」后待遇一致。
+ */
+export const FS_DESTRUCTIVE_OPERATIONS = new Set(['delete', 'overwrite', 'replace']);
 
 /**
  * MCP 风险分级冲突复核（fail-closed）。
@@ -63,7 +69,11 @@ export function exemptCategory(toolName: string, args: Record<string, unknown> =
   if (toolName === 'fs.write') {
     const op = String(args.operation ?? '');
     if (FS_PURGE_OPERATIONS.has(op)) return 'purge';
-    if (FS_DELETE_OPERATIONS.has(op) || op === 'overwrite') return 'fsDestructive';
+    // replace 必须与 overwrite 同级归入 fsDestructive：security-gateway.ts 对两者在
+    // 「目标已存在」时给出的是同一条 high/hard 判决（原文：replace 可一次性替换已有文件的
+    // 大段内容，破坏性与 overwrite 同级）。豁免表若只列 overwrite，用户打开「免审批」后
+    // 仍会在 replace 上被弹两次审批条——同一风险等级两套待遇，用户只会认为开关坏了。
+    if (FS_DESTRUCTIVE_OPERATIONS.has(op)) return 'fsDestructive';
   }
   if (toolName === 'http.request') {
     const method = args.method === undefined ? 'GET' : String(args.method).toUpperCase();

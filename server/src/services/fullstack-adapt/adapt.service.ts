@@ -20,10 +20,10 @@ import type {
   AdaptExecutionContext,
   AdaptChange,
   AdaptPlan,
-  AdaptDimensionCoverage,
 } from './types.js';
 import type { AdaptRepository } from './adapt.repository.js';
 import type { FullstackAdversaryService } from './fullstack-adversary.service.js';
+import { computeCoverage } from './coverage-calculator.js';
 import { checkDirectoryStructure } from './dimension-checkers/directory-structure.checker.js';
 import { checkConfigConsistency } from './dimension-checkers/config-consistency.checker.js';
 import { checkInterfaceContract } from './dimension-checkers/interface-contract.checker.js';
@@ -32,6 +32,9 @@ import { checkRouteMapping } from './dimension-checkers/route-mapping.checker.js
 import { AppError } from '../../utils/errors.js';
 
 const DIMENSIONS: readonly AdaptDimension[] = ['目录结构', '配置一致性', '接口契约', '依赖对齐', '路由映射'];
+
+/** 变更级别顺序（必要 > 建议 > 可选）：severityThreshold 用它决定保留档位。 */
+const LEVEL_ORDER: Record<string, number> = { 必要: 3, 建议: 2, 可选: 1 };
 
 /** 维度检查器签名。 */
 type Checker = (files: ScannedFile[], config: AdaptConfig) => AdaptChange[];
@@ -63,18 +66,35 @@ export class AdaptService {
     // 非对抗：纯静态分析（确定性）
     const files = await scanFiles(request.scope, request.granularity, ctx.sandboxRoot, ctx.allowedDirs, this.config);
     const allChanges: AdaptChange[] = [];
+    const checkErrors: string[] = [];
+    const failedDimensions: Partial<Record<AdaptDimension, string>> = {};
     for (const dim of DIMENSIONS) {
       if (!request.dimensions[dim]) {
         continue; // 禁用维度在覆盖计算中标注'已禁用'
       }
       try {
         allChanges.push(...CHECKERS[dim]!(files as never, this.config));
-      } catch {
-        // 该维度检查失败，继续其余维度（容错）
+      } catch (err) {
+        // H：检查器异常必须留痕。旧实现 catch{} 静默跳过 → 无变更 →
+        // computeCoverage 把该维度收口成「通过」，等于用「没测」换绿灯。
+        const reason = err instanceof Error ? err.message : String(err);
+        const message = `${dim}：${reason}`;
+        checkErrors.push(message);
+        // 同一维度只留首条，避免 coverage 占位被刷屏。
+        failedDimensions[dim] = failedDimensions[dim] ?? message;
       }
     }
+    if (checkErrors.length > 0) {
+      ctx.reportProgress('adapt', `${checkErrors.length} 个维度检查失败，已计入计划 errors`);
+    }
+    // 严重级别阈值过滤（契约：fullstack.adapt 的 severityThreshold「低于阈值的变更不报告」）。
+    // 缺省不过滤；三档 必要 > 建议 > 可选，保留 >= 阈值的变更。覆盖与落库同源（过滤后再算）。
+    const thresholdRank = request.severityThreshold ? (LEVEL_ORDER[request.severityThreshold] ?? 0) : 0;
+    const visibleChanges = thresholdRank > 0
+      ? allChanges.filter((c) => (LEVEL_ORDER[c.level] ?? 0) >= thresholdRank)
+      : allChanges;
     // 维度覆盖：通过/变更清单/已禁用，5 维全覆盖，禁止遗漏
-    const coverage = this.computeCoverage(allChanges, request.dimensions);
+    const coverage = computeCoverage(visibleChanges, request.dimensions, failedDimensions);
     const plan: AdaptPlan = {
       planId: randomUUID(),
       scope: request.scope,
@@ -82,10 +102,11 @@ export class AdaptService {
       adaptedAt: new Date().toISOString(),
       dimensionCoverage: coverage,
       status: '待确认',
+      ...(checkErrors.length > 0 ? { errors: checkErrors } : {}),
     };
     await this.repo.saveAdaptPlan(plan);
-    await this.repo.saveAdaptChanges(allChanges);
-    ctx.reportProgress('adapt', `适配完成：${allChanges.length} 个变更`);
+    await this.repo.saveAdaptChanges(visibleChanges);
+    ctx.reportProgress('adapt', `适配完成：${visibleChanges.length} 个变更`);
     return { adaptPlan: plan };
   }
 
@@ -107,28 +128,5 @@ export class AdaptService {
       await this.repo.saveAdversaryRecord(advResult.record, advResult.adaptPlan.planId);
     }
     return { adaptPlan: advResult.adaptPlan, adversaryRecord: advResult.record };
-  }
-
-  /**
-   * 维度覆盖计算：关闭→'已禁用'，有→变更清单，否则→'通过'。
-   * 5 维全覆盖，禁止遗漏（spec.md §5.1.1.7）。
-   */
-  private computeCoverage(changes: AdaptChange[], dimensions: Readonly<Record<AdaptDimension, boolean>>): AdaptDimensionCoverage {
-    const c: AdaptDimensionCoverage = {
-      目录结构: '通过',
-      配置一致性: '通过',
-      接口契约: '通过',
-      依赖对齐: '通过',
-      路由映射: '通过',
-    };
-    for (const dim of DIMENSIONS) {
-      if (!dimensions[dim]) {
-        c[dim] = '已禁用';
-        continue;
-      }
-      const dc = changes.filter((ch) => ch.dimension === dim);
-      c[dim] = dc.length > 0 ? dc : '通过';
-    }
-    return c;
   }
 }

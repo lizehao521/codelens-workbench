@@ -1,6 +1,6 @@
 /** Schema DDL — single source of truth; kept as one string so DB and reviewed doc cannot drift. */
 import { PLAN_SCHEMA_DDL, applyPlanMigration } from './plan-schema.js';
-import { FULLSTACK_ADAPT_SCHEMA_DDL, applyFullstackAdaptMigration } from '../services/fullstack-adapt/migration.js';
+import { FULLSTACK_ADAPT_SCHEMA_DDL, applyFullstackAdaptMigration, applyPageDesignAdversaryMigration } from '../services/fullstack-adapt/migration.js';
 import { POST_SYNC_VERIFY_SCHEMA_DDL, applyPostSyncVerifyMigration } from '../services/post-sync-verify/migration.js';
 import { CODE_REVIEW_SCHEMA_DDL, applyCodeReviewMigration } from '../services/code-review/migration.js';
 import { applyTraceSpanSeqUnique, type MigrationDb } from './schema-migrations.js';
@@ -676,7 +676,7 @@ export function applyMigrations(db: MigrationDb): number[] {
   // adapt_merge_results）──────────────────────────────────────────────────
   // DDL 已由 SCHEMA_SQL 的 CREATE TABLE IF NOT EXISTS 幂等建出；这里显式做版本记账，
   // 旧库升上来后不会漏。
-  applied.push(...applyFullstackAdaptMigration(db));
+  applied.push(...applyFullstackAdaptMigration(db)); applied.push(...applyPageDesignAdversaryMigration(db)); // 022 page_designs 对抗记录列
 
   // ── 012：post-sync-verify 验证记录表（verify_records）──────────────────────────
   // DDL 已由 SCHEMA_SQL 的 CREATE TABLE IF NOT EXISTS 幂等建出；这里显式做版本记账，

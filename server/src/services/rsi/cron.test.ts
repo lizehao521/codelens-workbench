@@ -7,7 +7,7 @@
  * 避免随机器时区与当前时刻漂移。
  */
 import { describe, it, expect } from 'vitest';
-import { parseCron, nextCronTime } from './cron.js';
+import { parseCron, nextCronTime, nextCronTimeFromExpr } from './cron.js';
 
 describe('parseCron + nextCronTime', () => {
   it('*/5 * * * * 从 10:00 算出 10:05', () => {
@@ -53,14 +53,30 @@ describe('parseCron + nextCronTime', () => {
     expect(() => parseCron('a b c d e')).toThrow(/invalid cron/);
   });
 
-  it('dom 与 dow 同时限定时的「或」语义', () => {
+  it('显式声明的不支持扩展（L/W/#/秒段）一律抛 invalid cron；受支持写法仍可解析（R20-C6）', () => {
+    for (const expr of ['0 0 L * *', '0 0 * * 1L', '0 0 15W * *', '0 0 * * 1#2', '0 0 0 * * *']) {
+      expect(() => parseCron(expr)).toThrow(/invalid cron/);
+    }
+    // 对照：同位置的普通值仍解析成功（不是把整个字段都拒了）
+    expect(parseCron('0 0 15 * *').daysOfMonth).toEqual([15]);
+  });
+
+  it('dom 与 dow 同时限定时的「或」语义（整时刻断言，防 AND 假绿）', () => {
     // 每月 15 日 或 周一，9:00
     const s = parseCron('0 9 15 * 1');
-    // 2026-01-12 是周一（非 15 日）→ 应命中
+    // 2026-01-12 是周一（非 15 日）→ 应命中；下一个周一是 1-19，但 1-15 更早（15 日命中 dom）
     const from = new Date(2026, 0, 12, 9, 0, 0);
     const next = nextCronTime(s, from);
-    // 下一个周一是 1-19，但 1-15 更早（15 日命中 dom）
-    expect(next.getDate()).toBe(15);
-    expect(next.getHours()).toBe(9);
+    expect(next.getTime()).toBe(new Date(2026, 0, 15, 9, 0, 0).getTime());
+    // 反例：误走 AND 语义时下一命中是 2026-06-15（周一且 15 日，date 也是 15）——必须不是它
+    expect(next.getTime()).not.toBe(new Date(2026, 5, 15, 9, 0, 0).getTime());
+  });
+
+  it('nextCronTimeFromExpr 与 parseCron+nextCronTime 同口径（双限定不漏「或」）', () => {
+    const from = new Date(2026, 0, 12, 9, 0, 0);
+    const viaExpr = nextCronTimeFromExpr('0 9 15 * 1', from).getTime();
+    const viaSchedule = nextCronTime(parseCron('0 9 15 * 1'), from).getTime();
+    expect(viaExpr).toBe(viaSchedule);
+    expect(viaExpr).toBe(new Date(2026, 0, 15, 9, 0, 0).getTime());
   });
 });

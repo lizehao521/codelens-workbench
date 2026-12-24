@@ -13,6 +13,7 @@
 
 import type { Db } from '../../repositories/db.js';
 import { getProvider, listProviders } from '../../providers/registry.js';
+import type { ProviderInfo } from '../../types/index.js';
 
 export interface RunTarget {
   provider: string;
@@ -21,6 +22,27 @@ export interface RunTarget {
 
 export const ROUTINE_PROVIDER_ENV = 'ROUTINE_PROVIDER';
 export const ROUTINE_MODEL_ENV = 'ROUTINE_MODEL';
+
+/**
+ * registry 为空时的占位目标（静态 registry 9 家下生产不可达，但「永不抛」契约要求有最后一档）。
+ * R16-C3（P-18）：从 resolveRunTarget 末尾抽出来，让这一档可被判据直接覆盖。
+ */
+export const FALLBACK_RUN_TARGET: Readonly<RunTarget> = Object.freeze({
+  provider: 'deepseek',
+  model: 'deepseek-v3',
+});
+
+/**
+ * 从 provider 列表里选出「至少跑得起来」的目标：首个 provider 的 defaultModel（缺省→首个 model）。
+ * 空表 → 占位 FALLBACK_RUN_TARGET。每次返回新对象（调用方改它不影响后续调用）。
+ */
+export function pickProviderTarget(providers: readonly ProviderInfo[]): RunTarget {
+  const first = providers[0];
+  if (first) {
+    return { provider: first.id, model: first.defaultModel || first.models[0]?.id || '' };
+  }
+  return { ...FALLBACK_RUN_TARGET };
+}
 
 /** 解析本次主动型 run 的目标模型；永不抛（最坏情况回落到 registry 默认）。 */
 export function resolveRunTarget(db: Db, env: NodeJS.ProcessEnv = process.env): RunTarget {
@@ -41,11 +63,8 @@ export function resolveRunTarget(db: Db, env: NodeJS.ProcessEnv = process.env): 
     return { provider: recent.provider, model: recent.model };
   }
 
-  const first = listProviders()[0];
-  if (first) {
-    return { provider: first.id, model: first.defaultModel || first.models[0]?.id || '' };
-  }
   // registry 为空（被外部同步清空等极端情形）：给一个语法合法的占位，
   // 让 run 在 prepareSession 里以 MISSING_API_KEY / 上游错误收场，而不是在这里崩。
-  return { provider: 'deepseek', model: 'deepseek-v3' };
+  // R16-C3：占位档与「取首个 provider」同属 pickProviderTarget，可被单测直接覆盖。
+  return pickProviderTarget(listProviders());
 }

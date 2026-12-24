@@ -43,12 +43,9 @@ export function createDb(filePath: string): Db {
   const raw = openDatabase(filePath);
   let depth = 0;
 
-  function normalize(params?: SqlParams): Array<string | number | null> | Record<string, string | number | null> | undefined {
-    if (!params) return undefined;
-    if (Array.isArray(params)) return params;
-    return params;
-  }
-
+  // 参数只有两种形态（类型契约 SqlParams）：数组 → 位置参数展开；对象 → 命名参数整体绑定
+  // （node:sqlite 原生支持）；undefined → 无参数。原先的 normalize() 是恒等映射（三分支里
+  // 两条返回同一个值），删掉后分支直接看 params，行为逐字节等价。
   return {
     raw,
     exec(sql: string): void {
@@ -56,33 +53,29 @@ export function createDb(filePath: string): Db {
     },
     run(sql: string, params?: SqlParams) {
       const stmt = raw.prepare(sql);
-      const norm = normalize(params);
-      // 数组 → 位置参数展开；对象 → 命名参数整体绑定（node:sqlite 原生支持）。
-      const result = norm === undefined
+      const result = params === undefined
         ? stmt.run()
-        : Array.isArray(norm)
-          ? stmt.run(...norm)
-          : stmt.run(norm);
+        : Array.isArray(params)
+          ? stmt.run(...params)
+          : stmt.run(params);
       return { changes: Number(result.changes), lastInsertRowid: result.lastInsertRowid };
     },
     get<T>(sql: string, params?: SqlParams): T | undefined {
       const stmt = raw.prepare(sql);
-      const norm = normalize(params);
-      const row = norm === undefined
+      const row = params === undefined
         ? stmt.get()
-        : Array.isArray(norm)
-          ? stmt.get(...norm)
-          : stmt.get(norm);
+        : Array.isArray(params)
+          ? stmt.get(...params)
+          : stmt.get(params);
       return row as T | undefined;
     },
     all<T>(sql: string, params?: SqlParams): T[] {
       const stmt = raw.prepare(sql);
-      const norm = normalize(params);
-      const rows = norm === undefined
+      const rows = params === undefined
         ? stmt.all()
-        : Array.isArray(norm)
-          ? stmt.all(...norm)
-          : stmt.all(norm);
+        : Array.isArray(params)
+          ? stmt.all(...params)
+          : stmt.all(params);
       return rows as T[];
     },
     transaction<T>(fn: () => T): T {

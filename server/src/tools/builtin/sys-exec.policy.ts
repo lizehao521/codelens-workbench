@@ -49,9 +49,6 @@ const DENIED_RULES: readonly DeniedCommandRule[] = [
   { name: 'wget' },
 ];
 
-/** 命令名集合视图（保持既有导出面；判定一律走 DENIED_RULES）。 */
-export const DENIED_COMMANDS: readonly string[] = DENIED_RULES.map((rule) => rule.name);
-
 /** Windows 下无法在 shell:false 直接启动的脚本类型（.cmd/.bat 必须由 cmd.exe 解释）。 */
 const WINDOWS_SCRIPT_EXT = /\.(cmd|bat|ps1|vbs)$/i;
 
@@ -460,6 +457,9 @@ const GIT_NETWORK_SUBCOMMANDS: readonly string[] = [
 export function execRequiresTwoStep(command: string, args: readonly string[]): boolean {
   const name = normalize(command);
   if (name === 'node') return true;
+  // R2-L2：npm/npx 与 node 同等能力（`npm run` / `npx` 可执行任意包）；
+  // 第 10 行已点名「npm run 是白名单内的一击即穿」：同能力必须同门槛。
+  if (name === 'npm' || name === 'npx') return true;
   if (name === 'git') {
     const positional = args.map((a) => String(a)).filter((a) => !a.startsWith('-'));
     const sub = positional[0]?.toLowerCase();

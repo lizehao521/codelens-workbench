@@ -1,6 +1,6 @@
 // A-13 candidate — 资源装配与记忆治理架构（督导仲裁终版，吸收 A/B 双开对抗 finding）
 // 红线：纯新增模块，不改 src/、不改 tests/、不 promote 到 CI。
-// 架构分层（用户强调）：类型层→端口层(HashPort/StorePort)→治理层→装配层→适配层，依赖单向向下、端口可独立替换。
+// 架构分层：类型层 → 装配层（预算 + 可追溯 + 不静默丢弃）→ 治理层（门控 / 提炼 / 冲突 / 检索 / 证伪）；纯函数、无 IO。
 
 /* ==================== 类型层 ==================== */
 export interface ResourceDescriptor {
@@ -25,13 +25,6 @@ export interface MemoryConflict {
   resolution: 'keep-existing' | 'replace' | 'merge';
 }
 export interface RetrievalBudget { maxTokens: number; tierWeights: Record<MemoryTier, number>; }
-
-/* ==================== 端口层（依赖倒置：可注入加密哈希/存储） ==================== */
-export interface HashPort { hash(s: string): string; }
-export const defaultHash: HashPort = {
-  // 仅用作去重辅助；溯源改用 sourceId，冲突裁决不再依赖哈希字典序（修正 A-2/A-6）
-  hash(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); },
-};
 
 /* ==================== 装配层：确定性 + 预算 + 可追溯 + 不静默丢弃 ==================== */
 export function assemble(descriptors: ResourceDescriptor[], maxTokens = 8000): ResourceBundle {
@@ -124,7 +117,9 @@ export function retrieveWithBudget(query: string, store: Map<MemoryTier, string[
     const limit = Math.floor(budget.maxTokens * budget.tierWeights[tier]);
     let used = 0; // 修正 A-3：每层独立 used，procedural 不再吃掉 semantic/episodic 配额
     for (const mem of store.get(tier) ?? []) {
-      if (used + mem.length > limit) break;
+      // R15-C2（P-04）：超预算条「跳过」而非「截断」——此前 break 会让同层更短的后续记忆
+      // 永远不可达（一条未命中的长条目即可饿死整个后续列表）。预算检查仍在命中、入库前。
+      if (used + mem.length > limit) continue;
       const mTokens = tokensOf(mem);
       if (qTokens.some(t => mTokens.includes(t))) { results.push(mem); used += mem.length; }
     }

@@ -1,11 +1,15 @@
 /**
  * Plugins routes：UI 插件管理（列表 / 安装 / 卸载 / 启用/禁用）。
  *
- * 挂在 /api/v1 之下：
- *  - GET    /plugins              列表（内置 + 自定义）
+ * 挂在 /api/v1 之下（整组挂 managementGuard）：
+ *  - GET    /plugins              列表（仅自定义插件；内置插件在 client）
  *  - POST   /plugins              创建/安装插件
+ *  - POST   /plugins/import       导入 manifest
  *  - DELETE /plugins/:id          卸载插件
  *  - PATCH  /plugins/:id/toggle   启用/禁用插件
+ *
+ * 接线现状（轮 27）：client 插件是 localStorage 平行实现（client/src/plugins/store.ts），
+ * 不调本组端点 → 5/5 未引用（apiConsumers.unreferenced）。
  */
 
 import { Router } from 'express';

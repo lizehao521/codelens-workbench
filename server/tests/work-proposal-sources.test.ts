@@ -21,7 +21,7 @@ import { SessionRepository } from '../src/services/memory/session.repository.js'
 import { PROPOSAL_SOURCES, WorkProposalService } from '../src/services/work/work-proposal.service.js';
 import { dedupCandidates } from '../src/services/work/work-proposal.residue.js';
 import {
-  RUN_MIN_FALURE,
+  RUN_MIN_FAILURE,
   scanRunHealth,
   scanTokenTrend,
   scanToolHealth,
@@ -123,7 +123,7 @@ describe('新源：run-health / tool-health / token-trend', () => {
     }
   });
 
-  it('run-health：同模式 >= RUN_MIN_FALURE 次 → 一条提案，why 带数字，title 只写模式身份', () => {
+  it('run-health：同模式 >= RUN_MIN_FAILURE 次 → 一条提案，why 带数字，title 只写模式身份', () => {
     const now = noonOf(0);
     addRun('r1', 'aborted', 'aborted', now - 3 * DAY);
     addRun('r2', 'aborted', 'aborted', now - 2 * DAY);
@@ -143,7 +143,30 @@ describe('新源：run-health / tool-health / token-trend', () => {
     addRun('r1', 'error', 'stream_interrupted', now - DAY);
     addRun('r2', 'error', 'stream_interrupted', now - 60 * DAY); // 窗外
     expect(scanRunHealth(db, { now })).toHaveLength(0);
-    expect(RUN_MIN_FALURE).toBe(2);
+    expect(RUN_MIN_FAILURE).toBe(2);
+  });
+
+  it('run-health：窗口内超过统计上限（50）→ why 报窗口总数并注明截断，不把 50 说成窗口总量（R20-C4）', () => {
+    const now = noonOf(0);
+    for (let i = 0; i < 58; i += 1) addRun(`ok-${i}`, 'ok', 'done', now - 1000 - i);
+    addRun('ab1', 'aborted', 'aborted', now - 10);
+    addRun('ab2', 'aborted', 'aborted', now - 5);
+    const candidates = scanRunHealth(db, { now });
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0].why).toContain('共 60 次 run');
+    expect(candidates[0].why).toContain('仅最近 50 次参与聚合');
+    // 反向：旧口径把「近 14 天 60 次」误报成「近 14 天 50 次 run 里」。
+    expect(candidates[0].why).not.toContain('近 14 天 50 次 run 里');
+  });
+
+  it('run-health：未越上限时不加截断注记（普通路径读数逐字不变）', () => {
+    const now = noonOf(0);
+    addRun('r1', 'aborted', 'aborted', now - 1000);
+    addRun('r2', 'aborted', 'aborted', now - 500);
+    const c = scanRunHealth(db, { now });
+    expect(c).toHaveLength(1);
+    expect(c[0].why).toContain('近 14 天 2 次 run 里');
+    expect(c[0].why).not.toContain('参与聚合');
   });
 
   it('tool-health：调用量够且失败率越线 → 提案（why 带 25.0%）；量不够不提案', () => {

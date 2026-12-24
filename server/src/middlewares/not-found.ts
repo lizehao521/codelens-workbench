@@ -22,14 +22,14 @@ export const notFoundHandler: RequestHandler = (req: Request, _res: Response, ne
   next();
 };
 /*
- * ── 测试运行备注（RSI 审查 NEW15 / P-09：`/api` 裸路径必须走 JSON 错误壳）─────
+ * ── 测试运行备注（R17-C5 已补判据；原 NEW15 / P-09「尚无专门断言」的缺口已闭合）──
  * 测试目的：
  *   1. `GET /api`、`GET /api/`、`POST /api/v1/nope` 一律 `application/json` + 404；
  *   2. 非 API 的 GET/HEAD 不被本中间件截获（留给 SPA 回退），其余方法给 JSON 404；
  *   3. 反证：把 `req.path === '/api' ||` 删掉，用例 1 的裸路径会回 200 + index.html。
- * 运行方式（仓库根）：
- *   cd server && node node_modules/vitest/vitest.mjs run tests/contract/rsi-exit-consistency.test.ts
- *   （该文件用真实 app 打非 API 前缀的 404，可覆盖本中间件的装配顺序）
- * 预期结果：通过；若加超测用例，`GET /api` 应为 404 且 `content-type` 含 `application/json`。
- * 现状：裸 `/api` 用例尚无专门断言（见日志 P-09），补测属 D4，需人 promote。
+ * 运行方式：cd server && node node_modules/vitest/vitest.mjs run tests/not-found-middleware.test.ts
+ * 预期结果：5/5 通过（R17-C5 实测反证：删 `req.path === '/api' ||` → 1 failed
+ *   「expected 200 to be 404」→ 还原 → 5/5）。
+ * 现状：裸 `/api` 判据已由 `tests/not-found-middleware.test.ts` 覆盖（此前 tests/ 对
+ *   notFoundHandler 0 命中）。
  */

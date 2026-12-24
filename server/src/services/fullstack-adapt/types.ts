@@ -38,6 +38,11 @@ export interface AdaptPlan {
   adaptedAt: string;
   dimensionCoverage: AdaptDimensionCoverage;
   adversaryRecordId?: string;
+  /**
+   * 非对抗模式下检查器异常留痕（与 code-review ReviewReport.errors 同口径，附加字段）。
+   * 旧消费方零影响；有失败时对应维度在 dimensionCoverage 落 [检查失败] 占位变更。
+   */
+  errors?: string[];
   /** 适配合并生命周期状态（持久化层技术字段，承载 待确认→已合并/已回滚/已超时）。 */
   status?: '待确认' | '已合并' | '已回滚' | '已超时';
 }

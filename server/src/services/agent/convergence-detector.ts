@@ -67,11 +67,16 @@ export function digestToolArgs(args: unknown): string {
 }
 
 function stableStringify(value: unknown): string {
-  if (value === undefined) return 'undefined';
+  // R52-C4：与 JSON.stringify 同语义 —— undefined 不是可序列化取值：
+  //  - 对象里值为 undefined 的属性**不参与**（旧实现写成字面量 undefined →
+  //    {a:1,b:undefined} 与 {a:1} digest 不同 → 等价参数被当成「有进展」→ 收敛计数清零）；
+  //  - 数组里的 undefined / 稀疏洞 → null（Array.from 把洞也按 undefined 交给 mapper）。
+  if (value === undefined) return 'null';
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (Array.isArray(value)) return `[${Array.from(value, (v) => stableStringify(v)).join(',')}]`;
   const obj = value as Record<string, unknown>;
-  return `{${Object.keys(obj).sort().map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`).join(',')}}`;
+  const keys = Object.keys(obj).sort().filter((k) => obj[k] !== undefined);
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`).join(',')}}`;
 }
 
 function digest(text: string): string {

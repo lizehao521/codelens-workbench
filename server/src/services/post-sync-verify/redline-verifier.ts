@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { sha256Hex } from '../../utils/hash.js';
 import type { VerificationRecord } from './types.js';
+import { resolveRepoRoot } from './repo-layout.js';
 
 /**
  * 核查红线保护对象未被本流程修改。
@@ -13,30 +14,27 @@ import type { VerificationRecord } from './types.js';
  * 存在性只作为前置条件，绝不单独冒充「验证通过」。
  */
 export function checkRedline(sandboxRoot: string): VerificationRecord {
-  const testsDir = path.join(sandboxRoot, 'tests');
-  const tasksJson = path.join(sandboxRoot, 'tasks.json');
-  const ciRuler = path.join(sandboxRoot, 'scripts', 'file-size-baseline.json');
+  // R6-C15：统一经 resolveRepoRoot 归一化为仓库根（不再各自猜「上一级」）
+  const root = resolveRepoRoot(sandboxRoot);
+  const testsDir = path.join(root, 'tests');
+  const tasksJson = path.join(root, 'tasks.json');
+  const ciRuler = path.join(root, 'scripts', 'file-size-baseline.json');
   const exists = {
     tests: existsSync(testsDir),
     tasks: existsSync(tasksJson),
     ciRuler: existsSync(ciRuler),
   };
 
-  // 基线清单可能在 sandboxRoot，也可能在其上一级（仓库根）。
-  const baselineCandidates = [
-    path.join(sandboxRoot, '.self-upgrade', 'baseline.json'),
-    path.resolve(sandboxRoot, '..', '.self-upgrade', 'baseline.json'),
-  ];
+  // R6-C15：基线清单只在「仓库根/.self-upgrade/baseline.json」这一处探测（单一布局）
+  const baselinePathCandidate = path.join(root, '.self-upgrade', 'baseline.json');
   let baselinePath: string | null = null;
   let protectedHashes: Record<string, string> | null = null;
-  for (const candidate of baselineCandidates) {
-    if (!existsSync(candidate)) continue;
+  if (existsSync(baselinePathCandidate)) {
     try {
-      const parsed = JSON.parse(readFileSync(candidate, 'utf8')) as { protected?: unknown };
+      const parsed = JSON.parse(readFileSync(baselinePathCandidate, 'utf8')) as { protected?: unknown };
       if (parsed && typeof parsed.protected === 'object' && parsed.protected !== null) {
-        baselinePath = candidate;
+        baselinePath = baselinePathCandidate;
         protectedHashes = parsed.protected as Record<string, string>;
-        break;
       }
     } catch {
       // 基线损坏按「拿不到基线」处理，下面如实降级为待验证
@@ -48,8 +46,8 @@ export function checkRedline(sandboxRoot: string): VerificationRecord {
   if (protectedHashes) {
     for (const [rel, expected] of Object.entries(protectedHashes)) {
       if (typeof expected !== 'string' || !/^[a-f0-9]{64}$/i.test(expected)) continue;
-      // 基线里的相对路径在 server 根下；兼容 sandboxRoot 本身就是 server 或仓库根两种布局。
-      const abs = [path.resolve(sandboxRoot, rel), path.resolve(sandboxRoot, 'server', rel)].find((p) => existsSync(p));
+      // 基线里的相对路径在 server 根下；仓库根（归一化后）下兼容两种落点。
+      const abs = [path.resolve(root, rel), path.resolve(root, 'server', rel)].find((p) => existsSync(p));
       if (!abs) {
         mismatches.push(`${rel}(文件缺失)`);
         continue;

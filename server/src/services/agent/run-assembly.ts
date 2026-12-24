@@ -19,6 +19,7 @@ import { buildContextManager, buildToolExecutor } from './run-services.js';
 import { buildReverseIndex } from '../../utils/tool-name.js';
 import { config } from '../../config/env.js';
 import { buildPlanWriteContext } from '../plan/plan-write-context.js';
+import { ensureSessionGovernance, ensureSessionBudget } from '../governance/session-governance.js';
 
 type AssembleDeps = Pick<
   AgentLoopDeps,
@@ -34,6 +35,7 @@ type AssembleDeps = Pick<
   | 'runState'
   | 'review'
   | 'db'
+  | 'sessions'
   | 'contractAuthority'
   | 'budgetAuthority'
 >;
@@ -63,8 +65,14 @@ export function prepareRun(
     apiKey: string;
     allowedDirs: string[];
     sessionId: string;
+    contextOccupancy?: () => number | null;
+    finishReason?: () => string | null;
   },
 ): PreparedRun {
+  // R32-C1：治理启用开关（默认关）→ 为该会话签发/续签根契约；关时不签发（gateFor 恒 undefined，行为不变）。
+  ensureSessionGovernance(deps.contractAuthority, p.sessionId);
+  // R33-C1：预算面同款保守开关（默认关）→ 为会话签发默认预算账本（幂等；关时不签发，行为不变）。
+  ensureSessionBudget(deps.budgetAuthority, p.sessionId);
   const allowedDirs = p.allowedDirs;
   const executor = buildToolExecutor(
     {
@@ -74,8 +82,11 @@ export function prepareRun(
       sse: p.sse,
       sandboxRoot: deps.sandboxRoot,
       allowedDirs,
+      budgetAuthority: deps.budgetAuthority,
       planWriteProvider: (sid) => buildPlanWriteContext(deps.db, sid),
       writeScope: p.req.writeScope,
+      contextOccupancy: p.contextOccupancy,
+      finishReason: p.finishReason,
     },
     {
       budget: p.budget,
@@ -95,6 +106,8 @@ export function prepareRun(
     model: p.req.model,
     sse: p.sse,
     turnSignal: p.turnSignal,
+    // R35-C3：压缩摘要落盘同款记账（摘要行是 messages 一行 → sessions 计数/用量同步）。
+    bumpCounters: (messageCountDelta, tokensDelta) => deps.sessions.bumpCounters(p.sessionId, messageCountDelta, tokensDelta),
   });
   const breaker = new CircuitBreaker();
   const detector = new LoopDetector();

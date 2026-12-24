@@ -5,19 +5,7 @@
     "check:config"
   ],
   "private": true,
-  "description": "CodeLens — 本地 Agent 工作台：工具调用全透明可审批，BYOK，单用户可自托管（React + Express + Electron）",
-  "keywords": [
-    "ai-agent",
-    "agent-workbench",
-    "llm",
-    "function-calling",
-    "mcp",
-    "byok",
-    "self-hosted",
-    "react",
-    "express",
-    "electron"
-  ],
+  "description": "CodeLens - 编程 Agent Web 应用（React + Express 全栈）",
   "scripts": {
     "install:all": "npm install --prefix server && npm install --prefix client",
     "build": "npm run build --prefix client && npm run build --prefix server && node scripts/prepare-dist.mjs",
@@ -28,9 +16,13 @@
     "e2e": "bash scripts/e2e.sh",
     "check:config": "node scripts/check-eval-config.mjs",
     "check:arch-drift": "node scripts/check-arch-drift.mjs",
+    "check:env-docs": "node scripts/assert-env-docs.mjs",
     "changelog": "node scripts/gen-changelog.mjs --write",
     "changelog:release": "node scripts/gen-changelog.mjs --release",
-    "test:e2e": "bash scripts/e2e-ui.sh"
+    "test:e2e": "bash scripts/e2e-ui.sh",
+    "ledger:scan": "node scripts/review/scan-capabilities.mjs",
+    "preferences:replay": "node scripts/governance/replay-preferences.mjs",
+    "preferences:check": "node scripts/governance/replay-preferences.mjs --check"
   },
   "engines": {
     "node": ">=22.5.0"

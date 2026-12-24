@@ -7,10 +7,12 @@
 //   ②决策直接消费已签名的委托深度/原始用户(由 A 侧契约提供)，不再自记裸 justification（B 自评弱点2）；
 //   ③verifyChain 同时验 contractDigest 与当前生效契约一致（B 自评弱点3）；
 //   ④未知能力 fail-closed；⑤过期拒绝；⑥拒绝返回结构化 DecisionError，不静默重试。
+//   ⑦（轮 12 / R12-C1/C2）按能力分派三张约束表（net.fetch→hosts、shell.exec→cmds、其余→paths），
+//     契约形状不合（capabilities/约束表非数组）→ INVALID_REQUEST（此前 TypeError 直抛）。
 
 import { createHmac } from 'node:crypto';
 import { safeEqualHex, sha256Hex } from '../../utils/hash.js';
-import type { Capability, PermissionContract, SignPort } from './permission-contract.js';
+import { KNOWN_CAPABILITIES, type Capability, type PermissionContract, type SignPort } from './permission-contract.js';
 
 /* ==================== 类型层 ==================== */
 export interface TimeWindow { now: number; }
@@ -114,6 +116,53 @@ function anyMatch(patterns: readonly string[], resource: string): string | null 
   return null;
 }
 
+/** 主机约束匹配（R12-C1）：资源是点分归一化串，主机是它的前导段。'*' 单段、'**' 全匹配。 */
+function hostMatch(pattern: string, resource: string): boolean {
+  if (pattern === '**') return true;
+  const p = pattern.split('.');
+  const r = resource.split('.');
+  if (p.length > r.length) return false;
+  for (let i = 0; i < p.length; i++) if (p[i] !== '*' && p[i] !== r[i]) return false;
+  return true;
+}
+
+/** 命令约束匹配（R12-C1）：空白归一后的前缀匹配（'git' 命中 'git status'，'rm -rf' 命中 'rm -rf '）。 */
+function cmdMatch(pattern: string, resource: string): boolean {
+  const p = pattern.trim().replace(/\s+/g, ' ');
+  if (!p) return false;
+  if (p === '**') return true;
+  const r = resource.trim().replace(/\s+/g, ' ');
+  return r === p || r.startsWith(p + ' ');
+}
+
+/** 按能力分派约束表（R12-C1）：net.fetch → 主机表、shell.exec → 命令表、其余 → 路径表。 */
+function pickConstraints(capability: Capability, rc: PermissionContract['constraints'], resource: string) {
+  if (capability === 'net.fetch') {
+    return { allow: rc.allowHosts.find((p) => hostMatch(p, resource)) ?? null,
+      deny: rc.denyHosts.find((p) => hostMatch(p, resource)) ?? null };
+  }
+  if (capability === 'shell.exec') {
+    return { allow: rc.allowCmds.find((p) => cmdMatch(p, resource)) ?? null,
+      deny: rc.denyCmds.find((p) => cmdMatch(p, resource)) ?? null };
+  }
+  return { allow: anyMatch(rc.allowPaths, resource), deny: anyMatch(rc.denyPaths, resource) };
+}
+
+/** 段级 delete 语义（R15-C5 / P-07）：按 '.' 分段后存在完整 'delete' 段。
+ *  此前用 resource.includes('delete') 子串启发式，'src.deleted' / 'notes.delete-me' 也被当删除进审批档。 */
+function hasDeleteSegment(resource: string): boolean {
+  return resource.split('.').some((seg) => seg === 'delete');
+}
+
+/** 契约形状校验（R12-C2，fail-closed）：capabilities 与六张约束表必须都是数组。 */
+function shapeOk(c: PermissionContract, request: AccessRequest): boolean {
+  const rc = c?.constraints;
+  if (!c || !request || !request.window || typeof request.window.now !== 'number'
+      || typeof request.resource !== 'string' || !Array.isArray(c.capabilities) || !rc) return false;
+  return [rc.allowPaths, rc.denyPaths, rc.allowHosts, rc.denyHosts, rc.allowCmds, rc.denyCmds]
+    .every((list) => Array.isArray(list));
+}
+
 /**
  * 统一决策点：契约 × 请求 → allow/deny/ask + 结构化理由。
  * 规则优先级：INVALID_REQUEST > UNKNOWN_CAPABILITY > EXPIRED > AUDIENCE_MISMATCH > DENY(deny 覆盖 allow) > ASK > ALLOW。
@@ -125,12 +174,12 @@ export function decide(
   contractDigest: string,
   audience: string,
 ): Decision | DecisionError {
-  if (!contract || !request || !request.window || typeof request.window.now !== 'number'
-      || typeof request.resource !== 'string') {
+  if (!shapeOk(contract, request)) {
     return { code: 'INVALID_REQUEST', message: '请求或契约字段不合法', retryable: false };
   }
+  // R32-C1：白名单改引 KNOWN_CAPABILITIES（单一事实源；此前硬编码复制一份 → 加能力易漏）。
   if (typeof request.capability !== 'string'
-      || !['fs.read', 'fs.write', 'shell.exec', 'net.fetch', 'agent.spawn', 'mcp.call'].includes(request.capability)) {
+      || !(KNOWN_CAPABILITIES as readonly string[]).includes(request.capability)) {
     return { code: 'UNKNOWN_CAPABILITY', message: `未知能力动词：${String(request.capability)}`, retryable: false };
   }
   const now = request.window.now;
@@ -145,14 +194,18 @@ export function decide(
       reason: 'capability-not-granted', matchedRules: ['capabilities'], depth: contract.depth,
       onBehalfOf: contract.onBehalfOf, contractDigest };
   }
-  const rc = contract.constraints;
-  const deny = anyMatch(rc.denyPaths, request.resource);
+  // R32-C1：compute = 纯本地计算（无外部资源）→ 能力授予即允许，不查路径/主机/命令约束。
+  if (request.capability === 'compute') {
+    return { kind: 'allow', code: 'OK', message: '允许', reason: 'compute-no-resource',
+      matchedRules: ['capability:compute'], depth: contract.depth,
+      onBehalfOf: contract.onBehalfOf, contractDigest };
+  }
+  const { allow, deny } = pickConstraints(request.capability, contract.constraints, request.resource);
   if (deny) {
     return { kind: 'deny', code: 'DENIED_BY_RULE', message: `命中 deny 规则：${deny}`,
       reason: 'deny-overrides-allow', matchedRules: [`deny:${deny}`], depth: contract.depth,
       onBehalfOf: contract.onBehalfOf, contractDigest };
   }
-  const allow = anyMatch(rc.allowPaths, request.resource);
   if (!allow) {
     return { kind: 'deny', code: 'DENIED_BY_RULE', message: '资源未命中任何 allow 规则（默认拒绝）',
       reason: 'deny-by-default', matchedRules: [], depth: contract.depth,
@@ -160,7 +213,7 @@ export function decide(
   }
   // 高危能力（shell.exec / agent.spawn）或写操作 → ask（人工审批档）
   const needsAsk = request.capability === 'shell.exec' || request.capability === 'agent.spawn'
-    || (request.capability === 'fs.write' && request.resource.includes('delete'));
+    || (request.capability === 'fs.write' && hasDeleteSegment(request.resource));
   if (needsAsk) {
     return { kind: 'ask', code: 'ASK_REQUIRED', message: '该操作需人工审批',
       reason: 'high-risk-requires-approval', matchedRules: [`allow:${allow}`, 'risk:high'],

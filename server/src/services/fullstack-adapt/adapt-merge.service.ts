@@ -11,7 +11,7 @@
  * 禁止覆盖原工程：确认前原样（spec.md §5.3.1.5）。
  */
 
-import { readFile, writeFile } from 'node:fs/promises';
+import { access, readFile, writeFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { resolveInSandboxAsync } from '../../tools/builtin/path-jail.js';
 import { collectWriteSnapshots, restoreWriteSnapshots } from '../tools/file-batch.js';
@@ -32,6 +32,42 @@ import { AppError } from '../../utils/errors.js';
 /** sha256 hex 摘要，用于写入完整性校验。 */
 function sha256(content: string): string {
   return createHash('sha256').update(content, 'utf8').digest('hex');
+}
+
+/**
+ * R20-C2（C-03）：**已存在**的 `.json` 目标的写前护栏（纯函数）。
+ *
+ * merge 的「文件内容」就是 AdaptChange.description（中文建议句；protected
+ * tests/fullstack-adapt/merge-atomicity 把 .tsx 目标的这一行为钉死，属契约红线不改），
+ * 而配置一致性/依赖对齐维度产出的 filePath 恰是真实工程文件 package.json /
+ * tsconfig.json → 合并会把建议句写进去，直接毁掉工程配置（R19-Q7）。
+ *
+ * 本护栏只覆盖「目标已存在」的 .json：内容必须能 JSON.parse 且是对象/数组，否则
+ * 视同校验失败（快照恢复 → 已回滚，不落盘）。两点刻意的收窄：
+ *  - 不拦**新建** .json（protected e2e 钉住 adapt(client) 会建议新建 client/package.json 并合并成功）；
+ *  - 不做路径一刀切（合法 JSON 照写）、不碰非 .json 目标（不误伤 protected 钉住的行为）。
+ */
+export function assertJsonTargetContent(filePath: string, content: string, targetExists: boolean): void {
+  if (!targetExists || !filePath.toLowerCase().endsWith('.json')) return;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    throw new Error(`写入校验失败: ${filePath} 内容不是合法 JSON（拒绝用建议句覆盖已存在的 .json 工程文件）`);
+  }
+  if (parsed === null || typeof parsed !== 'object') {
+    throw new Error(`写入校验失败: ${filePath} 内容不是 JSON 对象/数组（拒绝覆盖已存在的 .json 工程文件）`);
+  }
+}
+
+/** 目标路径是否存在（写前护栏用；读不到一律按「不存在」处理，交给 writeFile 自己报错）。 */
+async function existsAt(absPath: string): Promise<boolean> {
+  try {
+    await access(absPath);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export class AdaptMergeService {
@@ -97,6 +133,8 @@ export class AdaptMergeService {
         if (!targetJail.ok) throw new AppError('SECURITY_DENIED', `TOOL_SECURITY_DENIED: ${targetJail.message}`, 403);
         const rej = gitExecutableSurfaceRejection(targetJail.absolutePath);
         if (rej) throw new AppError('SECURITY_DENIED', `TOOL_SECURITY_DENIED: ${rej}`, 403);
+        // R20-C2：已存在的 .json 目标不得被非 JSON 内容覆盖（不合法即抛 → 快照恢复 → 已回滚）。
+        assertJsonTargetContent(entry.path, entry.content, await existsAt(targetJail.absolutePath));
         await writeFile(targetJail.absolutePath, entry.content, 'utf8');
       }
     } catch (e) {

@@ -13,7 +13,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import {
-  canonicalPayload, delegate, demoSignPort,
+  canonicalPayload, delegate, demoSignPort, isActive,
   KNOWN_CAPABILITIES, type Capability, type PermissionContract, type SignPort, type HashPort,
   type DelegateSpec,
 } from './permission-contract.js';
@@ -34,6 +34,14 @@ const BUILTIN_CAPABILITY: Record<string, Capability> = {
   'test.run': 'shell.exec', 'type.check': 'shell.exec', 'code.check': 'shell.exec',
   'http.request': 'net.fetch', 'web.search': 'net.fetch',
   'agent.verify': 'agent.spawn',
+  // R32-C1：补全 30 个内置工具的能力分类（此前 16/30 落 'other' → 一旦签发契约即 UNKNOWN_CAPABILITY 全拒）。
+  // 只读分析类 → fs.read；落盘类 → fs.write；无外部副作用的纯计算 → compute。
+  'baseline.drift_check': 'fs.read', 'baseline.audit_log': 'fs.read', 'code.annotate': 'fs.read',
+  'code.review': 'fs.read', 'fullstack.adapt': 'fs.read', 'page.design': 'fs.read',
+  'post.sync.verify': 'fs.read',
+  'code.merge': 'fs.write', 'merge.adapt': 'fs.write', 'tool.forge': 'fs.write', 'eval.propose': 'fs.write',
+  'calc.evaluate': 'compute', 'json.format': 'compute', 'text.diff': 'compute',
+  'time.now': 'compute', 'uuid.generate': 'compute',
 };
 /** 工具名 → 能力动词（未知工具归 other；other 不在白名单，需显式授权才放行）。 */
 export function toolToCapability(toolName: string): Capability {
@@ -123,10 +131,38 @@ export class ContractAuthority {
     return { contract, signature };
   }
 
+  /**
+   * 取或签发该会话的根契约（R32-C1 · D-02 启用后的唯一签发入口）：
+   *  - 无契约 → 签发根契约（renewed=false）；
+   *  - 已签发且仍有效（未过期、未撤销）→ 复用同一份（renewed=false）；
+   *  - 已过期 → 重签一份（renewed=true）——否则 24h 后 gateFor 仍产出 ctx，整会话被 deny('inactive')；
+   *  - 已撤销 → 返回 null（不得静默复活被撤销的会话）。
+   */
+  ensureRoot(sessionId: string, opts?: {
+    capabilities?: Capability[];
+    audience?: string;
+    expiresAt?: number;
+    onBehalfOf?: string;
+    constraints?: PermissionContract['constraints'];
+  }): { contract: PermissionContract; signature: string; renewed: boolean } | null {
+    const active = this.active.get(sessionId);
+    if (active) {
+      if (this.revocations.isRevoked(active.contract.id, active.contract.revokeVersion)) return null;
+      if (isActive(active.contract, Date.now())) {
+        return { contract: active.contract, signature: active.signature, renewed: false };
+      }
+    }
+    const issued = this.issueRoot(sessionId, opts);
+    return { ...issued, renewed: active != null };
+  }
+
   /** 为会话派生子契约（委托链：能力只减不增、deny 只增不减）。 */
   delegateFor(sessionId: string, spec: DelegateSpec): { contract: PermissionContract; signature: string } | null {
     const active = this.active.get(sessionId);
     if (!active) return null;
+    // R12-C3：撤销只记在登记簿（契约对象 revokeVersion 仍 0），不查登记簿会从已撤销的根
+    // 继续签出「验签通过、isRevoked=false」的新子契约 —— 撤销等于被绕开。
+    if (this.revocations.isRevoked(active.contract.id, active.contract.revokeVersion)) return null;
     const derived = delegate(active.contract, spec, this.signer, Date.now());
     if (!derived) return null;
     this.revocations.register(derived.contract.id, derived.contract.onBehalfOf, active.contract.id);

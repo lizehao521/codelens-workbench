@@ -275,24 +275,3 @@ export type AgentEvent = {
   [K in AgentEventName]: { type: K; payload: AgentEventMap[K] };
 }[AgentEventName];
 
-/** Every event name in protocol order (stage first, done/error last). */
-export const AGENT_EVENT_NAMES: readonly AgentEventName[] = [
-  'stage',
-  'meta',
-  'delta',
-  'reasoning',
-  'tool_call',
-  'tool_progress',
-  'tool_result',
-  'tool_approval_required',
-  'approval_dedup',
-  'result_review',
-  'review_result',
-  'sandbox_grant_required',
-  'run_report',
-  'slot_degraded',
-  'context_notice',
-  'done',
-  'error',
-  'warning',
-];

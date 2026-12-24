@@ -6,7 +6,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { Agent, EnvHttpProxyAgent, fetch as undiciFetch, type Dispatcher } from 'undici';
-import { acquireRateLimitRace } from './rate-limit.js'; import { flushSseTail } from './sse-tail.js';
+import { acquireRateLimitRace } from './rate-limit.js'; import { flushSseTail } from './sse-tail.js'; import { finiteTokenCount } from './usage-number.js';
 import { runToolSupportProbe } from './probe-tool-support.js';
 import { AppError, ErrorCode } from '../utils/errors.js';
 import type {
@@ -283,9 +283,9 @@ export async function* parseUpstreamSSE(
   const readUsage = (source: unknown): void => {
     if (!source || typeof source !== 'object') return;
     const u = source as Record<string, unknown>;
-    usage = {
-      promptTokens: typeof u.prompt_tokens === 'number' ? u.prompt_tokens : usage.promptTokens,
-      completionTokens: typeof u.completion_tokens === 'number' ? u.completion_tokens : usage.completionTokens,
+    usage = { // R47-C2：口径 = 有限非负（脏数字当「没给」，与「非数字」同语义：保留已累计值）
+      promptTokens: finiteTokenCount(u.prompt_tokens, usage.promptTokens),
+      completionTokens: finiteTokenCount(u.completion_tokens, usage.completionTokens),
     };
   };
 
@@ -654,9 +654,9 @@ export class OpenAICompatibleAdapter {
     const content = extractContent(message);
     const finishReason = typeof choice.finish_reason === 'string' ? choice.finish_reason : 'stop';
     const rawUsage = (root.usage ?? {}) as Record<string, unknown>;
-    const usage: Usage = {
-      promptTokens: typeof rawUsage.prompt_tokens === 'number' ? rawUsage.prompt_tokens : 0,
-      completionTokens: typeof rawUsage.completion_tokens === 'number' ? rawUsage.completion_tokens : 0,
+    const usage: Usage = { // R47-C2：同口径（有限非负）——脏数字按 0，不进账本
+      promptTokens: finiteTokenCount(rawUsage.prompt_tokens, 0),
+      completionTokens: finiteTokenCount(rawUsage.completion_tokens, 0),
     };
     const toolCalls = extractToolCallDeltas(message);
     const acc = createToolCallAccumulator();

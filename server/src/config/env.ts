@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { defaultSandboxRoot } from './default-sandbox-root.js';
 import { AGENT_SLICE_ENV_SCHEMA, mapAgentSliceConfig, parseBool, type AgentSliceConfig } from './env-agent-slice.js';
-import { FULLSTACK_ADAPT_SCHEMA, mapFullstackAdaptConfig, type FullstackAdaptConfig } from '../services/fullstack-adapt/config.js';
-import { POST_SYNC_VERIFY_SCHEMA, mapPostSyncVerifyConfig, type PostSyncVerifyConfig } from '../services/post-sync-verify/config.js';
+import { FULLSTACK_ADAPT_SCHEMA } from '../services/fullstack-adapt/config.js';
+import { POST_SYNC_VERIFY_SCHEMA } from '../services/post-sync-verify/config.js';
 
 /**
  * 加载包根目录下的 `.env`（Node ≥22 内置能力，无需 dotenv 依赖）。
@@ -21,7 +21,11 @@ import { POST_SYNC_VERIFY_SCHEMA, mapPostSyncVerifyConfig, type PostSyncVerifyCo
  * 一旦读进开发者本机的真实 Key，这些闸门就全部失效 —— 测出来的绿是假的。
  */
 function loadDotEnv(): void {
-  if (process.env.NODE_ENV === 'test') return;
+  // VITEST 也要挡：vitest 只在 NODE_ENV 未设置时才补 'test'；宿主带着
+  // NODE_ENV=development 跑全量回归时，这里会把整份 .env 读进单测进程。
+  // 实测症状：workspace-context 断言「默认沙箱目录」拿到本机 SANDBOX_ROOT
+  // （basename=codelens-workbench），同一条用例单文件直跑却是绿的。
+  if (process.env.NODE_ENV === 'test' || process.env.VITEST) return;
   const packageRoot = findPackageRoot(currentModuleDir());
   const envPath = path.join(packageRoot, '.env');
   if (!existsSync(envPath)) return;
@@ -117,16 +121,20 @@ const BASE_ENV_SCHEMA = {
   CHECKPOINT_ENABLED: z.string().default(''),
   /** plan 模式 DAG 执行开关：开启后 executionMode='plan' 按交付物拆分逐个执行。 */
   PLAN_DAG_ENABLED: z.string().default(''),
+  /** 治理层契约闸启用开关（R32-C1 / D-02 最小可行启用）：空 = 关闭（默认，不签发契约 → 行为不变）。 */
+  GOVERNANCE_GATE_ENABLED: z.string().default(''),
+  /** 治理层预算闸启用开关（R33-C1 / D-02 预算面）：空 = 关闭（默认，不签发预算 → 行为不变）。 */
+  GOVERNANCE_BUDGET_ENABLED: z.string().default(''),
   /** 单次快照最多捕获的文件数；0 = 不限。 */
   CHECKPOINT_MAX_FILES: z.coerce.number().int().min(0).default(200),
   /** 单次快照最多捕获的总字节数（单位 MB）；0 = 不限。 */
   CHECKPOINT_MAX_BYTES: z.coerce.number().int().min(0).default(50),
-  /** 证据链保留：run 数 / MB（0=不限）。 */
+  /** 证据链保留：run 数 / MB（0=不限）；CheckpointService.prune() 的默认值来源。 */
   CHECKPOINT_MAX_RUNS: z.coerce.number().int().min(0).default(20), CHECKPOINT_RETENTION_MB: z.coerce.number().int().min(0).default(200),
   /** D33：数据保留天数（0=不删）与维护间隔小时（0=关闭）。 */
   RETENTION_DAYS: z.coerce.number().int().min(0).default(0), DB_MAINTENANCE_INTERVAL_HOURS: z.coerce.number().int().min(0).default(6),
-  /** 汇报卡：1 = 每轮必报；默认只在有实质变化时出。 */
-  RUN_REPORT_EVERY: z.string().default(''),
+  /** 汇报卡：1 = 每轮必报；默认只在有实质变化时出。成本触发阈值（R51-C2，prompt+completion token）默认 8000，0 = 关闭。 */
+  RUN_REPORT_EVERY: z.string().default(''), RUN_REPORT_COST_THRESHOLD: z.coerce.number().int().min(0).max(100_000_000).default(8000),
   /** 独立复核开关；默认开启，设为 0 可整体关闭。 */
   REVIEW_ENABLED: z.string().default('1'),
   /** 运行轨迹埋点开关（Act/Judge/Update span 可回放）。 */
@@ -184,7 +192,7 @@ const BASE_ENV_SCHEMA = {
 /** 导出以供测试钉住默认值（C3：默认值也是判据，必须可被打红）。 */
 export const envSchema = z.object({ ...BASE_ENV_SCHEMA, ...FULLSTACK_ADAPT_SCHEMA, ...POST_SYNC_VERIFY_SCHEMA });
 
-export interface AppConfig extends FullstackAdaptConfig, PostSyncVerifyConfig, AgentSliceConfig {
+export interface AppConfig extends AgentSliceConfig {
   port: number;
   /** 监听地址；默认 127.0.0.1（仅本机），需暴露时显式设 HOST=0.0.0.0。 */
   host: string;
@@ -252,6 +260,10 @@ export interface AppConfig extends FullstackAdaptConfig, PostSyncVerifyConfig, A
   /** 是否启用工作区快照/回滚（每轮文件修改前捕获，失败可一键还原）。 */
   checkpointEnabled: boolean;
   planDagEnabled: boolean;
+  /** 治理层契约闸启用（默认 false；开启 → run 装配期签发根契约 + 契约叠加校验）。 */
+  governanceGateEnabled: boolean;
+  /** 治理层预算闸启用（R33-C1，默认 false；开启 → run 装配期签发会话默认预算 + 执行后结算）。 */
+  governanceBudgetEnabled: boolean;
   /** 单次快照最多捕获的文件数；0 = 不限。 */
   checkpointMaxFiles: number;
   /** 单次快照最多捕获的总字节数；0 = 不限。 */
@@ -259,8 +271,8 @@ export interface AppConfig extends FullstackAdaptConfig, PostSyncVerifyConfig, A
   /** 证据链保留：run 数 / MB（0=不限）。 */
   checkpointMaxRuns: number; checkpointRetentionMb: number;
   retentionDays: number; dbMaintenanceIntervalHours: number;
-  /** 汇报卡是否每轮必报。 */
-  runReportEvery: boolean;
+  /** 汇报卡是否每轮必报；成本触发阈值（prompt+completion token）默认 8000，0 = 关闭（R51-C2）。 */
+  runReportEvery: boolean; runReportCostThreshold: number;
   /** 独立复核是否开启。 */
   reviewEnabled: boolean;
   /** 是否启用运行轨迹埋点（Act/Judge/Update span 可回放）。 */
@@ -421,11 +433,13 @@ function buildConfig(source: NodeJS.ProcessEnv): AppConfig {
     trialModeEnabled: parseBool(env.TRIAL_MODE_ENABLED),
     checkpointEnabled: parseBool(env.CHECKPOINT_ENABLED),
     planDagEnabled: parseBool(env.PLAN_DAG_ENABLED),
+    governanceGateEnabled: parseBool(env.GOVERNANCE_GATE_ENABLED),
+    governanceBudgetEnabled: parseBool(env.GOVERNANCE_BUDGET_ENABLED),
     checkpointMaxFiles: env.CHECKPOINT_MAX_FILES,
     checkpointMaxBytes: env.CHECKPOINT_MAX_BYTES,
     checkpointMaxRuns: env.CHECKPOINT_MAX_RUNS, checkpointRetentionMb: env.CHECKPOINT_RETENTION_MB,
     retentionDays: env.RETENTION_DAYS, dbMaintenanceIntervalHours: env.DB_MAINTENANCE_INTERVAL_HOURS,
-    runReportEvery: parseBool(env.RUN_REPORT_EVERY),
+    runReportEvery: parseBool(env.RUN_REPORT_EVERY), runReportCostThreshold: env.RUN_REPORT_COST_THRESHOLD,
     reviewEnabled: parseBool(env.REVIEW_ENABLED),
     observabilityEnabled: parseBool(env.OBSERVABILITY_ENABLED),
     skillLibraryEnabled: parseBool(env.SKILL_LIBRARY_ENABLED),
@@ -447,17 +461,6 @@ function buildConfig(source: NodeJS.ProcessEnv): AppConfig {
     /** 思考档位：0=直觉/1=推理/2=深度/3=专家。默认 1。 */
     thinkingLevel: env.THINKING_LEVEL,
     ...mapAgentSliceConfig(env), // 片4 召回与片6 降档：默认关闭，缺省不改变既有行为
-    // ── fullstack-adapt 段（展开合并 FULLSTACK_ADAPT_SCHEMA，file-size 棘轮净增压在 config.ts 侧）──
-    fullstackAdaptDimensions: mapFullstackAdaptConfig(env).fullstackAdaptDimensions,
-    fullstackAdaptAdversaryRounds: mapFullstackAdaptConfig(env).fullstackAdaptAdversaryRounds,
-    fullstackAdaptDisputeThreshold: mapFullstackAdaptConfig(env).fullstackAdaptDisputeThreshold,
-    fullstackAdaptConfirmTimeoutMs: mapFullstackAdaptConfig(env).fullstackAdaptConfirmTimeoutMs,
-    fullstackAdaptDesignLanguage: mapFullstackAdaptConfig(env).fullstackAdaptDesignLanguage,
-    fullstackAdaptMaxFileBytes: mapFullstackAdaptConfig(env).fullstackAdaptMaxFileBytes,
-    // ── post-sync-verify 段（展开合并 POST_SYNC_VERIFY_SCHEMA，file-size 棘轮净增压在 config.ts 侧）──
-    postSyncVerifyReportPath: mapPostSyncVerifyConfig(env).postSyncVerifyReportPath,
-    postSyncVerifyOutputDir: mapPostSyncVerifyConfig(env).postSyncVerifyOutputDir,
-    postSyncVerifyTimeoutMs: mapPostSyncVerifyConfig(env).postSyncVerifyTimeoutMs,
   };
 }
 

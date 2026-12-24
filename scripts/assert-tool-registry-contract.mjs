@@ -9,7 +9,8 @@
  *   - `/api/v1/tools` 是模型可见面，注册表里的工具没下发 = 模型永远调不到
  *   - Smoke 测试：每个 builtin 工具用最小合法输入跑一遍 handler，必须返回 success 或预期 error_kind
  *
- * 产出：JUnit XML 供 CI 聚合（复用 ci-aggregate.mjs）
+ * 产出：JUnit XML（CI 由 `.github/workflows/ci.yml` 的 server-gates 直接跑本脚本；
+ *      `ci-aggregate.mjs` 并未被任何工作流调用 —— 见 R9-C6 正名）
  *
  * 退出码：0 通过（含 UNEXEC 提示）/ 1 契约违规 / 2 注册表不可读 / 3 Smoke 失败
  */
@@ -46,6 +47,8 @@ const LEGACY_ALIASES = new Map([
   ['fs_search', 'fs.glob'],
   ['mcp.codelens_knowledge.kb_search', 'mcp（旧 codelens_knowledge，已下线）'],
   ['mcp_codelens_knowledge_kb_search', 'mcp（旧 codelens_knowledge，已下线）'],
+  ['mcp.codelens_knowledge.kb_list', 'mcp（旧 codelens_knowledge，已下线）'],
+  ['mcp_codelens_knowledge_kb_list', 'mcp（旧 codelens_knowledge，已下线）'],
 ]);
 
 /**

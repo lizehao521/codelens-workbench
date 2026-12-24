@@ -251,4 +251,23 @@ describe('P0′ 跨代身份与证据契约', () => {
       'SENSITIVE_ENVIRONMENT_FIELD',
     );
   });
+
+  // R1-L3：direction 值域必须在身份/指纹闸锁死，不能让非法方向签发合法代际身份。
+  it('指标 direction 非法 → INVALID_METRIC_DIRECTION（在指纹之前就拒）', () => {
+    const input = makeIdentityInput();
+    const badDirection = {
+      ...input,
+      metrics: [
+        {
+          ...input.metrics[0]!,
+          direction: 'sideways',
+        },
+      ],
+    } as unknown as GenerationIdentityInput;
+
+    expectContractError(
+      () => createGenerationIdentity(badDirection),
+      'INVALID_METRIC_DIRECTION',
+    );
+  });
 });

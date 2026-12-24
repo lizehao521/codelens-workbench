@@ -13,6 +13,11 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Db } from '../../repositories/db.js';
+import {
+  savePageDesignAdversaryRecord as saveDesignAdversaryRecord,
+  getPageDesignAdversaryRecord as getDesignAdversaryRecord,
+} from './page-design-adversary.store.js';
+import { parseJsonOr } from './json-columns.js';
 import type {
   AdaptPlan,
   AdaptChange,
@@ -114,7 +119,7 @@ export class AdaptRepository {
       scope: row.scope,
       granularity: row.granularity as AdaptPlan['granularity'],
       adaptedAt: row.adapted_at,
-      dimensionCoverage: JSON.parse(row.dimension_coverage),
+      dimensionCoverage: parseJsonOr<AdaptPlan['dimensionCoverage']>(row.dimension_coverage, {} as AdaptPlan['dimensionCoverage'], 'adapt_plans.dimension_coverage'),
       status: row.status as AdaptPlan['status'],
       adversaryRecordId: row.adversary_record_id ?? undefined,
     };
@@ -154,8 +159,8 @@ export class AdaptRepository {
       pageId: row.page_id,
       pageType: row.page_type as PageDesign['pageType'],
       routePath: row.route_path,
-      componentStructure: JSON.parse(row.component_structure),
-      interfaceMappings: JSON.parse(row.interface_mappings),
+      componentStructure: parseJsonOr<PageDesign['componentStructure']>(row.component_structure, { layout: [], business: [], atomic: [] }, 'page_designs.component_structure'),
+      interfaceMappings: parseJsonOr<PageDesign['interfaceMappings']>(row.interface_mappings, [], 'page_designs.interface_mappings'),
       designStatus: row.design_status as PageDesignStatus,
       adversaryRecordId: row.adversary_record_id ?? undefined,
     };
@@ -245,9 +250,22 @@ export class AdaptRepository {
       actualRounds: row.adversary_actual_rounds,
       converged: row.adversary_converged === 1,
       degraded: row.adversary_degraded === 1,
-      disputes: JSON.parse(row.disputes),
-      verdicts: JSON.parse(row.verdicts),
+      disputes: parseJsonOr<AdversaryRecord['disputes']>(row.disputes, [], 'adapt_plans.disputes'),
+      verdicts: parseJsonOr<AdversaryRecord['verdicts']>(row.verdicts, [], 'adapt_plans.verdicts'),
     };
+  }
+
+  /**
+   * 写入页面设计的对抗记录（落 page_designs 自有列，迁移 022；旧实现误写 adapt_plans → 0 行）。
+   * 返回记录 id，同时回写 page_designs.adversary_record_id。
+   */
+  async savePageDesignAdversaryRecord(record: AdversaryRecord, designId: string): Promise<string> {
+    return saveDesignAdversaryRecord(this.db, record, designId);
+  }
+
+  /** 按 designId 查询页面设计的对抗记录（无记录返回 null）。 */
+  async getPageDesignAdversaryRecord(designId: string): Promise<AdversaryRecord | null> {
+    return getDesignAdversaryRecord(this.db, designId);
   }
 
   /** 行 → 领域对象（合并结果）。 */
@@ -257,7 +275,7 @@ export class AdaptRepository {
       planId: row.plan_id,
       projectPath: row.project_path,
       changedProject: row.changed_project,
-      diffView: JSON.parse(row.diff_view),
+      diffView: parseJsonOr<AdaptMergeResult['diffView']>(row.diff_view, { additions: [], modifications: [], deletions: [] }, 'adapt_merge_results.diff_view'),
       changeCount: row.change_count,
       mergeStatus: row.merge_status as AdaptMergeStatus,
       mergedAt: row.merged_at ?? undefined,

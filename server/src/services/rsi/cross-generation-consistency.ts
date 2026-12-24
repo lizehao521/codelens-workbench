@@ -211,11 +211,14 @@ export function buildConsistencyShadow(
   const violations: ConsistencyShadowViolation[] = [];
   // INV-1 正式解锁（exp170）：只有 checkpoint 真值且满足充要条件才 emit；
   // 其余情况维持「不列即未检查」，绝不拿空 diff 冒充已检查。
-  if (inv1Eligible) {
+  // R1-L4：前置条件含 verdict==='improved' 由本函数自校验，不再依赖调用方口头约定；
+  // 无当代行时不伪造 generation 0（gens 为空数组，比假坐标诚实）。
+  if (inv1Eligible && verdict === 'improved') {
+    const latest = sorted[sorted.length - 1];
     violations.push({
       inv: 'INV-1',
       sev: 'contradiction',
-      gens: [sorted[sorted.length - 1]?.generation ?? 0],
+      gens: latest === undefined ? [] : [latest.generation],
       msg: 'improved+zero-diff(checkpoint)',
     });
   }

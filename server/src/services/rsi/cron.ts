@@ -4,6 +4,12 @@
  * 支持语法：`*`、`n`、`a-b`、`a-b/n`、`*` 加步长（如 每 5 分钟）、逗号列表。
  * 字段范围：min 0-59 / hour 0-23 / dom 1-31 / mon 1-12 / dow 0-6（0=周日）。
  * 语义：dom 与 dow 同时被限定（非 `*`）时按「或」处理（任一命中即可），cron 通行语义。
+ *
+ * 不支持（显式声明，不静默近似；R20-C6 / P-17）：`L`（月末 / 最后周几）、`W`（最近工作日）、
+ * `#`（第 N 个周几）、秒级（6 段）与年字段（7 段）——这些写法按严格语法直接抛
+ * `invalid cron`，不会降级成近似值（categories 见 cron.test.ts 的负例判据）。
+ * 时区语义：按运行环境**本地时区钟面**求值（getHours / getDate 等），不做 DST 专门处理 ——
+ * 切换日按本地钟面匹配（重复小时不补跑、被跳过的小时不补时）。
  */
 
 export interface CronSchedule {
@@ -12,6 +18,13 @@ export interface CronSchedule {
   daysOfMonth: number[];
   months: number[];
   daysOfWeek: number[];
+  /**
+   * dom / dow 字段是否被限定（非 `*`）——「或」语义判定要用（见 dayMatches）。
+   * parseCron（及 nextCronTimeFromExpr）一定填；手搓对象缺省按「未限定」处理。
+   * 注意：丢了这个标记，双限定 cron 会从「或」静默退化成「与」。
+   */
+  domRestricted?: boolean;
+  dowRestricted?: boolean;
 }
 
 /** 字段是否被限定（非 `*`）——用于 dom/dow 的「或」语义判定。 */
@@ -74,6 +87,9 @@ export function parseCron(expr: string): CronSchedule {
     daysOfMonth: dom.values,
     months: months.values,
     daysOfWeek: dow.values,
+    // 限定标记必须随 schedule 一起走，否则 nextCronTime 无法判定 dom/dow 双限定的「或」语义。
+    domRestricted: dom.restricted,
+    dowRestricted: dow.restricted,
   };
 }
 
@@ -83,25 +99,13 @@ interface CronScheduleInternal extends CronSchedule {
   dowRestricted: boolean;
 }
 
+/** 复用 parseCron：同一份解析只留一处（旧实现是复制粘贴的两份，容易分叉）。 */
 function parseCronInternal(expr: string): CronScheduleInternal {
-  const parts = expr.trim().split(/\s+/);
-  if (parts.length !== 5) {
-    throw new Error(`invalid cron: expected 5 fields, got ${parts.length}: "${expr}"`);
-  }
-  const [minF = '', hourF = '', domF = '', monF = '', dowF = ''] = parts;
-  const minutes = parseField(minF, 0, 59);
-  const hours = parseField(hourF, 0, 23);
-  const dom = parseField(domF, 1, 31);
-  const months = parseField(monF, 1, 12);
-  const dow = parseField(dowF, 0, 6);
+  const s = parseCron(expr);
   return {
-    minutes: minutes.values,
-    hours: hours.values,
-    daysOfMonth: dom.values,
-    months: months.values,
-    daysOfWeek: dow.values,
-    domRestricted: dom.restricted,
-    dowRestricted: dow.restricted,
+    ...s,
+    domRestricted: s.domRestricted === true,
+    dowRestricted: s.dowRestricted === true,
   };
 }
 
@@ -116,9 +120,13 @@ function dayMatches(s: CronScheduleInternal, d: Date): boolean {
 
 /** 返回严格大于 from 的下一个触发时刻（本地时区，分钟精度）。 */
 export function nextCronTime(schedule: CronSchedule, from: Date): Date {
-  const s = (schedule as CronScheduleInternal).domRestricted === undefined
-    ? { ...schedule, domRestricted: false, dowRestricted: false }
-    : schedule as CronScheduleInternal;
+  // 限定标记随 schedule 走（parseCron 已填）；手搓对象缺字段时按「未限定」处理。
+  // 旧实现在此把「标记缺失」当「两字段都是 *」——双限定 cron 会静默退化为「与」语义。
+  const s: CronScheduleInternal = {
+    ...schedule,
+    domRestricted: schedule.domRestricted === true,
+    dowRestricted: schedule.dowRestricted === true,
+  };
   // 从 from 的下一分钟开始搜索
   const cursor = new Date(from.getTime());
   cursor.setSeconds(0, 0);

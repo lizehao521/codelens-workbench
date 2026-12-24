@@ -1,4 +1,11 @@
-/** In-memory sliding-window rate limiter keyed by client IP (spec section 5, architecture 4.3). */
+/**
+ * In-memory **fixed-window** rate limiter keyed by client IP (spec section 5, architecture 4.3).
+ *
+ * 口径（R17-C4）：窗口从该 key 的**首个**命中起算，窗口内后续命中只累加计数、**不续期**
+ * （`resetAt` 不变）。固定窗口的已知代价：窗口边界可以突发 2N（第一窗末尾 N 次 + 第二窗
+ * 起点 N 次都会通过）。旧注释写「sliding-window」是错的 —— 滑动窗口的 resetAt 会随命中后移。
+ * 语义由 `tests/rate-limit-window.test.ts` 锁住（resetAt 不续期 / 过期归零 / 新窗口重计）。
+ */
 
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { AppError, ErrorCode } from '../utils/errors.js';
@@ -19,7 +26,7 @@ function clientKey(req: Request): string {
 export interface RateLimiterOptions {
   /** Hard cap on distinct tracked keys before eviction kicks in. */
   maxTrackedKeys?: number;
-  /** Sliding-window duration in ms. */
+  /** Fixed-window duration in ms（窗口从首个命中起算；后续命中不续期）。 */
   windowMs?: number;
   /** Start the background expiry sweep (default: true). Tests pass false. */
   startCleanup?: boolean;

@@ -33,6 +33,14 @@ export const AGENT_SLICE_ENV_SCHEMA = {
   AGENT_BUDGET_DOWNGRADE_ENABLED: z.string().default(''),
   /** 触发降档的 token 预算占用比例（0~1，含等号）；默认 0.9。 */
   AGENT_BUDGET_DOWNGRADE_RATIO: z.coerce.number().min(0).max(1).default(0.9),
+  /** 显式选择的绝对安全闸；0=关闭，保持其他工作流的历史默认。 */
+  AGENT_HARD_MAX_ITERATIONS: z.coerce.number().int().min(0).max(10000).default(0),
+  AGENT_HARD_WALL_CLOCK_MS: z.coerce.number().int().min(0).max(86_400_000).default(0),
+  AGENT_HARD_TOKEN_BUDGET: z.coerce.number().int().min(0).max(10_000_000).default(0),
+  /** 本机可信模式：命令白名单内的 exec 免审批（默认关）。 */
+  AGENT_AUTO_APPROVE_EXEC: z.string().default(''),
+  /** 更宽一档：连 exec 的两步确认也降为免审批（仅白名单命令 + 沙箱 cwd）。 */
+  AGENT_AUTO_APPROVE_TWO_STEP: z.string().default(''),
 } as const;
 
 /** 片4/片6 配置字段（合并进 AppConfig）。 */
@@ -51,6 +59,11 @@ export interface AgentSliceConfig {
   agentBudgetDowngradeEnabled: boolean;
   /** 片6：触发降档的预算占用比例（0~1，含等号）。 */
   agentBudgetDowngradeRatio: number;
+  agentHardMaxIterations: number;
+  agentHardWallClockMs: number;
+  agentHardTokenBudget: number;
+  agentAutoApproveExec: boolean;
+  agentAutoApproveTwoStep: boolean;
 }
 
 /** 从已校验的环境变量解析出本切片配置。 */
@@ -62,6 +75,11 @@ export function mapAgentSliceConfig(env: {
   AGENT_RECALL_MAX_KEYWORDS: number;
   AGENT_BUDGET_DOWNGRADE_ENABLED: string;
   AGENT_BUDGET_DOWNGRADE_RATIO: number;
+  AGENT_HARD_MAX_ITERATIONS: number;
+  AGENT_HARD_WALL_CLOCK_MS: number;
+  AGENT_HARD_TOKEN_BUDGET: number;
+  AGENT_AUTO_APPROVE_EXEC: string;
+  AGENT_AUTO_APPROVE_TWO_STEP: string;
 }): AgentSliceConfig {
   return {
     agentRecallEnabled: parseBool(env.AGENT_RECALL_ENABLED),
@@ -71,5 +89,10 @@ export function mapAgentSliceConfig(env: {
     agentRecallMaxKeywords: env.AGENT_RECALL_MAX_KEYWORDS,
     agentBudgetDowngradeEnabled: parseBool(env.AGENT_BUDGET_DOWNGRADE_ENABLED),
     agentBudgetDowngradeRatio: env.AGENT_BUDGET_DOWNGRADE_RATIO,
+    agentHardMaxIterations: env.AGENT_HARD_MAX_ITERATIONS,
+    agentHardWallClockMs: env.AGENT_HARD_WALL_CLOCK_MS,
+    agentHardTokenBudget: env.AGENT_HARD_TOKEN_BUDGET,
+    agentAutoApproveExec: parseBool(env.AGENT_AUTO_APPROVE_EXEC),
+    agentAutoApproveTwoStep: parseBool(env.AGENT_AUTO_APPROVE_TWO_STEP),
   };
 }

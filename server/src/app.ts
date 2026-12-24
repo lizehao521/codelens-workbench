@@ -6,7 +6,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import express, { type Express, type Request, Response } from 'express';
+import express, { type Express, type Response } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import compression from 'compression';
@@ -18,9 +18,9 @@ import { errorHandler, payloadTooLargeHandler, JSON_BODY_LIMIT } from './middlew
 import { notFoundHandler } from './middlewares/not-found.js';
 import { agentConcurrency } from './middlewares/agent-concurrency.js';
 import { rateLimit } from './middlewares/rate-limit.js';
+import { createSpaFallback } from './middlewares/spa-fallback.js';
 import { createRuntime, type Runtime } from './runtime.js';
 import { migrateSchedulerConfig } from './config/scheduler-config.js';
-import { AppError, ErrorCode } from './utils/errors.js';
 import { recordFatal } from './utils/fatal-stats.js';
 import { createPlanController } from './plan-wiring.js';
 import { sweepStaleRuns } from './services/agent/stale-run-sweeper.js';
@@ -174,16 +174,9 @@ export function createApp(options: AppOptions = {}): Express {
     // SPA history fallback (Express 5: middleware form, not app.get('*')).
     // Serves the app shell for any non-API GET/HEAD so external probes and
     // deep links work regardless of the Accept header.
-    app.use((req: Request, res: Response, next) => {
-      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-      if (req.path.startsWith('/api/')) return next();
-      // P2-12: the shell must revalidate on every load — otherwise a cached
-      // index.html keeps pointing at deleted asset hashes (white screen).
-      res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile('index.html', { root: clientDir }, (err) => {
-        next(err ?? new AppError(ErrorCode.NOT_FOUND, '页面不存在'));
-      });
-    });
+    // R17-C2：抽到 middlewares/spa-fallback.ts（与 /evo 共用）；成功回调不再 next，
+    // ENOENT → 404，非 GET/HEAD 放行。旧内联版在每次成功 SPA 响应后都会塞一条合成 404。
+    app.use(createSpaFallback(clientDir));
   }
 
   app.use(errorHandler);

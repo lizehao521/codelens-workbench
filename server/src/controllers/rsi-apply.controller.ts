@@ -23,7 +23,7 @@ import { z } from 'zod';
 import type { Db } from '../repositories/db.js';
 import { checkDomain, createRollbackPoint, rollbackTo, type ChangeDomainId } from '../services/rsi/change-domain.js';
 import { AppError, ErrorCode } from '../utils/errors.js';
-import { verifyBaselineChange } from '../services/rsi/baseline-audit.js';
+import { assessPatchFalseGreen } from '../services/rsi/patch-false-green.js';
 
 const SERVER = fileURLToPath(new URL('../..', import.meta.url));
 const WORK = path.resolve(SERVER, '..', '.self-upgrade');
@@ -241,6 +241,8 @@ export class RsiApplyController {
     // ── 片9：基线侧防假绿 ──────────────────────────────────────────────
     // 补丁触碰基线 protected 文件时，必须过同一套对抗验证。
     // Agent 不得「自己改基线、自己过」——此处只做检测，告警推给人。
+    // R22-C1：原先调 verifyBaselineChange（before === after 同一快照，testSource 空串）→
+    // 四条检查恒通过（空转）；现在改走 assessPatchFalseGreen（= cross-generation-adversarial 的 assessFalseGreen）。
     const baselinePath = path.join(WORK, 'baseline.json');
     if (existsSync(baselinePath)) {
       try {
@@ -249,13 +251,11 @@ export class RsiApplyController {
         };
         const touched = filesChanged.filter((f) => f in baseline.protected);
         if (touched.length > 0) {
-          const check = verifyBaselineChange(
-            { allowed: [], judge: '', allowedHashes: {}, protected: baseline.protected, createdAt: '' },
-            { allowed: [], judge: '', allowedHashes: {}, protected: baseline.protected, createdAt: '' },
-            '',
-          );
-          if (!check.passed) {
-            console.warn(`[baseline-audit] 补丁触碰 protected 文件且基线验证未通过: ${touched.join(', ')} — ${check.reasons.join('; ')}`);
+          const fg = assessPatchFalseGreen(patch, Object.keys(baseline.protected).length);
+          if (!fg.passed) {
+            console.warn(`[baseline-audit] 补丁触碰 protected 文件且防假绿验证未通过: ${touched.join(', ')} — ${fg.reasons.join('; ')}`);
+          } else {
+            console.warn(`[baseline-audit] 补丁触碰 protected 文件（防假绿检查通过）: ${touched.join(', ')}`);
           }
         }
       } catch { /* 基线检查失败不阻断主流程 */ }

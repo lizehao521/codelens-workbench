@@ -20,6 +20,7 @@ import type {
 import type { ReportRepository } from './report.repository.js';
 import { checkSyntax } from './dimension-checkers/syntax.checker.js';
 import { checkTypeSafety } from './dimension-checkers/type-safety.checker.js';
+import { clearTypeSafetyCache } from './dimension-checkers/type-safety.checker.js';
 import { checkStyle } from './dimension-checkers/style.checker.js';
 import { checkSecurityPattern } from './dimension-checkers/security-pattern.checker.js';
 import { checkDeadCode } from './dimension-checkers/dead-code.checker.js';
@@ -75,8 +76,21 @@ export class ReviewService {
     if (request.adversarial?.enabled === true) {
       return this.adversarialReview(request, ctx);
     }
+    // R23-C1：tsc 诊断缓存按**一次审查**作用域——审查边界清空，避免同一进程内
+    // 第二次审查复用上一轮诊断（修复后仍报阻塞 = 假红；新错误看不到 = 假绿）。
+    clearTypeSafetyCache();
     // 非对抗：纯静态分析（确定性）
     const files = await scanFiles(request.scope, request.granularity, ctx.sandboxRoot, ctx.allowedDirs, this.config);
+    // R23-C2：空审不假绿——范围内没有任何可审文件（空目录 / 全是跳过项）时，
+    // 六个维度不能被标成「通过」（没审过 ≠ 审过且没问题）。对标 annotate / adversarialReview 的「无可用源码」。
+    if (files.every((f) => f.skipReason)) {
+      const skipped = [...new Set(files.map((f) => f.skipReason))].filter(Boolean).join(' / ') || '空目录';
+      throw new AppError(
+        'VALIDATION_ERROR',
+        `TOOL_INVALID_ARGS: 审查范围内没有可审查的源码文件（${skipped}）`,
+        400,
+      );
+    }
     const allIssues: QualityIssue[] = [];
     const checkErrors: string[] = [];
     const failedDimensions: Partial<Record<ReviewDimension, string>> = {};

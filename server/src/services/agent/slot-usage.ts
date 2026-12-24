@@ -5,9 +5,11 @@
  * 否则任务 token 预算会把槽位的额外调用也算进去（等于槽位偷偷吃执行预算）。
  * 这里只做纯累加，供 RunReport.slotCost 汇总；持久化由 run-state.service 负责。
  *
- * 另一个职责：回答「本次 run 是否启用了任一槽位」——这是 R-2 的裁决依据
- * （缺省路径不输出 slotCost，保证 run_report 逐字节可比）。
+ * R-2「缺省路径不输出 slotCost」的判定在消费侧（run-state-report.ts 按调用计数/降级位），
+ * 本模块只提供累加与数据结构，不判断是否启用槽位。
  */
+
+import { finiteTokenCount } from '../../providers/usage-number.js';
 
 export interface SlotUsage {
   promptTokens: number;
@@ -21,26 +23,22 @@ export function emptySlotUsage(): SlotUsage {
   return { promptTokens: 0, completionTokens: 0, calls: 0, durationMs: 0 };
 }
 
-/** 累加一次槽位调用；返回新对象，避免调用方误共享引用。 */
+/**
+ * 累加一次槽位调用；返回新对象，避免调用方误共享引用。
+ *
+ * R49-C3：token 口径 = **有限非负**，统一走 R47-C2 的 `finiteTokenCount`（单一事实源）。
+ * 旧守卫只判 `Number.isFinite`：负值会**冲减**已累计的槽位用量（calls 仍加 1，账却变小），
+ * 与 R46-C2 / R47-C1 / R47-C2 / R48-C1 已收口的同口径不一致。
+ */
 export function mergeSlotUsage(
   acc: SlotUsage,
   part: { promptTokens: number; completionTokens: number },
   durationMs: number,
 ): SlotUsage {
   return {
-    promptTokens: acc.promptTokens + (Number.isFinite(part.promptTokens) ? part.promptTokens : 0),
-    completionTokens: acc.completionTokens + (Number.isFinite(part.completionTokens) ? part.completionTokens : 0),
+    promptTokens: acc.promptTokens + finiteTokenCount(part.promptTokens, 0),
+    completionTokens: acc.completionTokens + finiteTokenCount(part.completionTokens, 0),
     calls: acc.calls + 1,
     durationMs: acc.durationMs + (Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0),
   };
-}
-
-/**
- * 是否启用任一槽位（R-2 判定口）。
- *
- * 只有 `active` 算启用：`degraded`（例如试用禁用、缺密钥）没有产生额外调用，
- * 不应让 run_report 多出 slotCost —— 否则「缺省零回归」在降级路径上被悄悄破坏。
- */
-export function isAnySlotActive(...modes: Array<'disabled' | 'follow' | 'active' | 'degraded'>): boolean {
-  return modes.some((mode) => mode === 'active');
 }

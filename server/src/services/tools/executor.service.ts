@@ -10,20 +10,12 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ToolCallRow } from '../memory/tool-call.repository.js';
 import type { ToolResultRepository } from '../memory/tool-result.repository.js';
-import type {
-  EffectItem,
-  EffectPreview,
-  ReviewFacts,
-  ReviewResult,
-  ToolDefinition,
-  ToolExecutionContext,
-  ToolOutcome,
-  RiskVerdict,
-} from '../../types/tool.js';
+import type { EffectItem, EffectPreview, ReviewFacts, ReviewResult, ToolDefinition, ToolExecutionContext, ToolOutcome, RiskVerdict } from '../../types/tool.js';
 import type { SseWriter } from '../agent/sse-writer.js';
 import type { ApprovalService } from '../agent/approval.service.js';
 import type { ApprovalDedupService } from '../agent/approval-dedup.service.js';
 import { RETRYABLE_KINDS } from '../../types/error-kind.js';
+import type { BudgetAuthority } from '../governance/budget-authority.js';
 import { renderToolObservation, serializeToolData } from './observation-render.js';
 import { collectWriteSnapshots, restoreWriteSnapshots } from './file-batch.js';
 import { ERR_TOOL_ABORTED, ERR_TOOL_TIMEOUT, isTaskAbort, tagToolError } from './settle-error.js';
@@ -77,7 +69,8 @@ export interface ExecutorDeps {
    */
   planWriteProvider?: (sessionId: string) => import('../plan/plan-write-context.js').PlanWriteContext | undefined;
   /** 写范围锁（scope lock）：本次 run 声明允许写的沙箱内相对路径前缀。缺失 = 不限制。 */
-  writeScope?: { allow: string[] };
+  writeScope?: { allow: string[] }; contextOccupancy?: () => number | null; finishReason?: () => string | null;
+  budgetAuthority?: BudgetAuthority; // R33-C1/R34-C2 治理预算账本（可选）：执行前按 budgetToSpend 原子预扣；无账本/未注入 → 跳过
 }
 /** What the loop feeds back to the LLM as the `role: tool` message content. */
 export interface ExecutionOutcome {
@@ -88,6 +81,8 @@ export interface ExecutionOutcome {
   summary: string;
   observation: string;
   errorKind: string | null;
+  /** R35-C2：本次调用未真正执行（审批拒绝/过期/改参未过审/后继缺失）→ 预扣可退。 */
+  notExecuted?: true;
 }
 const INLINE_PREVIEW_CHARS = 4000;
 const PARALLEL_LIMIT = 4;
@@ -192,8 +187,14 @@ export class ToolExecutor {
     let failed = false;
     for (let start = 0; start < items.length; start += PARALLEL_LIMIT) {
       const chunk = items.slice(start, start + PARALLEL_LIMIT);
-      const results = await Promise.all(chunk.map((item) => this.executeOne(item, signal)));
-      for (const outcome of results) if (outcome) outcomes.set(outcome.callId, outcome);
+      const results = await Promise.all(chunk.map(async (item) => {
+        const reserved = await this.deps.budgetAuthority?.reserveForTool(item.toolCall.session_id, item.definition.name, item.args); // R34-C2：执行前原子预扣（无账本/未注入 → 照常执行）
+        if (reserved === false) return this.budgetDeniedOutcome(item);
+        const outcome = await this.executeOne(item, signal).catch(async (err) => { await this.deps.budgetAuthority?.refundForTool(item.toolCall.session_id, item.definition.name, item.args); throw err; }); // R36-C3：executeOne 抛错（无结算结局）→ 退回预扣，避免悬空扣费
+        if (outcome?.notExecuted) await this.deps.budgetAuthority?.refundForTool(item.toolCall.session_id, item.definition.name, item.args); // R35-C3：预扣后未真正执行 → 退回
+        return outcome;
+      }));
+      for (const outcome of results) { if (outcome) outcomes.set(outcome.callId, outcome); }
       failed = results.some((outcome) => outcome !== null && outcome.status !== 'success' && outcome.status !== 'skipped');
       if (failed) break;
     }
@@ -289,7 +290,7 @@ export class ToolExecutor {
         });
         if (decision === 'revise_failed') { // approval.service 已落账并发过唯一一次 tool_result，这里只回灌观察
           const failed = this.deps.toolCalls.get(toolCall.id), message = failed?.error_msg ?? '改参数未通过校验';
-          return { callId: toolCall.call_id, toolCallId: toolCall.id, toolName: toolCall.tool_name, status: 'failed', summary: `改参数未通过校验：${message}`, observation: `工具 ${toolCall.tool_name} 未执行：改参数未通过校验：${message}`, errorKind: failed?.error_kind === 'security' ? 'security' : 'invalid_args' };
+          return { callId: toolCall.call_id, toolCallId: toolCall.id, toolName: toolCall.tool_name, status: 'failed', summary: `改参数未通过校验：${message}`, observation: `工具 ${toolCall.tool_name} 未执行：改参数未通过校验：${message}`, errorKind: failed?.error_kind === 'security' ? 'security' : 'invalid_args', notExecuted: true };
         }
         if (decision === 'reject' || decision === 'expired' || decision === 'aborted') {
           const base =
@@ -350,6 +351,7 @@ export class ToolExecutor {
               summary: message,
               observation: `工具 ${toolCall.tool_name} 未执行：${message}`,
               errorKind: 'not_found',
+              notExecuted: true,
             };
           }
           if (successor.id === toolCall.id) {
@@ -439,6 +441,15 @@ export class ToolExecutor {
     );
   }
 
+  /** R34-C2：执行前预扣被拒（预算耗尽 / 本次消耗超出剩余）→ 不执行；落失败行 + SSE + 观察。 */
+  private budgetDeniedOutcome(item: ExecuteItemInput): ExecutionOutcome {
+    const { toolCall } = item;
+    const message = `预算守卫拒绝：${toolCall.tool_name} 未执行（会话预算已耗尽或本次消耗超出剩余）`;
+    this.deps.toolCalls.markFinished(toolCall.id, { status: 'failed', errorKind: 'security', errorMsg: message });
+    this.deps.sse.emit('tool_result', { callId: toolCall.call_id, name: toolCall.tool_name, status: 'failed', summary: message, data: null, truncated: false, durationMs: 0, resultId: '', error: { code: 'TOOL_BUDGET_DENIED', kind: 'security', message, retryable: false } });
+    return { callId: toolCall.call_id, toolCallId: toolCall.id, toolName: toolCall.tool_name, status: 'failed', summary: message, observation: `工具 ${toolCall.tool_name} 未执行：${message}。请勿重试同一工具，直接收尾或告知用户。`, errorKind: 'security' };
+  }
+
   /** 统一的「未执行」落账 + SSE，供复核后拒绝等路径复用。 */
   private rejectOutcome(
     toolCall: ToolCallRow,
@@ -473,6 +484,7 @@ export class ToolExecutor {
       summary: message,
       observation: `工具 ${toolCall.tool_name} 未执行：${message}`,
       errorKind: skipped ? 'approval_expired' : kind,
+      notExecuted: true, // R35-C2：拒绝/过期/中止都未执行 → 由 executeBatch 退回预扣
     };
   }
 
@@ -488,15 +500,7 @@ export class ToolExecutor {
     }
   }
 
-  private async runAndRecord(
-    toolCall: ToolCallRow,
-    definition: ToolDefinition,
-    args: Record<string, unknown>,
-    channel: 'native' | 'react',
-    iteration: number,
-    signal?: AbortSignal,
-    effect?: EffectPreview,
-  ): Promise<ExecutionOutcome> {
+  private async runAndRecord(toolCall: ToolCallRow, definition: ToolDefinition, args: Record<string, unknown>, channel: 'native' | 'react', iteration: number, signal?: AbortSignal, effect?: EffectPreview): Promise<ExecutionOutcome> {
     this.deps.toolCalls.markRunning(toolCall.id);
     const startedAt = Date.now();
 
@@ -548,13 +552,7 @@ export class ToolExecutor {
     }
   }
 
-  private async runHandler(
-    definition: ToolDefinition,
-    args: Record<string, unknown>,
-    toolCall: ToolCallRow,
-    outerSignal: AbortSignal,
-    iteration: number,
-  ): Promise<ToolOutcome> {
+  private async runHandler(definition: ToolDefinition, args: Record<string, unknown>, toolCall: ToolCallRow, outerSignal: AbortSignal, iteration: number): Promise<ToolOutcome> {
     // AUDIT-003: this is the ONE controller whose signal reaches the handler. Previously a
     // second local controller took the timer's abort while `ctx.signal` came from one nothing
     // ever aborted, so "stop" left an already-approved write running. Both sources land here.
@@ -582,6 +580,7 @@ export class ToolExecutor {
       },
       planWrite: this.deps.planWriteProvider?.(toolCall.session_id),
       writeScope: this.deps.writeScope,
+      contextOccupancy: this.deps.contextOccupancy?.(), finishReason: this.deps.finishReason?.(),
     };
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
@@ -617,13 +616,7 @@ export class ToolExecutor {
     }
   }
 
-  private async recordSuccess(
-    toolCall: ToolCallRow,
-    outcome: ToolOutcome,
-    durationMs: number,
-    definition: ToolDefinition,
-    args: Record<string, unknown>,
-  ): Promise<ExecutionOutcome> {
+  private async recordSuccess(toolCall: ToolCallRow, outcome: ToolOutcome, durationMs: number, definition: ToolDefinition, args: Record<string, unknown>): Promise<ExecutionOutcome> {
     const serialized = serializeToolData(outcome.data);
     const bytes = Buffer.byteLength(serialized, 'utf8');
     const truncated = serialized.length > INLINE_PREVIEW_CHARS;
@@ -748,5 +741,3 @@ export class ToolExecutor {
     }
   }
 }
-
-

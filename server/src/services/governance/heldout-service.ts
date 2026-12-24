@@ -1,9 +1,8 @@
 /**
  * π′ 独立评估 · HeldoutService（P1 观测阶段，方案 codelens-pi-heldout-integration-plan.md）。
  *
- * 职责：对「π 基线快照 vs π′」在固定探针集上的执行结果打分，产出与单调门内核
- * 同构的 HeldoutScores，并把评估结论落库。P1 只观测（shadowEvaluate 不拦截）；
- * P2 才把 reject 接到 rollbackTo。
+ * 职责：对「π 基线快照 vs π′」在固定探针集上打分（与单调门内核同构的 HeldoutScores）并落库；
+ * P1 只观测（shadowEvaluate 不拦截），P2 才把 reject 接到 rollbackTo。
  *
  * undecidable fail-open 细则见 codelens-pi-heldout-p1-tasks.md §A：
  * 评估能力缺失（U1~U6）时保留 π′ + 落 undecidable 行 + 可观测回调，绝不误回滚。
@@ -73,20 +72,21 @@ export class HeldoutRepository {
     this.db.exec(HELDOUT_DDL); // 幂等：IF NOT EXISTS
   }
 
+  // R12-C7：同 candidate_version 重评走 UPSERT 覆盖旧行（唯一索引仍保证一行）
   insert(rec: HeldoutRunRecord): void {
     this.db.run(
-      `INSERT INTO policy_heldout_runs
-         (judge_run_id, candidate_version, base_version, scores_json, verdict, reason, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO policy_heldout_runs (judge_run_id, candidate_version, base_version, scores_json, verdict, reason, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(candidate_version) DO UPDATE SET judge_run_id = excluded.judge_run_id,
+         base_version = excluded.base_version, scores_json = excluded.scores_json,
+         verdict = excluded.verdict, reason = excluded.reason, created_at = excluded.created_at`,
       [rec.judgeRunId, rec.candidateVersion, rec.baseVersion,
         rec.scores ? JSON.stringify(rec.scores) : null, rec.verdict, rec.reason, rec.createdAt],
     );
   }
 
   /** P3：按 π 版本取细判记录（观测面用）。 */
-  findForVersion(version: number): HeldoutRunRecord | undefined {
-    return this.findByCandidate(version);
-  }
+  findForVersion(version: number): HeldoutRunRecord | undefined { return this.findByCandidate(version); }
 
   findByCandidate(version: number): HeldoutRunRecord | undefined {
     const row = this.db.get<{ judge_run_id: number; candidate_version: number; base_version: number; scores_json: string | null; verdict: HeldoutVerdict; reason: string; created_at: number }>(

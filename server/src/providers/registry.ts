@@ -170,7 +170,9 @@ function mergedProvider(id: string): ProviderInfo | undefined {
   for (const m of base.models) mergedModels.set(m.id, { ...m });
   for (const m of synced.models) mergedModels.set(m.id, { ...m }); // 同步模型优先（含 capabilities）
   return {
-    id: base.id,
+    // R38-C3：合并层必须保留 base 的静态探测字段（enableEolDetection / probeMethod /
+    // probeEndpoint / eolDetectionRules）—— 手写 6 字段会把它丢光 → EOL 探测静默失效。
+    ...base,
     name: synced.name || base.name,
     baseUrl: synced.baseUrl || base.baseUrl,
     defaultModel: synced.defaultModel || base.defaultModel,

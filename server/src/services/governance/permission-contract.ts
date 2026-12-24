@@ -10,11 +10,11 @@
 /* ==================== 类型层 ==================== */
 export type Capability =
   | 'fs.read' | 'fs.write' | 'shell.exec' | 'net.fetch'
-  | 'agent.spawn' | 'mcp.call' | 'other';
+  | 'agent.spawn' | 'mcp.call' | 'compute' | 'other';
 
 /** 已知能力动词白名单（未知一律 fail-closed，不 String() 强转）。 */
 export const KNOWN_CAPABILITIES: readonly Capability[] = [
-  'fs.read', 'fs.write', 'shell.exec', 'net.fetch', 'agent.spawn', 'mcp.call',
+  'fs.read', 'fs.write', 'shell.exec', 'net.fetch', 'agent.spawn', 'mcp.call', 'compute',
 ];
 /** 委托跳数上限（AWS 2026 三层策略：≤5 跳）。 */
 export const MAX_DELEGATION_DEPTH = 5;
@@ -119,6 +119,67 @@ export function verify(c: PermissionContract, signature: string, sign: SignPort)
   try { return sign.verify(canonicalPayload(c), signature); } catch { return false; }
 }
 
+/* ==================== 段级模式包含（R15-C3 / P-05） ==================== */
+/**
+ * 路径/资源模式包含（child ⊆ parent），与 decision-audit.segmentMatch 同口径：
+ *  - '*' 匹配单个段；末尾 '**' 吸收 ≥1 个剩余段；中间 '**' 按字面量（不可能匹配）。
+ *  - 父 '**' 是全匹配：任何非空模式都是它的收窄。
+ *  - 仅当 child 匹配的每个资源都被 parent 匹配时才返回 true（反向/异域一律 false）。
+ */
+export function pathPatternSubset(child: string, parent: string): boolean {
+  if (typeof child !== 'string' || typeof parent !== 'string' || !child || !parent) return false;
+  if (child === parent) return true;
+  if (parent === '**') return true; // 父全匹配 → 任何非空模式都是收窄
+  const c = child.split('.');
+  const p = parent.split('.');
+  const cWild = c[c.length - 1] === '**';
+  const pWild = p[p.length - 1] === '**';
+  const cCore = cWild ? c.slice(0, -1) : c;
+  const pCore = pWild ? p.slice(0, -1) : p;
+  if (cCore.length === 0) return false; // child '**' 只能被 '**' 父覆盖（上面已处理）
+  if (!pWild) {
+    if (cWild) return false; // 子匹配任意长，父只匹配定长 → 非子集
+    if (cCore.length !== pCore.length) return false;
+  } else if (cWild) {
+    if (cCore.length < pCore.length) return false; // 子比父的前缀还短 → 放出父不覆盖的资源
+  } else if (cCore.length <= pCore.length) {
+    return false; // 定长子必须比父前缀至少多 1 段（父 '**' 至少吸收 1 段）
+  }
+  for (let i = 0; i < pCore.length; i++) {
+    if (pCore[i] === '*') continue; // 父通配任意单段
+    if (cCore[i] !== pCore[i]) return false; // 子 '*' / 不同字面量都收窄不到父字面量
+  }
+  return true;
+}
+
+/** 主机模式包含，与 decision-audit.hostMatch 同口径：模式是资源的前导段（可短于资源），'**' 全匹配。 */
+export function hostPatternSubset(child: string, parent: string): boolean {
+  if (typeof child !== 'string' || typeof parent !== 'string' || !child || !parent) return false;
+  if (child === parent) return true;
+  if (parent === '**') return true;
+  if (child === '**') return false;
+  const c = child.split('.');
+  const p = parent.split('.');
+  if (c.length < p.length) return false; // 子比父的约束段还短 → 命中父不覆盖的资源
+  for (let i = 0; i < p.length; i++) {
+    if (p[i] === '*') continue;
+    if (c[i] !== p[i]) return false;
+  }
+  return true;
+}
+
+/** 命令模式包含，与 decision-audit.cmdMatch 同口径：空白归一后的词前缀（'git' 覆盖 'git status'）。 */
+export function cmdPatternSubset(child: string, parent: string): boolean {
+  if (typeof child !== 'string' || typeof parent !== 'string') return false;
+  const norm = (s: string): string => s.trim().replace(/\s+/g, ' ');
+  const c = norm(child);
+  const p = norm(parent);
+  if (!c || !p) return false;
+  if (p === '**') return true;
+  if (c === '**') return false;
+  return c === p || c.startsWith(p + ' ');
+}
+
 /* ==================== 委托治理层 ==================== */
 /** deny 只增不减、allow 只减不增；deny 集合取并集（顺序无关，A 自评弱点2 加固）。 */
 function mergeConstraints(
@@ -131,14 +192,21 @@ function mergeConstraints(
     if (Array.isArray(b)) for (const x of b) if (typeof x === 'string') set.add(x);
     return [...set].sort();
   };
-  const subset = (child: readonly string[] | undefined, p: readonly string[]): string[] => {
-    const parentSet = new Set(p);
+  // R15-C3（P-05）：allow 收窄从「精确串」升级为「段级包含」（与 decision-audit 的
+  // segmentMatch / hostMatch / cmdMatch 同口径）——父 ['**'] 可收窄为 ['src.**']；
+  // 放大（父 ['src.**'] 请求 ['**'] / ['docs.**']）仍 fail-closed 拒绝。
+  const subset = (
+    child: readonly string[] | undefined,
+    p: readonly string[],
+    within: (c: string, par: string) => boolean,
+  ): string[] => {
     const c = Array.isArray(child) ? child : p;
-    return c.every(x => typeof x === 'string' && parentSet.has(x)) ? [...new Set(c)].sort() : [];
+    return c.every((x) => typeof x === 'string' && p.some((pp) => within(x, pp)))
+      ? [...new Set(c)].sort() : [];
   };
-  const allowPaths = subset(requested.allowPaths, parent.allowPaths);
-  const allowHosts = subset(requested.allowHosts, parent.allowHosts);
-  const allowCmds = subset(requested.allowCmds, parent.allowCmds);
+  const allowPaths = subset(requested.allowPaths, parent.allowPaths, pathPatternSubset);
+  const allowHosts = subset(requested.allowHosts, parent.allowHosts, hostPatternSubset);
+  const allowCmds = subset(requested.allowCmds, parent.allowCmds, cmdPatternSubset);
   // allow 子集校验失败（返回空但父非空）→ 视为越权，fail-closed
   if (parent.allowPaths.length && !allowPaths.length) return null;
   if (parent.allowHosts.length && !allowHosts.length) return null;

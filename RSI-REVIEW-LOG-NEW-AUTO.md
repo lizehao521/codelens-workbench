@@ -1,0 +1,93 @@
+
+## 自动审查 2026-12-21 · write-guard.ts
+
+- 发现：`server/src/services/agent/write-guard.ts:127-131`（`writeScopeFor` 的路径规范化与前缀比较）
+- 现象：`writeScopeFor` 对目标路径只做了 `\` → `/` 的替换，然后直接做「等于前缀或以 `前缀/` 开头」的字符串比较；没有折叠 `..`、没有去掉开头的 `./`、也没有处理重复斜杠。因此 `src/utils/../agent/loop-budget.ts` 这类带回溯段的路径仍以 `src/utils/` 开头，会被判为在声明写范围内而放行；反之 `./src/utils/x.ts` 这种合法写法会被误拒。
+- 风险：写范围锁（scope lock）本意是拦住「任务范围偏移」的第三层闸门，但路径回溯段可绕过前缀检查，等于让声明了 `src/utils` 范围的 run 仍能写到范围外的源码；这是「闸门以为拦住了、实际没拦住」的静默失效，比没有闸门更危险。
+- 修复方向：在比较前做词法归一化（`path.posix.normalize` 或手写栈折叠 `..`/`.`/重复斜杠），遇到归一化后越出声明前缀的 `..` 直接拒绝并给出 NOT_RUN 原因；同时补单测覆盖 `a/../b`、`./a`、`a//b` 三类输入，把该分支做成可回归判据。
+- 三问：
+  - 判据有没有：本次限定只读三个文件，未查 tests/ 是否有该分支用例；就函数本身看没有对路径归一化的断言，属于判据缺口，建议按上条补测。
+  - 闸门有没有：有（`writeScopeFor` 本身即闸门），但因归一化缺口可被 `..` 静默绕过，等于闸门未闭合。
+  - 账本记不记：本文件不写账本；scope 拒绝只返回 verdict 对象、未落 rejection 记录，建议把 scope 越界拒绝计入 `.self-upgrade/rejections.jsonl` 一类账本以便审计。
+
+## 自动审查 2026-12-21 · loop-budget.ts
+
+- 发现：`server/src/services/agent/loop-budget.ts:82-97`（`createBudget`）与 `:147-168`（`checkTermination` 硬闸）
+- 现象：`DEFAULT_HARD_MAX_ITERATIONS = 200` 与 `DEFAULT_HARD_WALL_CLOCK_MS = 30min` 定义在 `:74-75`，注释写明「仅建议值，不会自动启用」；`createBudget` 的默认值里没有落 `maxIterations` / `hardWallClockMs`（两者缺省 undefined），`checkTermination` 只在 `>0` 时才启用硬闸。即：开箱即用的 `createBudget()` 仍是「只认 abort」的无上限循环，绝对硬闸是 opt-in。
+- 风险：文件头注释自述的失控模式（模型每次只改一个字符绕过收敛检测、审批 deadline 永不触达、run 永久占槽烧 token）在默认配置下完全没有兜底；任何调用方只要忘了显式传这两个字段（旧调用方正是如此），硬闸就静默不存在——闸门写了但默认关闭，等于没闸。
+- 修复方向：在 `createBudget` 里把 `maxIterations: DEFAULT_HARD_MAX_ITERATIONS`、`hardWallClockMs: DEFAULT_HARD_WALL_CLOCK_MS` 设为默认（要关需显式传 `0`/`undefined` 并留注释），并补一条「默认 budget 跑满 200 轮必须 stop 且 finishReason=max_iterations」的单测作为判据。
+- 三问：
+  - 判据有没有：本次限定只读三个文件，未查 tests/；从本文件看默认路径没有任何断言保证硬闸存在，属于判据缺口，建议按上条补测。
+  - 闸门有没有：有（`checkTermination` 的两道硬闸代码完整），但默认配置下不生效，闸门未闭合到默认路径。
+  - 账本记不记：硬闸触发时会返回含 `budget: BudgetHit` 的 stop 供调用方记账，这条记录链路是通的；但默认关闭时该记录永远不产生，建议启用默认硬闸后确认调用方 `term.budget` 记账分支被真实覆盖。
+
+---
+
+## 人工复核（2026-12-21 18:55）
+
+- **第 1 条（`write-guard.ts:127-131` 的 `..` 绕过）经核验不成立**：`path-lexical.ts:61-62` 对任何 `..` 段直接返回 `PATH_TRAVERSAL`，`path-jail.ts:58-61` 也拒 `..` 段与越界相对路径；`src/utils/../agent/x.ts` 在到达 `writeScopeFor` 之前就被拒。该函数只处理已净化输入，不构成可利用缺口 → **误报，不计入缺陷**。
+- 第 2 条（`loop-budget.ts:74-75,82-97` 硬闸 opt-in）与人工清单 R5-L1 一致，**成立**。
+- 第 3 节（`convergence-detector.ts`）本次未落盘：补跑 1 次（25.8s，读 3 次后 `finish=stop`、正文 0 字符）仍未调用 `fs_write`，属 `CODELENS-RUN-ISSUES.md` I-7 的同一失败模式，非任务书问题。
+- 过程绿灯：首次 `fs.write` 漏传 `path`，工具按 `invalid_args` 正确拒绝并提示，模型补参后成功 —— 参数校验有效。
+
+## 自动审查 2026-12-21 · write-guard.ts
+
+- 发现（server/src/services/agent/write-guard.ts:125-138，writeScopeFor）：范围锁只把反斜杠转正斜杠、去掉前缀尾斜杠，然后按 `norm === np || norm.startsWith(np + '/')` 比较，未对 relPath 做路径规范化（`.`、`..`、重复斜杠）。`writeScopeFor('src/../tests/a.ts', ['src'])` 因以 `src/` 开头被放行，实际落点已逃出声明前缀。
+- 风险：声明写范围为 `src` 的 run 可用 `..` 段（或 `src//../`）把写入落到范围外文件，范围锁被绕过，与注释中「防止任务范围偏移」的目标相悖。
+- 修复方向：比较前先规范化 relPath（折叠重复斜杠、消解 `.`/`..` 段，拒绝规范化后仍以 `..` 开头或逃出根目录的路径），再与前缀比较；补一条 `src/../x` 必须拒绝的用例。
+- 三问：判据——未见针对 `..` 穿越的判据（本次仅读该文件，未核实 tests/ 是否已有覆盖）；闸门——writeScopeFor 本身即闸门但未规范化路径，且本文件内 gateWriteCall 未调用它（引擎侧是否接线未核实）；账本——仅记入本审查日志，未写入 rejections/ledger（本次约束只允许三次 append）。
+
+## 自动审查 2026-12-21 · loop-budget.ts
+
+- 发现（server/src/services/agent/loop-budget.ts:142、172-179，checkTermination）：`usedTokens` 缺省为 0，而 token 硬闸判定是 `usedTokens >= hardTokenBudget`。调用方若启用了 `hardTokenBudget` 却未传 `usedTokens`（或传入 NaN/非有限值），比较恒为 false，token 硬闸静默失效、直接落到 `continue`。
+- 风险：这正是注释里要兜底的「失控 run 永久占槽烧 token」场景——硬闸配了但输入缺省即 fail-open，等于闸门可被缺参绕过；且无任何告警或 NOT_RUN 原因。
+- 修复方向：`hardTokenBudget > 0` 时要求 `usedTokens` 为有限数，非有限则 fail-closed（按已耗尽返回 `budget_exhausted` 或显式报错），不要用 0 兜底；补一条「启用 hardTokenBudget 且不传 usedTokens 必须停」的用例。
+- 三问：判据——未见针对「启用硬闸但 usedTokens 缺省/非有限」的判据（本次仅读该文件，未核实 tests/ 是否已有覆盖）；闸门——闸门存在（172-179 行）但缺参时静默放行，属 fail-open；账本——仅记入本审查日志，未写入 rejections/ledger（本次约束只允许三次 append）。
+
+---
+
+## 人工复核（2026-12-21 20:35，本轮自动运行 15 次工具调用 / 1 次成功 append）
+
+- **运行终局**：`UPSTREAM_NO_ANSWER`（`error`），不再静默 `stop`。此前同一模型在同样「推理非空、正文为空」时会落一条空 assistant 并判成功，本次已按新判据明确失败。
+- **第 3 条（`hardTokenBudget` 缺 `usedTokens` 时 fail-open）部分成立**：
+  `checkTermination(state, usedTokens = 0, ...)` 的默认值让「启用硬闸但不传累计用量」恒为 `continue`。
+  当前唯一生产调用点每轮都传 `usage.promptTokens + usage.completionTokens`，故**未被触发**；但「闸门缺参静默放行」的稳健性问题成立。
+  建议：`hardTokenBudget > 0` 且 `usedTokens` 非有限值时 fail-closed（按已耗尽收口），并补一条对应用例。
+- 本轮代码侧已修（见 `CODELENS-RUN-ISSUES.md` 第六节）：写闸 occupancy/finishReason 真正接线、写占用含本轮生成、三道绝对硬闸可配置、最终答案空正文分型。
+
+## 自动审查 2026-12-22 · write-guard.ts
+
+- 发现（server/src/services/agent/write-guard.ts:125-138、164-192）：写范围锁 `writeScopeFor` 已实现为纯函数，但引擎入口 `gateWriteCall` 从未调用它，`GateWriteCallInput` 也没有 `allowedPrefixes` / `relPath` 字段——计划准入与 occupancy/finishReason 两道闸都接上了，唯独范围锁悬空。
+- 风险：任务范围偏移（如修 file-size 基线时误改无关文件）仍不会被拦，范围锁形同虚设；且 `writeScopeFor` 只做字符串前缀比较、不折叠 `..`，`src/../tests/x.ts` 也能通过 `src` 前缀，即使接上也存在绕过。
+- 修复方向：在 `GateWriteCallInput` 增加 `allowedPrefixes` 与 `relPath`，`gateWriteCall` 内调用 `writeScopeFor` 并把拒绝转成 NOT_RUN；`writeScopeFor` 先做路径规范化（消解 `..`/`.`、统一分隔符）再比较；补对应单测。
+- 三问：判据——有（`writeScopeFor` 已实现前缀判定）；闸门——没有（`gateWriteCall` 未接入，字段缺失）；账本——不记（本文件内拒绝只回 NOT_RUN outcome，无账本落盘）。
+
+## 自动审查 2026-12-23 · write-guard.ts
+
+- 发现（write-guard.ts:125-132）：`writeScopeFor` 的写范围锁只做字面量前缀比较（`norm === np || norm.startsWith(\`${np}/\`)`），既不折叠 `..` 段也不拒绝绝对路径。`src/../outside/x.ts` 以 `src/` 开头会被判为「在范围内」放行。
+- 风险：写范围锁可被 `..` 路径穿越绕过，退化回它要防的「任务范围偏移」误改（注释里提到的 RSI 误改 fence-diag / coverage-floor 场景）；纯词法比较也不处理 `.`、重复斜杠、大小写等变体。
+- 修复方向：比较前用 `path.posix.normalize` 归一化，并显式拒绝含 `..` 段或以 `/` 开头的路径（或与沙箱根 resolve 后比对），再按现有「精确等于或前缀+/」判定；补一条 `writeScopeFor('src/../x.ts', ['src'])` 必须 `allowed=false` 的判例。
+- 三问：
+  - 判据有没有：有规则（注释说明了写范围锁目的），但本次只读该文件、未核对 tests/，`..` 越界形态在文件内未见对应判例。
+  - 闸门有没有：闸门本体（`writeScopeFor`）存在，但对 `..` 穿越不拦，属于有闸有缺口。
+  - 账本记不记：该文件内未见任何账本（ledger）读写，拒绝只以 `WriteGateVerdict.reason` 回喂模型。
+
+## 自动审查 2026-12-23 · loop-budget.ts
+
+- 发现（loop-budget.ts:150-158）：`checkTermination` 的 token 硬闸只校验上限 `Number.isFinite(hardTokenBudget)`，不校验入参 `usedTokens`；`usedTokens` 缺省为 0 且无 `Number.isFinite` 守卫，传 NaN/undefined 时 `NaN >= limit` 恒为 false，硬闸静默放行，既不报 NOT_RUN 也无告警。
+- 风险：全程无其他信号——`usedToolCalls` 也已被注释明确「不参与判定」（第 159 行），调用方若漏传或上游 usage 缺失（NaN），`hardTokenBudget` 这道兜底「失控 run」的绝对闸门等于关闭，与「微小变化绕过收敛检测、run 永久占槽烧 token」（第 115-117 行注释）的失败模式正面相撞。
+- 修复方向：对 `usedTokens` 做 `Number.isFinite` 校验（非有限数按最保守语义处理或显式返回 `budget_exhausted`/告警），缺省值改为取 state 累计用量而不是 0；并补 `checkTermination({...hardTokenBudget: 100}, NaN)` 不得返回 `continue` 的判例。
+- 三问：
+  - 判据有没有：硬闸本身有明确规则与 `BudgetHit` 结构，但本次只读该文件、未核 tests/，`usedTokens` 非法输入的判例在文件内未见。
+  - 闸门有没有：有闸门（第 151-158 行），但对 `NaN`/缺省入参 fail-open，属于有闸有缺口。
+  - 账本记不记：命中时返回带 `budget` 的 stop 供调用方记账；未命中（含 fail-open）时不产生任何账本信号。
+
+## 自动审查 2026-12-23 · convergence-detector.ts
+
+- 发现（convergence-detector.ts:69-75、49）：`stableStringify` 对对象逐 key 递归时不过滤 `undefined` 值属性（固定输出裸 `undefined`，如 `{"a":1,"b":undefined}`），也不按 `JSON.stringify` 语义忽略缺省键；于是 `digestToolArgs({a:1,b:undefined})` 与 `digestToolArgs({a:1})` digest 不同。而本文件注释（第 44-47 行 A-53）明确要求参数指纹只反映「真实差异」——同一调用的两种等价书写会被算成「有进展」，`changed=true` 反复把 `streakCount` 清零。
+- 风险：收敛判据在参数被归一化/补键（如工具 schema 默认值回填 undefined）时永远判不出空转，回到它要治的「空转」失败模式，run 只能靠外部硬闸（loop-budget 的 maxIterations/hardWallClockMs）兜底。
+- 修复方向：`stableStringify` 跳过 `undefined` 值属性（与 `JSON.stringify` 同语义），数组里的 undefined 按 `null` 处理；补判例 `digestToolArgs({ a: 1, b: undefined }) === digestToolArgs({ a: 1 })`。
+- 三问：
+  - 判据有没有：有「参数指纹必须参与 digest」的 A-53 规则（第 46-47 行），但只覆盖了「参数差异要体现」，未覆盖「等价参数快照要相等」；本次只读该文件、未核 tests/。
+  - 闸门有没有：有闸门本体（`ConvergenceDetector.record` + `effectiveThreshold`），但对等价参数快照漏判，属于有闸有缺口。
+  - 账本记不记：未命中收敛时仅返回 `{ streak, converged }`，文件内未见任何账本写入。

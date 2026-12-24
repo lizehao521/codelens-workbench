@@ -8,8 +8,17 @@
  * CheckerContext 在此唯一定义，供 baseline-verifier.ts 等子检查器 import（对齐 design §2.2.2.4）。
  */
 
-/** 验证结论取值（文档结论字段四值：验证通过/待验证/追踪中/异常）。 */
-export type VerificationConclusion = '验证通过' | '待验证' | '追踪中' | '异常';
+/**
+ * 验证结论取值（三值：验证通过/待验证/异常），运行时白名单与类型同源。
+ *
+ * R7·R6-NEW-3（收窄）：原四值声明中的 '追踪中' 无任何生产者——本组件为同步核查，
+ * 不存在「进行中」状态，未决一律由「待验证」表达。如需恢复第四值，须先实现
+ * 真实生产者并同步本白名单（tests/post-sync-verify.conclusion-contract.test.ts 锁死）。
+ */
+export const VERIFICATION_CONCLUSIONS = ['验证通过', '待验证', '异常'] as const;
+
+/** 验证结论取值（文档结论字段三值：验证通过/待验证/异常）。 */
+export type VerificationConclusion = (typeof VERIFICATION_CONCLUSIONS)[number];
 
 /** 验证范围取值。 */
 export type VerifyRange = '全部' | '已完成' | '未完成';
@@ -37,7 +46,10 @@ export interface UncompletedItem {
   readonly sectionRef: string;
 }
 
-/** 同步状态核查结论项。 */
+/**
+ * 同步状态核查结论项。
+ * R6-C9：当前仅解析留档、验证流程不消费（预留字段，勿臆造消费者）。
+ */
 export interface SyncStatusItem {
   readonly item: string;
   readonly conclusion: string;
@@ -47,6 +59,11 @@ export interface SyncStatusItem {
 export interface SyncReport {
   readonly reportPath: string;
   readonly generatedAt: string;
+  /**
+   * 第一章「同步状态核查」解析结果。
+   * R6-C9：预留不消费——`VerifyService.verify` 不读该字段，`VerifyResult` 也不含它；
+   * 若将来接入校验/文档渲染，须另立变更单并补测试。
+   */
   readonly syncStatus: readonly SyncStatusItem[];
   readonly completedItems: readonly CompletedItem[];
   readonly uncompletedItems: readonly UncompletedItem[];

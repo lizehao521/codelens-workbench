@@ -11,7 +11,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import express, { type Express, type Request, type Response } from 'express';
-import { AppError, ErrorCode } from './utils/errors.js';
+import { createSpaFallback } from './middlewares/spa-fallback.js';
 import type { Runtime } from './runtime.js';
 
 /** 推演前端产物目录（仓库级相对路径；测试/部署按 cwd=server 解析）。 */
@@ -96,13 +96,8 @@ export function mountMergedEntries(app: Express, runtime: Runtime): void {
   });
   if (existsSync(distDir)) {
     app.use('/evo', express.static(distDir, { index: 'index.html', maxAge: 0, setHeaders: cacheImmutableAssets }));
-    app.use('/evo', (req: Request, res: Response, next) => {
-      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-      res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile('index.html', { root: distDir }, (err) => {
-        next(err ?? new AppError(ErrorCode.NOT_FOUND, '页面不存在'));
-      });
-    });
+    // R17-C2：与主工作台共用 createSpaFallback（成功回调不再 next；ENOENT → 404）。
+    app.use('/evo', createSpaFallback(distDir));
   } else {
     app.get('/evo', (_req, res) => {
       res.status(503).send('推演工作台尚未构建：cd codelens-evolution-workbench/client && npm run build');

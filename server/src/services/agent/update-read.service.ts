@@ -13,6 +13,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Db } from '../../repositories/db.js';
+import {
+  readGenerationDiffStats,
+  summarizeGenerationDiffStats,
+  type GenerationDiffStat,
+  type GenerationDiffSummary,
+} from '../rsi/generation-diff-readback.js';
 
 /** 四维覆盖读数：Act / Judge / Memory / Update 题数分布。 */
 export interface DimensionCoverage {
@@ -30,6 +36,16 @@ export interface UpdateChainEvidence {
   policyVersionAfter: number | null;
   nextActChanged: boolean | null;
   detail: string;
+}
+
+/**
+ * 逐代 diff 持久化统计（只读回读，R22-C2）。
+ * rows 不折叠 status（complete/partial/unavailable/not_attempted 行级可区分）+ 聚合摘要。
+ */
+export interface GenerationDiffStats {
+  sessionId: string;
+  rows: GenerationDiffStat[];
+  summary: GenerationDiffSummary;
 }
 
 // 以模块自身位置定位 server 根（与 scheduler.service.ts 同范式，与启动 cwd 无关）。
@@ -97,5 +113,14 @@ export class UpdateReadService {
         ? `判决 r${lastJudge.id} → π' v${injection.policy_version}${nextAct ? ` → 下一 Act ${nextAct.run_id}` : ' → 无后续 Act'}`
         : `判决 r${lastJudge.id} 后无 Update 注入记录`,
     };
+  }
+
+  /**
+   * 逐代 diff 持久化统计（读 rsi_generation_diff；表缺失返回空，**不建表**）。
+   * 三条硬约束随源模块：不建表 / 不补采历史代 / 不折叠状态。
+   */
+  generationDiffStats(sessionId: string): GenerationDiffStats {
+    const rows = readGenerationDiffStats(this.db, sessionId);
+    return { sessionId, rows, summary: summarizeGenerationDiffStats(rows) };
   }
 }

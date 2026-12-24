@@ -349,9 +349,12 @@ export class ApprovalService {
     if (!gate.ok) {
       // The revised call fails and is fed back to the LLM — no retry budget burn
       // for security/invalid_args (AC-08 second clause).
+      // R34-C3：策略拒绝归类——BUDGET_DENIED / CONTRACT_DENIED 同样归 policy(security)，不再误落 invalid_args。
+      const deniedKind = gate.code === 'INVALID_ARGS' ? 'invalid_args' : 'security';
+      const deniedCode = gate.code === 'INVALID_ARGS' ? 'TOOL_INVALID_ARGS' : `TOOL_${gate.code}`;
       this.toolCalls.markFinished(toolCall.id, {
         status: 'failed',
-        errorKind: gate.code === 'SECURITY_DENIED' ? 'security' : 'invalid_args',
+        errorKind: deniedKind,
         errorMsg: gate.message,
       });
       this.approvals.markRevised(row.id);
@@ -365,8 +368,8 @@ export class ApprovalService {
         durationMs: 0,
         resultId: '',
         error: {
-          code: gate.code === 'SECURITY_DENIED' ? 'TOOL_SECURITY_DENIED' : 'TOOL_INVALID_ARGS',
-          kind: gate.code === 'SECURITY_DENIED' ? 'security' : 'invalid_args',
+          code: deniedCode,
+          kind: deniedKind,
           message: gate.message,
           retryable: false,
         },

@@ -16,7 +16,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { computeLedgerCoverage } from './lib/ledger-coverage.mjs';
-import { computeCandidateStats } from './lib/candidate-stats.mjs';
+import { computeCandidateStats, specBucketCounts } from './lib/candidate-stats.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TASKS = join(ROOT, 'server', 'self-upgrade', 'tasks.json');
@@ -59,6 +59,20 @@ const readSpecStatus = (file) => {
 const specsWithStatus = specFiles.map((file) => ({ file, status: readSpecStatus(file) }));
 const candidateStats = computeCandidateStats(specsWithStatus, doneIds);
 const candidateCount = candidateStats.candidates;
+// R9-C3：已完成时必须用 doneCount（只认 doneIds 过滤后的结果），不得用
+// 「总数 − 候选 − 作废」反推——未知 status 的 spec 会被反推成「已完成」。
+const specBuckets = specBucketCounts(candidateStats);
+// 未判定桶按 status 拆开报（例如 adopted：spec 已采纳成题，既不是候选也不是作废）。
+// 只报数不猜语义：状态值原样列出，免得 3 道 adopted 被「已完成」或「未知」吞掉。
+const unknownByStatus = {};
+for (const s of specsWithStatus) {
+  if (s.status === 'candidate' || s.status === undefined || s.status === 'rejected') continue;
+  const key = String(s.status);
+  unknownByStatus[key] = (unknownByStatus[key] ?? 0) + 1;
+}
+const unknownBreakdown = Object.entries(unknownByStatus)
+  .map(([k, v]) => `${k} ${v}`)
+  .join(' / ');
 
 const report = {
   tasks: {
@@ -81,6 +95,9 @@ const report = {
   candidates: candidateCount,
   candidateSpecFiles: specFiles.length,
   rejectedSpecFiles: candidateStats.rejectedCount,
+  doneSpecFiles: specBuckets.done,
+  unknownSpecFiles: specBuckets.unknown,
+  unknownByStatus,
   note: 'read-only; no adoption, no writes',
 };
 
@@ -91,6 +108,6 @@ if (process.argv.includes('--json')) {
   console.log(`归属：${Object.entries(byStrengthen).map(([k, v]) => `${k}=${v}`).join(' / ')}`);
   console.log(`账本：${ledger.lines} 行，verified 覆盖 ${ledger.covered}/${ledger.doneCount}（提到过 ${ledger.mentionedTasks} 题），最后一条 ${ledger.lastAt ?? '(无)'}`);
   if (ledger.missing.length) console.log(`  未验证：${ledger.missing.join(', ')}`);
-  console.log(`正例库：${report.exemplars}；待采纳候选：${candidateCount}（spec 文件 ${specFiles.length}，已完成 ${specFiles.length - candidateCount - candidateStats.rejectedCount}，已作废 ${candidateStats.rejectedCount}）`);
+  console.log(`正例库：${report.exemplars}；待采纳候选：${candidateCount}（spec 文件 ${specFiles.length}，已完成 ${specBuckets.done}，已作废 ${specBuckets.rejected}${specBuckets.unknown > 0 ? `，未判定 ${specBuckets.unknown}${unknownBreakdown ? `（${unknownBreakdown}）` : ''}` : ''}）`);
   console.log('（只读体检：不采纳、不写盘）');
 }

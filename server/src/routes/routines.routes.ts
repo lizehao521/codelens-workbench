@@ -15,6 +15,7 @@
 
 import { Router } from 'express';
 import type { RoutineController } from '../controllers/routine.controller.js';
+import { asyncHandler } from '../utils/async-handler.js';
 
 export function createRoutinesRoutes(controller: RoutineController): Router {
   const router = Router();
@@ -23,6 +24,7 @@ export function createRoutinesRoutes(controller: RoutineController): Router {
   router.post('/routines', (req, res) => controller.create(req, res));
   router.patch('/routines/:id', (req, res) => controller.patch(req, res));
   router.delete('/routines/:id', (req, res) => controller.remove(req, res));
-  router.post('/routines/:id/run', (req, res, next) => void controller.run(req, res).catch(next));
+  // R16-C1（P-01）：run 是异步的，统一经 asyncHandler 包装。
+  router.post('/routines/:id/run', asyncHandler((req, res) => controller.run(req, res)));
   return router;
 }

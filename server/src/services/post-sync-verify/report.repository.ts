@@ -10,7 +10,13 @@
  */
 
 import type { Db } from '../../repositories/db.js';
+import { AppError } from '../../utils/errors.js';
 import type { VerifyRecord, TrackingItem, VerificationRecord } from './types.js';
+
+/** 合法 range 三值（R6-C14：写入前枚举校验）。 */
+const VALID_RANGES: readonly VerifyRecord['range'][] = ['全部', '已完成', '未完成'];
+/** 单条验证记录的条目上限（completed + tracking 合计，R6-C14 防无界写入）。 */
+const MAX_RECORDS = 200;
 
 /**
  * FIX(M-12): DB JSON 列损坏时降级读取——解析失败记 warn 并返回 fallback，
@@ -40,6 +46,15 @@ export class VerifyRepository {
 
   /** 写入 verify_records 表，返回 verifyId。 */
   async saveRecord(record: VerifyRecord): Promise<string> {
+    // R6-C14：range 枚举校验（此前是自由字符串，脏数据可直接穿透类型系统）
+    if (!VALID_RANGES.includes(record.range)) {
+      throw new AppError('VALIDATION_ERROR', `TOOL_INVALID_ARGS: 非法 range 取值: ${String(record.range)}`, 400);
+    }
+    // R6-C14：条目上限（无界写入会让 DB 增长不可控）
+    const total = record.completedRecords.length + record.trackingRecords.length;
+    if (total > MAX_RECORDS) {
+      throw new AppError('VALIDATION_ERROR', `TOOL_INVALID_ARGS: 验证记录条目数 ${total} 超过上限 ${MAX_RECORDS}`, 400);
+    }
     this.db.run(
       `INSERT INTO verify_records
          (id, verified_at, range, completed_records, tracking_records)

@@ -25,6 +25,7 @@ import { execFileSync } from 'node:child_process';
 import { loadTypeScript, buildFileContext, computeMetrics } from './lib/ast.mjs';
 import { RULES as RULES_A } from './rules/logic-to-quality.mjs';
 import { RULES as RULES_B, analyzeImportCycles } from './rules/quality-to-logic.mjs';
+import { mergeFindings } from './lib/merge-findings.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(HERE, '..', '..');
@@ -257,6 +258,10 @@ function main() {
     if (f.title && !byRule[f.rule].title) byRule[f.rule].title = f.title;
   }
 
+  // R53-C1：评审合并层（judge）—— 按 (file,line) 把 findings 聚簇。只进 report/md/控制台，
+  // 不改 gate 口径（gate 仍按 rule+file 与基线比较；拿簇比基线会把多行折叠成 1 簇 = 放宽闸门）。
+  const merged = mergeFindings(findings);
+
   const meta = gitMeta();
   const report = {
     schema: 'codelens-cross-review/v1',
@@ -267,7 +272,11 @@ function main() {
     base: changedMap ? ARGS.base : null,
     scopes: SCAN_SCOPES,
     filesScanned: contexts.length,
-    summary: { total: findings.length, bySeverity, byDirection, byRule },
+    summary: {
+      total: findings.length, bySeverity, byDirection, byRule,
+      clusters: merged.stats.clusters, mergedDuplicates: merged.stats.merged, multiRuleClusters: merged.stats.multi,
+    },
+    clusters: merged.clusters,
     hotspots: hotspots.slice(0, Math.max(ARGS.top, 20)),
     findings,
   };
@@ -314,6 +323,7 @@ function main() {
     console.log(`\n=== 双向审查（${report.mode}）${contexts.length} 文件 ===`);
     console.log(`合计 ${findings.length} 条：P0=${bySeverity.P0} P1=${bySeverity.P1} P2=${bySeverity.P2} P3=${bySeverity.P3}`);
     console.log(`方向：逻辑→质量 ${byDirection['logic->quality']} ｜ 质量→逻辑 ${byDirection['quality->logic']} ｜ 交叉热点 ${byDirection.cross}`);
+    console.log(`合并层：${merged.stats.findings} 条 finding → ${merged.stats.clusters} 簇（同行多规则 ${merged.stats.multi} 簇；合并掉 ${merged.stats.merged} 条复读）`);
     const rows = Object.entries(byRule).sort((a, b) => b[1].count - a[1].count);
     for (const [id, v] of rows) console.log(`  ${v.severity} ${id.padEnd(26)} ${String(v.count).padStart(4)}  ${v.title}`);
     if (hotspots.length) {
@@ -501,6 +511,19 @@ function toMarkdown(report, args) {
     lines.push('|---|---|---|---|---|---|---|---|');
     report.hotspots.slice(0, 20).forEach((h, i) => {
       lines.push(`| ${i + 1} | \`${h.file}:${h.startLine}\` | \`${esc(h.symbol)}\` | ${h.cyclomatic} | ${h.lineCount} | ${h.aRules.slice(0, 3).join(', ')} | ${h.bRules.slice(0, 3).join(', ')} | ${h.score} |`);
+    });
+  }
+  lines.push('');
+  lines.push('## 合并簇（同一位置多规则 → 一簇）Top 20');
+  lines.push('');
+  const multiClusters = (report.clusters || []).filter((c) => c.count > 1);
+  if (!multiClusters.length) {
+    lines.push('（无）');
+  } else {
+    lines.push('| # | 位置 | 严重级 | 条数 | 规则 | 符号 |');
+    lines.push('|---|---|---|---|---|---|');
+    multiClusters.slice(0, 20).forEach((c, i) => {
+      lines.push(`| ${i + 1} | \`${c.file}:${c.line}\` | ${c.severity} | ${c.count} | ${c.rules.join(', ')} | \`${esc(c.symbols.join(', '))}\` |`);
     });
   }
   lines.push('');

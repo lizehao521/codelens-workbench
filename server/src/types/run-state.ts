@@ -214,7 +214,7 @@ export interface RunReport {
   /** 未完成项（正常完成时为空数组）。 */
   notDone: string[];
   hasMaterialChange: boolean;
-  /** 为什么出卡（文件改动 / 不可逆 / 错误降级 / 审批 / 成本阈值）。 */
+  /** 为什么出卡（文件改动 / 不可逆操作 / 审批 / 错误·降级 / 上下文已满 / 异常终止 / 收敛判定 / 成本超阈值）。 */
   triggers: string[];
   finishReason: string | null;
   fileChangeCount: number;

@@ -132,7 +132,9 @@ export class RunsController {
     }
     assertSessionOwned(this.sessions.get(sessionId), req);
     const rawLimit = Number(req.query.limit);
-    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 200) : 50;
+    // R38-C1：SQLite 的 LIMIT 只收整数（小数 → datatype mismatch → 500）→ 先截断再夹取；
+    // 非正 / 非有限 / 非数字回落默认 50（旧口径不变）。
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.max(Math.trunc(rawLimit), 1), 200) : 50;
     res.json({ runs: this.service.list(sessionId, limit) });
   }
 }

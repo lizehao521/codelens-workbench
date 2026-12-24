@@ -1,15 +1,21 @@
 /**
  * Plugins controller — UI 插件的 HTTP 视图。
  *
- * 端点：
- *  - GET    /plugins              列表（内置 + 自定义）
- *  - POST   /plugins              创建/安装插件
- *  - DELETE /plugins/:id          卸载插件
- *  - PATCH  /plugins/:id/toggle   启用/禁用插件
+ * 端点（整组挂 managementGuard，见 plugins.routes.ts）：
+ *  - GET    /plugins              列表（**仅自定义插件**；内置插件在 client BUILTIN_PLUGINS）
+ *  - POST   /plugins              创建/安装插件（服务端生成 id：custom-<base36>）
+ *  - POST   /plugins/import       导入 manifest（调用方自定 id，须过 PLUGIN_ID_RE）
+ *  - DELETE /plugins/:id          卸载插件（未知 id → 404）
+ *  - PATCH  /plugins/:id/toggle   启用/禁用插件（未知 id → 404）
+ *
+ * 接线现状（轮 27 实测）：client 的插件是 localStorage 平行实现（client/src/plugins/store.ts），
+ * 从不调本组端点 → 5/5 在 `apiConsumers.unreferenced`；本控制器按「已写未接线」登记在
+ * CAPABILITY-LEDGER §1。持久化文件缺省 server/config/plugins.json，构造器可注入 configPath。
  */
 
 import type { Request, Response } from 'express';
 import { z } from 'zod';
+import { randomBytes } from 'node:crypto';
 import { AppError } from '../utils/errors.js';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -38,7 +44,7 @@ function text(value: unknown, max: number): string | null {
   return s.length > 0 && s.length <= max ? s : null;
 }
 
-function validatePlugin(input: unknown): { ok: true; plugin: any } | { ok: false; error: string } {
+function validatePlugin(input: unknown): { ok: true; plugin: UiPlugin } | { ok: false; error: string } {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { ok: false, error: '插件 manifest 必须是 JSON 对象' };
   }
@@ -53,7 +59,7 @@ function validatePlugin(input: unknown): { ok: true; plugin: any } | { ok: false
     return { ok: false, error: 'panels 需要 1–4 个面板' };
   }
 
-  const panels: any[] = [];
+  const panels: UiPlugin['panels'] = [];
   const seenPanelIds = new Set<string>();
   for (const [index, p] of raw.panels.entries()) {
     if (!p || typeof p !== 'object' || Array.isArray(p)) {
@@ -69,7 +75,7 @@ function validatePlugin(input: unknown): { ok: true; plugin: any } | { ok: false
     if (!Array.isArray(pr.items) || pr.items.length === 0 || pr.items.length > 12) {
       return { ok: false, error: `panels[${index}].items 需要 1–12 条` };
     }
-    const items: any[] = [];
+    const items: UiPlugin['panels'][number]['items'] = [];
     for (const [itemIndex, item] of pr.items.entries()) {
       if (!item || typeof item !== 'object' || Array.isArray(item)) {
         return { ok: false, error: `panels[${index}].items[${itemIndex}] 必须是对象` };
@@ -105,24 +111,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const PLUGINS_CONFIG_PATH = join(__dirname, '..', '..', 'config', 'plugins.json');
 
-interface UiPlugin {
-  id: string;
-  name: string;
-  version: string;
-  description: string;
-  panels: Array<{
-    id: string;
-    title: string;
-    description?: string;
-    items: Array<{ label: string; prompt: string }>;
-  }>;
-  builtin?: boolean;
-}
-
-function loadPluginsConfig(): { custom: any[]; enabled: Record<string, boolean> } {
+function loadPluginsConfig(configPath: string): { custom: UiPlugin[]; enabled: Record<string, boolean> } {
   try {
-    if (existsSync(PLUGINS_CONFIG_PATH)) {
-      const raw = readFileSync(PLUGINS_CONFIG_PATH, 'utf8');
+    if (existsSync(configPath)) {
+      const raw = readFileSync(configPath, 'utf8');
       const parsed = JSON.parse(raw);
       return {
         custom: Array.isArray(parsed.custom) ? parsed.custom : [],
@@ -135,9 +127,9 @@ function loadPluginsConfig(): { custom: any[]; enabled: Record<string, boolean> 
   return { custom: [], enabled: {} };
 }
 
-function persistPlugins(custom: Map<string, any>, enabled: Map<string, boolean>): void {
+function persistPlugins(custom: Map<string, UiPlugin>, enabled: Map<string, boolean>, configPath: string): void {
   try {
-    const configDir = join(PLUGINS_CONFIG_PATH, '..');
+    const configDir = join(configPath, '..');
     if (!existsSync(configDir)) {
       mkdirSync(configDir, { recursive: true });
     }
@@ -145,35 +137,20 @@ function persistPlugins(custom: Map<string, any>, enabled: Map<string, boolean>)
       custom: Array.from(custom.values()),
       enabled: Object.fromEntries(enabled),
     };
-    writeFileSync(PLUGINS_CONFIG_PATH, JSON.stringify(data, null, 2), 'utf8');
-  } catch {
-    // Ignore persistence errors
+    writeFileSync(configPath, JSON.stringify(data, null, 2), 'utf8');
+  } catch (err) {
+    // R28-C3：写盘失败不再静默吞（此前 `catch {}` → 201 之后重启即丢是观测盲区）。
+    // 行为保持不抛出：内存态已生效，不推翻已成功的请求；但必须留痕。
+    console.error(`[plugins] 持久化失败（${configPath}）：`, err instanceof Error ? err.message : err);
   }
 }
-
-const PanelItemSchema = z.object({
-  label: z.string().min(1).max(40),
-  prompt: z.string().min(1).max(200),
-});
-
-const PanelSchema = z.object({
-  id: z.string().min(1).max(40),
-  title: z.string().min(1).max(40),
-  description: z.string().max(200).optional(),
-  items: z.array(
-    z.object({
-      label: z.string().min(1).max(40),
-      prompt: z.string().min(1).max(200),
-    })
-  ).min(1).max(12),
-});
 
 const CreatePluginSchema = z.object({
   name: z.string().min(1).max(40),
   description: z.string().max(200).optional(),
   panels: z.array(
     z.object({
-      id: z.string().min(1).max(40),
+      id: z.string().min(1).max(40).regex(PLUGIN_ID_RE, 'panel id 必须是 3–40 位 kebab-case'),
       title: z.string().min(1).max(40),
       description: z.string().max(200).optional(),
       items: z.array(
@@ -186,17 +163,24 @@ const CreatePluginSchema = z.object({
   ).min(1).max(4),
 }).strict();
 
-export class PluginsController {
-  private customPlugins: Map<string, any> = new Map();
-  private enabledPlugins: Map<string, boolean> = new Map();
+/** 构造器选项：唯一可变的是持久化文件路径（缺省不变；测试注入临时文件，避免写仓库）。 */
+export interface PluginsControllerOptions {
+  configPath?: string;
+}
 
-  constructor() {
+export class PluginsController {
+  private customPlugins: Map<string, UiPlugin> = new Map();
+  private enabledPlugins: Map<string, boolean> = new Map();
+  private readonly configPath: string;
+
+  constructor(opts: PluginsControllerOptions = {}) {
+    this.configPath = opts.configPath ?? PLUGINS_CONFIG_PATH;
     this.enabledPlugins = new Map<string, boolean>();
     this.loadFromDisk();
   }
 
   private loadFromDisk(): void {
-    const { custom, enabled: enabledMap } = loadPluginsConfig();
+    const { custom, enabled: enabledMap } = loadPluginsConfig(this.configPath);
     for (const plugin of custom) {
       this.customPlugins.set(plugin.id, plugin);
     }
@@ -206,9 +190,18 @@ export class PluginsController {
   }
 
   private persist(): void {
-    persistPlugins(this.customPlugins, this.enabledPlugins);
+    persistPlugins(this.customPlugins, this.enabledPlugins, this.configPath);
   }
 
+  /** 生成当前集合内唯一的自定义插件 id（时间基 + 随机后缀；同毫秒双 create 不再互撞覆盖，R28-C4）。 */
+  private nextPluginId(): string {
+    for (;;) {
+      const id = `custom-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
+      if (!this.customPlugins.has(id)) return id;
+    }
+  }
+
+  /** 列表：只回自定义插件（内置插件在 client）；enabled 缺省 true（与 client store 同口径）。 */
   list(_req: Request, res: Response): void {
     const plugins = Array.from(this.customPlugins.values()).map(plugin => ({
       ...plugin,
@@ -224,7 +217,7 @@ export class PluginsController {
         parsed.error.issues.map((issue) => `${issue.path.join('.')} ${issue.message}`).join('；'), 400);
     }
 
-    const id = `custom-${Date.now().toString(36)}`;
+    const id = this.nextPluginId();
     const plugin = {
       id,
       name: parsed.data.name,
@@ -259,31 +252,34 @@ export class PluginsController {
     if (!id) {
       throw new AppError('VALIDATION_ERROR', '插件 id 不能为空', 400);
     }
+    // 未知 id 必须 fail-closed：旧实现直接 enabledPlugins.set(未知, false) 并落盘 ——
+    // 200 假成功 + 把永远 list 不到的键永久写进 plugins.json。
+    if (!this.customPlugins.has(id)) {
+      throw new AppError('PLUGIN_NOT_FOUND', `插件不存在：${id}`, 404);
+    }
     const current = this.enabledPlugins.get(id) ?? true;
     this.enabledPlugins.set(id, !current);
     this.persist();
     res.json({ id, enabled: !current });
   }
 
+  /**
+   * 导入 manifest。
+   * R28-C2：错误统一走 AppError（VALIDATION_ERROR 400 / PLUGIN_ID_EXISTS 409）——
+   * 与 create/remove/toggle 同形状（旧实现回 `{ok:false,error:<string|{code,message}>}`，
+   * 调用方无法用同一套错误壳处理；外部 0 消费方 → 收敛无迁移成本）。
+   */
   importJson(req: Request, res: Response): void {
-    try {
-      const parsed = req.body;
-      const validation = validatePlugin(parsed);
-      if (!validation.ok) {
-        res.status(400).json({ ok: false, error: validation.error });
-        return;
-      }
-      if (this.customPlugins.has(validation.plugin.id)) {
-        res.status(409).json({ ok: false, error: { code: 'PLUGIN_ID_EXISTS', message: `插件 id 已存在：${validation.plugin.id}` } });
-        return;
-      }
-      this.customPlugins.set(validation.plugin.id, validation.plugin);
-      this.enabledPlugins.set(validation.plugin.id, true);
-      this.persist();
-      res.status(201).json({ plugin: { ...validation.plugin, enabled: true } });
-    } catch (e) {
-      console.error('importJson error:', e);
-      res.status(400).json({ ok: false, error: { code: 'INVALID_JSON', message: 'JSON 解析失败' } });
+    const validation = validatePlugin(req.body);
+    if (!validation.ok) {
+      throw new AppError('VALIDATION_ERROR', validation.error, 400);
     }
+    if (this.customPlugins.has(validation.plugin.id)) {
+      throw new AppError('PLUGIN_ID_EXISTS', `插件 id 已存在：${validation.plugin.id}`, 409);
+    }
+    this.customPlugins.set(validation.plugin.id, validation.plugin);
+    this.enabledPlugins.set(validation.plugin.id, true);
+    this.persist();
+    res.status(201).json({ plugin: { ...validation.plugin, enabled: true } });
   }
 }

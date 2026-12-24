@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-24",
+  "note": "评审偏好账本（R54-C1 · 对标差距 2：Learnings 跨轮偏好记忆）。把已收口的评审口径/决策抽成机器可读偏好，供后续轮次按改动文件回放（scripts/governance/replay-preferences.mjs）。只做提示，不参与 gate、不是豁免清单。",
+  "topics": ["review", "token", "criteria", "scope"],
+  "preferences": [
+    {
+      "id": "review-merge-layer-display-only",
+      "topic": "review",
+      "scope": ["scripts/review/cross-review.mjs", "scripts/review/lib/merge-findings.mjs"],
+      "preference": "评审合并簇只进展示面（report.summary.clusters / report.clusters / md / 控制台）；gate 仍按 byRuleFile（rule+file）与基线比较，不得拿簇比基线（同规则多行折叠 = 放宽闸门）。",
+      "source": "docs/review/round53-token-governance-review-merge.md",
+      "since": "R53"
+    },
+    {
+      "id": "review-gate-baseline-debate",
+      "topic": "review",
+      "scope": ["scripts/review/review-baseline.json", "scripts/review/cross-review.mjs"],
+      "preference": "刷新 review-baseline.json = 把存量回归合法化（R53 实跑 91 回归 / 16 阻断）→ 必须单独立「基线重锚辩论单」，不得在普通轮次顺手 --update-baseline。",
+      "source": "docs/review/round53-token-governance-review-merge.md",
+      "since": "R53"
+    },
+    {
+      "id": "review-no-silent-green",
+      "topic": "review",
+      "scope": ["scripts/review/**"],
+      "preference": "不得为降噪丢 findings（静默洗绿）；确定性规则没有置信度参数，「低置信」只走严重级分层（--fail-on P0,P1 默认阻断，P2/P3 提示）。",
+      "source": "docs/review/round53-token-governance-review-merge.md",
+      "since": "R53"
+    },
+    {
+      "id": "token-finite-nonnegative",
+      "topic": "token",
+      "scope": ["server/src/services/agent/run-*.ts", "server/src/providers/usage-number.ts"],
+      "preference": "token / 成本 / 预算记录的数值口径 = 有限非负（finiteTokenCount(v, 0)）：NaN / ±Infinity / 负 → 0；写侧与投影侧共用同一 sanitize（sanitizeCost / sanitizeBudgetRecord），不得直读直写脏数字。",
+      "source": "docs/review/round50-run-report-cost-token-caliber.md",
+      "since": "R50"
+    },
+    {
+      "id": "token-budget-record-whitelist",
+      "topic": "token",
+      "scope": [
+        "server/src/services/agent/run-budget-caliber.ts",
+        "server/src/services/agent/run-budget-copy.ts",
+        "server/src/services/agent/run-state-report.ts",
+        "server/src/services/agent/run-state.service.ts"
+      ],
+      "preference": "budget.kind 白名单（iterations / tool_calls / tokens / wall_clock）；未知 kind → null，不冒充预算触顶终态（回落 finishReason 判定）；cutoff.unfinished 恒为字符串数组（R54-C2）。",
+      "source": "docs/review/round53-token-governance-review-merge.md",
+      "since": "R53"
+    },
+    {
+      "id": "token-cost-record-sanitize",
+      "topic": "token",
+      "scope": [
+        "server/src/services/agent/run-cost-caliber.ts",
+        "server/src/services/agent/run-state.service.ts",
+        "server/src/services/agent/run-state-report.ts"
+      ],
+      "preference": "state.cost 的 13 个数值字段必须经 sanitizeCost（写侧 cost / addReviewCost / finish 与投影侧 buildRunReport 同源）；不得再出现 state.cost.<字段> = 直写或 += 直写。",
+      "source": "docs/review/round50-run-report-cost-token-caliber.md",
+      "since": "R50"
+    },
+    {
+      "id": "token-hard-gate-fail-closed",
+      "topic": "token",
+      "scope": ["server/src/services/agent/loop-budget.ts"],
+      "preference": "硬闸（token / 迭代 / 墙钟）启用时读到的数非有限 → fail-closed 停（budget.used 用 limit 占位，不把 NaN 写进 state）；未启用硬闸（0 / 缺省）→ continue，不得误杀「预算最大」历史语义。",
+      "source": "docs/review/round52-token-wiring-guard-caliber.md",
+      "since": "R51"
+    },
+    {
+      "id": "token-cost-threshold-env",
+      "topic": "token",
+      "scope": ["server/src/config/env.ts", "server/src/services/agent/runtime.ts"],
+      "preference": "RUN_REPORT_COST_THRESHOLD 默认 8000（0 = 关闭，只算 prompt+completion）；env.ts 在行数豁免名单（上限 469）——改它必须用同行多键，否则行数棘轮判红。",
+      "source": "docs/review/round51-run-report-cost-threshold-env.md",
+      "since": "R51"
+    },
+    {
+      "id": "criteria-red-before-green",
+      "topic": "criteria",
+      "scope": ["server/tests/**"],
+      "preference": "判据先行：新判据文件先落失败测试（红）再实现到绿；一张变更单只做一件事，发现新问题另立单，不顺手改。",
+      "source": "docs/review/round53-token-governance-review-merge.md",
+      "since": "R53"
+    },
+    {
+      "id": "criteria-d4-proposal-only",
+      "topic": "criteria",
+      "scope": ["server/tests/**"],
+      "preference": "新增判据文件会改变 D4 尺子（baseline added）→ 只提案交 guardian --apply；不得改 protected 文件（命中须还原或登记）。",
+      "source": "docs/review/round53-token-governance-review-merge.md",
+      "since": "R53"
+    },
+    {
+      "id": "scope-line-ratchet",
+      "topic": "scope",
+      "scope": ["server/src/**", "server/tests/**", "server/scripts/**", "client/src/**", "client/tests/**"],
+      "preference": "新增文件 ≤300 行；存量豁免件按现状封顶只许缩不许涨；file-size-baseline.json 是尺子（改它 = attribution=human + D4 重锚）。",
+      "source": "scripts/file-size-baseline.json"
+    },
+    {
+      "id": "scope-write-waterline",
+      "topic": "scope",
+      "scope": ["server/src/**", "server/tests/**", "scripts/**", "docs/**", "CAPABILITY-LEDGER.md"],
+      "preference": "写范围 = server/src、server/tests、server/scripts、scripts、docs、CAPABILITY-LEDGER.md、codelens-evolution-workbench、根配置；.self-upgrade/、.env*、codelens-run/ 禁写（回滚靠 codelens-run/backups 写前 .bak）。",
+      "source": "docs/review/round53-token-governance-review-merge.md"
+    }
+  ]
+}

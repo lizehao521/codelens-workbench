@@ -167,12 +167,10 @@ function renderMessage(msg: MessageRow, toolCallsByCallId: Map<string, ToolCallR
     lines.push('**工具调用:**');
     lines.push('');
     for (const call of calls) {
-      const audit = msg.tool_call_id ? toolCallsByCallId.get(msg.tool_call_id) : undefined;
-      const callId = typeof (safeParseJson(msg.tool_calls_json) as unknown[] | null)?.[calls.indexOf(call)] === 'object'
-        ? String(((safeParseJson(msg.tool_calls_json) as Record<string, unknown>[])[calls.indexOf(call)] as Record<string, unknown>).id ?? '')
-        : '';
-      void audit;
-      lines.push(`- \`${call.name}\`${callId ? ` (call_id: \`${callId}\`)` : ''}`);
+      // R29-C1：call_id 直接用 parseToolCallsJson 的同一份解析结果（call.id）。
+      // 旧实现按 calls.indexOf(call) 回原始数组取 id —— 原始数组含 null/非对象时
+      // 下标错位：null → 读 null.id 抛 TypeError（整个导出 500）；数字 → 产出 "42" 假 id。
+      lines.push(`- \`${call.name}\`${call.id ? ` (call_id: \`${call.id}\`)` : ''}`);
       if (call.argsRaw) {
         lines.push('  ' + fencedBlock(truncateBlock(call.argsRaw), 'json').replace(/\n/g, '\n  '));
       } else if (call.args !== null) {

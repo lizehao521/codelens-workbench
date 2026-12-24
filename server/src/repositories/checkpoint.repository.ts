@@ -98,17 +98,6 @@ export class CheckpointRepository {
     ).changes;
   }
 
-  /** 保留策略：先到先淘汰（最老的先走），pinned 永久保留。 */
-  listOldRuns(limitRuns: number): Array<{ run_id: string; max_created: number }> {
-    return this.db.all<{ run_id: string; max_created: number }>(
-      `SELECT run_id, MAX(created_at) AS max_created
-         FROM workspace_checkpoints
-        WHERE run_id IS NOT NULL AND pinned = 0 AND status = 'active'
-        GROUP BY run_id
-        ORDER BY max_created DESC`,
-    ).slice(Math.max(limitRuns, 0));
-  }
-
   /** 淘汰正文：保留行与 diff 摘要，只把 status 标为 pruned。 */
   markPruned(ids: string[]): number {
     let changes = 0;
@@ -143,13 +132,6 @@ export class CheckpointRepository {
     return this.db.run(`UPDATE workspace_checkpoints SET pinned = ? WHERE id = ?`, [pinned ? 1 : 0, id]).changes;
   }
 
-  listPruned(limit = 500): CheckpointRow[] {
-    return this.db.all<CheckpointRow>(
-      `SELECT * FROM workspace_checkpoints WHERE status = 'pruned' ORDER BY created_at ASC LIMIT ?`,
-      [limit],
-    );
-  }
-
   get(id: string): CheckpointRow | undefined {
     return this.db.get<CheckpointRow>(`SELECT * FROM workspace_checkpoints WHERE id = ?`, [id]);
   }
@@ -159,7 +141,10 @@ export class CheckpointRepository {
    * 排序：created_at DESC（同毫秒内用 id 兜底，保证顺序稳定）。
    */
   list(sessionId?: string, limit = DEFAULT_LIST_LIMIT): CheckpointRow[] {
-    const capped = Math.min(Math.max(Math.trunc(limit), 1), DEFAULT_LIST_LIMIT);
+    // R40-C2：NaN / 非有限 limit 会让 `Math.trunc` 链把 NaN 绑进 SQL 的 `LIMIT ?`
+    // （node:sqlite → datatype mismatch 抛错）→ 非有限一律回落默认 200。
+    const safe = Number.isFinite(limit) ? Math.trunc(limit) : DEFAULT_LIST_LIMIT;
+    const capped = Math.min(Math.max(safe, 1), DEFAULT_LIST_LIMIT);
     if (sessionId) {
       return this.db.all<CheckpointRow>(
         `SELECT * FROM workspace_checkpoints

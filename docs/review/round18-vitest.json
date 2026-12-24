@@ -1,0 +1,35 @@
+{
+  "round": 18,
+  "date": "2026-12-22",
+  "command": "node node_modules/vitest/vitest.mjs run (cwd=server)",
+  "exitCode": 0,
+  "files": 459,
+  "suites": {
+    "total": 1423,
+    "passed": 1423,
+    "failed": 0
+  },
+  "tests": {
+    "total": 3767,
+    "passed": 3767,
+    "failed": 0,
+    "pending": 0,
+    "todo": 0
+  },
+  "baselineRound17": {
+    "files": 454,
+    "tests": 3740
+  },
+  "delta": {
+    "files": 5,
+    "tests": 27
+  },
+  "addedCriteriaFiles": [
+    "tests/trace-append-span.test.ts (3)",
+    "tests/migration-trace-span-seq.test.ts (6)",
+    "tests/scheduler-config-migration.test.ts (7)",
+    "tests/db-transaction-contract.test.ts (6)",
+    "tests/db-maintenance-timer.test.ts (5)"
+  ],
+  "removedDeadModule": "server/src/services/model-detector.service.ts (391 lines)"
+}

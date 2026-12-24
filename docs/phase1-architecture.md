@@ -118,7 +118,7 @@
 | Fastify 5.12.7 | 活跃维护 | 约 9.8 万 req/s（官方 2026-09 基准，1.6 倍于 Express） | 原生 schema 类型推导 | 插件生态较小 | 不选：本项目瓶颈在上游 LLM，不在框架 |
 | NestJS 11.x | 活跃维护 | 依赖底层适配器 | 内置 DI/装饰器 | 企业级 | 不选：DI/Module 仪式感对 5 个端点的小服务是过度设计 |
 
-论证：本服务是**代理薄层**（校验→转发→流式回传），请求耗时 99% 在等上游 LLM，框架吞吐差异无意义。Express 5 相对 4.x 的行为变化（路径匹配规则、async 错误冒泡）已在此架构中显式规避：路由全部使用字面路径与单段参数，不用正则/通配符片段；async handler 统一经 asyncHandler 包装。Express 的学习成本与中间件生态（cors 2.8.6、compression、morgan）匹配 MVP 速度。详见 ADR-008。
+论证：本服务是**代理薄层**（校验→转发→流式回传），请求耗时 99% 在等上游 LLM，框架吞吐差异无意义。Express 5 相对 4.x 的行为变化（路径匹配规则、async 错误冒泡）已在此架构中显式规避：路由全部使用字面路径与单段参数，不用正则/通配符片段；async 错误只对「返回的」promise 自动转 next，故 async handler 统一经 asyncHandler 显式包装（不依赖是否 return）。Express 的学习成本与中间件生态（cors 2.8.6、compression、morgan）匹配 MVP 速度。详见 ADR-008。
 
 ### 3.6 图标库：Lucide React 1.60.0（锁定，P0 规则执行）
 

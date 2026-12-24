@@ -1,71 +1,37 @@
 /** Agent loop (AC-02 / architecture 4.4): 驱动 channel 轮次 → 工具解析 → 门控执行 → 观察回灌；长生命周期依赖注入一次，per-request 服务（approvals/executor/context-manager）在 run() 内构建以持有本次 SSE 流。 */
 
-import type { SessionRepository, SessionRow } from '../memory/session.repository.js';
-import type { MessageRepository } from '../memory/message.repository.js';
-import type { ToolCallRepository, ToolCallRow } from '../memory/tool-call.repository.js';
-import type { ToolResultRepository } from '../memory/tool-result.repository.js';
-import type { ApprovalRepository } from '../memory/approval.repository.js';
-import type { ProviderCapabilityRepository } from '../memory/provider-capability.repository.js';
-import type { OpenAICompatibleAdapter } from '../../providers/openai-compatible.adapter.js';
-import type { ToolRegistry } from '../tools/registry.service.js';
-import { ToolExecutor } from '../tools/executor.service.js';
-import type { ToolDefinition, ReviewFacts } from '../../types/tool.js';
-import type { AgentFinishReason, AgentRunStage } from '../../types/agent-events.js';
-import type { Usage } from '../../types/index.js';
-import { ApprovalService } from './approval.service.js';
-import { AbortRegistry } from './abort-registry.js';
-import { CallResolver } from './call-resolver.js';
+import type { SessionRepository, SessionRow } from '../memory/session.repository.js'; import type { MessageRepository } from '../memory/message.repository.js';
+import type { ToolCallRepository, ToolCallRow } from '../memory/tool-call.repository.js'; import type { ToolResultRepository } from '../memory/tool-result.repository.js';
+import type { ApprovalRepository } from '../memory/approval.repository.js'; import type { ProviderCapabilityRepository } from '../memory/provider-capability.repository.js';
+import type { OpenAICompatibleAdapter } from '../../providers/openai-compatible.adapter.js'; import type { ToolRegistry } from '../tools/registry.service.js';
+import { ToolExecutor } from '../tools/executor.service.js'; import type { ToolDefinition, ReviewFacts } from '../../types/tool.js';
+import type { AgentFinishReason, AgentRunStage } from '../../types/agent-events.js'; import type { Usage } from '../../types/index.js';
+import { ApprovalService } from './approval.service.js'; import { AbortRegistry } from './abort-registry.js'; import { CallResolver } from './call-resolver.js';
 import { ChannelRouter, type Channel } from './channel-router.service.js';
-import { resolveTrialTarget, selectFilesToSnapshot, selectCreatedFiles, type TrialLock } from './agent-loop.helpers.js';
-import { adaptOutputBudget, OUTPUT_BUDGET_MAX_RETRIES } from './output-budget.js';
-import { persistContinuation, shouldRetryTruncated, isReasoningOnlyTruncation } from './output-continuation.js';
+import { resolveTrialTarget, selectFilesToSnapshot, selectCreatedFiles, type TrialLock } from './agent-loop.helpers.js'; import { adaptOutputBudget, OUTPUT_BUDGET_MAX_RETRIES } from './output-budget.js'; import { persistContinuation, shouldRetryTruncated, isReasoningOnlyTruncation } from './output-continuation.js';
 import { CircuitBreaker } from './circuit-breaker.js'; import { executeBatchGuarded } from './tool-batch-deadline.js';
-import { unverifiedExecutionClaim } from './final-answer-evidence.js';
-import { ContextManager } from './context-manager.service.js';
-import { LoopDetector } from './loop-detector.js';
-import { ConvergenceDetector, digestToolArgs } from './convergence-detector.js';
-import { checkConvergence, collectCircuitFeedback, insertAssistantToolCallMessage } from './agent-tool-round.js';
-import {
-  checkTermination,
-  createBudget,
-  deriveTokenBudget,
-  type BudgetHit, type BudgetState,
-} from './loop-budget.js';
-import { runNativeTurn } from './native-channel.js';
-import { renderToolCatalogue, runReactTurn } from './react-channel.js';
-import type { TurnIR } from './turn-ir.js';
-import { SseWriter } from './sse-writer.js';
-import { RunCancellation, describeCancel } from './run-cancel.js';
-import { buildSystemPrompt, buildRuntimeSections } from './system-prompt.js';
-import type { TaskKind } from './task-prompts.js';
-import { config } from '../../config/env.js';
-import { argsDigest } from '../../utils/digest.js';
-import { estimateAssistantTokens, estimateTextTokens } from './token-estimator.js';
+import { unverifiedExecutionClaim } from './final-answer-evidence.js'; import { finalAnswerProblem } from './final-answer-verdict.js'; import { writeOccupancyForTurn } from './write-occupancy.js';
+import { ContextManager } from './context-manager.service.js'; import { LoopDetector } from './loop-detector.js';
+import { ConvergenceDetector, digestToolArgs } from './convergence-detector.js'; import { checkConvergence, collectCircuitFeedback, insertAssistantToolCallMessage } from './agent-tool-round.js';
+import { checkTermination, createBudget, deriveTokenBudget, extendTokenBudget, type BudgetHit, type BudgetState } from './loop-budget.js';
+import { runNativeTurn } from './native-channel.js'; import { renderToolCatalogue, runReactTurn } from './react-channel.js';
+import type { TurnIR } from './turn-ir.js'; import { SseWriter } from './sse-writer.js';
+import { RunCancellation, describeCancel } from './run-cancel.js'; import { buildSystemPrompt, buildRuntimeSections } from './system-prompt.js';
+import type { TaskKind } from './task-prompts.js'; import { config } from '../../config/env.js';
+import { argsDigest } from '../../utils/digest.js'; import { estimateAssistantTokens, estimateTextTokens } from './token-estimator.js';
 import { runGateway } from '../tools/security-gateway.js';
-import { recallConsolidationConfig } from '../memory/recall-consolidation-config.js';
-import { FallbackBudgetService } from './fallback-budget.service.js';
-import type { UpdateService } from './update.service.js';
-import type { JudgeService } from '../judge/judge.service.js';
-import type { SandboxPermissionService } from '../tools/sandbox-permission.service.js';
-import type { TraceService, TraceSpanKind } from '../observability/trace.service.js';
-import type { CheckpointService } from '../tx/checkpoint.service.js';
-import type { SandboxGrantService } from '../tools/sandbox-grant.service.js';
-import type { ReviewService, ReviewContext } from './review.service.js';
-import { buildReviewFacts } from './review-facts.js';
-import { maybeDepositLesson } from './agent-lesson-deposit.js';
-import { handleTurnCatch } from './agent-turn-catch.js';
-import { finishRun } from './agent-finish.js';
-import { prepareRun, type PreparedRun } from './run-assembly.js';
-import type { RunStateService } from './run-state.service.js';
-import { cleanupForgedTools } from '../tools/forged-tool-lifecycle.js';
-import { runReasonerSlot } from './run-reasoner-slot.js';
-import { runRecallSlot } from './run-recall-slot.js';
-import { decideThinkingDowngrade } from './budget-downgrade.js';
-import { SlotCircuitBreaker } from './slot-circuit-breaker.js';
-import { readSlotSettings } from './slot-config.js';
-import { recordShadowAudit } from '../rsi/cross-generation-bridge.js';
-import { runRefineSlot } from './run-slots.js';
-import { runPlanBranch } from '../plan/plan-branch.js';
+import { recallConsolidationConfig } from '../memory/recall-consolidation-config.js'; import { FallbackBudgetService } from './fallback-budget.service.js';
+import type { UpdateService } from './update.service.js'; import type { JudgeService } from '../judge/judge.service.js';
+import type { SandboxPermissionService } from '../tools/sandbox-permission.service.js'; import type { TraceService, TraceSpanKind } from '../observability/trace.service.js';
+import type { CheckpointService } from '../tx/checkpoint.service.js'; import type { SandboxGrantService } from '../tools/sandbox-grant.service.js';
+import type { ReviewService, ReviewContext } from './review.service.js'; import { buildReviewFacts } from './review-facts.js';
+import { maybeDepositLesson } from './agent-lesson-deposit.js'; import { handleTurnCatch } from './agent-turn-catch.js';
+import { finishRun } from './agent-finish.js'; import { prepareRun, type PreparedRun } from './run-assembly.js';
+import type { RunStateService } from './run-state.service.js'; import { cleanupForgedTools } from '../tools/forged-tool-lifecycle.js';
+import { runReasonerSlot } from './run-reasoner-slot.js'; import { runRecallSlot } from './run-recall-slot.js';
+import { decideThinkingDowngrade } from './budget-downgrade.js'; import { SlotCircuitBreaker } from './slot-circuit-breaker.js';
+import { readSlotSettings } from './slot-config.js'; import { recordShadowAudit } from '../rsi/cross-generation-bridge.js';
+import { runRefineSlot } from './run-slots.js'; import { runPlanBranch } from '../plan/plan-branch.js';
 
 export interface AgentRunRequest {
   sessionId?: string;
@@ -239,6 +205,7 @@ export interface RunLoopParams {
   userMsg: { id: string };
   isFallback: boolean;
   status: { value: 'ok' | 'error' };
+  setOccupancy?: (value: number) => void;
 }
 
 export class AgentLoopService {
@@ -375,6 +342,9 @@ export class AgentLoopService {
     const budget: BudgetState = createBudget({
       maxToolCalls: config.agentMaxToolCalls,
       totalBudgetMs: config.agentTaskBudgetMs,
+      maxIterations: config.agentHardMaxIterations,
+      hardWallClockMs: config.agentHardWallClockMs,
+      hardTokenBudget: config.agentHardTokenBudget,
     });
 
     return { runId, apiKey, clientIp, isFallback, session, budget, usage, onFirstToken, firstTokenMs, cancel, turnSignal, traceId, controller: registryController };
@@ -397,18 +367,21 @@ export class AgentLoopService {
         baseUrl: this.deps.providerBaseUrl(req.provider, req.customBaseUrl),
       };
       const review = this.deps.review;
+      let currentOccupancy: number | null = null;
       const { executor, contextManager, breaker, detector, convergence, reportedCircuit, resolver } = prepareRun(
         {
           toolCalls: this.deps.toolCalls, toolResults: this.deps.toolResults, registry: this.deps.registry,
           db: this.deps.db,
           messages: this.deps.messages, adapter: this.deps.adapter, sandboxRoot: this.deps.sandboxRoot,
           sandboxPermissions: this.deps.sandboxPermissions, checkpoint: this.deps.checkpoint,
-          grants: this.deps.grants, runState: this.deps.runState, review,
+          grants: this.deps.grants, runState: this.deps.runState, review, sessions: this.deps.sessions, contractAuthority: this.deps.contractAuthority, budgetAuthority: this.deps.budgetAuthority, // R35-C2：治理权威/计数仓库此前漏传 → prepareRun 内签发/gateFor 全 undefined（开关开了也假启用）
         },
         {
           approvals: this.approvalService, channelRouter: this.channelRouter, sse, req, budget, runId,
           turnSignal, reviewCtx, baseUrl: reviewCtx.baseUrl, apiKey,
           allowedDirs: this.deps.sandboxPermissions?.allowDirs ?? [], sessionId: session.id,
+          contextOccupancy: () => currentOccupancy,
+          finishReason: () => cancel.cancelled ? 'aborted' : null,
         },
       );
 
@@ -439,7 +412,7 @@ export class AgentLoopService {
           .find((row) => row.call_id === req.resumeFromCallId);
         if (target) {
           this.deps.toolCalls.markSkippedFrom(target.id);
-          this.deps.messages.deleteAfter(session.id, target.message_id);
+          const rewound = this.deps.messages.deleteAfter(session.id, target.message_id); this.deps.sessions.bumpCounters(session.id, -rewound.removed, -rewound.tokens); // R33-C2：回退同款回落计数器
           await this.reExecuteStep(req, target, executor, turnSignal);
           budget.iteration = target.iteration;
         }
@@ -480,8 +453,8 @@ export class AgentLoopService {
         return;
       }
       const runStatus: { value: 'ok' | 'error' } = { value: 'ok' };
-      const loopP: RunLoopParams = { sse, session, req, apiKey, budget, usage, firstTokenMs, onFirstToken, runId, decision, executor, contextManager, resolver, breaker, detector, convergence, reportedCircuit, review, reviewCtx, turnSignal, traceId, userMsg, isFallback, status: runStatus };
-      if (req.executionMode === 'plan' && config.planDagEnabled) { const host = { insertMessage: (t: string) => this.deps.messages.insert({ sessionId: session.id, role: 'user' as const, content: t, tokens: estimateTextTokens(t) }), runLoop: (q: RunLoopParams) => this.runLoop(q), emitStage: (st: AgentRunStage, d: string | null) => sse.emitStage(st, d) }; if (await runPlanBranch(loopP, host)) return; }
+      const loopP: RunLoopParams = { sse, session, req, apiKey, budget, usage, firstTokenMs, onFirstToken, runId, decision, executor, contextManager, resolver, breaker, detector, convergence, reportedCircuit, review, reviewCtx, turnSignal, traceId, userMsg, isFallback, status: runStatus, setOccupancy: (value) => { currentOccupancy = value; } };
+      if (req.executionMode === 'plan' && config.planDagEnabled) { const host = { insertMessage: (t: string) => { const m = this.deps.messages.insert({ sessionId: session.id, role: 'user' as const, content: t, tokens: estimateTextTokens(t) }); this.deps.sessions.bumpCounters(session.id, 1, m.tokens); return m; }, runLoop: (q: RunLoopParams) => this.runLoop(q), emitStage: (st: AgentRunStage, d: string | null) => sse.emitStage(st, d) }; if (await runPlanBranch(loopP, host)) { traceStatus = runStatus.value; return; } }
       await this.runLoop(loopP);
       traceStatus = runStatus.value;
     } catch (err) {
@@ -509,13 +482,11 @@ export class AgentLoopService {
 
   /** 主循环：终止判定、压缩、单轮执行与最终答案分发。 */
   private async runLoop(p: RunLoopParams): Promise<void> {
-    const { sse, session, req, apiKey, budget, usage, firstTokenMs, onFirstToken, runId, decision, executor, contextManager, resolver, breaker, detector, convergence, reportedCircuit, review, reviewCtx, turnSignal, traceId, userMsg, isFallback, status } = p;
-    
+    const { sse, session, req, apiKey, budget, usage, firstTokenMs, onFirstToken, runId, decision, executor, contextManager, resolver, breaker, detector, convergence, reportedCircuit, review, reviewCtx, turnSignal, traceId, userMsg, isFallback, status, setOccupancy } = p;
     // ── 三层配置融合：请求级 > 会话级 > 环境变量 > 默认值(1) ──
     const resolvedThinkingLevel = req.thinkingLevel ?? session.thinking_level ?? config.thinkingLevel;
     // Clamp to valid range（片6：改为 let —— 预算降档只改本 run 内存值，不回写会话）
     let thinkingLevel = Math.max(0, Math.min(3, resolvedThinkingLevel)) as 0 | 1 | 2 | 3;
-    
     // S-7（NEW19）：落库必须是 clamp 后的值。此前存原值（传 9 → DB=9），下次读回越界值；
     // 前端/审计看到 9，只有本函数内被夹住 —— 「内存里合法、证据面非法」。
     // 片6（C-6.4）：这里**只**处理 clamp 值；预算降档不回写 sessions，避免档位漂移。
@@ -585,7 +556,7 @@ export class AgentLoopService {
       let degraded = decision.degraded;
       let degradedReason = decision.degradedReason;
       const toolDefs = this.selectTools(req.tools);
-      // AUDIT-028：token 预算仅作观测与自适应扩展；主循环不因 token 停止（2026-12-03 预算最大语义）。
+      // 软 token 预算仅作观测与自适应扩展；显式配置的绝对硬闸独立在轮间判定。
       budget.tokenBudget = deriveTokenBudget(decision.capabilities.contextWindow, config.agentTokenBudgetFactor);
       budget.tokenBudgetMax = deriveTokenBudget(decision.capabilities.contextWindow, config.agentTokenBudgetMaxFactor);
       budget.tokenBudgetStep = decision.capabilities.contextWindow;
@@ -654,7 +625,13 @@ export class AgentLoopService {
       let budgetAdaptCount = 0;
       let executedCalls = 0;
       for (;;) {
-        const term = checkTermination(budget, usage.promptTokens + usage.completionTokens);
+        const usedNow = usage.promptTokens + usage.completionTokens;
+        const budgetBefore = budget.tokenBudget;
+        // R52-C1：软预算扩展生效即记账（旧实现丢弃 extendTokenBudget 返回值、budgetAdjustment 0 调用方 → 报告恒 []）。
+        if (extendTokenBudget(budget, usedNow)) {
+          void this.deps.runState?.budgetAdjustment(runId, { kind: 'tokens', from: budgetBefore, to: budget.tokenBudget, atStep: budget.iteration + 1, at: Date.now() });
+        }
+        const term = checkTermination(budget, usedNow);
         if (term.kind === 'stop') {
           if (term.budget) {
             this.deps.runState?.budget(runId, { ...term.budget, triggeredAt: Date.now() });
@@ -674,6 +651,7 @@ export class AgentLoopService {
           systemPrompt,
           channel === 'native' ? providerTools : renderToolCatalogue(toolDefs),
         );
+        setOccupancy?.(view.occupancy);
         // BUGFIX2-A/B：压缩自检失败不再整体回退（旧逻辑在这里直接 finish
         // 'context_full'，把已落盘产物连同会话一起判死）。上下文管理器此时给出的是
         // 「保留当前会话 + 产物」的续跑视图：view.compactionFailed 只作展示，
@@ -746,6 +724,7 @@ export class AgentLoopService {
           return;
         }
         const turn = turnResult.turn;
+        setOccupancy?.(writeOccupancyForTurn(view, turn));
         if (turn.toolCalls.length === 0) {
           this.finishWithFinalAnswer({ sse, session, turn, budget, usage, firstTokenMs, executedCalls });
           return;
@@ -860,7 +839,7 @@ export class AgentLoopService {
         const stateBeforeTurn = this.deps.runState?.get(runId);
         const toolOffset = stateBeforeTurn?.tools.length ?? 0;
         const fileOffset = stateBeforeTurn?.fileChanges.length ?? 0;
-        // A：工具调用次数是**观测值**（loop-budget.ts:5-8 明示「当前不作为停止条件」），
+        // A：工具调用次数是**观测值**（绝对硬闸只限迭代/墙钟/token），
         // 但必须在执行前记账——批次抛错（取消/内部异常）时若放在 await 之后，
         // 一次失败批次在观测上就等于「没调用过」，与「不伪造证据」相悖。
         budget.toolCallsUsed += resolved.items.length;
@@ -1039,30 +1018,19 @@ export class AgentLoopService {
     firstTokenMs: () => number | null; executedCalls: number;
   }): void {
     const { sse, session, turn, budget, usage, firstTokenMs, executedCalls } = p;
-          /**
-           * 空轮：没有正文、没有推理、没有工具调用，且这次上游一个 token 都没产出。
-           *
-           * 之前这里直接写一条空 assistant 消息并 `finish('stop')`，于是接口故障
-           * 会以「模型什么都没做」的形态出现在 run_report 里（toolCallCount=0,
-           * finishReason=stop）——和「模型只说不做」完全无法区分。实测撞到过：
-           * 某网关上的 claude-3-5-sonnet 首字节回来了、流正常结束、0 token。
-           * 现在单独报 UPSTREAM_EMPTY：调用方可以重试或换通道，
-           * 失败归因也不会把它错记成模型的能力缺口。
-           */
-          const noOutput = turn.text.trim() === '' && turn.reasoning.trim() === '';
+          // 两种不可交付的终局：无正文/推理，以及只有推理却 stop。
+          // 不能以计费 token 或 reasoning 代替用户可见的最终答案。
+          const problem = finalAnswerProblem(turn);
           const billed = turn.usage.completionTokens ?? 0;
-          // 不能只看「0 token」：实测撞到过计费 94 token、正文与推理却都是空的轮次。
-          // 旧判定放它走 finish('stop')，于是接口/解析故障以「模型什么都没说」的形态
-          // 静默落库，调用方拿不到任何错误码。对调用方来说「有 token 但没内容」同样是
-          // 上游空响应，而且更危险 —— 它连 UPSTREAM_EMPTY 都不会报。
-          if (noOutput) {
-            const message = billed === 0
-              ? '上游返回空响应（无正文/无推理/无工具调用，0 token）'
-              : `上游返回空响应（无正文/无推理/无工具调用，但计费 ${billed} token）`;
+          if (problem) {
+            const message = problem === 'UPSTREAM_NO_ANSWER'
+              ? '上游只返回推理、未返回正文或工具调用；任务未完成，请检查模型/通道后重试'
+              : billed === 0
+                ? '上游返回空响应（无正文/无推理/无工具调用，0 token）'
+                : `上游返回空响应（无正文/无推理/无工具调用，但计费 ${billed} token）`;
             sse.emitStage('upstream_empty', message);
-            sse.emit('error', { code: 'UPSTREAM_EMPTY', message, retryable: true });
-            // S-1（NEW19）：空响应也是终局，走「失败终局唯一出口」（D2），不再原地 return。
-            this.closeFailedRun(sse, session, 'UPSTREAM_EMPTY', message, budget, usage, firstTokenMs());
+            sse.emit('error', { code: problem, message, retryable: true });
+            this.closeFailedRun(sse, session, problem, message, budget, usage, firstTokenMs());
             return;
           }
 
@@ -1158,7 +1126,7 @@ export class AgentLoopService {
       const partial = (err as { partialUsage?: Usage }).partialUsage;
       if (partial) {
         usage.promptTokens += partial.promptTokens;
-        usage.completionTokens += partial.completionTokens;
+        usage.completionTokens += partial.completionTokens; this.deps.budgetAuthority?.noteTurnTokens(session.id, partial.promptTokens + partial.completionTokens); // R36-C2：中途失败但已计费的部分用量同样进熔断窗口（此前漏采样）
       }
       if (budget.aborted) {
         sse.emitStage('aborted', '任务已被用户中止');
@@ -1178,14 +1146,14 @@ export class AgentLoopService {
     }
 
     usage.promptTokens += turn.usage.promptTokens;
-    usage.completionTokens += turn.usage.completionTokens;
+    usage.completionTokens += turn.usage.completionTokens; this.deps.budgetAuthority?.noteTurnTokens(session.id, turn.usage.promptTokens + turn.usage.completionTokens); // R35-C1：每轮采样（窗口内高消耗过半 → 熔断 open）
 
     // A-17：正文被 length 截断。空正文（reasoning 烧光）无锚点可续→纯放大重跑、不落空锚点；非空正文走 A-16 续写锚点（接着已落盘正文续写、不要从头）。
     const empty = isReasoningOnlyTruncation(turn);
     if (empty ? budgetAdaptCount < OUTPUT_BUDGET_MAX_RETRIES : shouldRetryTruncated(turn, budgetAdaptCount, OUTPUT_BUDGET_MAX_RETRIES)) {
       const next = adaptOutputBudget(maxTokens);
       if (empty) sse.emitStage('budget_adapted', `正文为空（reasoning 独占预算，length）：放大到 ${next} 重跑、不落空续写锚点（第 ${budgetAdaptCount + 1}/${OUTPUT_BUDGET_MAX_RETRIES} 次）`);
-      else persistContinuation({ messages: this.deps.messages, sse, sessionId: session.id, turn, next, retryCount: budgetAdaptCount, maxRetries: OUTPUT_BUDGET_MAX_RETRIES, estimateTokens: (t, r) => estimateAssistantTokens(t, r, null) });
+      else persistContinuation({ messages: this.deps.messages, sse, sessionId: session.id, turn, next, retryCount: budgetAdaptCount, maxRetries: OUTPUT_BUDGET_MAX_RETRIES, estimateTokens: (t, r) => estimateAssistantTokens(t, r, null), bumpCounters: (n, t) => this.deps.sessions.bumpCounters(session.id, n, t) });
       budget.iteration -= 1;
       return { kind: 'retry', maxTokens: next };
     }
@@ -1310,13 +1278,13 @@ export class AgentLoopService {
     ], signal);
     const outcome = outcomes.get(row.call_id);
     if (outcome) {
-      this.deps.messages.insert({
+      const m = this.deps.messages.insert({
         sessionId: target.session_id,
         role: 'tool',
         content: outcome.observation,
         toolCallId: outcome.callId,
         tokens: estimateTextTokens(outcome.observation),
-      });
+      }); this.deps.sessions.bumpCounters(target.session_id, 1, m.tokens);
     }
   }
 
@@ -1327,18 +1295,18 @@ export class AgentLoopService {
    * rewind deleted the original answer and no new execution happened.
    */
   private insertResumeToolFailure(target: ToolCallRow, message: string): void {
-    this.deps.messages.insert({
+    const m = this.deps.messages.insert({
       sessionId: target.session_id,
       role: 'tool',
       content: message,
       toolCallId: target.call_id,
       tokens: estimateTextTokens(message),
-    });
+    }); this.deps.sessions.bumpCounters(target.session_id, 1, m.tokens);
   }
 
   /** D2（NEW19）：失败终局唯一出口 —— 落 RunState.error + finish(emitTerminal=false)，空响应/上游错误共用。 */
   private closeFailedRun(
-    sse: SseWriter, session: SessionRow, code: 'UPSTREAM_TIMEOUT' | 'UPSTREAM_ERROR' | 'UPSTREAM_EMPTY',
+    sse: SseWriter, session: SessionRow, code: 'UPSTREAM_TIMEOUT' | 'UPSTREAM_ERROR' | 'UPSTREAM_EMPTY' | 'UPSTREAM_NO_ANSWER',
     message: string, budget: BudgetState, usage: Usage, firstTokenMs: number | null,
   ): void {
     if (sse.runId && this.deps.runState) {

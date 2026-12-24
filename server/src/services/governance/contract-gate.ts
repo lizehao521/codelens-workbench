@@ -27,7 +27,9 @@ export interface ContractGateContext {
   registry?: RevocationRegistry;
 }
 
-export type GateBase = { ok: true; code?: string } | { ok: false; code: string; message?: string };
+export type GateBase =
+  | { ok: true; code?: string; verdict?: { approvalMode?: string; reason?: string } }
+  | { ok: false; code: string; message?: string };
 export type GateResult = GateBase | { ok: false; code: 'CONTRACT_DENIED'; message: string; reason?: string };
 
 /**
@@ -55,6 +57,27 @@ export function applyContractGate<B extends GateBase>(base: B, ctx?: ContractGat
   if (isDecisionError(decision)) return deny(decision.message, decision.code);
   const d = decision as Decision;
   if (d.kind === 'deny') return deny(d.message, d.code);
-  if (d.kind === 'ask') return deny('该操作需人工审批后再执行', d.code); // ask 不静默放行
+  if (d.kind === 'ask') {
+    // R32-C1 ask 语义对齐：契约 ask = 「必须人工审批」。gateway 的 approvalMode 是审批档唯一权威：
+    //  - 已是 hard / two_step → 现有人工审批流就满足契约 ask → 原样放行；
+    //  - 仍是 none / soft（可逆默认放行）→ 把 verdict 升级为 hard（交现有审批流去问人），不静默放行也不直接拒；
+    //  - 无 verdict 的纯 base（如单测直调的网关结果）→ 无法升级，保持 fail-closed deny。
+    const b = base as { ok?: boolean; verdict?: { approvalMode?: string; reason?: string } };
+    const mode = b.ok === true ? b.verdict?.approvalMode : undefined;
+    if (mode === 'hard' || mode === 'two_step') return base;
+    if (mode === 'none' || mode === 'soft') {
+      const verdict = b.verdict ?? {};
+      const escalated = {
+        ...(base as Record<string, unknown>),
+        verdict: {
+          ...verdict,
+          approvalMode: 'hard',
+          reason: `${verdict.reason ?? '该操作需人工审批'}（治理契约要求人工审批）`,
+        },
+      };
+      return escalated as unknown as B | GateResult;
+    }
+    return deny('该操作需人工审批后再执行', d.code); // ask 不静默放行
+  }
   return base; // allow → 继续走原有 gateway/schema/sandbox 检查
 }

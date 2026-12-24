@@ -157,10 +157,11 @@ export class SessionRepository {
     }
   }
 
+  /** R33-C2：负增量（resume 回退回落）夹取到 0 —— 计数器不得为负。 */
   bumpCounters(id: string, messageCountDelta: number, tokensDelta: number): void {
     this.db.run(
       `UPDATE sessions
-          SET message_count = message_count + ?, total_tokens = total_tokens + ?, updated_at = ?
+          SET message_count = MAX(0, message_count + ?), total_tokens = MAX(0, total_tokens + ?), updated_at = ?
         WHERE id = ?`,
       [messageCountDelta, tokensDelta, Date.now(), id],
     );

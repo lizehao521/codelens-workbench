@@ -39,5 +39,20 @@ export function createRsiProductRoutes({ db }: { db: Db }) {
     }
   });
 
+  // GET /api/v1/rsi/product/generation-diff?session= —— 逐代 diff 持久化统计（只读回读，不建表）
+  // R22-C2 接线：generation-diff-readback（此前仅库内）的 HTTP 入口。
+  router.get('/product/generation-diff', (req, res) => {
+    const sessionId = String(req.query.session ?? '');
+    if (!sessionId) {
+      res.status(400).json({ error: { code: 'MISSING_SESSION', message: 'session 必填' } });
+      return;
+    }
+    try {
+      res.json(getSvc().generationDiffStats(sessionId));
+    } catch (e) {
+      res.status(500).json({ error: { code: 'UPDATE_READ_ERROR', message: e instanceof Error ? e.message : String(e) } });
+    }
+  });
+
   return router;
 }

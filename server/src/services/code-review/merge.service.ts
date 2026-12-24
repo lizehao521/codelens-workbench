@@ -107,12 +107,22 @@ export class MergeService {
     if (result.status !== '已合并') {
       throw new AppError('VALIDATION_ERROR', `INVALID_STATE: rollback 仅支持已合并状态 ${result.status}`, 400);
     }
-    const cpId = this.checkpoints.get(resultId);
+    const cpId = this.checkpoints.get(resultId) ?? this.persistedCheckpointId(resultId);
     if (!cpId) throw new AppError('NOT_FOUND', `NOT_FOUND: 无回滚快照 ${resultId}`, 404);
     await this.checkpointService.restore(cpId, { files: [result.originalPath] });
     await this.repo.updateAnnotationStatus(resultId, '已回滚');
     ctx.reportProgress('rollback', '回滚完成');
     return { ...this.toResult(result, '已回滚'), rolledBackAt: new Date().toISOString() };
+  }
+
+  /**
+   * 重启后的快照找回（R28-C1 / E-05）：checkpoints 是内存映射，进程重启后为空，
+   * 但 merge 的 capture 已把快照落库（session_id = `merge-${resultId}`）。
+   * 按该 session id 从快照库取最新一条；没有 / 能力未启用（list 返回空）→ null（维持 404）。
+   */
+  private persistedCheckpointId(resultId: string): string | null {
+    const rows = this.checkpointService.list(`merge-${resultId}`);
+    return rows.length > 0 ? rows[0]!.id : null;
   }
 
   /** 从 AnnotationResult 构造 MergeResult（不含时间戳）。 */

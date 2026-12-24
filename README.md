@@ -1,29 +1,10 @@
-# CodeLens — 看得见的本地 Agent 工作台
+# CodeLens — 本地 Agent 工作台
 
-![CodeLens](docs/assets/banner.svg)
+个人本地 Agent 工作台；单用户 / 可自托管、非多租户；BYOK（自己的 API Key，存浏览器 localStorage、服务端不落库不记日志）；不承诺团队版 / 企业版；推理成本由用户自己的 Key 承担。现行规格唯一真相源 `docs/agent/spec.md`。
 
-[![CI](https://github.com/lizehao521/codelens-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/lizehao521/codelens-workbench/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node](https://img.shields.io/badge/Node-%E2%89%A5%2022.5-green)](https://nodejs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue)](https://www.typescriptlang.org)
+## 产品定位与 BYOK
 
-> 用自然语言提需求，Agent 自主调用工具（文件 / 代码 / 系统 / HTTP / MCP），**每一步调用看得见、碰高危问过你、事后查得到**。BYOK（自己的 API Key），单用户、可自托管。
-
-## 它是什么
-
-- 一个**本地优先**的 Agent 工作台：网页端（Express）+ 桌面端（Electron）+ 终端 CLI，三端同一入口
-- 不是又一个聊天框：工具调用全流程可视化（名称 / 参数 / 状态 / 耗时 / 结果），会话与调用记录服务端持久化
-- 不是多租户 SaaS：单用户自托管，推理成本由你自己的 Key 承担
-
-## 特性
-
-- **统一入口**：一个端口三个前端 —— `/` 主工作台、`/evo/` 推演工作台、`/rsi` RSI 自回归看板；`codelens` CLI 全量能力
-- **工具调用透明可控**：原生 function calling / ReAct 双通道，工具可见，时间线十字段 + 7 态渲染
-- **三档审批**：soft / hard / two_step，签名审批通道；高危工具（sys.exec 等）默认人审
-- **BYOK 安全边界**：Key 仅存浏览器 localStorage，服务端不落库、不记日志、请求时前端透传
-- **MCP 连接器**：stdio Server 生命周期管理（心跳 / 重连 / 能力探测 / 冲突检测），未连接时对模型完全不可见（AC-12）
-- **沙箱执行**：文件工具限定沙箱根，符链拦截
-- **RSI 自我演进（内部研发旁路）**：跨代判决、证据落表、计划准入闭环 —— 见下方边界声明
+三档审批（soft/hard/two_step）、原生 function calling / ReAct 双通道、工具可见、深色 IDE 工作台、网页端（Express）+ 桌面端（Electron）。密钥安全边界 4 条：仅存浏览器 localStorage、服务端不落库、服务端不记日志、仅在请求时由前端透传。
 
 ## 快速开始
 
@@ -42,7 +23,7 @@ docker run -d -p 8080:8080 codelens
 
 ```bash
 # 测试
-cd server && npm test        # typecheck + vitest + 验收套件 + krsi
+cd server && npm test
 cd client && npm test
 cd client && npm run test:e2e
 ```
@@ -51,9 +32,14 @@ CI（GitHub Actions）双 job：`server`（typecheck + 验收套件 + krsi）、
 
 ## 统一入口与 CLI
 
+一个入口 `http://127.0.0.1:8789`：`/` 主工作台、`/evo/` 推演工作台（`/evo/api` 反代到同机 5174）、`/rsi` RSI 自回归看板。
+主服务同时托管推演前端产物；推演后端由同一脚本拉起。
+
 ```bash
-sh run.sh start|stop|status|restart   # 主服务 8789 + 推演后端 5174 一并拉起
+sh run.sh start|stop|status|restart   # 主服务 8789 + 推演后端 5174
 ```
+
+终端入口 `codelens`（`bin/codelens.mjs`，`npm link` 或安装包装脚本到 PATH）：
 
 ```bash
 codelens status                       # 入口/服务状态
@@ -69,9 +55,106 @@ codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key �
 放到长期开机的电脑（Node ≥ 22.5，仅本机使用）：
 
 - **Linux（systemd）**：`sudo sh deploy/systemd/install-autostart.sh --build`
-- **Windows（计划任务）**：管理员 PowerShell 执行 `deploy\windows\install-autostart.ps1 -Build`
+- **Windows（计划任务）**：管理员 PowerShell 执行 `powershell -ExecutionPolicy Bypass -File deploy\windows\install-autostart.ps1 -Build`（或右键 `deploy\windows\install-autostart.cmd` → 以管理员身份运行）
 
-两者都会完成依赖安装/构建、生成 `server/.env`、注册自启（主服务 + 推演后端 + 每 2 分钟探活自愈）。配置清单见 [deploy/systemd/README.md](deploy/systemd/README.md) / [deploy/windows/README.md](deploy/windows/README.md)。
+两者都会完成依赖安装/构建、生成 `server/.env`、注册自启（主服务 + 推演后端 + 每 2 分钟探活自愈）。
+配置清单、可选开关与备份见 [deploy/systemd/README.md](deploy/systemd/README.md) / [deploy/windows/README.md](deploy/windows/README.md)。
+
+## 环境变量（server/.env，均可空）
+
+| 变量 | 默认 | 说明 |
+|------|------|------|
+| `PORT` | `8080` | 服务端口（1-65535） |
+| `HOST` | `127.0.0.1` | 监听地址；默认仅本机（服务带高危工具与恢复码端点）。容器/局域网需显式设 `0.0.0.0` |
+| `NODE_ENV` | `development` | 运行环境（development / production / test）；test/VITEST 下不加载 .env |
+| `ALLOWED_ORIGINS` | 空 | CORS 白名单（逗号分隔） |
+| `LLM_SERVER_API_KEY` | 空 | 服务端兜底 Key（试用/演示模式可选） |
+| `LLM_API_KEYS` | 空 | 失败自动切换的 API Key 池（逗号分隔，按序轮换）；空 = 不轮换 |
+| `DEEP_ASSESSOR_BASE_URL` | 空 | L2 深判兜底 base URL（会话不命中时用） |
+| `DEEP_ASSESSOR_MODEL` | 空 | L2 深判兜底模型 |
+| `DEEP_ASSESSOR_PROVIDER` | 空 | L2 深判兜底 provider |
+| `TRUST_PROXY` | 空 | 信任反向代理头（值为 true 才启用） |
+| `CLIENT_DIST_DIR` | 空 | 前端构建产物目录；空 = server/dist-client |
+| `AGENT_DB_PATH` | 空 | SQLite 路径；空 = server/data/codelens.db |
+| `SANDBOX_ROOT` | 空 | 沙箱根目录 |
+| `AGENT_APPROVAL_SECRET` | 空 | 审批签名密钥；空 = 临时开发密钥 |
+| `AGENT_MAX_CONCURRENT` | `3` | 单实例并行 Agent 任务上限（1-16） |
+| `AGENT_MAX_TOOL_CALLS` | `40` | 单任务工具调用总次数上限 |
+| `AGENT_TASK_BUDGET_MS` | `180000` | 单任务墙钟预算（ms） |
+| `AGENT_TOKEN_BUDGET_FACTOR` | `2` | token 硬顶 = 上下文窗口 × 系数 |
+| `AGENT_TOKEN_BUDGET_MAX_FACTOR` | `4` | 自适应硬顶系数（上下文窗口 × N） |
+| `AGENT_CONVERGENCE_ROUNDS` | `3` | 连续 N 轮无新增变化即判收敛；0 = 关闭 |
+| `MCP_CONFIG_PATH` | 空 | MCP servers JSON 路径覆盖（空 = server/config/mcp-servers.json） |
+| `MCP_HEARTBEAT_INTERVAL_MS` | `30000` | MCP 心跳间隔（ms），运行时夹在 5000-300000；0 = 默认 30000 |
+| `API_RATE_LIMIT_PER_MIN` | `300` | /api 全局限速（每 IP 每分钟）；0 = 不限 |
+| `RECOVERY_RATE_LIMIT_PER_MIN` | `10` | 恢复码端点限额（每 IP 每分钟）；0 = 不限 |
+| `MODEL_SOURCE_URL` | 空 | 上游模型列表拉取地址；空 = 禁用自动拉取 |
+| `MODEL_REFRESH_INTERVAL_MS` | `3600000` | 模型列表周期刷新间隔（ms） |
+| `MODEL_SYNC_RETRY_MAX_ATTEMPTS` | `3` | 模型同步重试次数上限（0-10） |
+| `MODEL_SYNC_RETRY_BACKOFF_MS` | `1000` | 模型同步重试退避（ms） |
+| `MODEL_SOURCE_ALLOW_INSECURE` | 空 | 允许 http（非 https）上游 URL |
+| `MODEL_SOURCE_ALLOW_PRIVATE` | 空 | 允许私有/回环网段上游（仅模型同步；SSRF 仍拦截） |
+| `MODEL_SOURCE_FORMAT` | `native` | 上游响应格式：native（自动探测）或 openai（显式 /v1/models） |
+| `MODEL_EOL_PROBE_INTERVAL_MS` | `86400000` | EOL 自动探测间隔（ms）；0 = 禁用定时探测 |
+| `OPENROUTER_API_KEY` | 空 | OpenRouter API Key（模型列表拉取 + 能力探测） |
+| `HTTP_TOOL_ALLOWLIST` | 空 | HTTP 工具域名白名单（逗号分隔）；空 = 不限制 |
+| `HTTP_ALLOW_INSECURE` | 空 | 允许 HTTP 工具访问 http（非 https）目标 |
+| `TRIAL_MODE_ENABLED` | 空 | 试用模式开关（无 BYOK Key 可走兜底 Key，受预算闸限制） |
+| `CHECKPOINT_ENABLED` | 空 | 工作区快照/回滚开关（每轮文件修改前自动捕获） |
+| `PLAN_DAG_ENABLED` | 空 | plan 模式 DAG 执行开关（executionMode=plan 按交付物拆分执行） |
+| `GOVERNANCE_GATE_ENABLED` | 空 | 治理层契约闸开关（run 装配期签发根契约 + 契约叠加校验）；空/0 = 关闭（默认） |
+| `GOVERNANCE_BUDGET_ENABLED` | 空 | 治理层预算闸开关（run 装配期签发会话默认预算 + 执行后结算）；空/0 = 关闭（默认） |
+| `CHECKPOINT_MAX_FILES` | `200` | 单次快照最多文件数；0 = 不限 |
+| `CHECKPOINT_MAX_BYTES` | `50` | 单次快照最多总字节数（MB）；0 = 不限 |
+| `CHECKPOINT_MAX_RUNS` | `20` | 证据链保留 run 数；0 = 不限 |
+| `CHECKPOINT_RETENTION_MB` | `200` | 证据链保留 MB；0 = 不限（与 CHECKPOINT_MAX_RUNS 同行定义） |
+| `RETENTION_DAYS` | `0` | 数据保留天数；0 = 不按时间删除（D33） |
+| `DB_MAINTENANCE_INTERVAL_HOURS` | `6` | WAL checkpoint + 空间回收间隔（小时）；0 = 关闭（D33，与 RETENTION_DAYS 同行定义） |
+| `RUN_REPORT_EVERY` | 空 | 汇报卡每轮必报开关（默认仅实质变化时出） |
+| `RUN_REPORT_COST_THRESHOLD` | `8000` | 汇报卡成本触发阈值（prompt+completion token 用量越线即出卡）；0 = 关闭 |
+| `REVIEW_ENABLED` | `1` | 独立复核开关（默认开启，设为 0 可整体关闭） |
+| `OBSERVABILITY_ENABLED` | 空 | 运行轨迹埋点开关（Act/Judge/Update span 可回放） |
+| `SKILL_LIBRARY_ENABLED` | `true` | 程序化技能库开关（技能列表与匹配） |
+| `TRIAL_DAILY_LIMIT` | `5` | 每 IP 每日试用次数（TRIAL_MODE_ENABLED=true 时生效）；0 = 不限 |
+| `TRIAL_PROVIDER` | `nvidia` | 试用锁定的上游 provider id（未自带 Key 时强制使用） |
+| `TRIAL_MODEL` | `nvidia/nemotron-3-ultra-550b-a55b` | 试用锁定的模型 id（与 TRIAL_PROVIDER 配套） |
+| `TRIAL_BASE_URL` | 空 | 试用锁定的上游 base URL（空 = 用 provider 注册表内置地址） |
+| `UPSTREAM_TIMEOUT_MS` | `60000` | 上游首包超时（ms），运行时夹在 1000-600000 |
+| `UPSTREAM_MAX_RETRIES` | `0` | 上游网络类失败重试次数（超时不重试，上限 3） |
+| `FALLBACK_GLOBAL_DAILY_TOKEN_LIMIT` | `0` | 兜底 Key 全局日 token 预算（所有匿名用户合计）；0 = 不限 |
+| `FALLBACK_PER_IP_DAILY_TOKEN_LIMIT` | `0` | 兜底 Key 每 IP 日 token 预算；0 = 不限 |
+| `FALLBACK_PER_TASK_TOKEN_LIMIT` | `0` | 兜底 Key 单任务 token 预算（覆盖上下文×2 软闸）；0 = 不限 |
+| `EXEC_TOOL_ALLOWLIST` | `git,node` | sys.exec 命令白名单（逗号分隔的逻辑命令名）；**空 = 全拒**（fail-closed） |
+| `EXEC_TOOL_TIMEOUT_MS` | `60000` | sys.exec 单次调用默认超时（ms）；0 = 取默认值 |
+| `EXEC_TOOL_MAX_TIMEOUT_MS` | `300000` | sys.exec 允许请求的最大超时（ms）；0 = 取默认值 |
+| `POLICY_INJECT_MAX_LESSONS` | `8` | 每轮最多注入几条 π 经验；0 = 不限 |
+| `POLICY_INJECT_MAX_CHARS` | `480` | 每轮注入文本字符上限（含序号前缀）；0 = 不限 |
+| `THINKING_LEVEL` | `1` | 思考档位：0=直觉 / 1=推理 / 2=深度 / 3=专家 |
+| `AGENT_RECALL_ENABLED` | 空 | 片4：跨会话召回注入开关；空/0 = 关闭（默认） |
+| `AGENT_RECALL_MAX_HITS` | `3` | 片4：召回命中条数上限（1-10） |
+| `AGENT_RECALL_MAX_CHARS` | `600` | 片4：召回注入段字符上限（0-4000；0 = 不限） |
+| `AGENT_RECALL_QUERY_MODE` | `keywords` | 片4：召回查询模式（raw / keywords；非法值回落 keywords） |
+| `AGENT_RECALL_MAX_KEYWORDS` | `6` | 片4：关键词模式检索词条数上限（1-10） |
+| `AGENT_BUDGET_DOWNGRADE_ENABLED` | 空 | 片6：预算触顶降档开关；空/0 = 关闭（默认） |
+| `AGENT_BUDGET_DOWNGRADE_RATIO` | `0.9` | 片6：触发降档的预算占用比例（0-1） |
+| `AGENT_HARD_MAX_ITERATIONS` | `0` | 绝对硬闸：最大迭代数；0 = 关闭 |
+| `AGENT_HARD_WALL_CLOCK_MS` | `0` | 绝对硬闸：墙钟上限（ms）；0 = 关闭 |
+| `AGENT_HARD_TOKEN_BUDGET` | `0` | 绝对硬闸：token 上限；0 = 关闭 |
+| `AGENT_AUTO_APPROVE_EXEC` | 空 | 本机可信模式：白名单内 exec 免审批（默认关） |
+| `AGENT_AUTO_APPROVE_TWO_STEP` | 空 | 更宽一档：exec 两步确认也降为免审批（仅白名单命令 + 沙箱 cwd） |
+| `FULLSTACK_ADAPT_DIMENSIONS` | 五维全开 JSON | fullstack-adapt：五维适配维度开关（JSON 对象，键为 目录结构/配置一致性/接口契约/依赖对齐/路由映射） |
+| `FULLSTACK_ADAPT_ADVERSARY_ROUNDS` | `3` | fullstack-adapt：对抗轮数（1-10） |
+| `FULLSTACK_ADAPT_ADVERSARY_DISPUTE_THRESHOLD` | `20` | fullstack-adapt：争议阈值（1-100） |
+| `FULLSTACK_ADAPT_CONFIRM_TIMEOUT_MS` | `1800000` | fullstack-adapt：确认超时（ms，60000-7200000） |
+| `FULLSTACK_ADAPT_DESIGN_LANGUAGE` | `zh-CN` | fullstack-adapt：设计语言（≤16 字符） |
+| `FULLSTACK_ADAPT_MAX_FILE_BYTES` | `1048576` | fullstack-adapt：单文件字节上限（1-1048576） |
+| `POST_SYNC_VERIFY_REPORT_PATH` | `codelens-sync-and-status-report.md` | post-sync-verify 默认报告路径 |
+| `POST_SYNC_VERIFY_TIMEOUT_MS` | `60000` | post-sync-verify 超时预算（ms，1000-120000） |
+
+> 口径说明：本表与 `envSchema` 的全部键由 `scripts/assert-env-docs.mjs` 做一一对应校验（83 键）：闸会递归展开 env.ts 中的 `...AGENT_SLICE_ENV_SCHEMA` / `...FULLSTACK_ADAPT_SCHEMA` / `...POST_SYNC_VERIFY_SCHEMA` 三个外部 schema，并识别同行多键（`CHECKPOINT_RETENTION_MB` / `DB_MAINTENANCE_INTERVAL_HOURS`）。以下真实配置项**刻意不入表**（闸识别为独立读取键并校验本段已登记，不判缺失/多余）：
+> - `ADMIN_TOKEN`：管理面（MCP/插件/检查点/沙箱授权）令牌；空 = 仅本机可访问，远程需配置（`server/src/config/admin-token.ts` 独立读取，因 env.ts 顶到行数棘轮上限）。
+
+完整表见 `docs/agent/CODELENS-MANUAL.md`。
 
 ## 架构规格
 
@@ -81,45 +164,56 @@ codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key �
 | 后端 | Node 22+ + Express 5.3.0 + zod 4.6.7 + node:sqlite |
 | 桌面 | Electron 45 |
 | 测试 | vitest + Playwright |
-| 部署 | 单容器（CI → GHCR → 蓝绿发布，见 [发布流水线](.github/workflows/release.yml)） |
+| 部署 | 单容器 |
 
-版本以 `package.json` 为准（当前 2.78.0），四包版本由 `version-consistency` 用例守一致。
+版本以 `package.json` 为准（2.78.0），四包版本由 `version-consistency` 用例守一致。
 
-## 安全与隐私
+## RSI 自我演进
 
-- **BYOK 四条边界**：Key 仅存浏览器 localStorage；服务端不落库；服务端不记日志；仅在请求时由前端透传
-- **默认仅本机**：`HOST=127.0.0.1`；服务带高危工具与恢复码端点，容器/局域网暴露需显式设 `0.0.0.0` 并自知风险
-- **写操作边界**：覆盖写前弹确认（AC-04）；连接器 token 只读；仓库写操作需用户 PAT
-- 环境变量完整表见 `docs/agent/CODELENS-MANUAL.md`
+> 措辞边界（遵 `docs/design/产品宪法补丁.md` §5）：本节所述「自我演进 / 闭环 / 已落地」均为**内部研发旁路**的判据工程进展描述，**不构成对用户对外承诺产品具备"自我改进闭环"完整体**；对外承诺边界以本节末「关键边界」为准。
 
-## RSI 自我演进（内部研发旁路 · 措辞边界）
+RSI 模块（`server/src/services/rsi/` 60 文件）为近三个月主线，已落地跨代判决、一致性阴影旁路（仅审计）、failure 证据落表、diff 乙/丁、CHECKPOINT_ENABLED 实跑裁定与只读回读。
 
-> 遵 `docs/design/产品宪法补丁.md` §5：本节所述「自我演进 / 闭环 / 已落地」均为**内部研发旁路**的判据工程进展描述，**不构成对用户对外承诺产品具备"自我改进闭环"完整体**。
+**近期迭代（已投产）**：
 
-- 已落地：跨代判决、一致性阴影旁路（仅审计）、failure 证据落表、diff 乙/丁、长任务分解内核、计划准入闭环（`fs.write` 携带 `planItemId` 经写闸逐条准入）、进化策略技能库（开关 `SKILL_LIBRARY_ENABLED`）
-- 诚实边界：**RSI 定时调度已装配但真实成功率低**（36 条历史重判 infra 34 / failed 2 / ok 0，非「全自动自愈」）；**CHECKPOINT_ENABLED 默认关闭**；**MCP 仅 stdio**；覆盖写无写前备份
-- 细节与门禁读数：`docs/agent/spec.md`、`docs/agent/CODELENS-MANUAL.md`
+- **长任务分解内核**：`server/src/services/plan/task-decomposer.ts` 把长任务拆成小执行单元，配套执行单元经验正例与格式契约强锁。
+- **计划准入闭环（生产可用）**：从"纯函数 + 单测"升级为接进真实执行循环——`plan-admission.ts`（准入判定）/`plan.service.ts`（活跃条目派生）/`plan-write-context.ts`（从 `agent_plans` 派生写上下文）三件套；`fs.write` 携带 `planItemId` 经写闸逐条准入，无活跃计划会话自动跳过（向后兼容老会话）。
+- **判据塔第 6 条 `plan.admission`**：`plan-admission-criterion.ts` 注册进 `L0_CRITERIA`（现 6 条），规则单一事实来源复用准入纯函数；canary GOOD/BAD 夹具实测判别力。`collectPlanAdmissionEvidence` 从 `agent_plans` + 本轮最后一条 `fs.write` 采集生产证据，使第 6 条在真实 run 中可复算（无证据时诚实 `unexec`，不假判、不影响 score）。
+- **进化策略技能库**：`SKILL_LIBRARY_ENABLED` 开关，5 条策略技能 seed，与 RSI 判决流程搭配。
+- **写权限边界**：连接器 token 只读无写权限；仓库写操作需用户 PAT，沙箱 DNS 污染 github.com 时按真实 IP 重试推送。
 
-## 文档导航
+**调度与 MCP 现状（2026-12-19 文档对齐，只对齐描述、未动代码）**：
 
-| 文档 | 说明 |
-|------|------|
-| [docs/agent/spec.md](docs/agent/spec.md) | **唯一契约真相源**（v2.0） |
-| [docs/agent/CODELENS-MANUAL.md](docs/agent/CODELENS-MANUAL.md) | 运行态自述：工具清单、沙箱、技能库、门禁、已知边界 |
-| [docs/agent/openapi.yaml](docs/agent/openapi.yaml) | OpenAPI v2.0 契约 |
-| [docs/decisions/](docs/decisions/) + [agent-decisions/](agent-decisions/) | ADR-001~025 决策记录 |
-| [docs/devops/DEPLOY-RUNBOOK.md](docs/devops/DEPLOY-RUNBOOK.md) | 部署与蓝绿发布手册 |
-| [AGENTS.md](AGENTS.md) | 仓库级操作规则（Agent 先读） |
-| [docs/README.md](docs/README.md) | **文档索引**（344 份按目录导航，追加式归档不搬迁） |
-| [docs/prompt-book/](docs/prompt-book/) | **提示词内容书**（方法论 / Agent 提示词包 / 决策技能 / 比赛模板四卷） |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | 贡献指南（门禁 / 提交规范 / 诚实纪律） |
-| [SECURITY.md](SECURITY.md) | 安全边界与漏洞报告 |
-| [CHANGELOG.md](CHANGELOG.md) | 变更日志 |
+- **RSI 定时调度已实现并装配，但真实成功率低**：`server/src/services/rsi/scheduler.service.ts`（+ `cron.ts`、`scheduler-verdict.ts`、`config/scheduler-config.ts`、`routes/rsi-scheduler.routes.ts`），`server/src/app.ts:237-238` 在非 test 环境且未显式关闭时启动。触发方式为定时（配了 `RSI_CRON` 且解析成功按 cron 算下次，否则回退固定间隔，默认 6 小时）+ 事件触发 + 手工端点（`POST /api/v1/rsi/scheduler/trigger`、`/trigger-async`，观测 `GET /api/v1/rsi/scheduler/status`）。**边界照旧**：`scheduler_runs` 36 条历史记录按终态重判 infra 34 / failed 2 / ok 0，`ok` 假绿已修但**不代表能全自动自愈**，不要按「自动闭环」理解。
+- **MCP 连接器已落地（不再是待实现项）**：`server/src/routes/mcp.routes.ts` 六端点已挂载并整组过 `managementGuard()`，`server/src/services/mcp/` 五个模块齐备。**边界不变**：**仍是 stdio only**，远程 MCP（非 stdio）不做、MCP 官方技能市场不做；未连接时对模型完全不可见（AC-12）；`sys.exec/MCP 无快照`。
 
-## 许可
+**门禁读数（按测量范围与时间标注，勿混用）**：
+- 历史快照（提交 `5709835` / CI #45，2026-11 口径）：231 文件 / 2332 tests 全绿、双树 tsc 0、`git diff --check` 0、行数棘轮 33/33；变异探针 2/2（仅覆盖 3 处，**非「变异体全杀」**）。此为该次提交当时的记录，非当前实测值。
+- 当前可复核口径（`docs/design/产品宪法补丁.md` §8.4，2026-11-13 实测）：server `test:acceptance` 1507/1507（161 文件）、krsi 10/10、套件地板 3/3；client 136/136；e2e 14/14。变异探针 2/2 仅覆盖 3 处，**L2 语义 / L3 红队判据塔未建**。
+- 两组数字测试集与时间点不同，不可直接比较或合并为「全量全绿」。最新版本号以 `package.json` 为准（2.78.0）。
 
-[MIT](LICENSE)。变更历史见 [CHANGELOG.md](CHANGELOG.md)。
+**关键边界（未变，勿误读为能力升级）**：**CHECKPOINT_ENABLED 默认关闭**、**diff 丁真实代际覆盖率增量为 0**、**sys.exec/MCP 无快照**、**diffGuard.el=1 仅必要条件**、**生产库无 rsi_generation_diff 表（只读回读返回 []/null）**、**rollback/INV-2 冻结（需真实数据+人工批准+可审计，不支持自动/多代回退）**、**一致性阴影旁路与 diff 乙不构成解封**、**账本补 3 条 verified 为事实归档非能力认定**、**产品不对外承诺"自我改进闭环"完整体**、**覆盖写无写前备份（AC-04 仅要求覆盖前弹确认，未设计写前自动备份；依赖用户自行版本管理）**。里程碑 tag：`rsi-exp166-172`（c89cc71）、`rsi-exp166-172-final`（6ff42fa），收尾报告 `docs/handoff/2026-11-20/reports/rsi_pi_final_wrapup_report.html`。
 
----
+## 代理手册
 
-[English version](./README.en.md) · 文档总索引 [docs/README.md](docs/README.md) · 发布流程 [docs/devops/RELEASE.md](docs/devops/RELEASE.md)
+工具清单、沙箱、技能库、门禁、已知边界详见 `docs/agent/CODELENS-MANUAL.md`。
+
+## OpenAPI 契约
+
+v2.0 规范见 `docs/agent/openapi.yaml`。
+
+## 架构详解
+
+详见 `docs/agent/phase2-architecture-detail.md`。
+
+## 决策记录
+
+`docs/decisions/`（ADR-001~010）与 `agent-decisions/`（ADR-011~025）。
+
+## 产品宪法
+
+`docs/design/产品宪法补丁.md` §5 —— 不对外承诺"自我改进闭环"这一完整体。
+
+## 交付归档
+
+8 章收尾报告 `docs/handoff/2026-11-20/reports/rsi_pi_final_wrapup_report.html`；里程碑 tag `rsi-exp166-172`（c89cc71）与 `rsi-exp166-172-final`（6ff42fa）。说明：tag 为里程碑标签，非"实验"标签。

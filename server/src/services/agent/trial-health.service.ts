@@ -11,6 +11,7 @@
  */
 
 import { EnvHttpProxyAgent, fetch as undiciFetch } from 'undici';
+import { finiteTokenCount } from '../../providers/usage-number.js';
 
 export type TrialProbeStatus = 'unknown' | 'ok' | 'auth_failed' | 'unreachable';
 
@@ -231,9 +232,13 @@ export class TrialHealthService {
       const payload = (await res.json()) as { usage?: { prompt_tokens?: number; completion_tokens?: number } };
       const usage = payload?.usage;
       if (!usage) return null;
+      // R48-C1：数值口径 = **有限非负**（与 R47-C2 的 adapter usage 入口 / R46-C2 的
+      // usage_json 读侧同口径）：负值 / `1e999`（JSON.parse → Infinity）一律当「没给」→ 0。
+      // 否则 `GET /agent/trial-status` 的 `trialUpstream.health.tokens` 会吐负 token 账 /
+      // Infinity（随 res.json() 序列化成 null，打破 client 的 number 契约）。
       return {
-        promptTokens: typeof usage.prompt_tokens === 'number' ? usage.prompt_tokens : 0,
-        completionTokens: typeof usage.completion_tokens === 'number' ? usage.completion_tokens : 0,
+        promptTokens: finiteTokenCount(usage.prompt_tokens, 0),
+        completionTokens: finiteTokenCount(usage.completion_tokens, 0),
       };
     } catch {
       return null;

@@ -1,0 +1,4 @@
+{
+  "round": 16,
+  "note": "原始 --reporter=json 报告体量大，已收敛为 docs/review/round16-vitest.json（449 文件 / 3719 用例全绿）。本文件仅作占位。"
+}

@@ -5,14 +5,14 @@
  * 对外导出面不变 —— service 里再导出 scanBacklog / scanActivePlans / OPEN_BACKLOG_STATUSES
  * （测试从 service 导入 scanBacklog）。
  *
- * backlog-open 这一源在本文件里挂上「环境残留过滤」：条目先过 assesResidue，
+ * backlog-open 这一源在本文件里挂上「环境残留过滤」：条目先过 assessResidue，
  * 判为伪待办的（一次性环境事故 / 事故痕）不进候选（判据表见 work-proposal.residue.ts）。
  */
 
 import { existsSync, readFileSync } from 'node:fs';
 import type { Db } from '../../repositories/db.js';
 import type { ProposalCandidate } from './work-proposal.service.js';
-import { assesResidue } from './work-proposal.residue.js';
+import { assessResidue } from './work-proposal.residue.js';
 
 
 /**
@@ -57,7 +57,7 @@ export function scanBacklog(backlogPath: string, opts: ScanBacklogOpts = {}): Pr
   for (const entry of open) {
     const count = entry.defects?.length ?? 0;
     const defect = entry.defects?.[0];
-    const verdict = assesResidue(
+    const verdict = assessResidue(
       {
         symptom: defect?.symptom ?? null,
         defectsCount: count,
@@ -67,7 +67,7 @@ export function scanBacklog(backlogPath: string, opts: ScanBacklogOpts = {}): Pr
       },
       { now: at, staleDays: opts.staleDays, dropScore: opts.dropScore },
     );
-    if (verdict.residu) continue; // 伪待办：不进候选
+    if (verdict.residue) continue; // 伪待办：不进候选
     const symptom = (defect?.symptom ?? '待处理缺陷').replace(/\s+/g, ' ').slice(0, 80);
     const id = String(entry.id ?? 'unknown');
     candidates.push({
