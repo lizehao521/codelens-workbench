@@ -33,9 +33,20 @@ export const AGENT_SLICE_ENV_SCHEMA = {
   AGENT_BUDGET_DOWNGRADE_ENABLED: z.string().default(''),
   /** 触发降档的 token 预算占用比例（0~1，含等号）；默认 0.9。 */
   AGENT_BUDGET_DOWNGRADE_RATIO: z.coerce.number().min(0).max(1).default(0.9),
-  /** 显式选择的绝对安全闸；0=关闭，保持其他工作流的历史默认。 */
-  AGENT_HARD_MAX_ITERATIONS: z.coerce.number().int().min(0).max(10000).default(0),
-  AGENT_HARD_WALL_CLOCK_MS: z.coerce.number().int().min(0).max(86_400_000).default(0),
+  /**
+   * 绝对安全闸。2026-12-25（A′，v2.78.1）起**默认开**：迭代 200 轮 / 墙钟 30 分钟。
+   *
+   * 落点为什么在这里：`createBudget()` 的入参由唯一生产调用点
+   * （`agent-loop.service.ts` 的 `prepareSession`）显式透传 `config.agentHard*`，
+   * 而 `loop-budget.ts::createBudget` 的 `...overrides` 在末位展开、会覆盖函数内默认值
+   * ——改 `loop-budget.ts` 的默认值等于改了一层永远不生效的兜底（2026-12-24 评审 P0）。
+   * 因此真正的默认值只有这一个来源：本文件的 schema 默认值。
+   *
+   * 0 仍表示「关闭该道闸」（运维可显式放开），语义与改造前逐字相同。
+   */
+  AGENT_HARD_MAX_ITERATIONS: z.coerce.number().int().min(0).max(10000).default(200),
+  AGENT_HARD_WALL_CLOCK_MS: z.coerce.number().int().min(0).max(86_400_000).default(1_800_000),
+  /** token 闸仍默认关（0）：它与成本策略耦合，默认收紧会改掉既有计费会话的收口语义。 */
   AGENT_HARD_TOKEN_BUDGET: z.coerce.number().int().min(0).max(10_000_000).default(0),
   /** 本机可信模式：命令白名单内的 exec 免审批（默认关）。 */
   AGENT_AUTO_APPROVE_EXEC: z.string().default(''),

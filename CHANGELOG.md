@@ -6,6 +6,15 @@
 
 ## [Unreleased]
 
+## [2.78.1] - 2026-12-25
+
+### 变更（A′ · 绝对硬闸默认值落到真挂点）
+- `AGENT_HARD_MAX_ITERATIONS` / `AGENT_HARD_WALL_CLOCK_MS` 默认值由 `0`（关）改为 **200 轮 / 1_800_000ms（30 分钟）**；
+  `AGENT_HARD_TOKEN_BUDGET` 仍默认 `0`（与成本策略耦合，默认收紧会改既有会话收口语义）；显式 `0` 仍表示关闭。
+  **落点是 `server/src/config/env-agent-slice.ts` 的 schema 默认值**——`loop-budget.ts::createBudget` 的 `...overrides`
+  末位展开会被唯一生产调用点（`agent-loop.service.ts::prepareSession`）显式传值覆盖，改那里的默认值不生效。
+- 判据：`server/tests/hard-gate-default-on.test.ts`（6 例）+ `env-agent-slice.test.ts` 改断新契约（并保留「显式 0 = 关闭」）。
+
 ## [2.78.0] - 2026-12-19
 
 ### 文档与注释（H7 收尾三项 · 零逻辑改动）

@@ -137,9 +137,9 @@ codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key �
 | `AGENT_RECALL_MAX_KEYWORDS` | `6` | 片4：关键词模式检索词条数上限（1-10） |
 | `AGENT_BUDGET_DOWNGRADE_ENABLED` | 空 | 片6：预算触顶降档开关；空/0 = 关闭（默认） |
 | `AGENT_BUDGET_DOWNGRADE_RATIO` | `0.9` | 片6：触发降档的预算占用比例（0-1） |
-| `AGENT_HARD_MAX_ITERATIONS` | `0` | 绝对硬闸：最大迭代数；0 = 关闭 |
-| `AGENT_HARD_WALL_CLOCK_MS` | `0` | 绝对硬闸：墙钟上限（ms）；0 = 关闭 |
-| `AGENT_HARD_TOKEN_BUDGET` | `0` | 绝对硬闸：token 上限；0 = 关闭 |
+| `AGENT_HARD_MAX_ITERATIONS` | `200` | 绝对硬闸：最大迭代数；0 = 关闭（默认 200，v2.78.1 起默认开） |
+| `AGENT_HARD_WALL_CLOCK_MS` | `1800000` | 绝对硬闸：墙钟上限（ms）；0 = 关闭（默认 30 分钟，v2.78.1 起默认开） |
+| `AGENT_HARD_TOKEN_BUDGET` | `0` | 绝对硬闸：token 上限；0 = 关闭（默认关，避免与成本策略耦合） |
 | `AGENT_AUTO_APPROVE_EXEC` | 空 | 本机可信模式：白名单内 exec 免审批（默认关） |
 | `AGENT_AUTO_APPROVE_TWO_STEP` | 空 | 更宽一档：exec 两步确认也降为免审批（仅白名单命令 + 沙箱 cwd） |
 | `FULLSTACK_ADAPT_DIMENSIONS` | 五维全开 JSON | fullstack-adapt：五维适配维度开关（JSON 对象，键为 目录结构/配置一致性/接口契约/依赖对齐/路由映射） |
@@ -166,7 +166,7 @@ codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key �
 | 测试 | vitest + Playwright |
 | 部署 | 单容器 |
 
-版本以 `package.json` 为准（2.78.0），四包版本由 `version-consistency` 用例守一致。
+版本以 `package.json` 为准（2.78.1），四包版本由 `version-consistency` 用例守一致。
 
 ## RSI 自我演进
 
@@ -190,7 +190,7 @@ RSI 模块（`server/src/services/rsi/` 60 文件）为近三个月主线，已�
 **门禁读数（按测量范围与时间标注，勿混用）**：
 - 历史快照（提交 `5709835` / CI #45，2026-11 口径）：231 文件 / 2332 tests 全绿、双树 tsc 0、`git diff --check` 0、行数棘轮 33/33；变异探针 2/2（仅覆盖 3 处，**非「变异体全杀」**）。此为该次提交当时的记录，非当前实测值。
 - 当前可复核口径（`docs/design/产品宪法补丁.md` §8.4，2026-11-13 实测）：server `test:acceptance` 1507/1507（161 文件）、krsi 10/10、套件地板 3/3；client 136/136；e2e 14/14。变异探针 2/2 仅覆盖 3 处，**L2 语义 / L3 红队判据塔未建**。
-- 两组数字测试集与时间点不同，不可直接比较或合并为「全量全绿」。最新版本号以 `package.json` 为准（2.78.0）。
+- 两组数字测试集与时间点不同，不可直接比较或合并为「全量全绿」。最新版本号以 `package.json` 为准（2.78.1）。
 
 **关键边界（未变，勿误读为能力升级）**：**CHECKPOINT_ENABLED 默认关闭**、**diff 丁真实代际覆盖率增量为 0**、**sys.exec/MCP 无快照**、**diffGuard.el=1 仅必要条件**、**生产库无 rsi_generation_diff 表（只读回读返回 []/null）**、**rollback/INV-2 冻结（需真实数据+人工批准+可审计，不支持自动/多代回退）**、**一致性阴影旁路与 diff 乙不构成解封**、**账本补 3 条 verified 为事实归档非能力认定**、**产品不对外承诺"自我改进闭环"完整体**、**覆盖写无写前备份（AC-04 仅要求覆盖前弹确认，未设计写前自动备份；依赖用户自行版本管理）**。里程碑 tag：`rsi-exp166-172`（c89cc71）、`rsi-exp166-172-final`（6ff42fa），收尾报告 `docs/handoff/2026-11-20/reports/rsi_pi_final_wrapup_report.html`。
 
