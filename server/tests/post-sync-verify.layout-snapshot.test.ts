@@ -71,9 +71,28 @@ function normalize(records: readonly VerificationRecord[]): Array<{ 编号: stri
     .map((r) => ({
       编号: r.编号,
       结论: r.结论,
-      备注: r.备注.split(sandboxRoot).join('<ROOT>'),
-      实证路径: r.实证路径.split(sandboxRoot).join('<ROOT>'),
+      备注: slash(r.备注.split(sandboxRoot).join('<ROOT>')),
+      实证路径: slash(r.实证路径.split(sandboxRoot).join('<ROOT>')),
     }));
+}
+
+/**
+ * 分隔符归一化（2026-12-25 漂移修正）：golden 快照首次生成于 Windows（实证路径为
+ * `\` 分隔），在 Linux/CI 上运行必然逐字节不等 —— 这不是布局变更，是平台差异。
+ * 本项只把 `\` 折成 `/`，字段集合与取值仍逐字段严格比对（不放宽断言）。
+ */
+function slash(v: string): string {
+  return v.replaceAll('\\', '/');
+}
+
+/** 对快照结构递归做同样的分隔符归一化，保证 Windows 生成的 golden 在 Linux 上可比。 */
+function slashAll<T>(v: T): T {
+  if (typeof v === 'string') return slash(v) as unknown as T;
+  if (Array.isArray(v)) return v.map((x) => slashAll(x)) as unknown as T;
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, slashAll(x)])) as unknown as T;
+  }
+  return v;
 }
 
 async function signature(): Promise<Record<string, unknown>> {
@@ -102,7 +121,8 @@ describe('R6-C15 布局 characterization 快照（合成仓库根沙箱）', () 
       writeFileSync(SNAPSHOT_PATH, `${JSON.stringify(sig, null, 2)}\n`, 'utf-8');
     }
     const golden = JSON.parse(readFileSync(SNAPSHOT_PATH, 'utf-8')) as unknown;
-    expect(sig).toEqual(golden);
+    // 两侧同样做分隔符归一化后再逐字段比对（Windows 生成的 golden 与 Linux 运行时等价）
+    expect(slashAll(sig)).toEqual(slashAll(golden));
   });
 
   it('合成沙箱下各检查器结论符合布局预期（防快照内容整体失真）', async () => {

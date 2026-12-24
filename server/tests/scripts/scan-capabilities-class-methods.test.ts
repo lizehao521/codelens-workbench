@@ -13,10 +13,18 @@
  *   ② zeroRef = []（轮 41 复跑 0 债，轮 40 已清）；
  *   ③ 合成夹具自证（注释自指不算引用，防假活）——由 `--selfcheck` 新增项断言。
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// 2026-12-25（P0-0 处置：资源前置，非断言放宽）：本文件每个用例都 spawn 一次
+// scripts/review/scan-capabilities.mjs（扫描 ~470 源文件 / 1100+ 导出）。
+// 空载单次约 13s；`test:unit` 用 --maxWorkers=4 时 CPU 争用实测 35–70s，
+// 会撞 --testTimeout=30000 而红。断言一字未改，只把墙钟预算提到 180s，
+// 避免「机器慢 = 用例红」的假信号（判据仍是同一份扫描读数）。
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
+
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..');

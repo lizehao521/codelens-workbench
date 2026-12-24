@@ -6,6 +6,14 @@
  * 性能断言使用 performance.now() 实测，不硬编码跳过。
  *
  * 完成标准：npx vitest run server/tests/post-sync-verify.perf.test.ts 全部通过。
+ *
+ * 为什么本文件跑在串行通道（`test:integration`，maxWorkers=1）而不在 `test:unit`：
+ * 四条断言都是**绝对墙钟**预算（60s/45s/30s/3s），只有在机器不与他人争 CPU 时才成立。
+ * 本机 4 核、unit 通道 `--maxWorkers=4`：单项核查空载实测 1283ms，与另外 3 个
+ * CPU 密集 worker 并行时实测 3627ms（> 3s 预算）——同一份代码、零逻辑改动，
+ * 差异全部来自调度。这与 `tests/sys-exec.test.ts`、`bridge-selftest.test.ts` 等
+ * 同一条理由（见 server/vitest.config.ts 头注）：把墙钟敏感用例放到串行通道，
+ * 断言一字不改，仍由 `npm run test:ci` / `test:acceptance` 全量执行。
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
