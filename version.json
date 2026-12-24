@@ -1,0 +1,7 @@
+{
+  "_comment": "CodeLens 版本唯一真源（SSOT · C′ 阶段①）。只读：由 scripts/check-version-ssot.mjs 与四包 package.json 引用点比对；阶段② 才把这些引用点改成读取本文件。禁止在此写构建号（commit sha / build number）。",
+  "version": "2.79.1",
+  "contract": "2.79.1",
+  "released_at": "2026-12-25",
+  "semver_policy": "major=对外契约破坏 / minor=能力新增 / patch=修复与治理；构建号只进产物元数据"
+}

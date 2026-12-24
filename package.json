@@ -1,6 +1,6 @@
 {
   "name": "codelens",
-  "version": "2.79.0",
+  "version": "2.79.1",
   "verify": [
     "check:config"
   ],
@@ -22,7 +22,8 @@
     "test:e2e": "bash scripts/e2e-ui.sh",
     "ledger:scan": "node scripts/review/scan-capabilities.mjs",
     "preferences:replay": "node scripts/governance/replay-preferences.mjs",
-    "preferences:check": "node scripts/governance/replay-preferences.mjs --check"
+    "preferences:check": "node scripts/governance/replay-preferences.mjs --check",
+    "check:version-ssot": "node scripts/check-version-ssot.mjs"
   },
   "engines": {
     "node": ">=22.5.0"

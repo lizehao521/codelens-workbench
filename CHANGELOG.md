@@ -6,6 +6,17 @@
 
 ## [Unreleased]
 
+## [2.79.1] - 2026-12-25
+
+### 工具与文档（C′ 阶段① · 版本 SSOT 落地 · 零行为改动）
+- 新增 `version.json`：版本唯一真源（`version` / `contract` / `semver_policy`），不写构建号。
+- 新增只读校验 `scripts/check-version-ssot.mjs`（`npm run check:version-ssot`）：六项 V1–V6 ——
+  SSOT 存在 / 17 处引用点逐处等于 SSOT（四包 package.json + 四 lock 的顶层与 packages[""] + README/EN/手册/CHANGELOG）/
+  semver 按 major.minor.patch 单调（与更小 tag 比）/ tag↔CHANGELOG 无孤儿 / `schema_migrations` 编号唯一且单调（空扫描判 FAIL）/
+  `contract` 与 `version` 一致。**不进构建、运行时 0 引用、不写任何文件**。
+- 判据：`server/tests/version-ssot-check.test.ts`（4 例，含防假绿与只读断言）。
+- 尚未做（阶段② 另行授权）：把四包 package.json 与 lock 的版本字面量改成「读 SSOT」，届时 V1 才能从 9 处降为 1 处。
+
 ## [2.79.0] - 2026-12-25
 
 ### 变更（B′ · 工作区快照默认开 + 失败可见 · 复用既有 CheckpointService）
