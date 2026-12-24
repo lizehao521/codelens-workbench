@@ -1,6 +1,6 @@
-# CodeLens 自述手册（v2.78.1）
+# CodeLens 自述手册（v2.79.0）
 
-> 最后核对：2026-12-25（源码 2.78.1；运行态 8080 = 2.32.0 —— 该常驻实例本次**未复核**，仍沿用 2026-12-03 的记录）。本文只写**当前实例上跑过的**事实；未执行的会标 UNEXEC。
+> 最后核对：2026-12-25（源码 2.79.0；运行态 8080 = 2.32.0 —— 该常驻实例本次**未复核**，仍沿用 2026-12-03 的记录）。本文只写**当前实例上跑过的**事实；未执行的会标 UNEXEC。
 > 读数时效：带日期的历史读数只作留痕；当前读数以 `node scripts/rsi-tick.mjs` 与 `node scripts/check-manual-drift.mjs` 为准。
 > `docs/agent/spec.md` 仍是唯一契约来源；本手册是“我是谁、我能做什么、我哪里还不行”的索引。
 
@@ -68,7 +68,7 @@ curl http://127.0.0.1:8080/api/health
 - **当前实例**：`SANDBOX_ROOT` = 仓库根（DSH 工作区模式）；默认仍是 `server/workspace`。
 - **授权表**：`sandbox_permissions.allowDirs` 现有 7 条（`server/src`、`server/tests`、`docs`、`server/self-upgrade`、`.self-upgrade`、`agent-decisions`、`skills/dsh`）。
 - **路径规则**：相对路径只在沙箱根下解析；授权目录内的文件必须传绝对路径。
-- **高危写**：覆盖/删除/清空需要用户确认；`CHECKPOINT_ENABLED=true` 时 overwrite 前落快照，可回滚。
+- **高危写**：覆盖/删除/清空需要用户确认；工作区快照**默认开启**（`CHECKPOINT_ENABLED` 默认 `true`，设空/0 关闭），overwrite 前落快照，可按 run / 文件 / 单步回滚；捕获失败会记进 `errors`（degraded）并在界面可见。
 - **回滚**：`POST /api/v1/checkpoints/:id/rollback` 需 `x-codelens-confirm: rollback`；能力未开先 409，缺头 400。
 
 ## 6. 技能库
@@ -250,7 +250,7 @@ promote 与重锚的先后不能反 —— 先重锚会把新增判据记成「�
   缺 rollback / 多代回退 / 留出集验证的端到端判据。
 - **棘轮扫描根已扩到 5 根**：`scripts/check-file-size.mjs` 的 `SCAN_ROOTS` 为 `server/src`、`client/src`、`server/scripts`、`server/tests`、`client/tests`；当前 773 文件达标。
 - **调度已接线但真实成功率低**：`server/src/app.ts:237-238` 启动 `runtime.scheduler`（非 test 环境且 `RSI_SCHEDULER_ENABLED !== 'false'`）；触发为手工/事件/定时（配置了 `RSI_CRON` 且解析成功按 cron 算下次，否则回退固定间隔，默认 6 小时，见 `src/services/rsi/scheduler.service.ts:188-199`）。`scheduler_runs` 36 条历史记录按终态重判为 infra 34 / failed 2 / ok 0。调度器 `ok` 假绿已由 `scheduler-verdict.ts` 修正（P0-2）。
-- **MCP 已落地，但只有 stdio**：`server/src/routes/mcp.routes.ts` 六端点已挂载（整组过 `managementGuard()`），`src/services/mcp/` 五个模块齐备；**仍是 stdio only**，远程 MCP（非 stdio）不做、MCP 官方技能市场不做；**未连接时对模型完全不可见**（AC-12）；**sys.exec/MCP 无快照**（快照只在 `CHECKPOINT_ENABLED=true` 且 overwrite 时落）。
+- **MCP 已落地，但只有 stdio**：`server/src/routes/mcp.routes.ts` 六端点已挂载（整组过 `managementGuard()`），`src/services/mcp/` 五个模块齐备；**仍是 stdio only**，远程 MCP（非 stdio）不做、MCP 官方技能市场不做；**未连接时对模型完全不可见**（AC-12）；**sys.exec/MCP 无快照**（快照默认开，但只在 overwrite 时落）。
 - **DSH 19 个工具未安装**：它们是 `defineTool` 插件模块，需 DSH 宿主，不能当 CLI。
 - **1 条 DSH 技能未入库**：`hermes-translation-loss-reduction`，名称 33 字符触发密钥规则。
 - **无像素基线**：设计线只有结构判据与静态卫生门禁。
@@ -288,7 +288,7 @@ docs/agent/spec.md                 唯一契约来源
 
 ## 12. 版本
 
-- 版本：**2.78.1**；分支 `main`
+- 版本：**2.79.0**；分支 `main`
 - 历史采纳（2.20.0）：`code-search`（G2-b 内容检索破零）、`fs-read-line-window`（补结题）、
   `project-instructions`（G1 仓库指令自动加载，Memory 维破零）
 - 当前工具：**30 个内置工具**（源码 `BUILTIN_TOOLS` 静态计数；运行态上次实测 28，2026-12-03，本次未复核）

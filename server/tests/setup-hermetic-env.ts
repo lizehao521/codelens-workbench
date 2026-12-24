@@ -24,7 +24,9 @@ const AMBIENT_CONFIG_KEYS = [
   'TRIAL_DAILY_LIMIT',
   'TRIAL_PROVIDER',
   'SKILL_LIBRARY_ENABLED',
-  'CHECKPOINT_ENABLED',
+  // CHECKPOINT_ENABLED 自 2.79.0 起默认开（env schema default 'true'），不再能靠「删除」
+  // 拿到确定态：下面显式钉成空串（关闭），让「快照关闭」这类断言有确定前提；
+  // 默认开这条新契约由 tests/checkpoint-default-on.test.ts 与运行时判据单独覆盖。
   'SANDBOX_ROOT',
   'RSI_API_KEY',
   'RSI_BASE_URL',
@@ -39,5 +41,7 @@ const AMBIENT_CONFIG_KEYS = [
 ];
 
 for (const key of AMBIENT_CONFIG_KEYS) delete process.env[key];
+// 钉死：快照能力默认开（2.79.0），判据一律跑在关闭态，避免把「有没有快照」混进无关用例。
+process.env.CHECKPOINT_ENABLED = '';
 
 export {};

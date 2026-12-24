@@ -117,8 +117,8 @@ const BASE_ENV_SCHEMA = {
   /** 试用模式开关；开启后无 BYOK Key 的用户可走兜底 Key，受试用量 + 预算闸限制。 */
   TRIAL_MODE_ENABLED: z.string().default(''),
   // ── 可观测面（能力洞察）：工作区快照 / 运行轨迹 / 技能库 ──
-  /** 工作区快照与回滚开关；开启后每轮文件修改前自动捕获，可按 id 回滚。 */
-  CHECKPOINT_ENABLED: z.string().default(''),
+  /** 工作区快照与回滚开关；每轮文件修改前自动捕获，可按 id 回滚。v2.79.0 起默认开（B′），空/0/false 仍为关闭。 */
+  CHECKPOINT_ENABLED: z.string().default('true'),
   /** plan 模式 DAG 执行开关：开启后 executionMode='plan' 按交付物拆分逐个执行。 */
   PLAN_DAG_ENABLED: z.string().default(''),
   /** 治理层契约闸启用开关（R32-C1 / D-02 最小可行启用）：空 = 关闭（默认，不签发契约 → 行为不变）。 */

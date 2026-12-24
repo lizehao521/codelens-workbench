@@ -6,6 +6,21 @@
 
 ## [Unreleased]
 
+## [2.79.0] - 2026-12-25
+
+### 变更（B′ · 工作区快照默认开 + 失败可见 · 复用既有 CheckpointService）
+- **默认开**：`CHECKPOINT_ENABLED` 由默认空（关）改为默认 `true`。既有 `CheckpointService` / `workspace_checkpoints` /
+  回滚端点（`managementGuard()` + `x-codelens-confirm: rollback` 双闸）/ 工具前后 capture·captureAfter 全部复用，**不建表、不建端点**。
+  空串 / 0 / false 仍为关闭。
+- **失败可见**：`agent-loop` 两处捕获失败原先只有 `console.warn`，现同时写 `RunState.errors`（kind=`degraded`，
+  code=`CHECKPOINT_CAPTURE_FAILED` / `CHECKPOINT_AFTER_CAPTURE_FAILED`），在 RunReport 与前端能力洞察里可见；
+  失败仍不阻断主流程（新增 `services/agent/checkpoint-notice.ts`）。
+- **保留策略**：沿用 `prune()`（20 run / 200MB，0=不限，pinned 永不淘汰），本轮补判据锁「配置真进 CheckpointService」。
+- **文档口径统一（三处原互相矛盾）**：`README.md` 环境变量表（默认 `true`）、`README.md` 关键边界
+  （原「未设计写前自动备份」）、`docs/agent/CODELENS-MANUAL.md` §5 高危写/回滚。
+- **前端**：「撤销整个 run / 撤销该文件」为既有入口，不重建；不可用时补 `title` 说明「无可回滚活动快照」的原因。
+- 判据：`server/tests/checkpoint-default-on.test.ts`（8 例）。版本 2.78.1 → 2.79.0（四包 + 四 lock + README 两处 + 手册三处）。
+
 ## [2.78.1] - 2026-12-25
 
 ### 变更（A′ · 绝对硬闸默认值落到真挂点）

@@ -83,7 +83,7 @@ Both install dependencies, build, generate `server/.env`, and register autostart
 | Tests | vitest + Playwright |
 | Deploy | single container (CI → GHCR → blue-green; see [release workflow](.github/workflows/release.yml)) |
 
-Version of record: `package.json` (currently 2.78.1); a `version-consistency` test guards all four packages.
+Version of record: `package.json` (currently 2.79.0); a `version-consistency` test guards all four packages.
 
 ## Security & privacy
 

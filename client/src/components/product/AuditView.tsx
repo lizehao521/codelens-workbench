@@ -328,7 +328,7 @@ export function AuditView({ runId }: Props) {
             ref={runUndoRef}
             type="button"
             onClick={(event) => requestUndo({ kind: 'run' }, event.currentTarget)}
-            disabled={busy || !data?.undo.runAvailable}
+            disabled={busy || !data?.undo.runAvailable} /* B′：「没快照」≠「坏了」。 */ title={data?.undo.runAvailable ? '按写前快照恢复本次 run 改过的文件' : '暂无可回滚的活动快照：本轮无写前快照或快照已撤销'}
             className="inline-flex items-center gap-1 rounded-md border border-danger px-1.5 py-0.5 text-xs text-danger hover:bg-danger hover:text-bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger disabled:opacity-40"
           >
             <Undo2 size={12} /> 撤销整个 run

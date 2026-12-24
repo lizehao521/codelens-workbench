@@ -32,6 +32,7 @@ import { runReasonerSlot } from './run-reasoner-slot.js'; import { runRecallSlot
 import { decideThinkingDowngrade } from './budget-downgrade.js'; import { SlotCircuitBreaker } from './slot-circuit-breaker.js';
 import { readSlotSettings } from './slot-config.js'; import { recordShadowAudit } from '../rsi/cross-generation-bridge.js';
 import { runRefineSlot } from './run-slots.js'; import { runPlanBranch } from '../plan/plan-branch.js';
+import { reportCheckpointFailure } from './checkpoint-notice.js';
 
 export interface AgentRunRequest {
   sessionId?: string;
@@ -832,6 +833,8 @@ export class AgentLoopService {
               '[checkpoint] 快照捕获失败，继续执行本轮工具:',
               err instanceof Error ? err.message : err,
             );
+            // B′：失败必须可见——进 errors（degraded），否则用户以为有回滚点而实际没有。
+            reportCheckpointFailure(this.deps.runState, runId, 'before', err);
           }
         }
         this.deps.runState?.stage(runId, 'tool_call', `${resolved.items.length} 个调用`);
@@ -879,6 +882,7 @@ export class AgentLoopService {
             }
           } catch (err) {
             console.warn('[checkpoint] 执行后回填失败:', err instanceof Error ? err.message : err);
+            reportCheckpointFailure(this.deps.runState, runId, 'after', err);
           }
         }
         let loopAbort = false;
