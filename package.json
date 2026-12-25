@@ -1,6 +1,6 @@
 {
   "name": "codelens",
-  "version": "2.86.6",
+  "version": "2.86.7",
   "verify": [
     "check:config"
   ],
@@ -33,7 +33,8 @@
     "check:version-generated": "node scripts/sync-version.mjs --check",
     "check:manual-drift": "node scripts/check-manual-drift.mjs",
     "check:service-writes": "node scripts/check-service-writes.mjs",
-    "check:doc-figures": "node scripts/check-doc-figures.mjs"
+    "check:doc-figures": "node scripts/check-doc-figures.mjs",
+    "check:value": "node scripts/check-value.mjs"
   },
   "engines": {
     "node": ">=22.5.0"

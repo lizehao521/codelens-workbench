@@ -2,6 +2,12 @@
 
 > 本文件是仓库级操作约定；权限与执行边界仍由运行时与 `docs/agent/spec.md` 决定，本文件不扩大任何权限。
 
+## 0. 执行协议（现行）
+
+- **执行协议 = `docs/agent/CODELENS-EVOLUTION-PLAYBOOK-v4.md`（v4.1）**。凡"立项 / 改判据 / 加闸 / 交付"的动作，按它的 §0 六步 + §0.5 外部价值校验走；`docs/agent/spec.md` 仍是唯一契约来源，本文件与手册都不扩大权限。
+- **变更单缺 `§0.5 外部价值三问`（谁用 / 30 天调用次数 / 替代成本）或 `§13.1` 项目指标者，不得立单**：三问落条在 `docs/review/value-check.json`，机检 `npm run check:value`（V2）。口头"想清楚了"不算落条。
+- 存量（`RSI-REVIEW-LOG-NEW.md` 里 `<!-- value-check: since=R10-C1 -->` 之前）不回溯，按该文件 `exempt` 登记并带 `recheck_date`，到期即收。
+
 ## 1. 先读手册
 
 开始任何任务前，先读 `docs/agent/CODELENS-MANUAL.md`（v2.11.0 运行态自述）：

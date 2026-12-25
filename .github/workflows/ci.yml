@@ -148,6 +148,14 @@ jobs:
           # 反假绿：扫到 0 条引用时脚本自身判 FAIL（"什么都没扫到"不等于通过）。
           npm run check:doc-refs
 
+      - name: 外部价值闸（§0.5 三问 + §13.1 项目指标，R10-C1 / v2.86.7）
+        run: |
+          # 三问（谁用 / 30 天调用次数 / 替代成本）必须有落条载体，否则只是散文：
+          # V1 数据面契约 / V2 since 之后的新增单缺三问即 FAIL / V3 替代成本=零却判立项即 FAIL / V4 豁免纪律。
+          # 范围只对 `<!-- value-check: since=R10-C1 -->` 之后的新增单生效；存量 62 张历史单按 exempt 登记，不回溯。
+          npm run --silent check:value
+          npm run --silent check:value -- --project
+
       - name: 双向审查（逻辑→质量 × 质量→逻辑）
         shell: bash
         run: |

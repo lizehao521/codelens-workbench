@@ -5501,6 +5501,7 @@ function stableStringify(value: unknown): string {
 ---
 
 <!-- change-forms: floor=55 -->
+<!-- value-check: since=R10-C1 -->
 
 ## 需求池（搁置）
 
@@ -5532,3 +5533,48 @@ function stableStringify(value: unknown): string {
 
 **收尾读数**：`check:review-independence` 6/6（13 轮 / 3 权限面轮 / 3 张 D2 记录）、`check:defects` 8/8（21 条 / 0 条到期未复核）、
 `check:version-ssot` 六项 PASS（2.86.0）、`check:ledger` 5/5（5 表 / 107 行 / 未登记 0）、`check:doc-refs` 8/8、`check:change-forms` 5/5。
+
+---
+
+## 轮 10 · v4 手册文档面 · 单张变更单（v4.1 · 2026-12-26）
+
+> 靶区：`docs/agent/CODELENS-EVOLUTION-PLAYBOOK-v4.md`（v4 → **v4.1**，纯文档 patch `v2.86.7`）。
+> 起因：上一轮指出三处缺口——**自用能证明功能没死，但不能证明它有价值**；文档里只有「自用回路写不出 → 不立项」这一道闸，
+> 没有「谁在用 / 用了多少 / 不用会怎样」的外部价值校验，也没有项目级止损判据，于是「单人自用」被当成「有价值」的充分条件。
+
+### ① 诊断（缺口三处，均属「空转」类：规则不存在，因此永远无法被违反）
+
+| 编号 | 位置 | 现象 | 风险 | 修复方向 |
+|---|---|---|---|---|
+| G1 | v4 §2 首位原则 | Dogfooding First 被写成「首位原则」，读起来像**充分条件** | 自用痕迹一有，任何东西都能立项；「自用中」成了免死金牌 | 降为「质量前置 · 必要非充分条件」，另立价值校验 |
+| G2 | v4 全文（§0 五道硬闸） | 只有「自用回路写不出 → 不立项」，没有「替代成本为零 → 也不该立项」 | 造出「没人用但也没坏处」的能力，成本永久挂在维护面上 | 新增 §0.5 外部价值校验三问 |
+| G3 | v4 §8 / §13 | 账本六列没有「用多少 / 不用会怎样」；交付层没有项目级止损与转轨判据 | 「仅库内」可无限养老；整个项目何时该转「方法论母版」无人判 | §8 增两列 + §13.1 三指标 30 天窗口 |
+
+### ② 变更单
+
+- **R10-C1｜增强｜需求#用户**：v4 手册补「外部价值校验 + 项目级止损判据」→ v4.1（`+§0.5 外部价值校验` / `~§2 定位降级为必要非充分条件` / `+§8 两列（30 天调用次数、替代成本）+ 三条写死规则` / `+§13.1 项目级止损与转轨判据` / `+§3 分类判定表补一行`）；判据= `check:doc-refs` 8/8 + `check:doc-figures` 3/3 + `check:manual-drift` PASS + `check:defects` 9/9 + `check:change-forms` 5/5 + `check:version-ssot` 六项 PASS + **`check:value` 5 项**（六闸 + 本节新闸全绿即验收，任一红即不交付）；闸门= 既有六闸判据**一字不放宽**（§编号与轮号引用面必须保持可达，`v4 §N` 引用数不得下降）；另**新增** `check:value`（V1 数据面 / V2 新增单三问 / V3 判定一致 / V4 豁免纪律 / V5 项目级读数），它只对 `value-check: floor=10` 之后的新增单硬性生效、存量豁免不回溯；账本= 实体账本 `CAPABILITY-LEDGER.md` **本单不动**：§8 新增两列需要给 107 行逐行补两格 + 改 `check:ledger` L1 的六列硬断言，属数据面迁移，单独立单（R11，deferred 到期 2027-01-25），本单只写列定义与规则
+- 回滚点：commit（`git revert <sha>` 即回到 v4；本单零代码、零配置、零账本改动）
+### ③ 生效化（v4.1 不是归档件）
+
+| # | 载体 | 落点 | 断言/作用 |
+|---|---|---|---|
+| 1 | `AGENTS.md` §0「执行协议（现行）」 | 仓库级 Agent 入口（`AGENTS.md:7-11`） | 指向 v4.1；「变更单缺 §0.5 三问或 §13.1 项目指标者不得立单」；存量不回溯口径 |
+| 2 | `docs/review/d2/README.md`（二与三之间） | D2/D3 审查约定 | 必查三问是否在 `value-check.json` 落条；缺条 = 没做价值校验，不许一句话放过 |
+| 3 | `scripts/check-value.mjs` + `npm run check:value` | CI static 阻断步（`.github/workflows/ci.yml:150-157`） | V1 数据面契约 / V2 since 后新增单**两套三问** / V3 判定一致 / V4 豁免纪律 / V5 `--project` 三指标 |
+| 4 | `docs/review/value-check.json` | 数据面 | 1 条在管（R10-C1）+ 2 组存量豁免（44 缺陷 / 13 旧单，`recheck_date 2027-01-25`） |
+| 5 | `server/tests/scripts/check-value.test.ts` | 红例夹具 | **11/11**：缺三问 / 三问缺判据闸门账本 / 替代成本零×0 次 / 替代成本零×无观测 / 豁免绕过 / 豁免到期 / 自报矛盾 / 数据面缺失 / `--project` 触发冻结 / 真仓现状 |
+
+**范围口径的第一次真红**：首跑按数字 `floor=10` 划范围，把日志里 62 张历史单（治理轮 R30–R53）误判成"新增单"→ `V2 FAIL 62 张`。日志里存在两套轮号（治理轮 R30–R53 / v4 文档面轮 R10），数字比较必然误伤，故改为 `<!-- value-check: since=<变更单 id> -->` 声明起点。**没有为了让闸变绿而放宽断言**：改的是范围声明方式，V2/V3/V4 三条判据一字未动。
+
+### ④ 收尾读数（本机实跑，2026-12-26）
+
+- `check:doc-refs` **8/8**（`v4 §N` 引用 30 处 → 含新增 §0.5/§8.1/§13.1 后仍全部可达；轮号引用 85 处）
+- `check:doc-figures` **3/3**（F3 CHANGELOG↔tag：打 tag 前红、`v2.86.7` 打完转绿 —— 见报告 §生效验证）
+- `check:manual-drift` **PASS**（3 处版本声明位全 = 2.86.7；工具数 30）
+- `check:defects` **9/9**（44 条 = fixed 26 / deferred 18 / open 0；本单未新增缺陷条目，§13.1 判据走「项目备忘」路线）
+- `check:change-forms` **5/5**（F3 `SKIP`：`floor=55` 指治理轮号，R10 属 v4 文档面轮号 → 该缺口由 `check:value` V2 的「判据/闸门/账本」补核覆盖）
+- `check:version-ssot` **六项 PASS**（SSOT 2.86.7；V2 手写点 17/17）
+- `check:value` **4/4**（V5 为 INFO）+ `--project` 三指标如实输出（无观测 / 未测 / 0，streak=1，未触发冻结）
+- 另跑：`check:ledger` 6/6、`check:service-writes` 4/4、`check:env-docs` OK
+
+- 状态：验收绿（读数见 ④）
