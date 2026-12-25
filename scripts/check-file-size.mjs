@@ -13,14 +13,15 @@
  */
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { DEFAULT_LIMIT, evaluate, tighten } from './lib/file-size-ratchet.mjs';
+import { join, resolve } from 'node:path';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+import { DEFAULT_LIMIT, evaluate, tighten } from './lib/file-size-ratchet.mjs';
+import { rootFromHere } from './lib/gate-root.mjs';
+
+const ROOT = rootFromHere(import.meta.url);
 const BASELINE = join(ROOT, 'scripts', 'file-size-baseline.json');
 const FIXTURE = join(ROOT, 'scripts', 'fixtures', 'file-size-ratchet', 'cases.json');
-const SCAN_ROOTS = ['server/src', 'client/src', 'server/scripts', 'server/tests', 'client/tests'];
+const SCAN_ROOTS = ['server/src', 'client/src', 'server/scripts', 'server/tests', 'client/tests', 'scripts'];
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', '.git']);
 
 function readJson(file) {
@@ -31,7 +32,13 @@ function readJson(file) {
   }
 }
 
-/** 扫盘：只数 .ts/.tsx，排除 .d.ts（声明文件不是实现，行数无意义）。 */
+/**
+ * 扫盘：数 .ts/.tsx/.mjs/.cjs，排除 .d.ts（声明文件不是实现，行数无意义）。
+ *
+ * R9-RA-C8（W1）：原口径只收 .ts/.tsx 且根不含 `scripts/`，于是 `scripts/lib/mutations.mjs`（870 行）
+ * 这类「闸自己的实现」根本不在计数对象里——豁免清单在它身上是空的（名实不符）。
+ * 扩对象会一次翻出 8 件越线（见 baseline `_raisedReason`），逐件按当前行数封顶（只缩不涨）。
+ */
 function scan() {
   const out = [];
   const walk = (dir, rel) => {
@@ -41,7 +48,7 @@ function scan() {
       const r = `${rel}/${e.name}`;
       if (e.isDirectory()) {
         if (!SKIP_DIRS.has(e.name)) walk(abs, r);
-      } else if (/\.tsx?$/.test(e.name) && !e.name.endsWith('.d.ts')) {
+      } else if (/\.(ts|tsx|mjs|cjs)$/.test(e.name) && !e.name.endsWith('.d.ts')) {
         out.push({ file: r, lines: readFileSync(abs, 'utf8').split('\n').length });
       }
     }
