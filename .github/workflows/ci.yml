@@ -271,11 +271,33 @@ jobs:
           # 因此**不接成阻断**（接了会让 CI 永久红），但也**不许静默不接**：
           # 本步正面断言"它仍然是红的"。一旦有人把资产补上、闸转绿，本步立刻失败并提示升级为阻断步骤。
           # 这不是 fail-open：红的闸没被放行，只是把"执行"换成"钉住它的红"。
-          if npm run --silent check:rsi-contract; then
+          # R9-RA-C2（W-1）：三结局必须可区分，不许"任何非零退都当仍红"：
+          #   rc=0                → 已转绿，本步失败（要求升级为阻断）
+          #   rc=1 + 摘要 2/14    → 仍为已知红（唯一放行分支）
+          #   rc=1 + 摘要≠2/14    → 红的读数变了（可能已修也可能新回归）→ 人工裁决，本步失败
+          #   rc∉{0,1}            → 脚本崩溃，不是"红"，本步失败
+          set +e
+          out=$(npm run --silent check:rsi-contract 2>&1); rc=$?
+          printf '%s\n' "$out" | tail -25
+          if [ "$rc" = "0" ]; then
             echo "::error::check:rsi-contract 已转绿 → 请把它升级为阻断步骤（见 阶段-孤儿闸接线.md §R6-3 恢复条件）"
             exit 1
           fi
-          echo "check:rsi-contract 仍为已知红（C6/C8）；阻断未接的原因与恢复条件见 阶段-孤儿闸接线.md §R6-3"
+          if [ "$rc" != "1" ]; then
+            echo "::error::check:rsi-contract 退出码 $rc（非 0/1）= 脚本崩溃，不是已知红 → 阻断"
+            exit 1
+          fi
+          if ! printf '%s\n' "$out" | grep -qE '[0-9]+ 项 FAIL / [0-9]+ 项'; then
+            echo "::error::check:rsi-contract 输出缺「N 项 FAIL / M 项」摘要行 → 无法确认是否仍为已知红 → 阻断"
+            exit 1
+          fi
+          n=$(printf '%s\n' "$out" | sed -nE 's/.*[^0-9]([0-9]+) 项 FAIL \/ ([0-9]+) 项.*/\1/p' | tail -1)
+          m=$(printf '%s\n' "$out" | sed -nE 's/.*[^0-9]([0-9]+) 项 FAIL \/ ([0-9]+) 项.*/\2/p' | tail -1)
+          if [ "$n" != "2" ] || [ "$m" != "14" ]; then
+            echo "::error::已知红读数变了（$n/$m ≠ 2/14）：若已修则升级阻断，若回归则按回归处理 → 人工裁决"
+            exit 1
+          fi
+          echo "check:rsi-contract 仍为已知红（C6/C8）：2/14（摘要行已核，非崩溃）；恢复条件见 阶段-孤儿闸接线.md §R6-3"
 
       - name: 套件地板 / 任务元数据 / 工具契约 / 运行时视图 / 终局 return
         run: |

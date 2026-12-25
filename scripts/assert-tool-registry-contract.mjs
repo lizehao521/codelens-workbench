@@ -16,10 +16,11 @@
  */
 
 import { existsSync, realpathSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
+import { rootFromHere } from './lib/gate-root.mjs';
 
 // p-limit 是 server 的依赖（server/node_modules/p-limit，ESM-only）。本脚本在仓库根
 // scripts/ 下，Node ESM 只向父目录查找 node_modules，根目录没有 node_modules →
@@ -29,7 +30,7 @@ const requireFromServer = createRequire(new URL('../server/package.json', import
 const pLimitMod = requireFromServer('p-limit');
 const pLimit = pLimitMod.default ?? pLimitMod;
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = rootFromHere(import.meta.url);
 const DB = join(ROOT, 'server', 'data', 'codelens.db');
 const API = process.env.CODELENS_API ?? 'http://127.0.0.1:8080';
 const JUNIT_DIR = join(ROOT, 'junit-report');

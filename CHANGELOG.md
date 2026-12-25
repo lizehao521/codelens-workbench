@@ -6,6 +6,19 @@
 
 ## [Unreleased]
 
+## [2.86.1] - 2026-12-25
+
+### 修复（W-1 · 判据返修：把"写着能拦、实际拦不住"的三处判据改成真能拦）
+
+D3 红队/蓝军/元裁决（`docs/review/d3/R9/`）对 15 张候选单判出 10 条"判据不可执行"，本版先修其中**能就地收紧**的三条：
+
+- **A-1 手册漂移**：`scripts/check-manual-drift.mjs` 原只判"手册出现过当前版本"（单向包含）——把 `MANUAL:291` 的版本声明改成 2.85.1 仍 `exit 0`。改为**版本声明位精确断言**：只抓 `自述手册（v / 当前版本 / 最新版本 / 版本：** / 源码 <ver>` 五类声明位，要求每个紧跟的版本号 `=== SSOT`；并加下限"声明位 <3 处即 FAIL"（删声明位不能变成通过）。历史版本（如"运行态 8080 = 2.32.0"）不归本闸管，避免误红。
+- **A-3 已知红断言步**：`check-rsi-contract` 退出码只有 {0,1}，顶层崩溃与断言 FAIL 同码，`ci.yml` 的 `if npm run …; then` 把"闸崩"当"仍红"放行。改为四分支：`rc=0` 转绿→本步失败；`rc=1` 且摘要 **2/14**→唯一放行；`rc=1` 且读数 ≠2/14→红的读数变了→失败交人工；`rc∉{0,1}`→崩溃→失败。
+- **C-3 条款镜像漂移**：真源在仓外 skill 目录（CI 不可达），原口径只能人手填哈希。改为**仓内自洽**：`defects-clauses.json` 每条带 `text_sha256`，`check:defects` 新增 **D9** 逐条重算；边界写进 `sync_note`（镜像自洽 ≠ 真源自动对账，后者归 W4 人工）。
+- **①-3 顺带（同批文件）**：抽出 `scripts/lib/gate-root.mjs`（`rootFromHere()`），把 check 脚本里 `resolve(dirname(fileURLToPath(import.meta.url)), '..')` 样板收成一处；本提交收 9 个脚本，第 10 个 `check-file-size.mjs` 与 W1 棘轮扩围同批（同一文件不拆半提交）。行为逐字符等价，复跑九道闸读数不变。
+
+读数：`check-manual-drift` 红例 `EXIT=1` / 还原 `EXIT=0`；`check-rsi-contract` 四分支仿真 `PASS_known_red / BLOCK_read(3/14) / BLOCK_crash / BLOCK_green`，真跑 `rc=1` 摘要 `2 项 FAIL / 14 项` 放行；`check:defects` **9/9**（D9 红例 8/9）。
+
 ## [2.86.0] - 2026-12-25
 
 ### 新增（R8 · 独立性闸 + 缺陷/证伪台账入库：四个缺口 2 闭合 / 1 半闭合 / 1 没闭合）

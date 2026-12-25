@@ -14,11 +14,12 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { evaluate } from './lib/coverage-floor.mjs';
+import { join, resolve } from 'node:path';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+import { evaluate } from './lib/coverage-floor.mjs';
+import { rootFromHere } from './lib/gate-root.mjs';
+
+const ROOT = rootFromHere(import.meta.url);
 const FLOORS = join(ROOT, 'scripts', 'coverage-floors.json');
 const FIXTURE = join(ROOT, 'scripts', 'fixtures', 'coverage-floor', 'summary.json');
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? '').slice(`--${k}=`.length) || undefined;

@@ -19,11 +19,15 @@
  *   D7 证伪口径  —— status ∈ {open,deferred} 必须给 refutation，且含窗口枚举
  *                   （30 自然日 / 20 交易日 / 3 轮）+ 量化条件（含数字）
  *   D8 反假绿    —— 台账 0 条即 FAIL（空台账不算通过）
+ *   D9 条款镜像自洽 —— `defects-clauses.json` 每条必须带 text_sha256，且 sha256(clause_id\n text)
+ *                   重算一致（R9-RA-C6 / W-1：镜像被手改成"像某条款"的文本即判红；
+ *                   仓外真源漂移不在 CI 可达范围，由 W4 人工对账，本闸不假装能自动）
  *
- * 退出码：0 = D1–D8 全 PASS；1 = 存在 FAIL。
+ * 退出码：0 = D1–D9 全 PASS；1 = 存在 FAIL。
  * 用法：node scripts/check-defects.mjs [--json] [--root=<dir>] [--today=YYYY-MM-DD]
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -109,10 +113,12 @@ add(
 );
 
 let clauses = null;
+let clausesRaw = [];
 if (existsSync(path.join(ROOT, CLAUSES))) {
   try {
     const parsed = JSON.parse(read(CLAUSES));
-    clauses = new Set((parsed.clauses ?? []).map((c) => String(c.clause_id)));
+    clausesRaw = parsed.clauses ?? [];
+    clauses = new Set(clausesRaw.map((c) => String(c.clause_id)));
     const miss = rows.filter((r) => !clauses.has(String(r.obj.clause_id)));
     add(
       'D4',
@@ -127,6 +133,27 @@ if (existsSync(path.join(ROOT, CLAUSES))) {
   }
 } else {
   add('D4', 'FAIL', `缺条款注册表镜像：${CLAUSES}（clause_id 将无从校验，不接受自由文本）`);
+}
+
+// ── D9 条款镜像自洽（R9-RA-C6 / W-1）────────────────────────
+if (clauses) {
+  const badFp = [];
+  for (const c of clausesRaw) {
+    const want = typeof c.text_sha256 === 'string' ? c.text_sha256 : '';
+    if (!want) badFp.push(`${c.clause_id} 缺 text_sha256`);
+    else {
+      const got = createHash('sha256').update(`${c.clause_id}\n${c.text ?? ''}`).digest('hex');
+      if (got !== want) badFp.push(`${c.clause_id} 指纹不符（记 ${want.slice(0, 12)}… 实 ${got.slice(0, 12)}…）`);
+    }
+  }
+  add(
+    'D9',
+    badFp.length ? 'FAIL' : 'PASS',
+    badFp.length
+      ? `${badFp.length} 处条款镜像自洽失败`
+      : `${clausesRaw.length} 条条款 text_sha256 全部重算一致（镜像自洽；仓外真源不在 CI 可达范围，见 W4 对账）`,
+    badFp.slice(0, 10).join(' | '),
+  );
 }
 
 // ── D5 到期未复核 ──────────────────────────────────────────

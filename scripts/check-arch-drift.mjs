@@ -4,10 +4,10 @@
  * 只读。exit 0 = 无已知漂移；1 = 有漂移；2 = 文件缺失。
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
+import { rootFromHere } from './lib/gate-root.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = rootFromHere(import.meta.url);
 const PKG = join(ROOT, 'server', 'package.json');
 const MD = join(ROOT, 'docs', 'agent', 'phase2-architecture-detail.md');
 const HTML = join(ROOT, 'docs', 'review-20261105', 'architecture-2026-11-05.html');

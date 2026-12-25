@@ -15,8 +15,9 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
+import { rootFromHere } from './lib/gate-root.mjs';
+
 import {
   freezeRelease,
   groupCommits,
@@ -25,7 +26,7 @@ import {
   renderGroups,
 } from './lib/changelog.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = rootFromHere(import.meta.url);
 const CHANGELOG = join(ROOT, 'CHANGELOG.md');
 
 const args = parseArgs(process.argv.slice(2));

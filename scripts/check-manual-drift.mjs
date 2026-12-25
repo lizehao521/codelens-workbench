@@ -8,10 +8,10 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
+import { rootFromHere } from './lib/gate-root.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = rootFromHere(import.meta.url);
 const MANUAL = join(ROOT, 'docs', 'agent', 'CODELENS-MANUAL.md');
 const PKG = join(ROOT, 'server', 'package.json');
 const TOOLS = join(ROOT, 'server', 'src', 'tools', 'builtin', 'index.ts');
@@ -50,6 +50,28 @@ if (!text.includes(pkg.version)) {
   console.error(`[FAIL] 手册未出现当前版本 ${pkg.version}`);
 } else {
   console.log(`[PASS] 手册含当前版本 ${pkg.version}`);
+}
+
+// ── R9-RA-C1（W-1）：版本**声明位**精确断言 ───────────────────────────────
+// 旧口径只说"手册出现过当前版本"（单向包含）：把"版本：**2.85.1**"这类声明位
+// 改成旧号，闸仍 exit 0 —— 防不了漂移。这里改成"每个声明位紧跟的版本号必须等于 SSOT 版本"，
+// 并加反假绿下限：声明位少于 3 处即 FAIL（删掉声明位不能变成通过）。
+// 声明位以外的版本号（如「运行态 8080 = 2.32.0」「历史沿革 v2.80.x」）不归本闸管，避免误红。
+const DECL = /(?:自述手册（v|当前版本|最新版本|版本：\*\*|源码\s+)(\d+\.\d+\.\d+)/g;
+const declared = [...text.matchAll(DECL)].map((m) => m[1]);
+if (declared.length < 3) {
+  failures += 1;
+  console.error(`[FAIL] 版本声明位只有 ${declared.length} 处（下限 3）—— 声明位被删也会让漂移不可检出`);
+} else {
+  const wrong = declared.filter((v) => v !== pkg.version);
+  if (wrong.length > 0) {
+    failures += 1;
+    console.error(
+      `[FAIL] 版本声明位与 SSOT 不一致：${[...new Set(wrong)].join(', ')} ≠ ${pkg.version}（共 ${declared.length} 处声明位）`,
+    );
+  } else {
+    console.log(`[PASS] ${declared.length} 处版本声明位全部 = ${pkg.version}`);
+  }
 }
 
 const toolMention = /(\d+)\s*个内置工具/.exec(text);

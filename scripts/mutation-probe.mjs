@@ -25,12 +25,13 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
+
 import { MUTATIONS } from './lib/mutations.mjs';
 import { allowedForTask, evaluateDirtyPolicy, isAutomatedFlow } from './lib/mutation-dirty-gate.mjs';
+import { rootFromHere } from './lib/gate-root.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = rootFromHere(import.meta.url);
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? '').slice(`--${k}=`.length) || undefined;
 const DRY = process.argv.includes('--dry');

@@ -1,13 +1,37 @@
 {
-  "_comment": "条款 ID 注册表镜像（R8-C2 · v2.86.0）。clause_id 不接受自由文本：check:defects 的 D4 只承认本文件登记的枚举值。",
+  "_comment": "条款 ID 注册表镜像（R8-C2 · v2.86.0）。clause_id 不接受自由文本：check:defects 的 D4 只承认本文件登记的枚举值。 R9-RA-C6（W-1）：每条条款带 text_sha256，由 check:defects D9 重算比对——镜像被手改成\"像是\"某条款的文本会立刻判红。",
   "source": "进化策略引擎 references/flow.md §0.4「条款 ID 注册表」+ 主文件 SK-§N",
-  "sync_note": "本文件在仓库外（skill 目录）有真源；此处只登记**已被台账引用**的条款子集，新增引用须先在此加行（带 text）再写进 defects.jsonl。漂移由 D4 判红，不靠人眼。",
+  "sync_note": "本文件在仓库外（skill 目录）有真源；此处只登记**已被台账引用**的条款子集，新增引用须先在此加行（带 text）再写进 defects.jsonl。漂移由 D4 判红，不靠人眼。 D9 只保证**镜像自洽**与引用枚举一致；仓外真源的漂移由发布工程师在 W4 与 skill 目录逐条对账（不在 CI 可达范围，不许假装自动）。",
   "clauses": [
-    { "clause_id": "SK-§2", "text": "主文件：对抗层五条硬规则（判据先行 / 反假绿 / 不许自证）" },
-    { "clause_id": "SK-§8", "text": "主文件：11 步流程与四道闸门（闸门必须在跑，不跑等于没有）" },
-    { "clause_id": "SK-§9", "text": "主文件：多执行者写隔离（写范围 / 写意图 / 前置准入）" },
-    { "clause_id": "SK-§13", "text": "主文件：审查档案（账本、逐项登记、临时豁免必须有到期）" },
-    { "clause_id": "GENE-§4", "text": "分片 gene-pool.md：状态机 / refuted / stale / 状态优先级" },
-    { "clause_id": "SOP-§4", "text": "分片 adversarial-sop.md：独立性与可信度（D2 / D0s 与两个读数）" }
+    {
+      "clause_id": "SK-§2",
+      "text": "主文件：对抗层五条硬规则（判据先行 / 反假绿 / 不许自证）",
+      "text_sha256": "7730703fb40fb74676309adb827a2a34244b5761512b006fa754efc730833944"
+    },
+    {
+      "clause_id": "SK-§8",
+      "text": "主文件：11 步流程与四道闸门（闸门必须在跑，不跑等于没有）",
+      "text_sha256": "6228d145f062b58892bacadb6cf58c216eb1229af60ac9aec06b1ca4fd659b70"
+    },
+    {
+      "clause_id": "SK-§9",
+      "text": "主文件：多执行者写隔离（写范围 / 写意图 / 前置准入）",
+      "text_sha256": "3478fa6a5c54e63b89640c27982864663f6f0898cbcaa13c304eddce4bc0159d"
+    },
+    {
+      "clause_id": "SK-§13",
+      "text": "主文件：审查档案（账本、逐项登记、临时豁免必须有到期）",
+      "text_sha256": "96b1cac9e69b187b817502b965ea19231d49874585ef5f4ca2e65852e5c1996b"
+    },
+    {
+      "clause_id": "GENE-§4",
+      "text": "分片 gene-pool.md：状态机 / refuted / stale / 状态优先级",
+      "text_sha256": "17c5f6403d45a4dddba6dfa741179333935b90f8eb84d92f36eff3aa2f7c3cdc"
+    },
+    {
+      "clause_id": "SOP-§4",
+      "text": "分片 adversarial-sop.md：独立性与可信度（D2 / D0s 与两个读数）",
+      "text_sha256": "520e4cb41388014492b834fd799cbd1c0d4ea7a2269f39b75c2124177fa5b896"
+    }
   ]
 }

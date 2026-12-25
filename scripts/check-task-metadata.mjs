@@ -22,11 +22,12 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { computeLedgerCoverage } from './lib/ledger-coverage.mjs';
+import { join, resolve } from 'node:path';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+import { computeLedgerCoverage } from './lib/ledger-coverage.mjs';
+import { rootFromHere } from './lib/gate-root.mjs';
+
+const ROOT = rootFromHere(import.meta.url);
 const TASKS = join(ROOT, 'server', 'self-upgrade', 'tasks.json');
 const LEDGER = join(ROOT, '.self-upgrade', 'ledger.jsonl');
 const DIMENSIONS = new Set(['Act', 'Judge', 'Update', 'Memory']);
