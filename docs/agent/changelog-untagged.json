@@ -1,0 +1,36 @@
+{
+  "_comment": "CHANGELOG 有段但无 tag 的版本（W4 · R9 ③-N4）。口径：CHANGELOG 每个 `## [x.y.z]` 段都应有同名 git tag；历史遗留段若确实无法补 tag（早于本仓引入 tag 纪律 / 段内无 commit 边界），必须在此登记版本号 + 原因 + 到期。check:doc-figures 的 F3 断言：未登记的无 tag 段一律 FAIL。",
+  "_round": "W4 · 2026-12-25 · v2.86.5",
+  "untagged": [
+    {
+      "version": "2.78.0",
+      "reason": "早于 tag 纪律（v2.80.0 起每版一 tag），段内无 commit 边界可锚",
+      "expiry": "2027-01-24"
+    },
+    {
+      "version": "2.77.0",
+      "reason": "同上",
+      "expiry": "2027-01-24"
+    },
+    {
+      "version": "2.76.0",
+      "reason": "同上",
+      "expiry": "2027-01-24"
+    },
+    {
+      "version": "2.32.0",
+      "reason": "同上（该版本只存在于运行态实例 8080 的历史记录）",
+      "expiry": "2027-01-24"
+    },
+    {
+      "version": "2.31.0",
+      "reason": "同上",
+      "expiry": "2027-01-24"
+    },
+    {
+      "version": "2.30.0",
+      "reason": "早于 tag 纪律；段内无 commit 边界可锚",
+      "expiry": "2027-01-24"
+    }
+  ]
+}

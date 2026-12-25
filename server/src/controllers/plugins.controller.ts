@@ -121,8 +121,10 @@ function loadPluginsConfig(configPath: string): { custom: UiPlugin[]; enabled: R
         enabled: parsed.enabled && typeof parsed.enabled === 'object' ? parsed.enabled : {},
       };
     }
-  } catch {
-    // Ignore
+  } catch (err) {
+    // 插件配置读失败此前静默吞异常（R9 RB-11⑤-2）：降级为空配置可接受，但必须留痕，
+    // 否则「插件突然全没了」在日志里查不到任何线索。
+    console.warn('[plugins] 读取插件配置失败，降级为空配置:', err instanceof Error ? err.message : String(err));
   }
   return { custom: [], enabled: {} };
 }

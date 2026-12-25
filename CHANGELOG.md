@@ -6,6 +6,27 @@
 
 ## [Unreleased]
 
+## [2.86.5] - 2026-12-25
+
+### 新增（W4 · 文档一致性与成本：散文读数机检 + CHANGELOG↔tag 对账）
+
+- **`check:doc-figures`（`scripts/check-doc-figures.mjs`）**：散文里的数字此前无人核对，R9 诊断就抓到 `README.md` 写「三档审批（soft/hard/two_step）」而代码 `ToolApprovalMode` 是**四档**（`server/src/types/tool.ts:7` 含 `none`）——照文档选档的人会漏掉 none。三项断言：
+  - **F1 审批档数**：文档「N 档审批（枚举）」的 N == 枚举成员数，且括号内枚举值逐字一致（中英文 README 各一条）；
+  - **F2 环境键数**：文档散文里的「N 个环境变量 / N env keys」必须 == `envSchema` 实测键数（当前 86）；
+  - **F3 CHANGELOG↔tag**：每个 `## [x.y.z]` 段必须有同名 git tag；历史遗留无 tag 段须在 `docs/agent/changelog-untagged.json` 登记（原因 + 到期 2027-01-24），已打 tag 却仍在豁免清单同样 FAIL。
+  - 首跑即真红：`2.30.0` / `2.86.4` 两个无 tag 段被点名（前者登记豁免、后者当版补 tag）。
+- **文档修正**：`README.md` / `README.en.md` 审批档口径由「三档（soft/hard/two_step）」改为「四档（none/soft/hard/two_step）」，与 `ToolApprovalMode` 枚举逐字对齐。
+- **`docs/agent/changelog-untagged.json`**：6 个历史无 tag 段登记（2.78.0 / 2.77.0 / 2.76.0 / 2.32.0 / 2.31.0 / 2.30.0），各带原因与到期。
+- **`plugins.controller.ts:125` catch 补 `log.warn`**：插件加载失败此前静默吞异常，现在留一行 warn（不改控制流、不改返回码）。
+- 接入 `ci.yml` static 阻断步（在服务层写点步之后）。
+
+### 度量（W4）
+
+- 文档读数闸 3/3 PASS；13 道只读闸总耗时 27.1s（本机，串行）。
+- CI static job 步数 57（含新增 3 步：已知红断言 / 服务层写点 / 文档读数）。
+
+- 独立性：D0s（文档读数闸与散文修正，另加一行 console.warn 留痕，不改控制流与返回码）
+
 ## [2.86.4] - 2026-12-25
 
 ### 新增（W3 · 安全面：服务层持久化写点登记闸）
@@ -17,6 +38,8 @@
   - 红例实测：新增一个 `writeFileSync` 探针文件 → `FAIL 1 个未登记写点`；删一行登记 → `FAIL`（集合不一致）；删 `gap_reason` → `FAIL 1 处内部写点不可交代`。
 - 接入 `ci.yml` static 阻断步。v4 §9 预尸检 16 行逐行对闸结果见 `阶段-W3.md`（已闸 9 / 半闸 7 / 无闸 0）。
 
+- 独立性：D0s（服务层写点登记为静态清单 + 只读闸，明确不碰 jail 先于 scope 的运行时判定）
+
 ## [2.86.3] - 2026-12-25
 
 ### 变更（W2 · 契约与对称面：接线优先，未接线逐条给处置）
@@ -25,6 +48,8 @@
 - **W2-II 未接线/仅库内处置台账 + L6 闸（④-K1/④-K2）**：新增 `docs/agent/wiring-decisions.json`（**26 条**：账本里所有「已写未接线 / 仅库内」行各一条处置 `wire/defer/retire`）；`check:ledger` 加 **L6**：账本未接线行与台账**双向一致**（多一个 = 漏处置；少一个 = 登记过期）、证据非空、`defer` 必须带到期日。读数：26 行全部有处置（wire 1 / defer 25 / retire 0），L6 PASS。
   - 红例：删掉 `check-manual-drift` 那条处置 → `FAIL 1 处处置台账不合规`；还原 → PASS。
   - **为什么不把 16 条全接线**：其余 25 条逐条写了不接线理由（需真实运行态 / 需 provider key / 发布链专用 / 需先做 C-2 拆分 / `reanchor-baseline --check` 当前 FAIL 需先重锚），全部带 `expiry 2027-01-24`。**"能给理由的延后"比"硬接一批跑不起来的步"诚实**。
+
+- 独立性：D0s（接线与处置台账，只改 package/ci/账本与只读闸，runtime 路径未动）
 
 ## [2.86.2] - 2026-12-25
 
@@ -35,6 +60,8 @@
   - 读数：扫描文件 **1291 → 1365**（+74）、豁免件 **91 → 99**（+8 首次入册）、越线 **0**。
   - 红例：新建 301 行 `.mjs`（无豁免）→ FAIL；某件 ceiling 下调 1 行不改文件 → FAIL。
 - 未做并写明到期：①-4 Top3 大文件拆分（须先有行为等价闸，2027-01-24 或 B-1 落地后）、⑦-3 docs 脚本归档（W4）、⑦-6 运行态外置（W5）。
+
+- 独立性：D0s（闸根抽取 + 行数棘轮扩围，只动 scripts 与 baseline 数据，未触写范围与审批）
 
 ## [2.86.1] - 2026-12-25
 
@@ -48,6 +75,8 @@ D3 红队/蓝军/元裁决（`docs/review/d3/R9/`）对 15 张候选单判出 10
 - **①-3 顺带（同批文件）**：抽出 `scripts/lib/gate-root.mjs`（`rootFromHere()`），把 check 脚本里 `resolve(dirname(fileURLToPath(import.meta.url)), '..')` 样板收成一处；本提交收 9 个脚本，第 10 个 `check-file-size.mjs` 与 W1 棘轮扩围同批（同一文件不拆半提交）。行为逐字符等价，复跑九道闸读数不变。
 
 读数：`check-manual-drift` 红例 `EXIT=1` / 还原 `EXIT=0`；`check-rsi-contract` 四分支仿真 `PASS_known_red / BLOCK_read(3/14) / BLOCK_crash / BLOCK_green`，真跑 `rc=1` 摘要 `2 项 FAIL / 14 项` 放行；`check:defects` **9/9**（D9 红例 8/9）。
+
+- 独立性：D0s（判据返修，只动 check 脚本与台账；不触写范围/审批/执行链，运行时判定一行未改）
 
 ## [2.86.0] - 2026-12-25
 

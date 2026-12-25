@@ -131,6 +131,9 @@ jobs:
           # 反假绿：扫到 0 个文件即 FAIL；集合双向一致（多一个未登记、少一个登记过期都红）。
           npm run --silent check:service-writes
 
+      - name: 文档读数与 CHANGELOG↔tag（F1–F3）
+        run: npm run --silent check:doc-figures
+
       - name: 手册漂移（版本声明位精确断言 / 过时短语 / 工具数）
         run: |
           # W2（④-K1）：这条闸此前是孤儿（"已写未接线"，无 npm 入口、无 CI 步）。

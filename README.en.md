@@ -19,7 +19,7 @@
 
 - **Unified entrypoint**: one port, three frontends — `/` main workbench, `/evo/` evolution workbench, `/rsi` RSI dashboard — plus a full-featured `codelens` CLI
 - **Transparent tool calls**: native function calling / ReAct dual channel; tools visible; timeline rendering with 7 states
-- **Three-tier approval**: soft / hard / two_step, signed approval channel; high-risk tools (e.g. `sys.exec`) ask by default
+- **Four-tier approval**: none / soft / hard / two_step, signed approval channel; high-risk tools (e.g. `sys.exec`) ask by default
 - **BYOK security boundary**: keys live only in browser localStorage — never stored or logged server-side, relayed per request
 - **MCP connectors**: stdio server lifecycle (heartbeat / reconnect / capability discovery / conflict detection); invisible to the model while disconnected (AC-12)
 - **Sandboxed execution**: file tools confined to a sandbox root with symlink interception
@@ -83,7 +83,7 @@ Both install dependencies, build, generate `server/.env`, and register autostart
 | Tests | vitest + Playwright |
 | Deploy | single container (CI → GHCR → blue-green; see [release workflow](.github/workflows/release.yml)) |
 
-Version of record: `version.json` (currently 2.86.4). The four `package.json` files and lock versions are **generated** (`npm run version:sync`); CI asserts `git diff` is empty after generation, and `check:version-ssot` keeps hand-written definition points at exactly one.
+Version of record: `version.json` (currently 2.86.5). The four `package.json` files and lock versions are **generated** (`npm run version:sync`); CI asserts `git diff` is empty after generation, and `check:version-ssot` keeps hand-written definition points at exactly one.
 
 ## Security & privacy
 
