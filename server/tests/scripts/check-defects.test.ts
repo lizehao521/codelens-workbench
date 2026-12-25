@@ -77,26 +77,27 @@ function fixture(rows: Array<Record<string, unknown>>, opts: { git?: boolean } =
 
 describe('check:defects · 缺陷与证伪台账', () => {
   // W-1（v2.86.1）：台账从 21 条扩到 **43 条**（R9 诊断追加 22 条：R9-RA-C1…C8 / R9-RB-C1…C14）。
+  // 2026-12-26：再追加 R9-RC-C1（.self-upgrade 运行态被跟踪导致误提交）→ **44 条**。
   // 这里是**精确计数**而非下限：数量变化必须与本文件同步改，避免"悄悄多/少几条"也能过。
-  it('仓库当前 PASS：43 条（21 条 R8 存量 + 22 条 R9 返修/诊断）/ 0 条到期未复核', () => {
+  it('仓库当前 PASS：44 条（21 条 R8 存量 + 23 条 R9）/ 0 条到期未复核', () => {
     const r = run([]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toMatch(/PASS：\d+\/\d+ 项通过/);
-    expect(r.stdout).toMatch(/D1[\s\S]*43 条/);
+    expect(r.stdout).toMatch(/D1[\s\S]*44 条/);
     expect(r.stdout).toMatch(/D5[\s\S]*0 条/);
     expect(r.stdout).not.toContain('[FAIL]');
   });
 
   // W5（v2.86.6）：22 条 R9 缺陷处置后分布变为 fixed 26 / deferred 17 / open 0。
   // 期望随**事实**更新（open 从 ≥18 改为 == 0 是收紧不是放宽：本轮目标就是把 R9 的 open 清空）。
-  it('--json：ok=true、total=43、fixed≥26、open==0、deferred 与 refutation 计数自洽', () => {
+  it('--json：ok=true、total=44、fixed≥26、open==0、deferred 与 refutation 计数自洽', () => {
     const r = run(['--json']);
     expect(r.status).toBe(0);
     const out = JSON.parse(r.stdout);
     expect(out.ok).toBe(true);
-    expect(out.total).toBe(43);
+    expect(out.total).toBe(44);
     expect(out.statusCount.fixed).toBeGreaterThanOrEqual(26);
-    expect(out.statusCount.deferred).toBeGreaterThanOrEqual(17);
+    expect(out.statusCount.deferred).toBeGreaterThanOrEqual(18);
     expect(out.statusCount.open ?? 0).toBe(0);
     const jsonl = readFileSync(path.join(repoRoot, 'docs/review/defects.jsonl'), 'utf8').trim().split('\n');
     expect(jsonl.filter((l) => l.includes('"refutation"')).length).toBe(out.total);
