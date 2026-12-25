@@ -8,8 +8,26 @@ import { mkdir, readFile, writeFile, appendFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { ToolExecutionContext, ToolOutcome } from '../../types/tool.js';
+import { gateRejectionOutcome, writeScopeFor } from '../../services/agent/write-guard.js';
 import type { ForgeSpec } from './tool-forge.tool.js';
 import { generateTests } from './tool-forge-test-gen.js';
+
+/**
+ * R4-A（v2.82.1）：把「写范围锁」下沉到 tool.forge 的每一个写点。
+ *
+ * 为什么需要：`fs.write` 在工具层已按 `ctx.writeScope` 拦越界写（jail 之后、词法判前缀），
+ * 但 tool.forge 的五处写点（定义 / 晋升测试 / 版本 / CHANGELOG / 能力库副本）都是直接 `writeFile`，
+ * 于是**同一条声明了写范围的 run 仍能借 tool.forge 写到范围外**（阶段-R4 报告 §2）。
+ *
+ * 语义：`ctx.writeScope` 缺失或 `allow` 为空 → 不限制（自由对话，向后兼容）；
+ * 声明了就按沙箱内相对前缀判，越界返回 `WRITE_GATE_CLOSED`（与 fs.write 同一拒绝形态，不新造契约）。
+ */
+function scopeOutcome(ctx: ToolExecutionContext, absolutePath: string): ToolOutcome | null {
+  if (!ctx.writeScope) return null;
+  const rel = path.relative(ctx.sandboxRoot, absolutePath);
+  const verdict = writeScopeFor(rel, ctx.writeScope.allow);
+  return verdict.allowed ? null : gateRejectionOutcome(verdict.reason);
+}
 
 /** bumpVersion: semantic version increment */
 function bumpVersion(current: string, type: 'major' | 'minor' | 'patch'): string {
@@ -65,9 +83,13 @@ async function readCurrentVersion(ctx: ToolExecutionContext, name: string): Prom
 }
 
 /** writeVersionFile: persist version metadata */
-async function writeVersionFile(ctx: ToolExecutionContext, name: string, version: string, promotedAt: string): Promise<void> {
+async function writeVersionFile(ctx: ToolExecutionContext, name: string, version: string, promotedAt: string): Promise<ToolOutcome | null> {
+  const target = versionFilePath(ctx, name);
+  const denied = scopeOutcome(ctx, target);
+  if (denied) return denied;
   const payload = JSON.stringify({ version, promotedAt }, null, 2);
-  await writeFile(versionFilePath(ctx, name), payload, 'utf8');
+  await writeFile(target, payload, 'utf8');
+  return null;
 }
 
 function scopeDir(ctx: ToolExecutionContext): string {
@@ -111,8 +133,13 @@ async function runPromotion(
     // 1. 自动生成测试
     const testCode = generateTests(spec);
     const testDir = path.join(ctx.sandboxRoot, 'tests', 'tools');
-    await mkdir(testDir, { recursive: true });
     const testPath = path.join(testDir, name + '.test.ts');
+    // R4-A：范围锁先行，避免"先生成测试再被拒"留下半成品
+    {
+      const denied = scopeOutcome(ctx, testPath);
+      if (denied) return { ok: false, outcome: denied };
+    }
+    await mkdir(testDir, { recursive: true });
     await writeFile(testPath, testCode, 'utf8');
 
     // 2. 强制跑测试：仅有 package.json 的项目沙箱才执行门禁
@@ -167,13 +194,19 @@ async function runPromotion(
     const bumpType = determineBumpType(spec.references);
     const nextVersion = bumpVersion(current, bumpType);
 
-    // 4. changelog 与版本文件
+    // 4. changelog 与版本文件（三处写点各自判范围）
+    const libPath = libraryPath(ctx, name);
+    for (const target of [changelogFilePath(ctx), versionFilePath(ctx, name), libPath]) {
+      const denied = scopeOutcome(ctx, target);
+      if (denied) return { ok: false, outcome: denied };
+    }
     await mkdir(libraryDir(ctx), { recursive: true });
     await writeFile(changelogFilePath(ctx), generateChangelogEntry(name, nextVersion, spec, bumpType), 'utf8');
-    await writeVersionFile(ctx, name, nextVersion, new Date().toISOString());
+    const versionDenied = await writeVersionFile(ctx, name, nextVersion, new Date().toISOString());
+    if (versionDenied) return { ok: false, outcome: versionDenied };
 
     // 5. 晋升到能力库
-    await writeFile(libraryPath(ctx, name), `${JSON.stringify(spec, null, 2)}\n`, 'utf8');
+    await writeFile(libPath, `${JSON.stringify(spec, null, 2)}\n`, 'utf8');
     await appendEvent(ctx, 'tool_promoted', { name, version: nextVersion });
     return { ok: true, promoted: true, nextVersion };
   } catch (e) {
@@ -191,7 +224,7 @@ async function runPromotion(
   }
 }
 
-export { scopeDir, libraryDir, defPath, libraryPath, appendEvent, runPromotion };
+export { scopeDir, libraryDir, defPath, libraryPath, appendEvent, runPromotion, scopeOutcome };
 /*
  * ── 测试运行备注（RSI 审查 NEW4 增补）──────────────────────────────────────
  * 测试目的：钉死「晋升必须过测试闸」与「晋升失败不得被折叠成成功」两条不变式：

@@ -6,6 +6,25 @@
 
 ## [Unreleased]
 
+## [2.82.1] - 2026-12-25
+
+### 修复（R4-A · tool.forge 的五处写盘补写范围锁）
+
+- **缺陷**：`fs.write` 在工具层按 `ctx.writeScope` 拦越界写，但 `tool.forge` 的五处写点全是裸 `writeFile` ——
+  同一条声明了写范围的 run 仍可借它写到范围外（`阶段-R4.md` §2）：
+  ①定义 `tmp/tools/<session>/<name>.json`；②晋升测试 `tests/tools/<name>.test.ts`；
+  ③版本 `.codelens/tool-library/<session>/<name>.version.json`；④`CHANGELOG.md`；⑤能力库定义副本 `<name>.json`。
+- **修法（判据先行）**：新增 `scopeOutcome(ctx, absPath)`（`tool-forge-shared.ts`），
+  用 `path.relative(sandboxRoot, absPath)` 取沙箱内相对路径 → 直接复用既有纯函数 `writeScopeFor`；
+  越界返回 `gateRejectionOutcome`（`WRITE_GATE_CLOSED`，与 `fs.write` **同一拒绝形态，不新造契约**）。
+  五处写点各自判、先判后写（避免"先生成测试再被拒"留半成品）。**不改 `gateWriteCall`、不动 jail 先于 scope 的顺序**。
+- **未声明写范围时行为不变**（`writeScope` 缺失/`allow` 空 = 不限制），判据里有一条专门钉这个不回归。
+- **eval.propose 的结论修正（与初次诊断不同，如实记录）**：它的写点在**沙箱外**（`sandboxRoot/../data/eval-proposals`），
+  属"沙箱内相对前缀"管辖范围之外 → 对它套 `writeScopeFor` 只会把整套提案功能在声明范围的 run 里一律拒死，是伪修复。
+  本轮改为**判据钉死边界**：无论是否声明写范围，提案/暂存只落 `../data/eval-proposals`，沙箱内不得出现任何提案文件。
+- 判据：`server/tests/write-scope-tool-forge.test.ts`（6 例：3 越界被拒 + 2 范围内放行 + 1 eval.propose 边界），先红后绿。
+- 改动类型：**修复（既有能力缺陷）** → patch 2.82.0 → 2.82.1。
+
 ## [2.82.0] - 2026-12-25
 
 ### 增强（R5 · 五道硬闸补机检：需求池 / 七列对账表 / 三问 / 判据先行）
