@@ -100,12 +100,12 @@
 | 行数棘轮 / 覆盖率地板 / 元数据闸 | `scripts/check-file-size.mjs`、`check-coverage-floor.mjs`、`check-task-metadata.mjs` | `gate-self-tests.test.ts`（自证）+ CI/验收命令 | 轮 35 门禁实跑（1236/1236 达标 / 0 越线；agent-loop 1543/1543、executor 753/754、context-manager 293/300）；轮 36 门禁实跑（1239/1239 达标 / 0 越线；agent-loop 1543/1543、executor 753/754、context-manager 293/300）；轮 37 门禁实跑（1241/1241 达标 / 0 越线；agent-loop 1507/1543 余 36、runtime 495/534 余 39、executor 753/754、context-manager 293/300）；轮 38 门禁实跑（1244/1244 达标 / 0 越线；sessions.controller 350/350 保持、run-state 356/357 余 1）；轮 40 门禁实跑（1246/1246 达标 / 0 越线；write-guard 211/300、checkpoint.repository 170/300、plan.repository 100/300、redirect-headers 101/300）；轮 41 门禁实跑（1246/1246 达标 / 0 越线；零余量四文件 executor 753/754 余 1、run-state 356/357 余 1、sessions.controller 350/350 余 0、model-sync 673/673 余 0 → DEBATE-C3 立单）；轮 42 门禁实跑（**1248/1248 达标 / 0 越线**（含新增 2 判据文件）；DEBATE-C3：executor 753→744（/754 余 10）、run-state 356→351（/357 余 6）、sessions.controller 350→344（/350 余 6）、model-sync 673→668（/673 余 5）；上限表未动）；轮 43 门禁实跑（**1248/1248 达标 / 0 越线**；辩论轮零改动 src/tests）；轮 44 门禁实跑（**1252/1252 达标 / 0 越线**（含新增 4 判据文件）；上限表未动）；轮 45 门禁实跑（**1254/1254 达标 / 0 越线**（含新增 2 判据文件）；budget-authority 232→236 / 上限 300；上限表未动）；轮 46 门禁实跑（**1256/1256 达标 / 0 越线**（含新增 2 判据文件）；heldout-executor 140 / message.repository 283 / 上限 300；上限表未动）；轮 47 门禁实跑（**1259/1259 达标 / 0 越线**（含新增 2 判据 + usage-number.ts）；adapter 710/710 顶格未破；上限表未动）；轮 48 门禁实跑（**1261/1261 达标 / 0 越线**（含新增 2 判据文件）；trial-health 248/300、usage-number 21/300；上限表未动）；轮 49 门禁实跑（**1264/1264 达标 / 0 越线**（含新增 3 判据文件）；token-estimator / budget-downgrade / slot-usage 均 ≤300、上限表未动）；轮 50 门禁实跑（**1267/1267 达标 / 0 越线**（含新增 2 判据文件 + run-cost-caliber.ts）；run-state.service 353/357 余 4、run-state-report / run-cost-caliber ≤300、上限表未动）；轮 51 门禁实跑（**1269/1269 达标 / 0 越线**（含新增 2 判据文件）；env.ts 468/469 余 1（同行多键守线）、loop-budget 204/300、runtime 501/534、新增判据 ≤300、上限表未动）；轮 52 门禁实跑（**1273/1273 达标 / 0 越线**（含新增 4 判据文件）；agent-loop 1511/1543 余 32、run-state.service 354/357 余 3、loop-budget 230/300、convergence-detector 126/300、上限表未动）；轮 54 门禁实跑（**1278/1278 达标 / 0 越线**（含新增 2 判据文件）；run-state.service 356/357 余 1、run-state-report 183/300、上限表未动） | 2026-12-24 | 自用中 |
 | 评审偏好回放（R54-C1 · 对标差距 2 Learnings 偏好记忆） | `scripts/governance/replay-preferences.mjs`（根 `npm run preferences:replay` / `preferences:check`）；注册表 `scripts/governance/review-preferences.json`（12 条 / 4 主题） | 判据 `server/tests/scripts/preference-replay.test.ts`（8 例）；轮 54 本轮自用 | 自用：`--check` → `[OK] 12 条 / 4 主题 / source 全部存在`；对 7 个改动文件回放 → `7/12 条命中`（token ×3 / criteria ×2 / scope ×2）；只提示不进 gate | 2026-12-24 | 自用中（验用） |
 
-### §4 附 · 脚本 / CLI 逐项登记（R7 · 2026-12-25 建表；R8 增 2 行，**70 项，未登记 0**）
+### §4 附 · 脚本 / CLI 逐项登记（R7 · 2026-12-25 建表；R8 增 2 行；W-1–W5 增 3 行，**73 项，未登记 0**）
 
 > 口径（静态可达性，无遥测时唯一可复算口径）：**入口**（package.json script）或 **非测试调用方**（CI / 判据文件 / 被已接线的脚本 import）＝ 已接线。
 > 与 W5 报告「72 个」的差异：W5 统计含 `.sh` 与已删脚本；本轮以 `git ls-files scripts server/scripts` 实测为 **68 个 `.mjs/.cjs`**。
 > 逐项信号明细、复算命令与「无法归类」零项声明见 `codelens-进化评审-2026-12-25/阶段-CLI登记.md`。
-> 分布：**自用中（验用）45 · 仅库内 5 · 已写未接线 16 · 废弃 4**（= 70；R8 新增 `check-review-independence.mjs`、`check-defects.mjs` 两项，均 CI 阻断）。
+> 分布：**自用中（验用）48 · 仅库内 5 · 已写未接线 16 · 废弃 4**（= 73；R8 新增 `check-review-independence.mjs`、`check-defects.mjs`；W-1–W5 新增 `check-service-writes.mjs`、`check-doc-figures.mjs`（均 CI 阻断）与 `lib/gate-root.mjs`（被 10 个 check 脚本 import））。
 > 「已写未接线」不判红：能力在、回路没接 —— 是否接线属用户取舍，逐项理由在「自用证据」列。
 
 | 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 状态 |
@@ -120,12 +120,14 @@
 | `scripts/check-change-forms.mjs` | root:check:change-forms | CI | CI 步骤经 npm 入口调用：root:check:change-forms | 2026-12-25 | 自用中（验用） |
 | `scripts/check-defects.mjs` | root:check:defects | CI | CI 步骤经 npm 入口调用：root:check:defects（R8-C2 · 缺陷/证伪台账八项断言） | 2026-12-25 | 自用中（验用） |
 | `scripts/check-coverage-floor.mjs` | server:check:coverage-floor,client:check:coverage-floor | CI | CI 步骤经 npm 入口调用：server:check:coverage-floor,client:check:coverage-floor | 2026-12-25 | 自用中（验用） |
+| `scripts/check-doc-figures.mjs` | root:check:doc-figures | CI | CI 步骤经 npm 入口调用：check:doc-figures（W4 阻断步）；判据 `server/tests/scripts/check-doc-figures.test.ts`（7 例含 4 红例） | 2026-12-25 | 自用中（验用） |
 | `scripts/check-doc-refs.mjs` | root:check:doc-refs | CI | CI 步骤经 npm 入口调用：root:check:doc-refs | 2026-12-25 | 自用中（验用） |
 | `scripts/check-eval-config.mjs` | root:check:config | CI | CI 步骤经 npm 入口调用：root:check:config | 2026-12-25 | 自用中（验用） |
 | `scripts/check-file-size.mjs` | server:check:file-size,client:check:file-size | CI | CI 步骤经 npm 入口调用：server:check:file-size,client:check:file-size | 2026-12-25 | 自用中（验用） |
 | `scripts/check-ledger.mjs` | root:check:ledger | CI | CI 步骤经 npm 入口调用：root:check:ledger | 2026-12-25 | 自用中（验用） |
 | `scripts/check-review-independence.mjs` | root:check:review-independence | CI | CI 步骤经 npm 入口调用：root:check:review-independence（R8-C1 · 权限面派生 + D2 五件套六项断言） | 2026-12-25 | 自用中（验用） |
 | `scripts/check-manual-drift.mjs`（v2.86.3 接线：版本**声明位**精确断言 + 过时短语 + 工具数） | `npm run check:manual-drift`（W2 新增） | `.github/workflows/ci.yml` static job「手册漂移」步（阻断） | 实跑：`[PASS] 3 处版本声明位全部 = 2.86.1`、工具数 30=30；**升版 2.86.0→2.86.1 时真红过一次**（声明位 2.86.0 ≠ 2.86.1），改 README/MANUAL 六处后转绿；红例：MANUAL:291 改 2.85.1 → exit 1 | 2026-12-25 | 自用中（验用） |
+| `scripts/check-service-writes.mjs` | root:check:service-writes | CI | CI 步骤经 npm 入口调用：check:service-writes（W3 阻断步）；实跑 4/4，三条红例（新增未登记写点/删登记行/删 gap_reason）全部 FAIL | 2026-12-25 | 自用中（验用） |
 | `scripts/check-task-metadata.mjs` | server:check:task-metadata | CI | CI 步骤经 npm 入口调用：server:check:task-metadata | 2026-12-25 | 自用中（验用） |
 | `scripts/check-version-ssot.mjs` | root:check:version-ssot | CI/判据 | CI 步骤经 npm 入口调用：root:check:version-ssot | 2026-12-25 | 自用中（验用） |
 | `scripts/ci-aggregate.mjs` | （无 npm 入口） | 无 | 已分叉遗留：ci.yml 用 heredoc 聚合 needs JSON，此脚本 GATES 与 CI 不同步，不应接回 | — | 废弃 |
@@ -137,6 +139,7 @@
 | `scripts/lib/changelog.mjs` | root:changelog,root:changelog:release | import×1 | 被 `scripts/gen-changelog.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
 | `scripts/lib/coverage-floor.mjs` | server:check:coverage-floor,client:check:coverage-floor | CI/import×1 | CI 步骤经 npm 入口调用：server:check:coverage-floor,client:check:coverage-floor | 2026-12-25 | 自用中（验用） |
 | `scripts/lib/file-size-ratchet.mjs` | （无 npm 入口） | import×1 | 被 `scripts/check-file-size.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `scripts/lib/gate-root.mjs` | （无 npm 入口） | import×10 | 被 10 个 check 脚本 import（闸根收敛：`fileURLToPath(import.meta.url)` 样板 35→20） | 2026-12-25 | 自用中（验用） |
 | `scripts/lib/ledger-coverage.mjs` | （无 npm 入口） | import×2 | 被 `scripts/check-task-metadata.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
 | `scripts/lib/mutation-dirty-gate.mjs` | （无 npm 入口） | import×1 | 被 `scripts/mutation-probe.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
 | `scripts/lib/mutations.mjs` | （无 npm 入口） | import×1 | 被 `scripts/mutation-probe.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |

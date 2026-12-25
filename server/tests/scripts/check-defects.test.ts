@@ -87,15 +87,17 @@ describe('check:defects · 缺陷与证伪台账', () => {
     expect(r.stdout).not.toContain('[FAIL]');
   });
 
-  it('--json：ok=true、total=43、fixed≥14、deferred 与 refutation 计数自洽', () => {
+  // W5（v2.86.6）：22 条 R9 缺陷处置后分布变为 fixed 26 / deferred 17 / open 0。
+  // 期望随**事实**更新（open 从 ≥18 改为 == 0 是收紧不是放宽：本轮目标就是把 R9 的 open 清空）。
+  it('--json：ok=true、total=43、fixed≥26、open==0、deferred 与 refutation 计数自洽', () => {
     const r = run(['--json']);
     expect(r.status).toBe(0);
     const out = JSON.parse(r.stdout);
     expect(out.ok).toBe(true);
     expect(out.total).toBe(43);
-    expect(out.statusCount.fixed).toBeGreaterThanOrEqual(14);
-    expect(out.statusCount.deferred).toBeGreaterThanOrEqual(4);
-    expect(out.statusCount.open).toBeGreaterThanOrEqual(18);
+    expect(out.statusCount.fixed).toBeGreaterThanOrEqual(26);
+    expect(out.statusCount.deferred).toBeGreaterThanOrEqual(17);
+    expect(out.statusCount.open ?? 0).toBe(0);
     const jsonl = readFileSync(path.join(repoRoot, 'docs/review/defects.jsonl'), 'utf8').trim().split('\n');
     expect(jsonl.filter((l) => l.includes('"refutation"')).length).toBe(out.total);
     expect(jsonl.filter((l) => /"refutation":\s*"/.test(l)).length).toBe((out.statusCount.deferred ?? 0) + (out.statusCount.open ?? 0));

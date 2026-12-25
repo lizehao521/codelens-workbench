@@ -28,10 +28,12 @@ describe('check:ledger · 能力账本结构', () => {
   // R7（v2.85.0）：账本新增第 5 张表「§4 附 · 脚本 / CLI 逐项登记（68 项）」，
   // 表数由 4 变 5 是**事实变化**（新增一张能力表，逐项登记 68 个 CLI），
   // 因此把期望从 4 改成 5：仍是**精确相等**，不是放宽成范围。
-  it('仓库当前 5/5 PASS，且读数非平凡（5 张表 / ≥30 行）', () => {
+  // W2（v2.86.3）：新增 L6「未接线/仅库内处置台账双向一致」，断言数由 5 变 6 是**事实变化**
+  // （多了一条断言，不是放宽），因此期望改成精确 6/6。
+  it('仓库当前 6/6 PASS，且读数非平凡（5 张表 / ≥30 行）', () => {
     const r = run([]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(r.stdout).toContain('PASS：5/5');
+    expect(r.stdout).toContain('PASS：6/6');
     expect(r.stdout).toMatch(/5 张能力表表头 == v4 §8 六列/);
     expect(r.stdout).not.toContain('[FAIL]');
     expect(r.stdout).toMatch(/降级待查清单/);

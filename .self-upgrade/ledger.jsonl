@@ -586,3 +586,5 @@
 {"at":"2026-12-25T13:42:27.480Z","verdict":"aborted","layer":"infra","code":"UPSTREAM_UNREACHABLE","base":"(未配置)","reason":"没有配置任何 LLM 上游地址（RSI_BASE_URL / TRIAL_BASE_URL）","countsAgainstAgent":false}
 {"at":"2026-12-25T13:47:12.842Z","verdict":"aborted","layer":"infra","code":"UPSTREAM_UNREACHABLE","base":"(未配置)","reason":"没有配置任何 LLM 上游地址（RSI_BASE_URL / TRIAL_BASE_URL）","countsAgainstAgent":false}
 {"at":"2026-12-25T15:21:36.704Z","verdict":"aborted","layer":"infra","code":"UPSTREAM_UNREACHABLE","base":"(未配置)","reason":"没有配置任何 LLM 上游地址（RSI_BASE_URL / TRIAL_BASE_URL）","countsAgainstAgent":false}
+{"at":"2026-12-25T15:45:41.730Z","verdict":"aborted","layer":"infra","code":"UPSTREAM_UNREACHABLE","base":"(未配置)","reason":"没有配置任何 LLM 上游地址（RSI_BASE_URL / TRIAL_BASE_URL）","countsAgainstAgent":false}
+{"at":"2026-12-25T15:46:16.806Z","verdict":"aborted","layer":"infra","code":"UPSTREAM_UNREACHABLE","base":"(未配置)","reason":"没有配置任何 LLM 上游地址（RSI_BASE_URL / TRIAL_BASE_URL）","countsAgainstAgent":false}
