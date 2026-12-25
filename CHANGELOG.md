@@ -6,6 +6,26 @@
 
 ## [Unreleased]
 
+## [2.80.0] - 2026-12-25
+
+### 文档与工具（R1 · v4 手册入库 + 引用可达性闸）
+
+- **v4 手册入库**（R1-C1）：`docs/agent/CODELENS-EVOLUTION-PLAYBOOK-v4.md` —— 《CodeLens 代码演化提示词 v4（Agent 执行版）》
+  正文 366 行**逐行原样**入库（文首 `codelens-playbook-meta` 记来源文件名、sha256、版本、上游、轮号映射），文末追加附录 A
+  （入库元信息 + 下游引用表）。此前正文只在会话附件里，而 `RSI-REVIEW-LOG-NEW.md` 85 处「v4 第 K 轮」、
+  `CAPABILITY-LEDGER.md` 13 处「v4 §8」、`PERSONA-CODELENS-V1.md` 4 处「配套手册」已在引用一本仓库里不存在的书。
+- **引用可达性闸**（R1-C2）：新增 `scripts/check-doc-refs.mjs`（`npm run check:doc-refs`）三项断言 ——
+  D1 载体完整（meta 必需键 + §0–§13 十四节从正文解析）、D2 引用可解析（全仓 `git ls-files '*.md'` 内 `v4 §N` 必须命中真实章节、
+  `v4 第 K 轮` 必须落到「轮 K+20」的标题或 `docs/review/round<M>-*.md`）、D3 双向可达（人格稿↔手册↔四本下游）。
+  **反假绿**：扫到 0 条引用时判 FAIL（"什么都没扫到"不等于通过）。
+- **CI 接线**（R1-C3）：`static` job 新增「文档引用可达性」步骤（阻断）。
+- **判据**：`server/tests/scripts/check-doc-refs.test.ts`（6 例）——含两个**负例**（删章节 + 孤儿 § 引用 + 人格稿未指回 → exit 1；
+  零引用 → FAIL），证明它是闸而非恒绿打印；另断言 npm 入口与 CI 接线存在。
+- **载体登记**：`PERSONA-CODELENS-V1.md` **不改**——它与用户原件逐字节一致、被 `server/tests/persona-codelens.test.ts` 钉死 sha256
+  （6,024 B / `d86c479d…`），改它等于改用户原件。故载体登记落 `CAPABILITY-LEDGER.md` §0 一行 + README 指路段，
+  并由 `check:doc-refs` 的 D3 断言「账本已登记载体 + 手册附录反指人格稿与四本下游」。
+- 改动类型：**新功能**（新增外部可观察能力 `npm run check:doc-refs` + 阻断性 CI 步骤）→ minor 版本 2.80.0。
+
 ## [2.79.2] - 2026-12-25
 
 ### 工具与文档（C′ 阶段② · 版本生成链 · 手写定义点 9 → 1）

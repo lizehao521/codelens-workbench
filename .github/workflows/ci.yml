@@ -79,6 +79,12 @@ jobs:
             desktop/package.json desktop/package-lock.json
           node scripts/check-version-ssot.mjs
 
+      - name: 文档引用可达性（v4 手册载体 + `v4 §N` / `v4 第 K 轮` 引用）
+        run: |
+          # R1-C3：手册正文入库后，任何 §/轮号引用都必须还能解析到真实章节与轮次记录。
+          # 反假绿：扫到 0 条引用时脚本自身判 FAIL（"什么都没扫到"不等于通过）。
+          npm run check:doc-refs
+
       - name: 双向审查（逻辑→质量 × 质量→逻辑）
         shell: bash
         run: |
