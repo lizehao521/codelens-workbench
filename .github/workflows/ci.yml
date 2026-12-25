@@ -122,6 +122,15 @@ jobs:
           git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"
           npm run check:change-forms -- --base="origin/${{ github.base_ref }}"
 
+      - name: 服务层写点登记（WRITE_INTENTS 之外的持久化写点必须登记 + 分级）
+        run: |
+          # W3（R9-RB-C1/C2/C3）：WRITE_INTENTS 按工具 wireName 建键，服务层写点没有 wireName，
+          # 于是 RSI 运行态 / MCP 配置 / eval 提案 / 知识库这些**真实落盘**写点留在写范围之外。
+          # 本闸不碰运行时判定（jail 先于 scope 的顺序契约不变），只做登记 + 分级：
+          #   guard=jail → 必须指向 jail/writeScopeFor；guard=internal → 必须有审计行，否则 gap+理由+到期。
+          # 反假绿：扫到 0 个文件即 FAIL；集合双向一致（多一个未登记、少一个登记过期都红）。
+          npm run --silent check:service-writes
+
       - name: 手册漂移（版本声明位精确断言 / 过时短语 / 工具数）
         run: |
           # W2（④-K1）：这条闸此前是孤儿（"已写未接线"，无 npm 入口、无 CI 步）。

@@ -1,0 +1,123 @@
+{
+  "_comment": "服务层持久化写点登记表（W3 · R9-RB-C1/C2/C3）。口径：只登记**真实落盘**的写 API（writeFile(Sync)/appendFile(Sync)/createWriteStream/rmSync/renameSync/mkdirSync/copyFileSync），目录操作按文件去重，不按调用点重复。`guard=jail` 表示该写点经 jail/writeScopeFor 判定（jail-first 契约不变）；`guard=internal` 表示写固定内部目录，**必须**给 audit（line=已有审计行 / gap=无审计行 + gap_reason + expiry）。改这份表等于改「谁能写哪里」：只许加严。",
+  "_round": "W3 · 2026-12-25 · v2.86.4",
+  "_baseline": {
+    "files": 13,
+    "sites": 39,
+    "jail": 5,
+    "internal": 8
+  },
+  "entries": [
+    {
+      "file": "server/src/services/agent/agent-lesson-deposit.ts",
+      "guard": "internal",
+      "target": "KB 知识库 json（KB_FILE，同文件 :107 目录）",
+      "constraint": "同文件常量 KB_FILE（:107 mkdirSync(dirname(KB_FILE))）",
+      "audit": "gap",
+      "gap_reason": "落盘即写、无审计行；属知识库自沉积，非用户可控路径",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "server/src/services/code-review/merge.service.ts",
+      "guard": "jail",
+      "target": "jail.absolutePath（沙箱内，经 writeScopeFor 判定）",
+      "constraint": "jail-first：writeScopeFor(jail) 先行（:79 writeFile(jail.absolutePath)）",
+      "audit": "line",
+      "audit_at": ":79 outcome.summary 经 gateRejectionOutcome 回传"
+    },
+    {
+      "file": "server/src/services/eval/propose.ts",
+      "guard": "internal",
+      "target": "../data/eval-proposals（沙箱外固定目录）",
+      "constraint": "R4-A-C2 判据钉边界：只落 ../data/eval-proposals（:220 pendingDir）",
+      "audit": "gap",
+      "gap_reason": "提案写点无审计行；判据只保证目录固定，不保证谁写的（越界不可证明）",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "server/src/services/fullstack-adapt/adapt-merge.service.ts",
+      "guard": "jail",
+      "target": "targetJail.absolutePath（沙箱内）",
+      "constraint": "jail-first：targetJail 来自 writeScopeFor（:138 writeFile(targetJail.absolutePath)）",
+      "audit": "line",
+      "audit_at": ":138 合并结果经 jail 判定后写"
+    },
+    {
+      "file": "server/src/services/mcp/mcp-config.store.ts",
+      "guard": "internal",
+      "target": "config/mcp-servers.json（原子写：tmp + rename）",
+      "constraint": "同文件 :40-42 配置发现（package.json 同级 config/）",
+      "audit": "gap",
+      "gap_reason": "MCP 配置写点无审计行；tmp+rename 只保证原子性，不记录写入者",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "server/src/services/model-sync/model-sync.service.ts",
+      "guard": "internal",
+      "target": "cfg.logFilePath（配置注入的日志文件）",
+      "constraint": "配置注入（cfg.logFilePath，:243 appendFileSync）",
+      "audit": "gap",
+      "gap_reason": "日志追加本身是运维面，非用户写入；无独立审计行",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "server/src/services/rsi/backlog-store.ts",
+      "guard": "internal",
+      "target": ".self-upgrade/backlog.json（+ lock 文件 rm/rename）",
+      "constraint": "同文件 :47 lockPath（与数据同目录）",
+      "audit": "gap",
+      "gap_reason": "运行态存储写点无审计行；与 C-2 运行态外置同批处理",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "server/src/services/rsi/baseline-audit.ts",
+      "guard": "internal",
+      "target": ".self-upgrade/baseline.json + baseline-audit.jsonl",
+      "constraint": "同文件 :22-23 常量（BASELINE_PATH / AUDIT_LOG_PATH）",
+      "audit": "line",
+      "audit_at": "writeAuditLog() 每次追加即审计行（jsonl 本身即审计）"
+    },
+    {
+      "file": "server/src/services/rsi/change-domain.ts",
+      "guard": "internal",
+      "target": ".self-upgrade/（rsi 域文件，含 rm + mkdir + write）",
+      "constraint": "同文件 :357-359（abs = .self-upgrade 下路径）",
+      "audit": "gap",
+      "gap_reason": "域内文件增删无审计行；删除类写点（rm）风险最高",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "server/src/services/rsi/rsi-bridge.service.ts",
+      "guard": "internal",
+      "target": ".self-upgrade/rsi/（evidence + 下一代 manifest）",
+      "constraint": "同文件 :81 rsiDir = join(dbDir,'rsi')",
+      "audit": "gap",
+      "gap_reason": "证据/manifest 写点无审计行",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "server/src/services/tools/executor.service.ts",
+      "guard": "jail",
+      "target": "abs（沙箱内路径）",
+      "constraint": "jail-first：abs 来自 writeScopeFor 判定（:744 writeFile(abs)）",
+      "audit": "line",
+      "audit_at": ":744 写入结果进 outcome.summary"
+    },
+    {
+      "file": "server/src/services/tools/file-batch.ts",
+      "guard": "jail",
+      "target": "snapshot.absolutePath（沙箱内）",
+      "constraint": "jail-first：snapshot 来自 jail 解析（:98 writeFile）",
+      "audit": "line",
+      "audit_at": ":98 批写结果进 outcome.summary"
+    },
+    {
+      "file": "server/src/services/tools/forged-tool-lifecycle.ts",
+      "guard": "jail",
+      "target": "scope = sandboxRoot/tmp/tools/<session>（回收 rm）",
+      "constraint": "jail-first：scope 由 sandboxRoot 派生（:60）+ writeScopeFor",
+      "audit": "line",
+      "audit_at": ":76 回收结果进 outcome.summary"
+    }
+  ]
+}

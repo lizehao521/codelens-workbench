@@ -1,6 +1,6 @@
 {
   "name": "codelens-server",
-  "version": "2.86.3",
+  "version": "2.86.4",
   "verify": [
     "typecheck",
     "test"

@@ -6,6 +6,17 @@
 
 ## [Unreleased]
 
+## [2.86.4] - 2026-12-25
+
+### 新增（W3 · 安全面：服务层持久化写点登记闸）
+
+- **`check:service-writes`（`scripts/check-service-writes.mjs`）**：`WRITE_INTENTS` 按工具 `wireName` 建键，服务层写点没有 wireName，因此 RSI 运行态 / MCP 配置 / eval 提案 / 知识库这些**真实落盘**写点一直在写范围表述之外。本闸做静态**登记 + 分级**：
+  - 扫描 `server/src/services/**`（排除 `*.test.ts`）的持久化写 API → 实测 **13 文件 / 39 处**；
+  - S1 集合双向一致（多一个未登记、少一个登记过期都 FAIL）；S2 `guard` ∈ {jail,internal} 且 `constraint` 必须指到 `file:line`；S3 `internal` 必须有审计（`audit=line` 给位置 / `audit=gap` 给理由 + 到期 2027-01-24）；S4 反假绿（扫 0 个文件即 FAIL）。
+  - 新增 `docs/agent/service-write-points.json`（13 行：jail 5 / internal 8；internal 中有审计行 1、明示 gap 7）。**运行时判定一行未改**：不碰 jail 先于 scope 的顺序契约，不给 `internal` 兜底扩容。
+  - 红例实测：新增一个 `writeFileSync` 探针文件 → `FAIL 1 个未登记写点`；删一行登记 → `FAIL`（集合不一致）；删 `gap_reason` → `FAIL 1 处内部写点不可交代`。
+- 接入 `ci.yml` static 阻断步。v4 §9 预尸检 16 行逐行对闸结果见 `阶段-W3.md`（已闸 9 / 半闸 7 / 无闸 0）。
+
 ## [2.86.3] - 2026-12-25
 
 ### 变更（W2 · 契约与对称面：接线优先，未接线逐条给处置）
