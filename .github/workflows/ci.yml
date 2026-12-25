@@ -79,6 +79,11 @@ jobs:
             desktop/package.json desktop/package-lock.json
           node scripts/check-version-ssot.mjs
 
+      - name: 能力账本结构（六列 / 状态四档 / 两本账分离）
+        run: |
+          # R3-C3：v4 §8 的账本口径从"人眼"变读数。降级待查清单属人工动作，不判红。
+          npm run check:ledger
+
       - name: 文档引用可达性（v4 手册载体 + `v4 §N` / `v4 第 K 轮` 引用）
         run: |
           # R1-C3：手册正文入库后，任何 §/轮号引用都必须还能解析到真实章节与轮次记录。

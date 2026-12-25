@@ -1,0 +1,13 @@
+{
+  "_comment": "能力账本状态扩展登记（R3-C3 · v2.81.0）。v4 §8 的状态只有四档：自用中 / 已写未接线 / 仅库内 / 废弃。本文件登记四档之外、但语义上不属四档的取值；每条必须写 reason + since + review_by，未登记者 check:ledger 的 L2 直接 FAIL（闸不 fail-open）。",
+  "extensions": [
+    {
+      "value": "未登记",
+      "reason": "账本自身的覆盖缺口标记，不是某项能力的接线状态：该行统计的是「CLI 工具里 package.json / workflow 均未引用的 72 个」——这些工具还没被逐项登记，既不能算仅库内（它们有真实调用方，只是调用方是人手敲），也不能算自用中（无自用证据）。把该行改写成四档任一档都会产生假事实。",
+      "used_at": "CAPABILITY-LEDGER.md §4 末行",
+      "since": "2026-12-25",
+      "review_by": "2027-01-24",
+      "exit_plan": "R5 的 check:change-forms 落地后，把 72 个 CLI 逐项登记或按「人工工具」新建独立小节，该扩展值随之撤销。"
+    }
+  ]
+}

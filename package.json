@@ -1,6 +1,6 @@
 {
   "name": "codelens",
-  "version": "2.80.1",
+  "version": "2.81.0",
   "verify": [
     "check:config"
   ],
@@ -25,6 +25,7 @@
     "preferences:check": "node scripts/governance/replay-preferences.mjs --check",
     "check:version-ssot": "node scripts/check-version-ssot.mjs",
     "check:doc-refs": "node scripts/check-doc-refs.mjs",
+    "check:ledger": "node scripts/check-ledger.mjs",
     "version:sync": "node scripts/sync-version.mjs",
     "check:version-generated": "node scripts/sync-version.mjs --check"
   },

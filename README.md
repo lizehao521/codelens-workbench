@@ -168,7 +168,7 @@ codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key �
 | 测试 | vitest + Playwright |
 | 部署 | 单容器 |
 
-版本以 `version.json` 为准（2.80.1）。**四包 `package.json` 与四份 lock 的版本字段是生成物**：升版只改 `version.json`，再跑 `npm run version:sync`（脚本从 SSOT 写入，CI 断言写入后 `git diff` 为空）；`npm run check:version-ssot` 守「手写定义点 == 1 处」。
+版本以 `version.json` 为准（2.81.0）。**四包 `package.json` 与四份 lock 的版本字段是生成物**：升版只改 `version.json`，再跑 `npm run version:sync`（脚本从 SSOT 写入，CI 断言写入后 `git diff` 为空）；`npm run check:version-ssot` 守「手写定义点 == 1 处」。
 
 ## RSI 自我演进
 
@@ -192,7 +192,7 @@ RSI 模块（`server/src/services/rsi/` 60 文件）为近三个月主线，已�
 **门禁读数（按测量范围与时间标注，勿混用）**：
 - 历史快照（提交 `5709835` / CI #45，2026-11 口径）：231 文件 / 2332 tests 全绿、双树 tsc 0、`git diff --check` 0、行数棘轮 33/33；变异探针 2/2（仅覆盖 3 处，**非「变异体全杀」**）。此为该次提交当时的记录，非当前实测值。
 - 当前可复核口径（`docs/design/产品宪法补丁.md` §8.4，2026-11-13 实测）：server `test:acceptance` 1507/1507（161 文件）、krsi 10/10、套件地板 3/3；client 136/136；e2e 14/14。变异探针 2/2 仅覆盖 3 处，**L2 语义 / L3 红队判据塔未建**。
-- 两组数字测试集与时间点不同，不可直接比较或合并为「全量全绿」。最新版本号以 `version.json` 为准（2.80.1）。
+- 两组数字测试集与时间点不同，不可直接比较或合并为「全量全绿」。最新版本号以 `version.json` 为准（2.81.0）。
 
 **关键边界（未变，勿误读为能力升级）**：**CHECKPOINT_ENABLED 默认开启（v2.79.0 起；设空/0 可关闭）**、**diff 丁真实代际覆盖率增量为 0**、**sys.exec/MCP 无快照**、**diffGuard.el=1 仅必要条件**、**生产库无 rsi_generation_diff 表（只读回读返回 []/null）**、**rollback/INV-2 冻结（需真实数据+人工批准+可审计，不支持自动/多代回退）**、**一致性阴影旁路与 diff 乙不构成解封**、**账本补 3 条 verified 为事实归档非能力认定**、**产品不对外承诺"自我改进闭环"完整体**、**覆盖写有写前快照（默认开启；按 run / 文件 / 单步回滚；捕获失败进 `errors`（degraded）在界面可见，不静默失效）**。里程碑 tag：`rsi-exp166-172`（c89cc71）、`rsi-exp166-172-final`（6ff42fa），收尾报告 `docs/handoff/2026-11-20/reports/rsi_pi_final_wrapup_report.html`。
 
