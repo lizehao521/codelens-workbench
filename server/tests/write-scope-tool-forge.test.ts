@@ -119,6 +119,11 @@ describe('R4-A · tool.forge 写盘受 writeScope 约束', () => {
 });
 
 describe('R4-A · eval.propose 的写点边界（沙箱外，不受 writeScope 管辖但必须钉住）', () => {
+  // 2026-12-25 裁决（R8 · 用户拍板）：**不套 writeScopeFor** —— 这一段是给下一轮的人看的，别再"顺手补上"。
+  // 理由：eval.propose 的写点恒在沙箱外（`sandboxRoot/../data/eval-proposals`），而写范围是「沙箱内相对前缀」语义；
+  // 套进去只会让**所有声明了写范围的 run 一律失去提案功能**（`path.relative` 出来是 `../…` → fail-closed），
+  // 属于伪修复：安全面没有变好，能力面直接没了。真正的边界因此由本判据钉死：无论是否声明范围，只写沙箱外、绝不写沙箱内。
+  // 失效条件：若提案目录哪天搬进沙箱（产品语义变更），本注释与裁决一起失效，须重判并改为套 writeScopeFor。
   it('无论是否声明写范围，都只写沙箱外 data/eval-proposals，绝不写沙箱内', async () => {
     const root = tmp();
     const dataParent = path.resolve(root, '..');

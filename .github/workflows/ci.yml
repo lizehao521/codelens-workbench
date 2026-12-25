@@ -84,6 +84,20 @@ jobs:
           # R3-C3：v4 §8 的账本口径从"人眼"变读数。降级待查清单属人工动作，不判红。
           npm run check:ledger
 
+      - name: 评审独立性（权限面轮必须 D2 + 两个读数）
+        run: |
+          # R8-C1：此前八项 check 没有一项管独立性，D2 只活在仓库外的评审目录。
+          # 权限面**由 diff 派生**（写范围/写意图/审批/契约/工具注册面 + category:'file'），不接收自我声明；
+          # 触及权限面或标「结构性：是」的轮缺 docs/review/d2/<tag>.md 即 FAIL。
+          npm run check:review-independence
+
+      - name: 缺陷与证伪台账（到期未复核 / 修必修得实）
+        run: |
+          # R8-C2：此前 grep refutation docs/review CAPABILITY-LEDGER.md = 0 命中，
+          # 残差只写在 CHANGELOG 散文里，没有任何机器会在到期那天翻出来。
+          # 到期未复核（recheck_date < today 且非 fixed）即 FAIL；fixed 缺 fixed_in+evidence 即 FAIL。
+          npm run check:defects
+
       - name: env 文档同口径（schema 键 ↔ README 表 / 独立读取键已登记）
         run: |
           # R6-1：check:env-docs 原为孤儿闸（脚本在、CI 不跑）。纯静态、秒级，接成阻断。

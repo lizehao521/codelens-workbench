@@ -5516,3 +5516,19 @@ function stableStringify(value: unknown): string {
 | `cross-review --gate` 基线重锚（既有红 91 回归 / 16 阻断） | 重锚等于改闸门基线，必须单独立辩论单，不得顺手上调（`AGENTS.md:28` 不抬棘轮） | 缺「谁批准基线变更」回路：基线是红线，需要一次独立辩论 + 明确批准记录，而不是执行轮顺手改 | R5（源自轮 53，`RSI-REVIEW-LOG-NEW.md:5471`、`:5485`） | 搁置 |
 | 工作区无 `.git` 环境缺口（I-6：`git status` exit 128，回滚闸无法执行） | 属环境基线缺口而非代码缺陷；本机仓库确有 `.git`，但运行态工作区没有 | 缺「运行态工作区纳入版本控制」回路：要么把工作区做成 git 仓库，要么给出替代回滚物（`.bak_*` 快照）并写进闸门口径 | R5（源自 `CODELENS-RUN-ISSUES.md:79-83`；旁证 `RSI-REVIEW-LOG-NEW.md:4946`、`:5174`） | 搁置 |
 | 对标差距三项：Learnings 偏好记忆 / 多仓上下文 / finding→候选测试骨架 | v4 §2 要求自用回路先行；三项都缺"谁先用"的回路，一次性照搬即空转 | 缺「自用场景」回路：偏好记忆要有"下一轮真的被读"的入口；多仓要有第二仓库；候选测试骨架要有 finding 生产方 | R5（源自轮 53 差距 2/3/4，`RSI-REVIEW-LOG-NEW.md:5463`、`:5485`） | 搁置 |
+
+---
+
+## R8 · 独立性闸 + 缺陷/证伪台账入库（v2.86.0 · 2026-12-25）
+
+> 用户口径「四个缺口补齐了吗」的实测复核：**2 闭合 / 1 半闭合 / 1 没闭合** ——
+> 独立性（无载体、八项 check 无一项管它、`grep -rn refutation docs/review/*.md CAPABILITY-LEDGER.md` = 0 命中）
+> 与缺陷台账（只活在仓库外评审目录与未跟踪 `.self-upgrade/*.jsonl`）没闭合；孤儿闸（R6 接 4 项）半闭合；两本账分离闭合。
+> 本轮只补前两块，R8 三张变更单按「判据先行（先红 14/14）→ 实现 → 绿」推进。
+
+- **R8-C1｜新功能｜独立性闸**：`scripts/check-review-independence.mjs`（`npm run check:review-independence`）+ `docs/review/d2/` 五件套约定；权限面**由 diff 派生**（不接收自我声明），触及权限面或标 `结构性：是` 的轮缺 D2 记录即 FAIL；判据= `check-review-independence.test.ts`（6 例，含 4 个夹具负例）；闸门= `ci.yml` static 阻断；账本= §4 附 增 1 行（自用中·验用）
+- **R8-C2｜新功能｜缺陷与证伪台账**：`docs/review/defects.jsonl`（九字段）+ `scripts/check-defects.mjs`（`npm run check:defects`，八项断言：到期未复核 FAIL / fixed 缺 fixed_in+evidence FAIL / 条款登记镜像 / 反假绿）；判据= `check-defects.test.ts`（8 例，含 5 个夹具负例）；闸门= `ci.yml` static 阻断；账本= §4 附 增 1 行（自用中·验用）
+- **R8-C3｜修复｜回填与收口**：13 张落地单 + 8 条卡点按 schema 入库 = **21 条**（fixed 14 · deferred 7），含三条负证据（原靶区被证伪 / `eval.propose` 字面加锁是伪修复 / 全量绿不含集成分片即假绿）；仓库外评审目录仍是证据账，台账只给指针；判据= D1/D2 的 21 条计数与 id 唯一；闸门= `check:defects` 八项；账本= 缺陷面首次落 `docs/review/defects.jsonl`（此前 0 命中）
+
+**收尾读数**：`check:review-independence` 6/6（13 轮 / 3 权限面轮 / 3 张 D2 记录）、`check:defects` 8/8（21 条 / 0 条到期未复核）、
+`check:version-ssot` 六项 PASS（2.86.0）、`check:ledger` 5/5（5 表 / 107 行 / 未登记 0）、`check:doc-refs` 8/8、`check:change-forms` 5/5。

@@ -1,0 +1,172 @@
+/**
+ * 缺陷 / 证伪台账闸判据（R8-C2 · v2.86.0）
+ *
+ * 诊断（本轮实测）：
+ *   `grep -rn refutation docs/review/*.md CAPABILITY-LEDGER.md` = **0 命中** —— 缺陷与证伪
+ *   只活在仓库外的评审目录与未跟踪的 `.self-upgrade/*.jsonl` 里，仓库内没有任何"到期必须复核"的载体。
+ *   于是 v4 §8 的「登记即承诺」在缺陷面上是空的：A-1 / B-3 / rsi-contract C6-C8 这类残差
+ *   写进了 CHANGELOG 散文，却没有任何机器会在 2027-01-24 那天把它们翻出来。
+ *
+ * 本判据钉住 6 项（D1 结构 / D2 主键 / D3 枚举 / D4 条款登记 / D5 到期未复核 / D6 修必修得实），
+ * 并用夹具证明：到期未复核 → exit 1；fixed 缺 fixed_in+evidence → exit 1；id 重复 → exit 1；
+ * fixed_in 指向不存在的 tag → exit 1；合规台账 → exit 0。
+ */
+import { describe, expect, it } from 'vitest';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(here, '..', '..', '..');
+const script = path.join(repoRoot, 'scripts', 'check-defects.mjs');
+
+const run = (args: string[], cwd = repoRoot) =>
+  spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8', timeout: 60_000 });
+
+const CLAUSES = {
+  clauses: [
+    { clause_id: 'SK-§9', text: '多执行者写隔离' },
+    { clause_id: 'SK-§8', text: '11 步流程与四道闸门' },
+    { clause_id: 'SOP-§3', text: '缺陷五类与严重度' },
+  ],
+};
+
+const row = (over: Record<string, unknown> = {}) => ({
+  id: 'R1-C1',
+  clause_id: 'SK-§9',
+  type: '空转',
+  location: 'server/src/x.ts:1',
+  status: 'fixed',
+  fixed_in: 'v0.1.0',
+  refutation: null,
+  recheck_date: null,
+  evidence: 'docs/review/d2/v0.1.0.md §4',
+  ...over,
+});
+
+/** 造夹具：可选 git 仓库（带一个真 tag）承载 fixed_in 的存在性判定。 */
+function fixture(rows: Array<Record<string, unknown>>, opts: { git?: boolean } = {}) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'defects-'));
+  mkdirSync(path.join(dir, 'docs', 'review'), { recursive: true });
+  writeFileSync(path.join(dir, 'docs', 'review', 'defects-clauses.json'), JSON.stringify(CLAUSES));
+  writeFileSync(
+    path.join(dir, 'docs', 'review', 'defects.jsonl'),
+    rows.map((r) => JSON.stringify(r)).join('\n') + '\n',
+  );
+  if (opts.git) {
+    const env = {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'fixture',
+      GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+      GIT_COMMITTER_NAME: 'fixture',
+      GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_SYSTEM: '/dev/null',
+    };
+    const git = (a: string[]) => execFileSync('git', a, { cwd: dir, encoding: 'utf8', env });
+    git(['init', '-q', '-b', 'main']);
+    writeFileSync(path.join(dir, 'base.txt'), 'x\n');
+    git(['add', '.']);
+    git(['commit', '-q', '-m', 'base']);
+    git(['tag', 'v0.1.0']);
+  }
+  return dir;
+}
+
+describe('check:defects · 缺陷与证伪台账', () => {
+  it('仓库当前 PASS：21 条（13 张落地单 + 8 条卡点）/ 0 条到期未复核', () => {
+    const r = run([]);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toMatch(/PASS：\d+\/\d+ 项通过/);
+    expect(r.stdout).toMatch(/D1[\s\S]*21 条/);
+    expect(r.stdout).toMatch(/D5[\s\S]*0 条/);
+    expect(r.stdout).not.toContain('[FAIL]');
+  });
+
+  it('--json：ok=true、total=21、fixed≥13、deferred 与 refutation 计数自洽', () => {
+    const r = run(['--json']);
+    expect(r.status).toBe(0);
+    const out = JSON.parse(r.stdout);
+    expect(out.ok).toBe(true);
+    expect(out.total).toBe(21);
+    expect(out.statusCount.fixed).toBeGreaterThanOrEqual(13);
+    expect(out.statusCount.deferred).toBeGreaterThanOrEqual(4);
+    const jsonl = readFileSync(path.join(repoRoot, 'docs/review/defects.jsonl'), 'utf8').trim().split('\n');
+    expect(jsonl.filter((l) => l.includes('"refutation"')).length).toBe(out.total);
+    expect(jsonl.filter((l) => /"refutation":\s*"/.test(l)).length).toBe((out.statusCount.deferred ?? 0) + (out.statusCount.open ?? 0));
+  });
+
+  it('负例 1：到期未复核（recheck_date < today 且 status=deferred）→ FAIL', () => {
+    const dir = fixture([
+      row({
+        id: 'K-01',
+        status: 'deferred',
+        fixed_in: null,
+        refutation: '若出现真实越界用例即修；窗口 30 自然日',
+        recheck_date: '2026-01-01',
+        evidence: '无',
+      }),
+    ]);
+    const r = run([`--root=${dir}`, '--today=2026-12-25']);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('到期未复核');
+    expect(r.stdout).toContain('K-01');
+  });
+
+  it('负例 2：status=fixed 缺 fixed_in / evidence → FAIL（不许"说了修了"）', () => {
+    const dir = fixture([
+      row({ id: 'R1-C1', fixed_in: null }),
+      row({ id: 'R1-C2', evidence: '' }),
+    ], { git: true });
+    const r = run([`--root=${dir}`]);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toMatch(/fixed_in/);
+    expect(r.stdout).toMatch(/evidence/);
+  });
+
+  it('负例 3：id 重复 / status 越档 / 条款未登记 / fixed_in 指向不存在的 tag → FAIL', () => {
+    const dir = fixture([
+      row({ id: 'R1-C1' }),
+      row({ id: 'R1-C1' }),
+      row({ id: 'R1-C2', status: '修好了' }),
+      row({ id: 'R1-C3', clause_id: 'SK-§99' }),
+      row({ id: 'R1-C4', fixed_in: 'v9.9.9' }),
+    ], { git: true });
+    const r = run([`--root=${dir}`]);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('id 重复');
+    expect(r.stdout).toContain('status');
+    expect(r.stdout).toContain('SK-§99');
+    expect(r.stdout).toContain('v9.9.9');
+  });
+
+  it('负例 4：deferred 的 refutation 缺窗口口径 → FAIL；空台账 → FAIL（反假绿）', () => {
+    const dir = fixture([
+      row({
+        id: 'K-02',
+        status: 'deferred',
+        fixed_in: null,
+        refutation: '以后再看',
+        recheck_date: '2099-01-01',
+        evidence: '无',
+      }),
+    ]);
+    const r = run([`--root=${dir}`, '--today=2026-12-25']);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('窗口');
+
+    const empty = fixture([]);
+    const r2 = run([`--root=${empty}`]);
+    expect(r2.status).toBe(1);
+    expect(r2.stdout).toContain('0 条');
+  });
+
+  it('入口与接线：npm script 存在、CI static job 真的调用', () => {
+    const pkg = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+    expect(pkg.scripts['check:defects']).toBe('node scripts/check-defects.mjs');
+    const ci = readFileSync(path.join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
+    expect(ci).toContain('check:defects');
+  });
+});

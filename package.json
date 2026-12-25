@@ -1,6 +1,6 @@
 {
   "name": "codelens",
-  "version": "2.85.1",
+  "version": "2.86.0",
   "verify": [
     "check:config"
   ],
@@ -26,6 +26,8 @@
     "check:version-ssot": "node scripts/check-version-ssot.mjs",
     "check:doc-refs": "node scripts/check-doc-refs.mjs",
     "check:ledger": "node scripts/check-ledger.mjs",
+    "check:review-independence": "node scripts/check-review-independence.mjs",
+    "check:defects": "node scripts/check-defects.mjs",
     "check:change-forms": "node scripts/check-change-forms.mjs",
     "version:sync": "node scripts/sync-version.mjs",
     "check:version-generated": "node scripts/sync-version.mjs --check"
