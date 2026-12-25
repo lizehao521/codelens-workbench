@@ -18,7 +18,8 @@
  *
  * 另输出「降级待查」清单（v4 §8：最近使用早于 `--stale-days`（默认 30）天）——这是**人工动作清单**，非 FAIL。
  *
- * 退出码：0 = L1–L4 全 PASS；1 = 存在 FAIL。
+ *   L6 处置台账    —— 「已写未接线 / 仅库内」每行必须有 wire/defer/retire 处置（W2）
+ * 退出码：0 = L1–L4、L6 全 PASS；1 = 存在 FAIL。
  * 用法：node scripts/check-ledger.mjs [--json] [--root=<dir>] [--stale-days=30]
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -153,6 +154,42 @@ add(
   [...flowRows.slice(0, 10).map((x) => `:${x.i}`), ...flowSections.slice(0, 10).map((x) => `:${x.i}`)].join(' '),
 );
 if (!roundsOk) add('L4', 'FAIL', `流水外移文件缺失或为空：${ROUNDS}`);
+
+// ── L6：未接线/仅库内行的处置台账（W2 · R9 ④-K1/④-K2）─────────
+// 账本 §4 附里每一行「已写未接线 / 仅库内」都必须有一条处置（wire / defer / retire）。
+// 反假绿：双向一致（账本有的台账必须有；台账有的要么仍在账本、要么已 wire/retire 带证据），
+// 证据非空，defer 必须带到期日 —— 否则"处置"两字就是又一次口头承诺。
+const WIRING = 'docs/agent/wiring-decisions.json';
+try {
+  const dec = JSON.parse(read(WIRING));
+  const entries = dec.entries ?? [];
+  const byFile = new Map(entries.map((e) => [String(e.file), e]));
+  const openRows = allRows.filter((r) => /已写未接线|仅库内/.test(String(r.cells[r.cells.length - 1] ?? '')));
+  const miss = openRows.filter((r) => !byFile.has(String(r.cells[0] ?? '').replace(/`/g, '').trim()));
+  const badEntry = entries.filter((e) => {
+    if (!['wire', 'defer', 'retire'].includes(e.disposition)) return true;
+    if (typeof e.evidence !== 'string' || e.evidence.trim().length < 8) return true;
+    if (e.disposition === 'defer' && !/^\d{4}-\d{2}-\d{2}$/.test(String(e.expiry ?? ''))) return true;
+    return false;
+  });
+  const stillOpen = new Set(openRows.map((r) => String(r.cells[0] ?? '').replace(/`/g, '').trim()));
+  const gone = entries.filter((e) => !stillOpen.has(e.file) && !['wire', 'retire'].includes(e.disposition));
+  const problems = [
+    ...miss.slice(0, 8).map((r) => `:${r.line} ${String(r.cells[0]).trim()} 无处置`),
+    ...badEntry.slice(0, 8).map((e) => `${e.file} 处置字段不合规（${e.disposition}/${e.expiry ?? '无到期'}）`),
+    ...gone.slice(0, 8).map((e) => `${e.file} 已不在账本却仍判 defer`),
+  ];
+  add(
+    'L6',
+    problems.length ? 'FAIL' : 'PASS',
+    problems.length
+      ? `${problems.length} 处处置台账不合规（账本未接线/仅库内 ${openRows.length} 行 / 台账 ${entries.length} 条）`
+      : `账本未接线/仅库内 ${openRows.length} 行全部有处置；台账 ${entries.length} 条（wire ${entries.filter((e) => e.disposition === 'wire').length} / defer ${entries.filter((e) => e.disposition === 'defer').length} / retire ${entries.filter((e) => e.disposition === 'retire').length}），defer 均带到期日`,
+    problems.join(' | '),
+  );
+} catch (err) {
+  add('L6', 'FAIL', `处置台账不可得或无法解析：${WIRING}（${err.message.slice(0, 60)}）`);
+}
 
 // ── 降级待查清单（v4 §8 · 人工动作，不判红） ──────────────────
 const today = new Date('2026-12-25T00:00:00Z');

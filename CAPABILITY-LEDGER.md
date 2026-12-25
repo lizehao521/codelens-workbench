@@ -125,7 +125,7 @@
 | `scripts/check-file-size.mjs` | server:check:file-size,client:check:file-size | CI | CI 步骤经 npm 入口调用：server:check:file-size,client:check:file-size | 2026-12-25 | 自用中（验用） |
 | `scripts/check-ledger.mjs` | root:check:ledger | CI | CI 步骤经 npm 入口调用：root:check:ledger | 2026-12-25 | 自用中（验用） |
 | `scripts/check-review-independence.mjs` | root:check:review-independence | CI | CI 步骤经 npm 入口调用：root:check:review-independence（R8-C1 · 权限面派生 + D2 五件套六项断言） | 2026-12-25 | 自用中（验用） |
-| `scripts/check-manual-drift.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方 | — | 已写未接线 |
+| `scripts/check-manual-drift.mjs`（v2.86.3 接线：版本**声明位**精确断言 + 过时短语 + 工具数） | `npm run check:manual-drift`（W2 新增） | `.github/workflows/ci.yml` static job「手册漂移」步（阻断） | 实跑：`[PASS] 3 处版本声明位全部 = 2.86.1`、工具数 30=30；**升版 2.86.0→2.86.1 时真红过一次**（声明位 2.86.0 ≠ 2.86.1），改 README/MANUAL 六处后转绿；红例：MANUAL:291 改 2.85.1 → exit 1 | 2026-12-25 | 自用中（验用） |
 | `scripts/check-task-metadata.mjs` | server:check:task-metadata | CI | CI 步骤经 npm 入口调用：server:check:task-metadata | 2026-12-25 | 自用中（验用） |
 | `scripts/check-version-ssot.mjs` | root:check:version-ssot | CI/判据 | CI 步骤经 npm 入口调用：root:check:version-ssot | 2026-12-25 | 自用中（验用） |
 | `scripts/ci-aggregate.mjs` | （无 npm 入口） | 无 | 已分叉遗留：ci.yml 用 heredoc 聚合 needs JSON，此脚本 GATES 与 CI 不同步，不应接回 | — | 废弃 |

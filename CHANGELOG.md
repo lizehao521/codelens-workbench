@@ -6,6 +6,15 @@
 
 ## [Unreleased]
 
+## [2.86.3] - 2026-12-25
+
+### 变更（W2 · 契约与对称面：接线优先，未接线逐条给处置）
+
+- **W2-I 手册漂移闸接线（④-K1）**：`scripts/check-manual-drift.mjs` 此前是孤儿闸（无 npm 入口 / 无 CI / 无调用方）。本版加 `npm run check:manual-drift` 入口并接 `ci.yml` static 阻断步；账本该行状态 `已写未接线 → 自用中（验用）`，痕迹 = CI 步名 + 实跑读数。判据已在 v2.86.1 收紧为「版本声明位精确断言」。
+- **W2-II 未接线/仅库内处置台账 + L6 闸（④-K1/④-K2）**：新增 `docs/agent/wiring-decisions.json`（**26 条**：账本里所有「已写未接线 / 仅库内」行各一条处置 `wire/defer/retire`）；`check:ledger` 加 **L6**：账本未接线行与台账**双向一致**（多一个 = 漏处置；少一个 = 登记过期）、证据非空、`defer` 必须带到期日。读数：26 行全部有处置（wire 1 / defer 25 / retire 0），L6 PASS。
+  - 红例：删掉 `check-manual-drift` 那条处置 → `FAIL 1 处处置台账不合规`；还原 → PASS。
+  - **为什么不把 16 条全接线**：其余 25 条逐条写了不接线理由（需真实运行态 / 需 provider key / 发布链专用 / 需先做 C-2 拆分 / `reanchor-baseline --check` 当前 FAIL 需先重锚），全部带 `expiry 2027-01-24`。**"能给理由的延后"比"硬接一批跑不起来的步"诚实**。
+
 ## [2.86.2] - 2026-12-25
 
 ### 重构（W1 · 结构面：闸自己的实现不许留在配额罩外）

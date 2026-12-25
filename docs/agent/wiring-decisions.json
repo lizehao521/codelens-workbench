@@ -1,0 +1,187 @@
+{
+  "_comment": "W2 处置台账（R9 ④-K1/④-K2）：账本 §4 附里状态为「已写未接线 / 仅库内」的每一行必须在此有一条处置——wire（已接线，带证据）/ defer（延后，带到期）/ retire（废弃，带理由）。由 check:ledger L6 机检：集合双向一致 + 每条证据非空 + defer 必须带到期日。",
+  "_round": "W2 · 2026-12-25 · v2.86.3",
+  "entries": [
+    {
+      "file": "scripts/build-desktop-offline.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "桌面离线打包：需 electron/mirror 与本机工具链，CI 内不可跑；接发布工作流时再评估",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "scripts/build-desktop.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "桌面打包：同上，属发布链；接发布工作流时再评估",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "scripts/check-a12-candidate.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "A12 候选核对：依赖本地 data 目录与候选产物，CI 无产物可核",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "scripts/check-manual-drift.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "wire",
+      "evidence": "已接 ci.yml static 阻断步 `npm run --silent check:manual-drift`（W2 本轮）；判据：版本声明位精确断言（W-1 收紧），红例见 CHANGELOG 2.86.1"
+    },
+    {
+      "file": "scripts/demo-model-sync.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "演示用一次性脚本：按需人工跑，不进 CI",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "scripts/gen-changelog.mjs",
+      "ledger_status": "仅库内",
+      "disposition": "defer",
+      "evidence": "发布时人工跑（`changelog` / `changelog:release` 两入口已登记）；不接 CI：会改 CHANGELOG 文件",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "scripts/install-dsh-preset.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "安装预设：需交互式 shell 环境，CI 不适合",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "scripts/mock-model-source.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "模型源桩：仅本地离线演示",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "scripts/prepare-electron-mirror.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "镜像准备：网络依赖，发布链专用",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "scripts/reanchor-baseline.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "护栏重锚：`--check` 当前 FAIL（基线 added 2，需人工重锚）；先重锚再考虑接 `gate-self-tests`",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "scripts/release-manifest.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "发布清单生成：发布链专用",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "scripts/review/check-protected.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "protected 核对器：逐轮 D4 用；接 CI 需先定 protected 清单来源（现靠轮内人工）",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "scripts/review/summarize-vitest.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "测试报告汇总：汇报用，不阻断",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "scripts/rsi-tick.mjs",
+      "ledger_status": "仅库内",
+      "disposition": "defer",
+      "evidence": "RSI tick：`server:check:rsi-tick` 入口在但无调用方；观察 30 天再定接线或废弃",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "scripts/smoke-server-bundle.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "bundle 烟测：需构建产物，CI 里应放 build 之后单独 job",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "server/scripts/check-a12-candidate.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "server 侧 A12 核对：同 scripts 版，依赖本地产物",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "server/scripts/check-self-upgrade.mjs",
+      "ledger_status": "仅库内",
+      "disposition": "defer",
+      "evidence": "自升级护栏：需 `baseline.json`；接 CI 前须先做 C-2 拆分（留仓/外置）",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "server/scripts/failure-stats.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "失败统计：需运行态 jsonl 累积，CI 无数据",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "server/scripts/judge-audit.mjs",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "评审审计：需真实审计日志",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "server/scripts/smoke-real.mjs",
+      "ledger_status": "仅库内",
+      "disposition": "defer",
+      "evidence": "真实烟测：需 provider key 与外部服务，CI 不可跑",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "server/scripts/summarize-candidates.mjs",
+      "ledger_status": "仅库内",
+      "disposition": "defer",
+      "evidence": "候选汇总：汇报用",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "Artifacts API（P1-6）",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "端点已实现但无客户端消费方；接线需先定前端产物查看面板（属新功能，另立单）",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "UI 插件后端 API（5 端点）",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "5 端点无前端调用；接线需 UI 插件面板，属新功能单",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "治理层：权限契约 + 预算守卫",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "治理层能力有入口无消费方；接线前先定哪个 run 边界消费，属契约面单",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "RSI 测试夹具（3 个 fixture in src）",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "测试夹具放 src 下且无调用方；应迁 tests/ 或删除（结构债，到期前定）",
+      "expiry": "2027-01-24"
+    },
+    {
+      "file": "进程死亡判决（测试辅助）",
+      "ledger_status": "已写未接线",
+      "disposition": "defer",
+      "evidence": "仅测试辅助，无运行时消费方；按是否仍有测试引用决定废弃或接线",
+      "expiry": "2027-01-24"
+    }
+  ]
+}

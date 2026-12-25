@@ -1,7 +1,7 @@
 {
   "_comment": "CodeLens 版本唯一真源（SSOT）。手写只改本文件的 version / contract / released_at；四包 package.json 与四份 lock 的版本字段是**生成物**（scripts/sync-version.mjs 从本文件写入，CI 断言写入后 git diff 为空）。禁止在此写构建号（commit sha / build number）。",
-  "version": "2.86.2",
-  "contract": "2.86.2",
+  "version": "2.86.3",
+  "contract": "2.86.3",
   "released_at": "2026-12-25",
   "semver_policy": "major=对外契约破坏 / minor=能力新增 / patch=修复与治理；构建号只进产物元数据",
   "generated": [

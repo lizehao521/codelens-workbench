@@ -122,6 +122,14 @@ jobs:
           git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"
           npm run check:change-forms -- --base="origin/${{ github.base_ref }}"
 
+      - name: 手册漂移（版本声明位精确断言 / 过时短语 / 工具数）
+        run: |
+          # W2（④-K1）：这条闸此前是孤儿（"已写未接线"，无 npm 入口、无 CI 步）。
+          # 判据已在 W-1 收紧：只抓「自述手册（v / 当前版本 / 最新版本 / 版本：** / 源码 <ver>」五类声明位，
+          # 要求每个声明位紧跟的版本号 === SSOT；声明位 <3 处即 FAIL（删声明位不能变成通过）。
+          # 红例（2026-12-25 实测）：把 MANUAL:291 改成 2.85.1 → exit 1；升版 2.86.0→2.86.1 时本闸真红过一次。
+          npm run --silent check:manual-drift
+
       - name: 文档引用可达性（v4 手册载体 + `v4 §N` / `v4 第 K 轮` 引用）
         run: |
           # R1-C3：手册正文入库后，任何 §/轮号引用都必须还能解析到真实章节与轮次记录。
