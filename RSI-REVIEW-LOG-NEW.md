@@ -5483,3 +5483,16 @@ function stableStringify(value: unknown): string {
 - **账本**：`CAPABILITY-LEDGER.md` **117085 B**（轮 53 段核对通过：最近扫描/全量/口径块/§5/§6）。
 - **新判据独立复跑**：2 文件 **10/10 绿**（cross-review-merge 5 + run-report-budget-finite 5）。
 - **结论**：轮 53 **守护确认通过**。剩余风险 6 条：① D4 待重锚 → **已由 guardian 消解（784→786）**；② `cross-review --gate` 既有红（91 回归/16 阻断，需基线重锚辩论单，不擅自 `--update-baseline`）；③ 合并层不进 gate（设计边界，改基线口径须另立单）；④ `budgetUnfinished` 未知 kind→undefined（run-state.service 354/357 余 3 行）；⑤ `report.budget` 未知 kind→null（fail-closed，历史数据需人工看）；⑥ 差距 2/3/4 登记（Learnings 偏好记忆/多仓上下文/finding→候选骨架）+ 沿用（budgetAdjustment.atStep 两派口径、client visibleTriggers 词表、stableStringify 环状、sys-exec flaky）。
+
+
+---
+
+## 对账表模板（v2 · 7 列 · 含「自用状态」）
+
+> 来源：v4 §13「任务交付」的跨轮汇总对账表（7 列）。R2-C2 起新轮次照此填；**历史轮次表（6 列）不回改**——
+> 回填历史表等于篡改当时结论，只在新表里写全。示例与逐列口径见外部评审目录
+> `codelens-进化评审-2026-12-25/跨轮对账表.md`。
+
+| 编号 | 所属轮次 | 类型（修复·精炼·增强·重构·新功能） | 来源（空转/裸奔/未接线/结构债/需求） | 处理 | 自用状态 | 验收状态 |
+|---|---|---|---|---|---|---|
+| R<n>-C<m> | 轮 <n> | 新功能 / 修复 / 精炼 / 增强 / 重构 | 空转 / 裸奔 / 未接线 / 结构债 / 需求 | 一句话改动面 + 判据文件名 | 新功能 / 接线类填「自用中（验用）」+ 真实痕迹（命令 / 日志行 / CI 步骤）；其他填 — | 验收绿 / 验收绿（红→绿 N 条）/ UNEXEC |
