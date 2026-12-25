@@ -17,6 +17,7 @@ import type { ApprovalDedupService } from '../agent/approval-dedup.service.js';
 import { RETRYABLE_KINDS } from '../../types/error-kind.js';
 import type { BudgetAuthority } from '../governance/budget-authority.js';
 import { renderToolObservation, serializeToolData } from './observation-render.js';
+import { preAdmitWriteIntent } from './write-intent.js';
 import { collectWriteSnapshots, restoreWriteSnapshots } from './file-batch.js';
 import { ERR_TOOL_ABORTED, ERR_TOOL_TIMEOUT, isTaskAbort, tagToolError } from './settle-error.js';
 import { ARTIFACT_OFFLOAD_DEADLINE_MS, REVIEW_SYNC_DEADLINE_MS, TOOL_SETTLE_GRACE_MS, approvalParkBoundMs, toolTimeoutOutcome, withDeadline, withDeadlineKeepingReject } from './tool-deadline.js';
@@ -582,6 +583,16 @@ export class ToolExecutor {
       writeScope: this.deps.writeScope,
       contextOccupancy: this.deps.contextOccupancy?.(), finishReason: this.deps.finishReason?.(),
     };
+    // R4-B：写意图前置准入（词法层）。只在声明了写范围时生效；不替代 jail 之后的权威判定，
+    // 也不改变 jail 先于 scope 的顺序 —— 本层拦的是"范围声明之外的写意图"，越早拒绝越省一次磁盘动作。
+    const writeIntent = preAdmitWriteIntent(definition, args, ctx);
+    if (!writeIntent.allowed) {
+      return {
+        ok: false,
+        summary: writeIntent.reason ?? 'NOT_RUN：写范围准入拒绝',
+        error: { code: 'WRITE_GATE_CLOSED', kind: 'circuit_open', message: writeIntent.reason ?? '写范围准入拒绝', retryable: false },
+      };
+    }
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {

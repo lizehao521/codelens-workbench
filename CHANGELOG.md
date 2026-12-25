@@ -6,6 +6,26 @@
 
 ## [Unreleased]
 
+## [2.83.0] - 2026-12-25
+
+### 增强（R4-B · 执行器级写范围前置准入：写意图登记制）
+
+问题（R4-A 只解决了逐工具的补丁问题）：写范围锁原先散落在各工具里 —— `fs.write` 自己在 jail 之后判、
+`tool.forge` 在 R4-A 补了五处；**每新增一个会写盘的工具都得记得再补一次**，漏一个就是新洞。
+
+- **R4-B-C1 新能力** `server/src/services/tools/write-intent.ts`：`WRITE_INTENTS` 登记表
+  （`none` 不写盘 / `argsPath` 可从入参取沙箱内相对写目标 / `opaque` 目标在服务端计划里、入参推不出），
+  执行器在**调用 handler 之前**统一判一次；拒绝形态仍是 `WRITE_GATE_CLOSED`（沿用既有码，不新造契约）。
+- **R4-B-C2 契约变更单（对工具作者的新义务）**：新增 `category:'file'` 的工具**必须**在登记表里声明写意图，
+  漏登记由判据 `server/tests/write-intent.test.ts` 直接判红（**兼容影响：现有 7 个 file 类工具已全部登记，无一需改行为**）。
+- **三条安全约束（写在模块头，改代码不得违反）**：① 不改 jail 先于 scope 的顺序（本层只做词法前置，
+  `fs.write` 里 jail 之后的 `writeScopeFor` 仍是权威判定，本层只可能更早拒绝）；② 绝对路径不进本层
+  （落在 `allowedDirs` 面，由既有 jail 逻辑处理，避免"为了严而误拒"）；③ 推不出写目标的 `opaque` 工具在
+  **无审批闸**时拒绝（范围不可验证 + 无人把关 = fail-closed），有审批闸的放行但必须带 `scopeUnverifiable` 标记。
+- 判据：`server/tests/write-intent.test.ts`（11 例：登记完整性 + why 必填 + 6 条词法前置 + 3 条 opaque 兜底），
+  含反假绿（file 类工具数必须 ≥6，防"分类被改空所以 0 个漏登记"）。
+- 改动类型：**增强（新增执行器级强制层 + 工具作者契约义务）** → minor 2.82.1 → 2.83.0。
+
 ## [2.82.1] - 2026-12-25
 
 ### 修复（R4-A · tool.forge 的五处写盘补写范围锁）

@@ -83,7 +83,7 @@ Both install dependencies, build, generate `server/.env`, and register autostart
 | Tests | vitest + Playwright |
 | Deploy | single container (CI → GHCR → blue-green; see [release workflow](.github/workflows/release.yml)) |
 
-Version of record: `version.json` (currently 2.82.1). The four `package.json` files and lock versions are **generated** (`npm run version:sync`); CI asserts `git diff` is empty after generation, and `check:version-ssot` keeps hand-written definition points at exactly one.
+Version of record: `version.json` (currently 2.83.0). The four `package.json` files and lock versions are **generated** (`npm run version:sync`); CI asserts `git diff` is empty after generation, and `check:version-ssot` keeps hand-written definition points at exactly one.
 
 ## Security & privacy
 

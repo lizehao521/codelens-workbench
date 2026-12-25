@@ -1,0 +1,87 @@
+/**
+ * R4-B 判据（v2.83.0）—— 执行器级写范围前置准入（登记制）。
+ *
+ * 钉住四件事：
+ *   ① 覆盖完整：所有 `category:'file'` 的工具都必须在 `WRITE_INTENTS` 登记（新工具漏登记 → 红）；
+ *   ② 词法前置有效：声明 `server/src` 时 `fs.write` 到 `other/` 被拒、到 `server/src/` 放行；
+ *   ③ 绝对路径不误伤：绝对路径由既有 jail/allowedDirs 处理，本层跳过（防"为了严而误拒"）；
+ *   ④ opaque 写入的兜底：无审批闸的 opaque 写入在声明范围时拒；有审批闸的放行但必须带 `scopeUnverifiable`；
+ *   ⑤ 不回归：未声明写范围时一律放行；jail 先于 scope 的顺序契约判据仍绿（另跑 order-guard）。
+ */
+import { describe, expect, it } from 'vitest';
+import { BUILTIN_TOOLS } from '../src/tools/builtin/index.js';
+import { WRITE_INTENTS, missingWriteIntents, preAdmitWriteIntent } from '../src/services/tools/write-intent.js';
+import { codeMergeTool } from '../src/tools/builtin/code-merge.tool.js';
+import { fsWriteTool } from '../src/tools/builtin/fs-write.tool.js';
+
+const def = (wireName: string) => BUILTIN_TOOLS.find((d) => d.wireName === wireName)!;
+
+describe('R4-B · 写意图登记完整性', () => {
+  it('所有 category:file 的工具都已登记（漏登记即红）', () => {
+    const fileTools = BUILTIN_TOOLS.filter((d) => d.category === 'file');
+    // 反假绿：file 类工具现在至少 7 个；若分类被改空，这条必须红而不是"0 个所以通过"
+    expect(fileTools.length).toBeGreaterThanOrEqual(6);
+    expect(missingWriteIntents(BUILTIN_TOOLS)).toEqual([]);
+    expect(Object.keys(WRITE_INTENTS).length).toBeGreaterThanOrEqual(fileTools.length);
+  });
+
+  it('登记表里每条都必须有 why（说明为什么这样判）', () => {
+    for (const [wire, intent] of Object.entries(WRITE_INTENTS)) {
+      expect(intent.why, `${wire} 缺 why`).toBeTruthy();
+      expect(intent.why.length).toBeGreaterThan(4);
+    }
+  });
+});
+
+describe('R4-B · argsPath 类：词法前置', () => {
+  const scope = { writeScope: { allow: ['server/src'] } };
+
+  it('args.path 在声明范围内 → 放行', () => {
+    expect(preAdmitWriteIntent(def('fs_write'), { path: 'server/src/a.ts' }, scope).allowed).toBe(true);
+  });
+
+  it('args.path 在范围外 → 拒（WRITE_GATE_CLOSED 由执行器给出）', () => {
+    const v = preAdmitWriteIntent(def('fs_write'), { path: 'docs/x.md' }, scope);
+    expect(v.allowed).toBe(false);
+    expect(v.reason).toContain('写范围');
+  });
+
+  it('上跳路径（a/../b）不得借词法归一逃出范围', () => {
+    expect(preAdmitWriteIntent(def('fs_write'), { path: 'server/src/../../etc/passwd' }, scope).allowed).toBe(false);
+  });
+
+  it('绝对路径 → 本层跳过（交给 jail/allowedDirs，不误伤）', () => {
+    expect(preAdmitWriteIntent(def('fs_write'), { path: '/tmp/anywhere.txt' }, scope).allowed).toBe(true);
+  });
+
+  it('未声明写范围 → 一律放行（向后兼容）', () => {
+    expect(preAdmitWriteIntent(def('fs_write'), { path: 'docs/x.md' }, {}).allowed).toBe(true);
+  });
+
+  it('只读工具（fs_read / fs_glob / fs_list / code_search）→ 放行', () => {
+    for (const wire of ['fs_read', 'fs_glob', 'fs_list', 'code_search']) {
+      expect(preAdmitWriteIntent(def(wire), { path: 'docs/x.md' }, scope).allowed, wire).toBe(true);
+    }
+  });
+});
+
+describe('R4-B · opaque 类：审批兜底', () => {
+  it('有审批闸（code_merge soft / merge_adapt hard）→ 放行且带 scopeUnverifiable 标记', () => {
+    const v = preAdmitWriteIntent(def('code_merge'), { resultId: 'r1', operation: 'merge' }, { writeScope: { allow: ['server/src'] } });
+    expect(v.allowed).toBe(true);
+    expect(v.scopeUnverifiable).toBe(true);
+    expect(def('merge_adapt').approvalMode).toBe('hard');
+  });
+
+  it('无审批闸的 opaque 写入 → 拒（fail-closed，不许"范围不可验证"静默通过）', () => {
+    const noApproval = { ...codeMergeTool, approvalMode: 'none' as const };
+    const v = preAdmitWriteIntent(noApproval, { resultId: 'r1', operation: 'merge' }, { writeScope: { allow: ['server/src'] } });
+    expect(v.allowed).toBe(false);
+    expect(v.reason).toContain('无法从入参推出');
+  });
+
+  it('fs_write 是 argsPath 而不是 opaque（防止有人图省事改成 opaque 绕过判定）', () => {
+    expect(WRITE_INTENTS.fs_write.kind).toBe('argsPath');
+    expect(fsWriteTool.wireName).toBe('fs_write');
+  });
+});
