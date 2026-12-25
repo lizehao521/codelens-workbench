@@ -5651,4 +5651,21 @@ function stableStringify(value: unknown): string {
 
 ### ⑤ 读数
 
-（实施完成后回填：`check:value` 6/6 + `--metrics` 7/7、`check:change-forms` 8/8、`check:service-writes` 5/5、`check:defects` 三数、`node scripts/check-file-size.mjs` 0 越线。）
+tag `v2.88.0` 后终态（commit `7a4482e`）：
+
+| 闸 | 读数 |
+|---|---|
+| `check:value` | PASS **6/6**（V6 存量 WARN 1：`R37-C4: type=复核` 不回溯） |
+| `check:value -- --metrics` | PASS **7/7**（3 行，窗口 29 天；telemetry 未启用） |
+| `check:value -- --project` | PASS **6/6**（三指标 无观测/未测/0，streak=1 未冻结） |
+| `check:change-forms` | PASS **8/8**（F5：since=R12-1 起 5 张单合规；F6 SKIP 无重构单） |
+| `check:change-forms -- --base=HEAD~3` | PASS **8/8**（F4 5 src ↔ 3 test；F7 1/3 命中） |
+| `check:service-writes` | PASS **5/5**（S5：12 条 audit=line 全部回源到 symbol 体内） |
+| `check:defects` | PASS **9/9**；三数 **fixed 31 / deferred 28 / open 0**（total 59；基线 26/18/0） |
+| `check:version-ssot` / `doc-figures` / `review-independence` | PASS（六项 / 3/3 / 7/7） |
+| `check:ledger` / `doc-refs` / `manual-drift` / `env-docs` / `arch-drift` | PASS（6/6 / 8/8 / 无漂移 / 89=89 / PASS） |
+| `node scripts/check-file-size.mjs` | **1378 文件 / 0 越线**（上限 300，存量豁免 99） |
+| 夹具 | 6 文件 **49/49**（check-value 21 / check-change-forms 16 / service-writes 6 / defects 7 …） |
+
+**红→绿记录（3 条）**：① F5 首条匹配可被正文自指伪造（假绿）→ 改取末条 + 双红例；② 闸描述自指导致假红 → 文案改「必含回滚点字段」；③ `check-defects.test.ts` 硬编码「44 条」被 R12-4 写到 59 条顶红 → 同步精确计数（不是改下限）。
+**行数棘轮 8 处一度越线**：全部靠抽 lib（`change-forms-asserts` 143 / `value-metrics` 93 / `value-facts` 80 / `service-audit-log` 46），`file-size-baseline.json` 一字未改。
