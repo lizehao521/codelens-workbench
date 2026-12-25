@@ -99,7 +99,85 @@
 | 基线重锚 | `scripts/reanchor-baseline.mjs`（`--self-test` 接入 `gate-self-tests` 判据） | guardian；`gate-self-tests.test.ts` | 轮 28 `--apply`：712→727；轮 29-31 guardian 再锚至 738；轮 32 `--check`：基线 738 / 现扫 740，drift 0 / missing 0 / added **2**（轮 32 新增 2 判据，已由 guardian 重锚至 740）；轮 33 `--check`：基线 740 / 现扫 742，drift 0 / missing 0 / added **2**（轮 33 新增 2 判据，提案待 guardian）；轮 34 `--check`：基线 742 / 现扫 745，drift 0 / missing 0 / added **3**（轮 34 新增 3 判据，已由 guardian 重锚至 745）；轮 35 `--check`：基线 745 / 现扫 749，drift 0 / missing 0 / added **4**（轮 35 新增 4 判据，提案待 guardian）；轮 36 `--check`：基线 749 / 现扫 752，drift 0 / missing 0 / added **3**（轮 36 新增 3 判据，已由 guardian 重锚至 752）；轮 37 `--check`：基线 752 / 现扫 754，drift 0 / missing 0 / added **2**（轮 37 新增 2 判据，已由 guardian 重锚至 754 · 审计 `reanchor-my01nwtx-g2eh`）；轮 38 `--check`：基线 754 / 现扫 757，drift 0 / missing 0 / added **3**（轮 38 新增 3 判据，已由 guardian 重锚至 757 · 审计 `reanchor-my03qn09-r2vt`）；轮 40 `--check`：基线 757 / 现扫 759，drift 0 / missing 0 / added **2**（轮 40 新增 2 判据，已由 guardian 重锚至 759 · 审计 `reanchor-my08dp9c-qday`）；轮 41 `--check`：基线 759 / 现扫 759，drift 0 / missing 0 / added 0（辩论轮未新增判据）；轮 42 `--check`：基线 759 / 现扫 761，drift 0 / missing 0 / added **2**（write-scope-order-guard / scan-capabilities-class-methods，提案待 guardian）；轮 43 `--check`：基线 761 / 现扫 761，drift 0 / missing 0 / added 0（辩论轮未新增判据）；轮 44 `--check`：基线 761 / 现扫 765，drift 0 / missing 0 / added **4**（skill-injection-wiring / skill-inject-budget-cjk / scan-capabilities-tool-facts / scan-capabilities-client-exports，提案待 guardian；已由 guardian 重锚至 765）；轮 45 `--check`：基线 765 / 现扫 767，drift 0 / missing 0 / added **2**（budget-to-spend-cjk / token-caliber-guard，提案待 guardian）；轮 46 `--check`：基线 767 / 现扫 769，drift 0 / missing 0 / added **2**（heldout-probe-usage-fallback / sessions-usage-aggregation-guard，提案待 guardian；已由 guardian 重锚至 769）；轮 47 `--check`：基线 769 / 现扫 771，drift 0 / missing 0 / added **2**（prompt-usage-calibration-finite / provider-usage-ingest-finite，提案待 guardian；已由 guardian 重锚至 771）；轮 48 `--check`：基线 771 / 现扫 773，drift 0 / missing 0 / added **2**（heldout-p2-intercept-guard / trial-health-usage-finite，提案待 guardian；已由 guardian 重锚至 773 · 审计 `reanchor-my0ne963-ofgh`）；轮 49 `--check`：基线 773 / 现扫 776，drift 0 / missing 0 / added **3**（occupancy-ratio-finite / slot-usage-finite / thinking-downgrade-finite，提案待 guardian；已由 guardian 重锚至 776 · 审计 `reanchor-my0p5j9h-si52`）；轮 50 `--check`：基线 776 / 现扫 778，drift 0 / missing 0 / added **2**（run-report-cost-finite / run-state-cost-intake-finite，提案待 guardian；已由 guardian 重锚至 778 · 审计 `reanchor-my0qggc9-ayf0`）；轮 51 `--check`：基线 778 / 现扫 780，drift 0 / missing 0 / added **2**（hard-token-budget-fail-closed / run-report-cost-threshold-env，提案待 guardian）；轮 52 `--check`：基线 780 / 现扫 784，drift 0 / missing 0 / added **4**（token-budget-adjustment-wiring / hard-gate-nonfinite-fail-closed / run-state-finish-duration-finite / convergence-digest-json-equivalence，提案待 guardian） | 2026-12-24 | 自用中 |
 | 行数棘轮 / 覆盖率地板 / 元数据闸 | `scripts/check-file-size.mjs`、`check-coverage-floor.mjs`、`check-task-metadata.mjs` | `gate-self-tests.test.ts`（自证）+ CI/验收命令 | 轮 35 门禁实跑（1236/1236 达标 / 0 越线；agent-loop 1543/1543、executor 753/754、context-manager 293/300）；轮 36 门禁实跑（1239/1239 达标 / 0 越线；agent-loop 1543/1543、executor 753/754、context-manager 293/300）；轮 37 门禁实跑（1241/1241 达标 / 0 越线；agent-loop 1507/1543 余 36、runtime 495/534 余 39、executor 753/754、context-manager 293/300）；轮 38 门禁实跑（1244/1244 达标 / 0 越线；sessions.controller 350/350 保持、run-state 356/357 余 1）；轮 40 门禁实跑（1246/1246 达标 / 0 越线；write-guard 211/300、checkpoint.repository 170/300、plan.repository 100/300、redirect-headers 101/300）；轮 41 门禁实跑（1246/1246 达标 / 0 越线；零余量四文件 executor 753/754 余 1、run-state 356/357 余 1、sessions.controller 350/350 余 0、model-sync 673/673 余 0 → DEBATE-C3 立单）；轮 42 门禁实跑（**1248/1248 达标 / 0 越线**（含新增 2 判据文件）；DEBATE-C3：executor 753→744（/754 余 10）、run-state 356→351（/357 余 6）、sessions.controller 350→344（/350 余 6）、model-sync 673→668（/673 余 5）；上限表未动）；轮 43 门禁实跑（**1248/1248 达标 / 0 越线**；辩论轮零改动 src/tests）；轮 44 门禁实跑（**1252/1252 达标 / 0 越线**（含新增 4 判据文件）；上限表未动）；轮 45 门禁实跑（**1254/1254 达标 / 0 越线**（含新增 2 判据文件）；budget-authority 232→236 / 上限 300；上限表未动）；轮 46 门禁实跑（**1256/1256 达标 / 0 越线**（含新增 2 判据文件）；heldout-executor 140 / message.repository 283 / 上限 300；上限表未动）；轮 47 门禁实跑（**1259/1259 达标 / 0 越线**（含新增 2 判据 + usage-number.ts）；adapter 710/710 顶格未破；上限表未动）；轮 48 门禁实跑（**1261/1261 达标 / 0 越线**（含新增 2 判据文件）；trial-health 248/300、usage-number 21/300；上限表未动）；轮 49 门禁实跑（**1264/1264 达标 / 0 越线**（含新增 3 判据文件）；token-estimator / budget-downgrade / slot-usage 均 ≤300、上限表未动）；轮 50 门禁实跑（**1267/1267 达标 / 0 越线**（含新增 2 判据文件 + run-cost-caliber.ts）；run-state.service 353/357 余 4、run-state-report / run-cost-caliber ≤300、上限表未动）；轮 51 门禁实跑（**1269/1269 达标 / 0 越线**（含新增 2 判据文件）；env.ts 468/469 余 1（同行多键守线）、loop-budget 204/300、runtime 501/534、新增判据 ≤300、上限表未动）；轮 52 门禁实跑（**1273/1273 达标 / 0 越线**（含新增 4 判据文件）；agent-loop 1511/1543 余 32、run-state.service 354/357 余 3、loop-budget 230/300、convergence-detector 126/300、上限表未动）；轮 54 门禁实跑（**1278/1278 达标 / 0 越线**（含新增 2 判据文件）；run-state.service 356/357 余 1、run-state-report 183/300、上限表未动） | 2026-12-24 | 自用中 |
 | 评审偏好回放（R54-C1 · 对标差距 2 Learnings 偏好记忆） | `scripts/governance/replay-preferences.mjs`（根 `npm run preferences:replay` / `preferences:check`）；注册表 `scripts/governance/review-preferences.json`（12 条 / 4 主题） | 判据 `server/tests/scripts/preference-replay.test.ts`（8 例）；轮 54 本轮自用 | 自用：`--check` → `[OK] 12 条 / 4 主题 / source 全部存在`；对 7 个改动文件回放 → `7/12 条命中`（token ×3 / criteria ×2 / scope ×2）；只提示不进 gate | 2026-12-24 | 自用中（验用） |
-| 其余 CLI（72 个中 workflow/package 未引用的） | `scripts/*.mjs`、`server/scripts/*` | 人工运维/一次性脚本 | 未逐一接线巡检（人工触发） | — | 未登记（人工 CLI） |
+
+### §4 附 · 脚本 / CLI 逐项登记（R7 · 2026-12-25，**68 项，未登记 0**）
+
+> 口径（静态可达性，无遥测时唯一可复算口径）：**入口**（package.json script）或 **非测试调用方**（CI / 判据文件 / 被已接线的脚本 import）＝ 已接线。
+> 与 W5 报告「72 个」的差异：W5 统计含 `.sh` 与已删脚本；本轮以 `git ls-files scripts server/scripts` 实测为 **68 个 `.mjs/.cjs`**。
+> 逐项信号明细、复算命令与「无法归类」零项声明见 `codelens-进化评审-2026-12-25/阶段-CLI登记.md`。
+> 分布：**自用中（验用）43 · 仅库内 5 · 已写未接线 16 · 废弃 4**。
+> 「已写未接线」不判红：能力在、回路没接 —— 是否接线属用户取舍，逐项理由在「自用证据」列。
+
+| 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 状态 |
+|---|---|---|---|---|---|
+| `scripts/assert-env-docs.mjs` | root:check:env-docs | CI | CI 步骤经 npm 入口调用：root:check:env-docs | 2026-12-25 | 自用中（验用） |
+| `scripts/assert-tool-registry-contract.mjs` | server:check:tool-contract | CI | CI 步骤经 npm 入口调用：server:check:tool-contract | 2026-12-25 | 自用中（验用） |
+| `scripts/build-desktop-offline.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方（仅注释/文档提及） | — | 已写未接线 |
+| `scripts/build-desktop.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方（仅注释/文档提及） | — | 已写未接线 |
+| `scripts/build-hash.mjs` | server:build | CI | CI 步骤经 npm 入口调用：server:build | 2026-12-25 | 自用中（验用） |
+| `scripts/check-a12-candidate.mjs` | （无 npm 入口） | import×1 | 被 `server/scripts/check-a12-candidate.mjs` import，但该调用方自身未接线（仍在库内） | — | 已写未接线 |
+| `scripts/check-arch-drift.mjs` | root:check:arch-drift | CI | CI 步骤经 npm 入口调用：root:check:arch-drift | 2026-12-25 | 自用中（验用） |
+| `scripts/check-change-forms.mjs` | root:check:change-forms | CI | CI 步骤经 npm 入口调用：root:check:change-forms | 2026-12-25 | 自用中（验用） |
+| `scripts/check-coverage-floor.mjs` | server:check:coverage-floor,client:check:coverage-floor | CI | CI 步骤经 npm 入口调用：server:check:coverage-floor,client:check:coverage-floor | 2026-12-25 | 自用中（验用） |
+| `scripts/check-doc-refs.mjs` | root:check:doc-refs | CI | CI 步骤经 npm 入口调用：root:check:doc-refs | 2026-12-25 | 自用中（验用） |
+| `scripts/check-eval-config.mjs` | root:check:config | CI | CI 步骤经 npm 入口调用：root:check:config | 2026-12-25 | 自用中（验用） |
+| `scripts/check-file-size.mjs` | server:check:file-size,client:check:file-size | CI | CI 步骤经 npm 入口调用：server:check:file-size,client:check:file-size | 2026-12-25 | 自用中（验用） |
+| `scripts/check-ledger.mjs` | root:check:ledger | CI | CI 步骤经 npm 入口调用：root:check:ledger | 2026-12-25 | 自用中（验用） |
+| `scripts/check-manual-drift.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方 | — | 已写未接线 |
+| `scripts/check-task-metadata.mjs` | server:check:task-metadata | CI | CI 步骤经 npm 入口调用：server:check:task-metadata | 2026-12-25 | 自用中（验用） |
+| `scripts/check-version-ssot.mjs` | root:check:version-ssot | CI/判据 | CI 步骤经 npm 入口调用：root:check:version-ssot | 2026-12-25 | 自用中（验用） |
+| `scripts/ci-aggregate.mjs` | （无 npm 入口） | 无 | 已分叉遗留：ci.yml 用 heredoc 聚合 needs JSON，此脚本 GATES 与 CI 不同步，不应接回 | — | 废弃 |
+| `scripts/demo-model-sync.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方 | — | 已写未接线 |
+| `scripts/gen-changelog.mjs` | root:changelog,root:changelog:release | 无 | 有 npm 入口（root:changelog,root:changelog:release），无 CI/测试/调用方，只能手动跑；孤儿闸取舍见 阶段-孤儿闸接线.md §4.6（发布期写盘） | — | 仅库内 |
+| `scripts/governance/replay-preferences.mjs` | root:preferences:replay,root:preferences:check | CI | CI 步骤经 npm 入口调用：root:preferences:replay,root:preferences:check | 2026-12-25 | 自用中（验用） |
+| `scripts/install-dsh-preset.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方 | — | 已写未接线 |
+| `scripts/lib/candidate-stats.mjs` | （无 npm 入口） | import×1 | 被 `scripts/rsi-tick.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `scripts/lib/changelog.mjs` | root:changelog,root:changelog:release | import×1 | 被 `scripts/gen-changelog.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `scripts/lib/coverage-floor.mjs` | server:check:coverage-floor,client:check:coverage-floor | CI/import×1 | CI 步骤经 npm 入口调用：server:check:coverage-floor,client:check:coverage-floor | 2026-12-25 | 自用中（验用） |
+| `scripts/lib/file-size-ratchet.mjs` | （无 npm 入口） | import×1 | 被 `scripts/check-file-size.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `scripts/lib/ledger-coverage.mjs` | （无 npm 入口） | import×2 | 被 `scripts/check-task-metadata.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `scripts/lib/mutation-dirty-gate.mjs` | （无 npm 入口） | import×1 | 被 `scripts/mutation-probe.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `scripts/lib/mutations.mjs` | （无 npm 入口） | import×1 | 被 `scripts/mutation-probe.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `scripts/mock-model-source.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方 | — | 已写未接线 |
+| `scripts/mutation-probe.mjs` | server:check:mutation | CI | CI 步骤经 npm 入口调用：server:check:mutation | 2026-12-25 | 自用中（验用） |
+| `scripts/prepare-dist.mjs` | root:build | CI | CI 步骤经 npm 入口调用：root:build | 2026-12-25 | 自用中（验用） |
+| `scripts/prepare-electron-mirror.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方 | — | 已写未接线 |
+| `scripts/reanchor-baseline.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方 | — | 已写未接线 |
+| `scripts/release-manifest.mjs` | （无 npm 入口） | import×1 | 被 `scripts/build-desktop.mjs` import，但该调用方自身未接线（仍在库内） | — | 已写未接线 |
+| `scripts/review/check-protected.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方 | — | 已写未接线 |
+| `scripts/review/cross-review.mjs` | （无 npm 入口） | CI | CI 步骤经 npm 入口调用：（无 npm 入口） | 2026-12-25 | 自用中（验用） |
+| `scripts/review/lib/ast.mjs` | （无 npm 入口） | import×2 | 被 `scripts/review/cross-review.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `scripts/review/lib/merge-findings.mjs` | （无 npm 入口） | import×1 | 被 `scripts/review/cross-review.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `scripts/review/rules/logic-to-quality.mjs` | （无 npm 入口） | import×1 | 被 `scripts/review/cross-review.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `scripts/review/rules/quality-to-logic.mjs` | （无 npm 入口） | import×1 | 被 `scripts/review/cross-review.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `scripts/review/scan-capabilities.mjs` | root:ledger:scan | 判据 | 判据文件断言其行为（随全量测试跑） | 2026-12-25 | 自用中（验用） |
+| `scripts/review/summarize-vitest.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方 | — | 已写未接线 |
+| `scripts/rsi-tick.mjs` | server:check:rsi-tick | 无 | 有 npm 入口（server:check:rsi-tick），无 CI/测试/调用方，只能手动跑；§4.4（信息性快照，无阻断语义） | — | 仅库内 |
+| `scripts/serve-legacy.cjs` | （无 npm 入口） | 无 | legacy 静态服务，已被 server 取代 | — | 废弃 |
+| `scripts/smoke-server-bundle.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方 | — | 已写未接线 |
+| `scripts/sync-version.mjs` | root:version:sync,root:check:version-generated | CI/判据 | CI 步骤经 npm 入口调用：root:version:sync,root:check:version-generated | 2026-12-25 | 自用中（验用） |
+| `server/scripts/_merge_tasks.mjs` | （无 npm 入口） | 无 | 一次性迁移脚本（下划线前缀），迁移已完成 | — | 废弃 |
+| `server/scripts/_promote_judges.mjs` | （无 npm 入口） | 无 | 一次性晋升脚本（下划线前缀），评审已并入 judge 目录 | — | 废弃 |
+| `server/scripts/check-a12-candidate.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方 | — | 已写未接线 |
+| `server/scripts/check-rsi-contract.mjs` | server:check:rsi-contract | CI | CI 步骤经 npm 入口调用：server:check:rsi-contract | 2026-12-25 | 自用中（验用） |
+| `server/scripts/check-runtime-view.mjs` | server:check:runtime-view | CI | CI 步骤经 npm 入口调用：server:check:runtime-view | 2026-12-25 | 自用中（验用） |
+| `server/scripts/check-self-upgrade.mjs` | server:check:self-upgrade | 无 | 有 npm 入口（server:check:self-upgrade），无 CI/测试/调用方，只能手动跑；§4.3（自升级回路专用，干净 clone 会 FAIL） | — | 仅库内 |
+| `server/scripts/check-suite-floor.mjs` | server:check:suite-floor | CI | CI 步骤经 npm 入口调用：server:check:suite-floor | 2026-12-25 | 自用中（验用） |
+| `server/scripts/check-terminal-return-paths.mjs` | server:check:terminal-returns | CI | CI 步骤经 npm 入口调用：server:check:terminal-returns | 2026-12-25 | 自用中（验用） |
+| `server/scripts/failure-stats.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方 | — | 已写未接线 |
+| `server/scripts/judge-audit.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方 | — | 已写未接线 |
+| `server/scripts/lib/dispatch-evidence.mjs` | （无 npm 入口） | 无 | 被 `server/tests/self-upgrade/dispatch-evidence-recovery.test.ts` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `server/scripts/lib/dispatch-fidelity.mjs` | （无 npm 入口） | 无 | 被 `server/tests/self-upgrade/dispatch-channel-fidelity.test.ts` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `server/scripts/lib/dispatch-timeout.mjs` | （无 npm 入口） | 无 | 被 `server/tests/self-upgrade/dispatch-evidence-recovery.test.ts` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `server/scripts/lib/failure-buckets.mjs` | （无 npm 入口） | import×1 | 被 `server/scripts/failure-stats.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `server/scripts/lib/fence-diag.mjs` | （无 npm 入口） | 无 | 被 `server/tests/self-upgrade/dispatch-channel-fidelity.test.ts` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `server/scripts/lib/fence-verdict.mjs` | （无 npm 入口） | import×1 | 被 `server/scripts/check-self-upgrade.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `server/scripts/lib/judge-run-classify.mjs` | （无 npm 入口） | import×1 | 被 `server/scripts/check-self-upgrade.mjs` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `server/scripts/lib/rationale-guard.mjs` | （无 npm 入口） | 判据/import×1 | 判据文件断言其行为（随全量测试跑） | 2026-12-25 | 自用中（验用） |
+| `server/scripts/lib/sse-tail.mjs` | （无 npm 入口） | 无 | 被 `server/tests/self-upgrade/budget-ceiling-attribution.test.ts` import（调用方已接线） | 2026-12-25 | 自用中（验用） |
+| `server/scripts/run-krsi-conformance.mjs` | server:test:krsi,server:test:krsi:ci | CI | CI 步骤经 npm 入口调用：server:test:krsi,server:test:krsi:ci | 2026-12-25 | 自用中（验用） |
+| `server/scripts/smoke-real.mjs` | server:smoke | 无 | 有 npm 入口（server:smoke），无 CI/测试/调用方，只能手动跑；§4.2（需起服务 + LLM 凭据/网络） | — | 仅库内 |
+| `server/scripts/summarize-candidates.mjs` | server:test:candidates:json,server:test:candidates:report,server:check:candidates-ratchet,server:check:candidates-baseline | 无 | 有 npm 入口（server:test:candidates:json,server:test:candidates:report,server:check:candidates-ratchet,server:check:candidates-baseline），无 CI/测试/调用方，只能手动跑；§4.5（候选池 promote 流程，红是常态） | — | 仅库内 |
 
 ## 5. 逐轮巡检流水（已外移 → `docs/review/ledger-rounds.md`）
 
@@ -110,6 +188,9 @@
 
 - **结构闸（R3-C3 · v2.81.0）**：`npm run check:ledger` 四项断言（六列表头 / 状态四档基词 / 最近使用日期格式 / 两本账分离）+ 降级待查清单；
   状态出现四档外取值必须先在 `docs/agent/ledger-status-extensions.json` 登记（写 reason + review_by + exit_plan），未登记即 FAIL。
+> **R7（v2.85.0）起四档外取值集合为空**：曾经的唯一取值「未登记」已按 exit_plan 执行完毕
+> （68 个脚本/CLI 逐项归类到 §4 附，未登记 = 0），临时值在 `docs/agent/ledger-status-extensions.json` 的 `_history` 留痕后清空；
+> 以后任何新状态都必须重新登记，闸不会自动放行。
   流水一律写 `docs/review/ledger-rounds.md`，不写回本文件。
 - 每轮互审：跑 `npm run ledger:scan` 对账；新「仅库内 / 零引用 / 死导出」→ 接线单（修复/增强）或废弃单。
 - 新功能 / 接线单交付时：状态改「自用中（验用）」并填当次真实痕迹（命令 + 输出摘要 + 文件）。
