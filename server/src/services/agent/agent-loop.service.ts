@@ -29,6 +29,7 @@ import { maybeDepositLesson } from './agent-lesson-deposit.js'; import { handleT
 import { finishRun } from './agent-finish.js'; import { prepareRun, type PreparedRun } from './run-assembly.js';
 import type { RunStateService } from './run-state.service.js'; import { cleanupForgedTools } from '../tools/forged-tool-lifecycle.js';
 import { runReasonerSlot } from './run-reasoner-slot.js'; import { runRecallSlot } from './run-recall-slot.js';
+import { buildPlaybookInjection, playbookLogLine, defaultRepoRoot } from './playbook-injection.js';
 import { decideThinkingDowngrade } from './budget-downgrade.js'; import { SlotCircuitBreaker } from './slot-circuit-breaker.js';
 import { readSlotSettings } from './slot-config.js'; import { recordShadowAudit } from '../rsi/cross-generation-bridge.js';
 import { runRefineSlot } from './run-slots.js'; import { runPlanBranch } from '../plan/plan-branch.js';
@@ -617,8 +618,32 @@ export class AgentLoopService {
         buildSystemPrompt(req.taskKind, policyForPrompt, req.executionMode, this.deps.skillLibrary, req.message),
         this.deps.sandboxRoot,
       );
-      // 任务书/规划/召回段均为 run 级常量：有才拼、无则原样；三者全空时 join 恰为 base。
-      const promptParts = [systemPromptBase, briefSection, planSection, recall.section].filter(Boolean);
+      // ── R11：v4.1 手册运行时注入（可选；test 环境默认 off，沿用 exemplar 先例）──
+      // 位置：基座之后、任务书之前；手册是「干什么活的规程」，不得早于基座覆盖安全边界。
+      const playbook = buildPlaybookInjection({
+        rawMode: config.nodeEnv === 'test' ? 'off' : config.agentPlaybookInject,
+        maxTokens: config.agentPlaybookMaxTokens,
+        relPath: config.agentPlaybookPath,
+        repoRoot: defaultRepoRoot(),
+      });
+      const playbookLog = playbookLogLine(playbook);
+      if (playbookLog) console.warn(playbookLog);
+      // 段级留痕：恒记 span（含 off/missing），证明本轮确实评估过注入；runState 只在真注入时落。
+      this.recordSpan(traceId, {
+        kind: 'update',
+        name: 'playbook_inject',
+        status: playbook.degraded ? 'error' : 'ok',
+        detail: `mode=${playbook.mode}; version=${playbook.version}; sha12=${playbook.sha12}; chars=${playbook.chars}; estTokens=${playbook.estTokens}`,
+      });
+      if (playbook.section) {
+        void this.deps.runState?.playbookInjected(runId, {
+          mode: playbook.mode,
+          version: playbook.version,
+          sha12: playbook.sha12,
+        });
+      }
+      // 任务书/规划/召回段均为 run 级常量：有才拼、无则原样；全空时 join 恰为 base。
+      const promptParts = [systemPromptBase, playbook.section, briefSection, planSection, recall.section].filter(Boolean);
       const systemPrompt = promptParts.join('\n\n');
 
       // ── main loop ────────────────────────────────────────────────────────────

@@ -5578,3 +5578,30 @@ function stableStringify(value: unknown): string {
 - 另跑：`check:ledger` 6/6、`check:service-writes` 4/4、`check:env-docs` OK
 
 - 状态：验收绿（读数见 ④）
+
+---
+
+## 轮 11 · v4.1 手册自喂（运行时注入）· 单张变更单（v2.87.0 · 2026-12-26）
+
+### ① 三查结论（`raw/R11-三查.md`，188 行取证）
+
+| 查 | 结论 | 关键证据 |
+|---|---|---|
+| 存量 | 手册**运行时不注入**；`PERSONA-CODELENS-V1.md` 被 vitest 钉 sha256（`server/tests/persona-codelens.test.ts:23,31-32`），改正文必红；`AGENTS.md` 是唯一被运行时自动读取的指令文件 | `project-instructions.ts:18,53-112` |
+| 接线 | 拼装在 agent loop（`agent-loop.service.ts:616-622`），run 级一次、每次 call 复用；provider 层只做 system 角色折叠；仓库指令段**无开关**，缺文件/超长**静默**跳过并截断 8000 字符 | `system-prompt.ts:63-96`、`env-agent-slice.ts:23` |
+| 使用 | system 正文不落库不落 span；有留痕的只有 π' 经验段与召回段 → **无遥测能证明"手册进了 run"** | `trace.service.ts:35-46,107-114` |
+
+### ② 分类裁定（v4.1 §3 判定表）
+
+**接线单**，不是新功能、不是修复：既有注入点已在生产链路（`buildSystemPrompt` + 段落拼装 `filter(Boolean)+join`），缺的是"手册挂哪一段、用什么开关与降级口径"；仓库里没有第二条平行提示词装配路径，**重造即违反"能扩不重造"**。
+
+### ③ §0.5 三问（落条 `docs/review/value-check.json` 的 `R11-C1`）
+
+- **谁用**：本人（唯一第二使用方是 CodeLens 自己的 agent 循环，属"自己"，**不计入** §13.1 外部使用方）
+- **用多少**：`无观测`（今天根本没注入；接线后由 `playbook_inject` span 记实数）
+- **不用会怎样**：替代成本 **高**（替代只有 `AGENTS.md:7` 一句指路，agent 可以不读；34.8 KB 手册靠"每轮自觉打开"等于没有）
+
+### ④ 变更单
+
+- **R11-C1｜接线｜需求#用户**：v4.1 手册接进 agent 运行时（摘要+索引注入，`AGENT_PLAYBOOK_INJECT` 默认 `summary`、`MAX_TOKENS` 默认 900、`PLAYBOOK_PATH` 默认手册路径；段首 `<!-- playbook: v4.1 sha256:<12位> mode:… -->` 版本标识；四种降级各留日志；段级 `playbook_inject` span + `runState.playbookInjected`）；判据= C1 开含三问/三指标特征串且关时留 `playbook-inject:off` · C2 超预算整段降 index 不切半句 · C3 标识 sha256==文件实算值、文件改了标识没更即 FAIL · C4 非法开关值/缺文件走上限默认+warn 不崩（`server/tests/agent/playbook-injection.test.ts` ≥6 例，四红例先红后绿）+ `check:env-docs` 绿；闸门= 不改 `executor.service.ts`/write-scope/审批/jail 顺序/任何既有 check 判据，不碰 `PERSONA-CODELENS-V1.md`（被 sha256 钉死）；账本= §4 附 增 1 行（`playbook-injection.ts`，自用中·验用）
+- 回滚点：`git revert <sha>`（新增一个模块 + 三处接线，无数据面迁移）

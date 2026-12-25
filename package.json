@@ -1,6 +1,6 @@
 {
   "name": "codelens",
-  "version": "2.86.7",
+  "version": "2.87.0",
   "verify": [
     "check:config"
   ],

@@ -67,6 +67,7 @@
 |---|---|---|---|---|---|
 | RSI 自升级调度器 | `rsi/scheduler.service.ts`（`app.ts` 主模块块 `runtime.scheduler.start(...)`，`RSI_SCHEDULER_ENABLED`） | app.ts；`routes/rsi-scheduler.routes.ts` | 扫描：setInterval 8 文件之一 | 2026-12-22 | 自用中 |
 | RSI bridge / ledger / 判据塔 | `/api/v1/rsi/*` + `agent-loop.service.ts`（`rsi` 注入） | agent loop、overview、apply | 判据齐全 | 2026-12-22 | 自用中 |
+| v4.1 手册注入段（`playbook_inject`） | `server/src/services/agent/playbook-injection.ts`（读 `docs/agent/CODELENS-EVOLUTION-PLAYBOOK-v4.md`；`AGENT_PLAYBOOK_INJECT` 默认 summary） | `agent-loop.service.ts:promptParts`（run 级一次，`systemPromptBase` 之后） | **2026-12-26 端到端真跑**：本地假 upstream 收到 system 5073 字符，含 `<!-- playbook: v4.1 sha256:fbd972902907 mode:summary -->` 与「谁用/主动自用频次/外部使用方」特征串；DB span `playbook_inject` detail=`mode=summary; version=v4.1; sha12=fbd972902907; chars=1022; estTokens=710` | 2026-12-26 | 自用中（验用） |
 | 跨代 diff / evidence / contract（bridged） | `cross-generation-bridge.ts` | **`agent-loop.service.ts`（生产导入）** | 扫描：非测试调用方存在 | 2026-12-22 | 自用中 |
 | 跨代对抗（adversarial：威胁模型/防假绿/判决） | `rsi/cross-generation-adversarial.ts`（经 `patch-false-green.ts` 的 `assessPatchFalseGreen`） | **生产**：`rsi-apply.controller.ts` 片9（补丁触碰 protected 文件时调 `assessPatchFalseGreen` → `assessFalseGreen`） | 自用验用：`assessPatchFalseGreen(skip 补丁) → passed=false reasons=["skip/.only 命中: skip@1"]`；扫描：`wiring.testOnly` 不再含它 | 2026-12-22 | 自用中（验用） |
 | 片9 防假绿评估（R22-C1） | `rsi/patch-false-green.ts`（`assessPatchFalseGreen`） | `rsi-apply.controller.ts`（片9 空转调用的替代） | 判据 5 例（`tests/rsi-apply-patch-false-green.test.ts`）+ selfuse probe | 2026-12-22 | 自用中（验用） |
@@ -105,7 +106,7 @@
 > 口径（静态可达性，无遥测时唯一可复算口径）：**入口**（package.json script）或 **非测试调用方**（CI / 判据文件 / 被已接线的脚本 import）＝ 已接线。
 > 与 W5 报告「72 个」的差异：W5 统计含 `.sh` 与已删脚本；本轮以 `git ls-files scripts server/scripts` 实测为 **68 个 `.mjs/.cjs`**。
 > 逐项信号明细、复算命令与「无法归类」零项声明见 `codelens-进化评审-2026-12-25/阶段-CLI登记.md`。
-> 分布：**自用中（验用）48 · 仅库内 5 · 已写未接线 16 · 废弃 4**（= 73；R8 新增 `check-review-independence.mjs`、`check-defects.mjs`；W-1–W5 新增 `check-service-writes.mjs`、`check-doc-figures.mjs`（均 CI 阻断）与 `lib/gate-root.mjs`（被 10 个 check 脚本 import））。
+> 分布：**自用中（验用）50 · 仅库内 5 · 已写未接线 16 · 废弃 4**（= 75；R10 新增 `check-value.mjs`（外部价值闸，CI 阻断）；R11 新增 `playbook-injection.ts`（手册注入模块，段级 span 验用）· 原记录：R8 新增 `check-review-independence.mjs`、`check-defects.mjs`；W-1–W5 新增 `check-service-writes.mjs`、`check-doc-figures.mjs`（均 CI 阻断）与 `lib/gate-root.mjs`（被 10 个 check 脚本 import））。
 > 「已写未接线」不判红：能力在、回路没接 —— 是否接线属用户取舍，逐项理由在「自用证据」列。
 
 | 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 状态 |
@@ -122,6 +123,7 @@
 | `scripts/check-coverage-floor.mjs` | server:check:coverage-floor,client:check:coverage-floor | CI | CI 步骤经 npm 入口调用：server:check:coverage-floor,client:check:coverage-floor | 2026-12-25 | 自用中（验用） |
 | `scripts/check-doc-figures.mjs` | root:check:doc-figures | CI | CI 步骤经 npm 入口调用：check:doc-figures（W4 阻断步）；判据 `server/tests/scripts/check-doc-figures.test.ts`（7 例含 4 红例） | 2026-12-25 | 自用中（验用） |
 | `scripts/check-doc-refs.mjs` | root:check:doc-refs | CI | CI 步骤经 npm 入口调用：root:check:doc-refs | 2026-12-25 | 自用中（验用） |
+| `scripts/check-value.mjs` | root:check:value | CI | CI 步骤经 npm 入口调用：check:value + -- --project（R10-C1 · §0.5 三问与 §13.1 三指标）；判据 `server/tests/scripts/check-value.test.ts`（11 例含 9 红例） | 2026-12-26 | 自用中（验用） |
 | `scripts/check-eval-config.mjs` | root:check:config | CI | CI 步骤经 npm 入口调用：root:check:config | 2026-12-25 | 自用中（验用） |
 | `scripts/check-file-size.mjs` | server:check:file-size,client:check:file-size | CI | CI 步骤经 npm 入口调用：server:check:file-size,client:check:file-size | 2026-12-25 | 自用中（验用） |
 | `scripts/check-ledger.mjs` | root:check:ledger | CI | CI 步骤经 npm 入口调用：root:check:ledger | 2026-12-25 | 自用中（验用） |

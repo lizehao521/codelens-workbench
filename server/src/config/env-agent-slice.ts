@@ -52,6 +52,15 @@ export const AGENT_SLICE_ENV_SCHEMA = {
   AGENT_AUTO_APPROVE_EXEC: z.string().default(''),
   /** 更宽一档：连 exec 的两步确认也降为免审批（仅白名单命令 + 沙箱 cwd）。 */
   AGENT_AUTO_APPROVE_TWO_STEP: z.string().default(''),
+  /**
+   * R11：v4.1 演化手册运行时注入开关；`off` / `summary` / `full`。
+   * 非法值由消费侧回落 `summary`（不启动失败）；`nodeEnv==='test'` 时默认 off（沿用 exemplar 先例）。
+   */
+  AGENT_PLAYBOOK_INJECT: z.string().default('summary'),
+  /** R11：手册注入段 token 预算上限（200–4000；越界/非数字由解析层回落默认 900）。 */
+  AGENT_PLAYBOOK_MAX_TOKENS: z.string().default('900'),
+  /** R11：手册文件路径（相对仓库根；绝对路径拒绝，消费侧 fail-closed）。 */
+  AGENT_PLAYBOOK_PATH: z.string().default('docs/agent/CODELENS-EVOLUTION-PLAYBOOK-v4.md'),
 } as const;
 
 /** 片4/片6 配置字段（合并进 AppConfig）。 */
@@ -75,6 +84,12 @@ export interface AgentSliceConfig {
   agentHardTokenBudget: number;
   agentAutoApproveExec: boolean;
   agentAutoApproveTwoStep: boolean;
+  /** R11：手册注入开关原始值（off / summary / full；非法值消费侧回落 summary）。 */
+  agentPlaybookInject: string;
+  /** R11：手册注入段 token 预算上限（200–4000，越界/非数字回落 900）。 */
+  agentPlaybookMaxTokens: number;
+  /** R11：手册文件路径（相对仓库根）。 */
+  agentPlaybookPath: string;
 }
 
 /** 从已校验的环境变量解析出本切片配置。 */
@@ -91,6 +106,9 @@ export function mapAgentSliceConfig(env: {
   AGENT_HARD_TOKEN_BUDGET: number;
   AGENT_AUTO_APPROVE_EXEC: string;
   AGENT_AUTO_APPROVE_TWO_STEP: string;
+  AGENT_PLAYBOOK_INJECT: string;
+  AGENT_PLAYBOOK_MAX_TOKENS: string;
+  AGENT_PLAYBOOK_PATH: string;
 }): AgentSliceConfig {
   return {
     agentRecallEnabled: parseBool(env.AGENT_RECALL_ENABLED),
@@ -105,5 +123,24 @@ export function mapAgentSliceConfig(env: {
     agentHardTokenBudget: env.AGENT_HARD_TOKEN_BUDGET,
     agentAutoApproveExec: parseBool(env.AGENT_AUTO_APPROVE_EXEC),
     agentAutoApproveTwoStep: parseBool(env.AGENT_AUTO_APPROVE_TWO_STEP),
+    agentPlaybookInject: env.AGENT_PLAYBOOK_INJECT.trim(),
+    agentPlaybookMaxTokens: parsePlaybookMaxTokens(env.AGENT_PLAYBOOK_MAX_TOKENS),
+    agentPlaybookPath: env.AGENT_PLAYBOOK_PATH.trim(),
   };
+}
+
+/** R11：手册预算解析；非数字 / 越界（200–4000）回落默认 900 + warn，不启动失败。 */
+const PLAYBOOK_MAX_TOKENS_DEFAULT = 900;
+const PLAYBOOK_MAX_TOKENS_MIN = 200;
+const PLAYBOOK_MAX_TOKENS_MAX = 4000;
+
+function parsePlaybookMaxTokens(raw: string): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < PLAYBOOK_MAX_TOKENS_MIN || n > PLAYBOOK_MAX_TOKENS_MAX) {
+    console.warn(
+      `[env] AGENT_PLAYBOOK_MAX_TOKENS=${JSON.stringify(raw)} 越界/非数字，回落默认 ${PLAYBOOK_MAX_TOKENS_DEFAULT}`,
+    );
+    return PLAYBOOK_MAX_TOKENS_DEFAULT;
+  }
+  return Math.trunc(n);
 }

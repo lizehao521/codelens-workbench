@@ -6,6 +6,22 @@
 
 ## [Unreleased]
 
+## [2.87.0] - 2026-12-26
+
+### 新增（R11-C1 · 接线 · v4.1 手册自喂：把规程接进 agent 运行时）
+
+- **分类裁定：接线单**（不是新功能、不是修复）。依据 `raw/R11-三查.md`：既有注入点已在生产链路（`buildSystemPrompt` `system-prompt.ts:63` + 段落拼装 `agent-loop.service.ts:616-622`），仓库里没有第二条提示词装配路径 —— 重造即违反"能扩不重造"。
+- **注入形态：摘要 + 索引（不注入 34.8 KB 全文）**。实测三档：①全文 34,790 字节 ≈ 11.6k tok；②摘要 **1022 字符 / 710 tok**；③索引 **946 字符 / 553 tok**；指针兜底 172 字符 / 92 tok。裁定 ②+③：①的每轮成本换不到"逐条执行"。
+- **段首版本标识**：`<!-- playbook: v4.1 sha256:fbd972902907 mode:summary -->`，sha12 与文件实算值比对（文件改了标识没更 → 测试 FAIL），版本串只从文件 meta 读，不硬编码。
+- **开关（跟随 `AGENT_RECALL_*` 风格）**：`AGENT_PLAYBOOK_INJECT`（`off|summary|full`，默认 `summary`，test 环境 off）、`AGENT_PLAYBOOK_MAX_TOKENS`（默认 900，越界/非数字回落 900 + warn）、`AGENT_PLAYBOOK_PATH`（默认手册路径，绝对路径 fail-closed）。
+- **降级（不许静默）**：`playbook-inject:off|missing|invalid-value|degraded`（`degraded` 分 `over-budget` / `index-over-budget` / `no-version-meta`）；超预算**整段替换**为 index/pointer，**任何情况下不出现被切一半的句子**。
+- **遥测**：段级 span `playbook_inject`（detail `mode/version/sha12/chars/estTokens`，≤500 字符）+ `runState.playbookInjected`；不落 system 正文（34 KB × 每 run 不划算）。
+- **自用验用（v4 §7 铁律 5，真跑，不是单测）**：起真实服务 + 本地假 upstream，`POST /api/v1/agent/stream` 端到端走通 —— upstream 收到 system **5073 字符**，含版本标识与「谁用 / 主动自用频次 / 外部使用方」三组特征串；DB 里落 span `playbook_inject` `status=ok` `detail=mode=summary; version=v4.1; sha12=fbd972902907; chars=1022; estTokens=710`。账本 `CAPABILITY-LEDGER.md` 该行状态 **自用中（验用）**。
+- 判据：`server/tests/agent/playbook-injection.test.ts` **10/10**（C1×2 / C2×2 / C3×1 / C4×2 / 正常路径 / resolvePlaybookMode / env 映射），先红（模块不存在）后绿；`check:env-docs` 89=89；`check:file-size` 0 越线（新模块 295 行 ≤300）。
+- 边界：未碰 `executor.service.ts` / `PERSONA-CODELENS-V1.md`（仍被 sha256 钉死）/ 既有 check 脚本 / 既有 env 语义；无新依赖。
+- 独立性：D0s（新增只读注入模块 + 三处接线，未触写范围/审批/jail 顺序/契约文件；段级证据由 span 与端到端真跑留痕）
+
+
 ## [2.86.7] - 2026-12-26
 
 ### 文档（type=docs · R10-C1 · 手册 v4 → v4.1：补外部价值校验与项目级止损判据，并让规程真的被用起来）

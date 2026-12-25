@@ -168,6 +168,16 @@ export interface RunThinkingDowngradeRecord {
   reason: string;
 }
 
+/** R11：本 run 的 v4.1 手册注入事实（真注入才落；只进 trace/报告，不落 system 正文）。 */
+export interface RunPlaybookRecord {
+  /** 实际生效档位（summary / index / pointer / full）。 */
+  mode: string;
+  /** 文件 meta 版本串。 */
+  version: string;
+  /** 文件 sha256 前 12 位指纹。 */
+  sha12: string;
+}
+
 export interface RunStateData {
   runId: string;
   sessionId: string;
@@ -196,6 +206,8 @@ export interface RunStateData {
   recall?: RunRecallRecord;
   /** 片6：本 run 发生过的思考降档（按 step 去重；关闭时为缺省）。 */
   downgrades?: RunThinkingDowngradeRecord[];
+  /** R11：本 run 的手册注入事实（关闭/缺失时为缺省，保证零回归）。 */
+  playbookInjected?: RunPlaybookRecord;
 }
 
 export type RunOutcome = 'completed' | 'budget_exhausted' | 'aborted' | 'error' | 'converged' | 'max_iterations';

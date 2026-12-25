@@ -38,6 +38,19 @@
   },
   "entries": [
     {
+      "id": "R11-C1",
+      "round": 11,
+      "type": "接线",
+      "title": "v4.1 手册接进 agent 运行时（摘要+索引注入 + 版本标识 + 四种降级日志）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "高",
+      "alt_cost_reason": "替代只有 AGENTS.md:7 的一句指路，agent 可以选择不读；34.8 KB 手册靠每轮自觉打开等于没有替代物",
+      "verdict": "立项",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
       "id": "R10-C1",
       "round": 10,
       "type": "增强",

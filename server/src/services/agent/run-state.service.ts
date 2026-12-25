@@ -20,7 +20,7 @@ import type {
   RunDegradedSlotRecord,
   RunErrorRecord,
   RunFileChangeRecord,
-  RunRecallRecord, RunReport, RunStageName, RunStateData, RunThinkingDowngradeRecord, RunToolRecord,
+  RunPlaybookRecord, RunRecallRecord, RunReport, RunStageName, RunStateData, RunThinkingDowngradeRecord, RunToolRecord,
 } from '../../types/run-state.js';
 
 export interface RunStateStartInput {
@@ -261,6 +261,7 @@ export class RunStateService {
       this.write(state);
     });
   }
+  playbookInjected(runId: string, record: RunPlaybookRecord): Promise<void> { return this.enqueueWrite(runId, () => { const s = this.read(runId); if (s) { s.playbookInjected = record; this.write(s); } }); }
 
   /** 片6：记录思考降档，按 (runId, step) 去重（重试同一步只留首条，避免降档次数失真）。 */
   budgetDowngrade(runId: string, record: RunThinkingDowngradeRecord): Promise<void> {
