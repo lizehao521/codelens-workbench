@@ -69,6 +69,16 @@ jobs:
           npm run typecheck --prefix server
           npm run typecheck --prefix client
 
+      - name: 版本 SSOT 生成链（写后 git diff 必须为空）
+        run: |
+          # version.json 是唯一手写真值；四包与四 lock 由脚本生成。
+          # 若「跑完生成链仍有 diff」，说明有人手改了生成物或漏跑 version:sync。
+          node scripts/sync-version.mjs
+          git diff --exit-code -- version.json package.json package-lock.json \
+            server/package.json server/package-lock.json client/package.json client/package-lock.json \
+            desktop/package.json desktop/package-lock.json
+          node scripts/check-version-ssot.mjs
+
       - name: 双向审查（逻辑→质量 × 质量→逻辑）
         shell: bash
         run: |

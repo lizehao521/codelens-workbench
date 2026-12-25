@@ -1,6 +1,6 @@
 {
   "name": "codelens",
-  "version": "2.79.1",
+  "version": "2.79.2",
   "verify": [
     "check:config"
   ],
@@ -23,7 +23,9 @@
     "ledger:scan": "node scripts/review/scan-capabilities.mjs",
     "preferences:replay": "node scripts/governance/replay-preferences.mjs",
     "preferences:check": "node scripts/governance/replay-preferences.mjs --check",
-    "check:version-ssot": "node scripts/check-version-ssot.mjs"
+    "check:version-ssot": "node scripts/check-version-ssot.mjs",
+    "version:sync": "node scripts/sync-version.mjs",
+    "check:version-generated": "node scripts/sync-version.mjs --check"
   },
   "engines": {
     "node": ">=22.5.0"

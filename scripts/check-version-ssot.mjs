@@ -23,7 +23,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const argRoot = process.argv.find((a) => a.startsWith('--root='));
+const ROOT = argRoot ? path.resolve(argRoot.slice('--root='.length)) : path.resolve(HERE, '..');
 const json = process.argv.includes('--json');
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
 const results = [];
@@ -40,15 +42,68 @@ const cmp = (a, b) => {
   return 0;
 };
 
-// ── V1：SSOT 唯一
+// ── V1：SSOT 唯一（阶段② 收紧：手写定义点必须 == 1，生成物不计入）
 const ssotPath = path.join(ROOT, 'version.json');
-if (!existsSync(ssotPath)) {
-  add('V1', 'FAIL', 'version.json 不存在（SSOT 缺失）');
-} else {
-  add('V1', 'PASS', 'SSOT = version.json');
-}
 const ssot = existsSync(ssotPath) ? JSON.parse(read('version.json')) : {};
 const V = String(ssot.version ?? '');
+const generated = Array.isArray(ssot.generated) ? ssot.generated.map(String) : [];
+/** 文档面：与 packages 同理，是「对外声明当前版本」的生成物（值由人按 SSOT 填，V2 逐处断言）。 */
+const docsDeclared = [
+  'README.md',
+  'README.en.md',
+  'docs/agent/CODELENS-MANUAL.md',
+  'CHANGELOG.md',
+  ...(Array.isArray(ssot.generated_docs) ? ssot.generated_docs.map(String) : []),
+];
+
+if (!existsSync(ssotPath)) {
+  add('V1', 'FAIL', 'version.json 不存在（SSOT 缺失）');
+} else if (generated.length === 0) {
+  add('V1', 'FAIL', 'SSOT = version.json，但未声明 generated（生成物清单缺失，无法区分真值/副本）');
+} else {
+  // ① 生成物必须都等于 SSOT（否则「生成链」只是名义上的）
+  const stale = [];
+  for (const rel of generated) {
+    const abs = path.join(ROOT, rel);
+    if (!existsSync(abs)) { stale.push(`${rel}=<缺失>`); continue; }
+    const d = JSON.parse(read(rel));
+    for (const v of [d.version, d.packages?.['']?.version]) {
+      if (v !== undefined && v !== V) stale.push(`${rel}=${v}`);
+    }
+  }
+  // ② 全仓扫描：除 version.json / 生成物 / 声明过的文档面之外，不得再有手写版本定义点
+  const declared = new Set(['version.json', ...generated, ...docsDeclared]);
+  const handWritten = [];
+  if (V) {
+    let files = [];
+    try {
+      files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+        .split('\0').filter(Boolean);
+    } catch { files = []; }
+    const needle = new RegExp(`"version"\\s*:\\s*"${V.replace(/\./g, '\\.')}"|版本：\\*\\*${V.replace(/\./g, '\\.')}\\*\\*`);
+    for (const rel of files) {
+      if (declared.has(rel) || rel.startsWith('node_modules/')) continue;
+      const abs = path.join(ROOT, rel);
+      try {
+        if (!existsSync(abs)) continue;
+        const st = readFileSync(abs);
+        if (st.length > 512 * 1024) continue;
+        const text = st.toString('utf8');
+        if (needle.test(text)) handWritten.push(rel);
+      } catch { /* 二进制/不可读文件跳过 */ }
+    }
+  }
+  const ok = stale.length === 0 && handWritten.length === 0;
+  add(
+    'V1',
+    ok ? 'PASS' : 'FAIL',
+    `SSOT = version.json；手写定义点 ${handWritten.length === 0 ? 1 : 1 + handWritten.length} 处` +
+      `（生成物 ${generated.length} 个已声明、不计入：npm 强制 package.json.version 字段，理由见 version.json.generated_reason）`,
+    stale.length === 0 && handWritten.length === 0
+      ? ''
+      : `生成链漂移：${stale.join('；') || '无'}；未登记的手写定义点：${handWritten.join('；') || '无'}`,
+  );
+}
 
 // ── V2：12 处检查面逐处断言（只断言「值相等」，不改引用方式）
 const refs = [];

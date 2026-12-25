@@ -1,7 +1,18 @@
 {
-  "_comment": "CodeLens 版本唯一真源（SSOT · C′ 阶段①）。只读：由 scripts/check-version-ssot.mjs 与四包 package.json 引用点比对；阶段② 才把这些引用点改成读取本文件。禁止在此写构建号（commit sha / build number）。",
-  "version": "2.79.1",
-  "contract": "2.79.1",
+  "_comment": "CodeLens 版本唯一真源（SSOT）。手写只改本文件的 version / contract / released_at；四包 package.json 与四份 lock 的版本字段是**生成物**（scripts/sync-version.mjs 从本文件写入，CI 断言写入后 git diff 为空）。禁止在此写构建号（commit sha / build number）。",
+  "version": "2.79.2",
+  "contract": "2.79.2",
   "released_at": "2026-12-25",
-  "semver_policy": "major=对外契约破坏 / minor=能力新增 / patch=修复与治理；构建号只进产物元数据"
+  "semver_policy": "major=对外契约破坏 / minor=能力新增 / patch=修复与治理；构建号只进产物元数据",
+  "generated": [
+    "package.json",
+    "package-lock.json",
+    "server/package.json",
+    "server/package-lock.json",
+    "client/package.json",
+    "client/package-lock.json",
+    "desktop/package.json",
+    "desktop/package-lock.json"
+  ],
+  "generated_reason": "npm 强制 package.json 必须有 version 字段（物理上删不掉），lock 顶层与 packages[\"\"] 的 version 由 npm 从 package.json 派生；这两类字段无法改成 import/引用，故按生成物处理：值由 SSOT 写入、判据只承认「等于 SSOT 且生成链无漂移」，不把它们计入手写定义点。文档面（README / README.en / 手册 / CHANGELOG）同为生成物，由 V2 逐处断言。"
 }

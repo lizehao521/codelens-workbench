@@ -6,6 +6,20 @@
 
 ## [Unreleased]
 
+## [2.79.2] - 2026-12-25
+
+### 工具与文档（C′ 阶段② · 版本生成链 · 手写定义点 9 → 1）
+- `version.json` 声明 `generated`（8 个生成物：四包 `package.json` + 四份 `package-lock.json`）与 `generated_reason`：
+  npm 强制 `package.json.version` 字段不可删，lock 顶层与 `packages[""].version` 由 npm 派生 → 三类字段按**生成物**处理。
+- 新增 `scripts/sync-version.mjs`（`npm run version:sync`）：从 SSOT 写入 12 处版本点；写入前校验「JSON 往返字节相同」
+  （npm 的写盘格式可精确复现），不一致即拒绝改写，避免结构化作序把整份 lock 重排成巨大 diff。
+  `--check` 只读模式有漂移即 exit 1；`--root=<dir>` 供判据在临时树复算。
+- `scripts/check-version-ssot.mjs` V1 收紧：手写定义点必须 == 1（`version.json`），生成物不计入；
+  另加全仓 `git ls-files` 扫描，除 SSOT / 已声明生成物 / 声明过的文档面外出现版本定义点即 FAIL（防"漏登记的第二个真源"）。
+- CI：`static` job 新增「版本 SSOT 生成链」步骤 —— `node scripts/sync-version.mjs` 后 `git diff --exit-code`（写入必须为空）+ 六项检查。
+- 判据：`server/tests/version-ssot-check.test.ts` 扩到 8 例（新增生成链写入/漂移/往返锚/勿手工改 lock 四类）。
+- 实测：手写定义点 **9 → 1**；引用点 17 处仍全等于 SSOT；六项 6/6 PASS。
+
 ## [2.79.1] - 2026-12-25
 
 ### 工具与文档（C′ 阶段① · 版本 SSOT 落地 · 零行为改动）
