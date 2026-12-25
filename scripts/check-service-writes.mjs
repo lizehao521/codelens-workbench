@@ -12,11 +12,14 @@
  *     2) 静态**分级**：`guard=jail` 的写点必须指向 jail/writeScopeFor；`guard=internal` 的写点
  *        必须给审计（有审计行 → `audit=line`；没有 → `audit=gap` + gap_reason + expiry）。
  *
- * 四项断言：
+ * 五项断言：
  *   S1 集合双向一致 —— 扫描到的文件集合 == 登记表文件集合（多一个 = 未登记写点；少一个 = 登记过期）
- *   S2 字段合规     —— guard ∈ {jail,internal}；target/constraint 非空且 constraint 指得到来源（含 `:`）
+ *   S2 字段合规     —— guard ∈ {jail,internal}；target/constraint 非空且 constraint 指得到来源（含 `:`）；
+ *                       accepted=true 的 gap 行必须给 reason（≥8 字）；symbol 为字符串或 null
  *   S3 内部写点可交代 —— audit ∈ {line,gap}；gap 必须带 gap_reason（≥8 字）+ expiry（YYYY-MM-DD）
  *   S4 反假绿       —— 扫到 0 个文件即 FAIL；jail 行必须出现 jail/writeScopeFor 字样（不许写"内部实现"糊过去）
+ *   S5 审计调用回源 —— audit=line 的 internal 行必须在源文件里 grep 到 `appendServiceAudit(` / `writeAuditLog(` 审计调用；
+ *                       登记了 symbol 的还必须落在该 symbol 体内。只在 JSON 写"已接线"而源文件无调用 = FAIL。
  *
  * 退出码：0 = 全 PASS；1 = 存在 FAIL；2 = 登记表不可得。
  * 用法：node scripts/check-service-writes.mjs [--json]
@@ -42,6 +45,60 @@ function walk(dir, out = []) {
     else if (e.name.endsWith('.ts') && !e.name.endsWith('.test.ts')) out.push(abs);
   }
   return out;
+}
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * 校验审计调用是否落在登记的 symbol 体内。
+ * symbol 形如 `appendKnowledgeBaseItem` / `McpConfigStore.save` / `RsiBridgeService._compare`；
+ * 取最后一段作为函数/方法名，定位声明后按花括号配对截出函数体，在体内 grep 审计调用
+ * （`appendServiceAudit(` 服务层写点 / `writeAuditLog(` 重锚审计，二者任一即算回源）。
+ */
+const AUDIT_CALLS = ['appendServiceAudit(', 'writeAuditLog('];
+function hasAuditCall(text) {
+  return AUDIT_CALLS.some((c) => text.includes(c));
+}
+function auditCallInSymbol(text, symbol) {
+  if (!symbol) return { ok: hasAuditCall(text), reason: '' };
+  const bare = symbol.split('.').pop();
+  const declRe = new RegExp(
+    `(?:function\\s+${escapeRe(bare)}\\b|(?:private|public)\\s+(?:async\\s+)?${escapeRe(bare)}\\b|(?:async\\s+)?${escapeRe(bare)}(?=\\s*\\())`
+  );
+  const m = declRe.exec(text);
+  if (!m) return { ok: false, reason: `symbol \`${symbol}\` 在源文件未定位到声明` };
+  // 先跳过参数列表（括号配对），再定位函数体花括号——类型注解里的 `{}` 不能算函数体边界。
+  const parenStart = text.indexOf('(', m.index);
+  if (parenStart < 0) return { ok: false, reason: `symbol \`${symbol}\` 参数列表无 \`(\`` };
+  let depth = 0;
+  let pi = parenStart;
+  for (; pi < text.length; pi++) {
+    if (text[pi] === '(') depth++;
+    else if (text[pi] === ')') { depth--; if (depth === 0) break; }
+  }
+  // 跳过返回类型注解：签名尾 `): { 类型 } {` 的第一个 `{` 是类型对象，不是函数体。
+  const matchBrace = (from) => {
+    let d = 0;
+    for (let k = from; k < text.length; k++) {
+      if (text[k] === '{') d++;
+      else if (text[k] === '}') { d--; if (d === 0) return k; }
+    }
+    return -1;
+  };
+  let braceStart = text.indexOf('{', pi);
+  if (braceStart < 0) return { ok: false, reason: `symbol \`${symbol}\` 体无 \`{\` 边界` };
+  const typeClose = matchBrace(braceStart);
+  if (typeClose >= 0) {
+    let q = typeClose + 1;
+    while (q < text.length && /\s/.test(text[q])) q++;
+    if (text[q] === '{') braceStart = q;
+  }
+  const bodyEnd = matchBrace(braceStart);
+  if (bodyEnd < 0) return { ok: false, reason: `symbol \`${symbol}\` 函数体花括号不配对` };
+  const body = text.slice(braceStart, bodyEnd + 1);
+  return hasAuditCall(body)
+    ? { ok: true, reason: '' }
+    : { ok: false, reason: `审计调用不在 symbol \`${symbol}\` 体内` };
 }
 
 // ── 扫描 ──────────────────────────────────────────────────
@@ -101,6 +158,14 @@ for (const e of entries) {
   if (guard === 'jail' && !/jail|writeScopeFor/i.test(String(e.constraint))) {
     badField.push(`${e.file} guard=jail 但 constraint 未提 jail/writeScopeFor（不许写"内部实现"糊过去）`);
   }
+  if ('symbol' in e && e.symbol !== null && typeof e.symbol !== 'string') {
+    badField.push(`${e.file} symbol 必须为字符串或 null`);
+  }
+  if (e.accepted === true) {
+    if (typeof e.reason !== 'string' || e.reason.trim().length < 8) {
+      badField.push(`${e.file} accepted=true 但 reason 为空或过短（量化到期判据）`);
+    }
+  }
 }
 add('S2', badField.length ? 'FAIL' : 'PASS', badField.length ? `${badField.length} 处字段不合规` : `${entries.length} 行 guard/target/constraint 全部合规`, badField.slice(0, 8).join(' | '));
 
@@ -126,6 +191,31 @@ add(
     ? `${badAudit.length} 处内部写点不可交代`
     : `内部写点 ${internal} 个：有审计行 ${entries.filter((e) => e.audit === 'line').length} / 明示 gap ${entries.filter((e) => e.audit === 'gap').length}（jail 写点 ${jail} 个）`,
   badAudit.slice(0, 8).join(' | '),
+);
+
+// S5 审计调用回源（反假绿：登记表写"已接线"必须在源文件 grep 到真实审计调用）
+const badAuditSource = [];
+for (const e of entries.filter((x) => x.guard === 'internal' && x.audit === 'line')) {
+  const abs = join(ROOT, String(e.file));
+  if (!existsSync(abs)) {
+    badAuditSource.push(`${e.file} 源文件不存在`);
+    continue;
+  }
+  const text = readFileSync(abs, 'utf8');
+  if (!hasAuditCall(text)) {
+    badAuditSource.push(`${e.file} 源文件 grep 不到审计调用（appendServiceAudit(/writeAuditLog(）`);
+    continue;
+  }
+  const res = auditCallInSymbol(text, e.symbol ? String(e.symbol) : null);
+  if (!res.ok) badAuditSource.push(`${e.file} ${res.reason}`);
+}
+add(
+  'S5',
+  badAuditSource.length ? 'FAIL' : 'PASS',
+  badAuditSource.length
+    ? `${badAuditSource.length} 行审计行未在源文件回源到审计调用`
+    : `audit=line 行 ${entries.filter((e) => e.audit === 'line').length} 条：源文件均回源到审计调用${entries.filter((e) => e.symbol).length ? '（symbol 体内定位）' : ''}`,
+  badAuditSource.slice(0, 8).join(' | '),
 );
 
 report();

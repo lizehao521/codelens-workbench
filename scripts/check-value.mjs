@@ -1,50 +1,43 @@
 #!/usr/bin/env node
 /**
- * 外部价值闸 · 只读检查（R10-C1，v2.86.7 / 手册 v4.1）。
- *
- * 为什么加这条闸：
- *   v4.1 §0.5 立了三问（谁用 / 用多少 / 不用会怎样），§13.1 立了三指标（主动自用频次 / 维护成本 / 外部使用方）。
- *   但"写在手册里"和"被用起来"是两件事——上一轮 44 条缺陷、13 张旧单全部只有"自用中"，
- *   没有任何一条能回答"除了我，还有谁用 / 不用会怎样"。所以三问必须有**机检载体**，否则它只是散文。
- *
- * 五项断言（V5 只在 --project 下输出，不参与 PASS/FAIL）：
- *   V1 数据面契约 —— `docs/review/value-check.json` 存在、可解析、`entries` 非空（反假绿：空表不算落地）；
- *                    每条的枚举、`recheck_date`、`id` 唯一性逐条校验。
- *   V2 新增单三问齐备 —— 日志里 `<!-- value-check: since=<变更单 id> -->` 声明的那张单**及其之后**的变更单，
- *                    必须在 `entries` 里有对应条目；缺 = FAIL。**只对新增生效**，存量靠 exempt 登记，不回溯。
- *                    为何不用数字 floor：日志同时存在两套轮号（治理轮 R30–R53 与 v4 文档面轮 R10），
- *                    数字比较会把 62 张历史单误判成"新增单"（首跑真实踩到，见报告 §生效验证）。
- *   V3 判定一致性（反假绿） —— `替代成本=零` 却判「立项」= FAIL（含"调用次数=0"与"无观测"两种写法）；
- *                    `结论=私人自用` 但`谁用`写了外部方 = FAIL（自报矛盾）；`结论=立项` 必须写明 `谁用`。
- *   V4 豁免纪律 —— 豁免条目必须有 `exempt_reason`（≥10 字）与 `recheck_date`；
- *                    **since 之后的新增单不得豁免**；豁免到期未复核 = FAIL（到期就收，见 §13.1 口径）。
- *   V5 项目级读数（`--project`） —— 输出 §13.1 三指标当前值 + 连续不达标窗口数 + 是否触发冻结。
- *                    本项**不判红**：指标未达标是事实，不是脚本错；闸红只留给"数据假"和"规则被绕过"。
- *
- * 退出码：0 = 全 PASS（V5 不影响退出码）；1 = 存在 FAIL。
- * 用法：node scripts/check-value.mjs [--json] [--root=<dir>] [--project]
+ * 外部价值闸 · 只读检查（R10-C1；R12-2/R12-3 扩 V6–V9）。
+ * 三问（谁用/用多少/不用会怎样）与 §13.1 三指标必须有可复核的机检载体，不能只写在手册里。
+ *   V1 数据面契约 / V2 新增单三问齐备 / V3 判定一致性 / V4 豁免纪律 / V5 项目级读数(不判红)
+ *   V6 类型枚举一致（新增 FAIL，存量 WARN）/ V7 对外面一致 / V8 三查指针可解析
+ *   V9 指标登记台账（--metrics 通道，判定见 lib/value-metrics.mjs）
+ * 退出码 0=全 PASS（SKIP/INFO/WARN 不影响）；1=存在 FAIL。
+ * 用法：node scripts/check-value.mjs [--json] [--root=<dir>] [--project] [--metrics]
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { rootFromHere } from './lib/gate-root.mjs';
+import { evaluateMetricsLog } from './lib/value-metrics.mjs';
+import {
+  loadTypeEnum,
+  parseLogTickets,
+  resolvePointers,
+} from './lib/value-facts.mjs';
 
 const argRoot = process.argv.find((a) => a.startsWith('--root='));
 const ROOT = argRoot ? path.resolve(argRoot.slice('--root='.length)) : rootFromHere(import.meta.url);
 const json = process.argv.includes('--json');
 const projectMode = process.argv.includes('--project');
+const metricsMode = process.argv.includes('--metrics');
 const results = [];
 const add = (check, status, msg, detail = '') => results.push({ check, status, msg, detail });
 
 const DATA = 'docs/review/value-check.json';
 const LOG = 'RSI-REVIEW-LOG-NEW.md';
-const TYPES = ['新功能', '增强', '接线', '修复', '文档', '治理'];
+const ENUM_FILE = 'docs/review/type-enum.json';
+const METRICS_FILE = 'docs/review/metrics-log.jsonl';
 const WHO = /^(本人|仅本人|无|外部方[:：].+|外部方名[:：].+)$/;
 const COST = ['零', '低', '高'];
 const VERDICT = ['立项', '私人自用', '废弃'];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const roundOf = (s) => Number((/^[-*]\s*\**R(\d+)-C\d+/.exec(s) ?? [])[1] ?? NaN);
+const EXT_RE = /^外部方/;
+const V7_EXT_OK = new Set(['新功能', '增强']);
 
-/** 读数据面；缺失即 V1 FAIL 并直接收尾（后续断言无依据）。 */
+/** 读数据面；缺失即 V1 FAIL 并收尾（后续断言无依据）。 */
 if (!existsSync(path.join(ROOT, DATA))) {
   add('V1', 'FAIL', `数据面不存在：${DATA}（三问与三指标必须有可查条目，不能只写在手册里）`);
   report();
@@ -58,92 +51,62 @@ try {
 }
 
 const entries = Array.isArray(data.entries) ? data.entries : [];
-/**
- * 适用范围由日志里的 `<!-- value-check: since=<变更单 id> -->` 声明，**不用数字 floor**：
- * 日志里同时存在两套轮号（治理轮 R30–R53 与 v4 文档面轮 R10），数字比较会把历史单误判成新增单。
- * 语义：`since` 那张单**及其之后**出现的变更单行属于"新增"，必须落三问条；之前的按 exempt 登记不回溯。
- */
 const logText = existsSync(path.join(ROOT, LOG)) ? readFileSync(path.join(ROOT, LOG), 'utf8') : '';
 const sinceM = /<!--\s*value-check:\s*since=([^\s]+)\s*-->/.exec(logText);
 const SINCE = sinceM ? sinceM[1].trim() : String(data.since ?? '');
-const floor = Number(data.floor ?? 0);
 const TODAY = new Date().toISOString().slice(0, 10);
+
+const { types: TYPES, loaded: enumLoaded } = loadTypeEnum(ROOT, ENUM_FILE);
+const allTickets = parseLogTickets(logText);
+const at = allTickets.findIndex((t) => t.id === SINCE.toUpperCase());
+const scoped = at < 0 ? [] : allTickets.slice(at);
+const inScopeIds = new Set(scoped.map((t) => t.id));
 
 // ── V1：数据面契约 ───────────────────────────────────────────
 const probs = [];
 const ids = new Set();
 entries.forEach((e, i) => {
-  const at = e?.id ? `id=${e.id}` : `entries[${i}]`;
-  if (!e?.id || typeof e.id !== 'string') probs.push(`${at}: 缺 id`);
-  else if (ids.has(e.id)) probs.push(`${at}: id 重复`);
+  const atTag = e?.id ? `id=${e.id}` : `entries[${i}]`;
+  if (!e?.id || typeof e.id !== 'string') probs.push(`${atTag}: 缺 id`);
+  else if (ids.has(e.id)) probs.push(`${atTag}: id 重复`);
   else ids.add(e.id);
-  if (typeof e.round !== 'number') probs.push(`${at}: round 必须是数字（豁免条目也要写清属于哪一轮）`);
-  if (!TYPES.includes(e.type)) probs.push(`${at}: type 不在枚举 ${TYPES.join('/')}`);
-  if (!WHO.test(String(e.who_uses ?? ''))) probs.push(`${at}: who_uses 必须是「本人/仅本人/无/外部方:<名>」`);
+  if (typeof e.round !== 'number') probs.push(`${atTag}: round 必须是数字`);
+  if (!WHO.test(String(e.who_uses ?? ''))) probs.push(`${atTag}: who_uses 必须是「本人/仅本人/无/外部方:<名>」`);
   const calls = e.calls_30d;
   if (!(calls === '无观测' || (typeof calls === 'number' && calls >= 0)))
-    probs.push(`${at}: calls_30d 必须是数字或「无观测」（无遥测不许编数）`);
-  // 豁免条目允许「未评」：存量不回溯，但不许拿一个编出来的档位冒充评过（诚实标注优先于枚举整齐）
+    probs.push(`${atTag}: calls_30d 必须是数字或「无观测」（无遥测不许编数）`);
   if (!(COST.includes(e.alt_cost) || (e.exempt === true && e.alt_cost === '未评')))
-    probs.push(`${at}: alt_cost 不在枚举 零/低/高${e.exempt === true ? '（豁免条目另允许「未评」）' : ''}`);
+    probs.push(`${atTag}: alt_cost 不在枚举 零/低/高${e.exempt === true ? '（豁免另允许「未评」）' : ''}`);
   if (!(VERDICT.includes(e.verdict) || (e.exempt === true && e.verdict === '未评')))
-    probs.push(`${at}: verdict 不在枚举 立项/私人自用/废弃${e.exempt === true ? '（豁免条目另允许「未评」）' : ''}`);
-  if (!ISO.test(String(e.recheck_date ?? ''))) probs.push(`${at}: recheck_date 必须是 YYYY-MM-DD（否则永远不会有结论）`);
-  if (e.exempt === true) {
-    if (String(e.exempt_reason ?? '').trim().length < 10) probs.push(`${at}: 豁免必须写 exempt_reason（≥10 字）`);
-  }
+    probs.push(`${atTag}: verdict 不在枚举 立项/私人自用/废弃${e.exempt === true ? '（豁免另允许「未评」）' : ''}`);
+  if (!ISO.test(String(e.recheck_date ?? ''))) probs.push(`${atTag}: recheck_date 必须是 YYYY-MM-DD`);
+  if (e.exempt === true && String(e.exempt_reason ?? '').trim().length < 10)
+    probs.push(`${atTag}: 豁免必须写 exempt_reason（≥10 字）`);
 });
 if (!entries.length) probs.push('entries 为空：空表不算落地（反假绿）');
 if (probs.length) add('V1', 'FAIL', `${probs.length} 处数据面不合契约`, probs.slice(0, 12).join(' ; '));
 else add('V1', 'PASS', `数据面契约齐备（${entries.length} 条；since=${SINCE || '未声明'}）`);
 
-// ── V2：新增单三问齐备（只对 since 之后的单生效） ───────────
-let inScopeIds = new Set();
-if (!existsSync(path.join(ROOT, LOG))) {
-  add('V2', 'SKIP', `日志不存在（${LOG}），无法界定新增单`);
-} else if (!SINCE) {
-  add('V2', 'SKIP', '日志未声明 <!-- value-check: since=<变更单 id> -->，三问闸不启用（无法界定新增单）');
-} else {
-  const logLines = logText.split('\n');
-  const allTickets = logLines
-    .map((l, i) => ({ line: i, id: (/^[-*]\s*\**R\d+-C\d+/.exec(l) ?? [''])[0].replace(/^[-*]\s*\**/, '') }))
-    .filter((t) => t.id);
-  const at = allTickets.findIndex((t) => t.id.toUpperCase() === SINCE.toUpperCase());
-  const scoped = at < 0 ? [] : allTickets.slice(at);
-  inScopeIds = new Set(scoped.map((t) => t.id.toUpperCase()));
+// ── V2：新增单三问齐备（只对 since 之后生效） ─────────────────
+if (!existsSync(path.join(ROOT, LOG))) add('V2', 'SKIP', `日志不存在（${LOG}），无法界定新增单`);
+else if (!SINCE) add('V2', 'SKIP', '日志未声明 since= 标记，三问闸不启用');
+else if (at < 0) add('V2', 'FAIL', `since=${SINCE} 在日志里找不到对应变更单行（声明与实际不符）`);
+else if (!scoped.length) add('V2', 'SKIP', `since=${SINCE} 之后尚无变更单 —— 下一轮写单即生效`);
+else {
   const byId = new Map(entries.map((e) => [String(e.id).toUpperCase(), e]));
-  const missing = scoped.filter((t) => {
-    const e = byId.get(t.id.toUpperCase());
-    return !e || e.exempt === true;
-  });
-  // 顺带核「判据= / 闸门= / 账本=」三问：change-forms 的 F3 按治理轮号 floor=55 划范围，
-  // v4 文档面轮（R10）在 floor 之下 → F3 显示 SKIP。这是 F3 的覆盖缺口，本闸在此补上（只加严，不改 F1–F4）。
+  const missing = scoped.filter((t) => !byId.get(t.id) || byId.get(t.id).exempt === true);
   const noThree = scoped.filter((t) => {
-    const l = logLines[t.line] ?? '';
+    const l = logText.split('\n')[t.line] ?? '';
     return !(/判据\s*[=＝]/.test(l) && /闸门\s*[=＝]/.test(l) && /账本\s*[=＝]/.test(l));
   });
-  if (at < 0) add('V2', 'FAIL', `since=${SINCE} 在日志里找不到对应变更单行（声明与实际不符）`);
-  else if (!scoped.length) add('V2', 'SKIP', `since=${SINCE} 之后尚无变更单 —— 下一轮写单即生效`);
-  else if (missing.length)
-    add(
-      'V2',
-      'FAIL',
-      `${missing.length} 张新增变更单（since=${SINCE} 起共 ${scoped.length} 张）缺 §0.5 三问条目，或试图用豁免绕过`,
-      missing.map((t) => `${t.id}(:${t.line + 1})`).join(' '),
-    );
+  if (missing.length)
+    add('V2', 'FAIL', `${missing.length} 张新增变更单（since=${SINCE} 起共 ${scoped.length} 张）缺 §0.5 三问条目，或试图用豁免绕过`,
+      missing.map((t) => `${t.id}(:${t.line + 1})`).join(' '));
   else if (noThree.length)
-    add(
-      'V2',
-      'FAIL',
-      `${noThree.length} 张新增变更单缺「判据= / 闸门= / 账本=」三问（F3 未覆盖本节轮号，在此补核）`,
-      noThree.map((t) => `${t.id}(:${t.line + 1})`).join(' '),
-    );
+    add('V2', 'FAIL', `${noThree.length} 张新增变更单缺「判据= / 闸门= / 账本=」三问（F3 未覆盖本节轮号，在此补核）`,
+      noThree.map((t) => `${t.id}(:${t.line + 1})`).join(' '));
   else
-    add(
-      'V2',
-      'PASS',
-      `since=${SINCE} 起的 ${scoped.length} 张变更单两套三问齐备（§0.5 价值三问 + 判据/闸门/账本；${scoped.map((t) => t.id).join(' ')}）`,
-    );
+    add('V2', 'PASS', `since=${SINCE} 起的 ${scoped.length} 张变更单两套三问齐备（§0.5 价值三问 + 判据/闸门/账本）`);
 }
 
 // ── V3：判定一致性（反假绿） ─────────────────────────────────
@@ -152,11 +115,11 @@ entries.forEach((e) => {
   if (e.exempt === true) return;
   const zeroCalls = e.calls_30d === 0 || e.calls_30d === '无观测';
   if (e.alt_cost === '零' && zeroCalls && e.verdict === '立项')
-    bad.push(`${e.id}: 替代成本=零 且 调用次数=${e.calls_30d} 却判「立项」（§0.5 新闸：不该立项）`);
-  if (e.verdict === '私人自用' && /^外部方/.test(String(e.who_uses)))
+    bad.push(`${e.id}: 替代成本=零 且 调用次数=${e.calls_30d} 却判「立项」（不该立项）`);
+  if (e.verdict === '私人自用' && EXT_RE.test(String(e.who_uses)))
     bad.push(`${e.id}: 结论=私人自用 但 who_uses=${e.who_uses}（自报矛盾）`);
   if (e.verdict === '立项' && String(e.who_uses) === '无')
-    bad.push(`${e.id}: 结论=立项 但 who_uses=无（连"谁用"都空着，按「仅本人」写）`);
+    bad.push(`${e.id}: 结论=立项 但 who_uses=无（按「仅本人」写）`);
 });
 if (bad.length) add('V3', 'FAIL', `${bad.length} 条判定与三问自相矛盾`, bad.slice(0, 12).join(' ; '));
 else add('V3', 'PASS', `判定一致性通过（${entries.filter((e) => e.exempt !== true).length} 条在管条目）`);
@@ -172,21 +135,63 @@ exempt.forEach((e) => {
 if (eBad.length) add('V4', 'FAIL', `${eBad.length} 处豁免违规`, eBad.slice(0, 12).join(' ; '));
 else add('V4', 'PASS', `豁免纪律通过（${exempt.length} 组存量豁免；到期日 ${exempt.map((e) => e.recheck_date).filter(Boolean).join('/') || '—'}）`);
 
+// ── V6：类型枚举一致（新增 FAIL；存量 WARN + 条数） ───────────
+const v6InScope = [], v6Legacy = [];
+entries.forEach((e) => {
+  const t = String(e.type ?? '');
+  if (TYPES.includes(t)) return;
+  const rec = `${e.id}: type=${t || '（空）'}`;
+  (inScopeIds.has(String(e.id).toUpperCase()) ? v6InScope : v6Legacy).push(rec);
+});
+allTickets.forEach((t) => {
+  if (TYPES.includes(t.type)) return;
+  const rec = `${t.id}(:${t.line + 1}): type=${t.type || '（空）'}`;
+  (inScopeIds.has(t.id) ? v6InScope : v6Legacy).push(rec);
+});
+if (v6InScope.length) add('V6', 'FAIL', `${v6InScope.length} 处类型不在枚举表（since=${SINCE} 起的新增单）`, v6InScope.slice(0, 12).join(' ; '));
+else if (v6Legacy.length)
+  add('V6', 'WARN', `枚举表一致（新增单 0 违规）；历史存量 ${v6Legacy.length} 条类型不在清单${enumLoaded ? '' : '（清单未加载，用兜底表）'}，不回溯打红`, v6Legacy.slice(0, 12).join(' ; '));
+else add('V6', 'PASS', `类型枚举一致（${TYPES.length} 类：${TYPES.join('/')}）`);
+
+// ── V7：对外面一致 ───────────────────────────────────────────
+const v7bad = [];
+const topFace = String(data.external_face ?? '').trim();
+entries.forEach((e) => {
+  if (!EXT_RE.test(String(e.who_uses ?? ''))) return;
+  if (!V7_EXT_OK.has(e.type)) v7bad.push(`${e.id}: who_uses=${e.who_uses} 但 type=${e.type}（外部使用方只能挂新功能/增强）`);
+  if (topFace === '不做对外') v7bad.push(`${e.id}: 顶层声明「不做对外」但 who_uses=${e.who_uses}（对外面自相矛盾）`);
+  const entryFace = e.external_face === undefined ? '' : String(e.external_face).trim();
+  if (entryFace && topFace && entryFace !== topFace)
+    v7bad.push(`${e.id}: external_face=${entryFace} 与顶层声明 ${topFace} 不一致`);
+});
+if (v7bad.length) add('V7', 'FAIL', `${v7bad.length} 处对外面与类型/声明矛盾`, v7bad.slice(0, 12).join(' ; '));
+else add('V7', 'PASS', topFace === '不做对外' ? '对外面一致（顶层声明「不做对外」，条目无外部方）' : '对外面一致（外部方条目均挂新功能/增强）');
+
+// ── V8：三查指针可解析 ───────────────────────────────────────
+const { problems: v8bad, withPointer } = resolvePointers(entries, ROOT);
+if (v8bad.length) add('V8', 'FAIL', `${v8bad.length} 处三查指针不可解析`, v8bad.slice(0, 12).join(' ; '));
+else add('V8', 'PASS', `三查指针可解析（${withPointer} 条带指针；其余条目未登记指针，留待后续三查补齐）`);
+
+// ── V9：指标登记台账（--metrics 通道） ───────────────────────
+if (!metricsMode) add('V9', 'SKIP', '未启用 --metrics 通道；指标台账校验不参与本跑（`npm run check:value -- --metrics`）');
+else if (!existsSync(path.join(ROOT, METRICS_FILE)))
+  add('V9', 'FAIL', `指标登记台账不存在：${METRICS_FILE}（三指标人工登记必须有可查载体）`);
+else {
+  const { total, errors } = evaluateMetricsLog(readFileSync(path.join(ROOT, METRICS_FILE), 'utf8'));
+  if (!total) add('V9', 'FAIL', 'metrics-log.jsonl 为空：0 登记行不得冒充遥测达标（样本为零必须回落「无观测」）');
+  else if (errors.length) add('V9', 'FAIL', `${errors.length} 处指标登记不合契约`, errors.slice(0, 12).join(' ; '));
+  else add('V9', 'PASS', `指标登记台账齐备（${total} 行；窗口 30±3 天；manual 必带证据命令 + 样本行数；telemetry 未启用）`);
+}
+
 // ── V5：项目级读数（§13.1，不判红） ──────────────────────────
 const pj = data.project ?? null;
 const metricRows = pj?.metrics ? Object.entries(pj.metrics) : [];
 const streakMax = metricRows.reduce((m, [, v]) => Math.max(m, Number(v?.streak_fail ?? 0)), 0);
 const frozen = pj?.freeze === true || streakMax >= 2;
-if (!pj || !metricRows.length) {
-  add('V5', 'SKIP', '数据面无 project 段（§13.1 三指标未登记）—— 止损判据此时不生效');
-} else {
-  add(
-    'V5',
-    'INFO',
-    `§13.1 三指标：${metricRows.map(([k, v]) => `${k}=${v.value}`).join(' / ')}；最大连续不达标窗口=${streakMax}；${frozen ? '**已触发冻结判据**' : '未触发冻结'}`,
-    `窗口 ${pj.window?.start ?? '?'}~${pj.window?.end ?? '?'}；recheck_date=${pj.recheck_date ?? '?'}`,
-  );
-}
+if (!pj || !metricRows.length) add('V5', 'SKIP', '数据面无 project 段（§13.1 三指标未登记）—— 止损判据此时不生效');
+else add('V5', 'INFO',
+  `§13.1 三指标：${metricRows.map(([k, v]) => `${k}=${v.value}`).join(' / ')}；最大连续不达标窗口=${streakMax}；${frozen ? '**已触发冻结判据**' : '未触发冻结'}`,
+  `窗口 ${pj.window?.start ?? '?'}~${pj.window?.end ?? '?'}；recheck_date=${pj.recheck_date ?? '?'}`);
 
 report();
 
@@ -196,26 +201,26 @@ function report() {
     process.exit(results.some((r) => r.status === 'FAIL') ? 1 : 0);
   }
   if (projectMode) {
-    const pj = data?.project;
+    const p = data?.project;
     console.log('\n=== §13.1 项目级读数（--project）===');
-    if (!pj?.metrics) console.log('未登记 project 段：三指标暂无数据（不补造数）');
+    if (!p?.metrics) console.log('未登记 project 段：三指标暂无数据（不补造数）');
     else {
-      console.log(`窗口：${pj.window?.start ?? '?'} ~ ${pj.window?.end ?? '?'}　recheck_date：${pj.recheck_date ?? '?'}`);
+      console.log(`窗口：${p.window?.start ?? '?'} ~ ${p.window?.end ?? '?'}　recheck_date：${p.recheck_date ?? '?'}`);
       console.log('| 指标 | 判据 | 当前值 | 连续不达标窗口 | 到点动作 |');
       console.log('|---|---|---|---|---|');
-      for (const [k, v] of Object.entries(pj.metrics))
+      for (const [k, v] of Object.entries(p.metrics))
         console.log(`| ${k} | ${v.target ?? '—'} | ${v.value} | ${v.streak_fail ?? 0} | ${v.action ?? '—'} |`);
-      console.log(`\n冻结判据（任一指标连续两个窗口不达标）：${pj.freeze === true ? '已触发' : '未触发'}　数据来源：${pj.source ?? '—'}`);
+      console.log(`\n冻结判据（任一指标连续两个窗口不达标）：${p.freeze === true ? '已触发' : '未触发'}　数据来源：${p.source ?? '—'}`);
     }
     console.log('');
   }
   const pass = results.filter((r) => r.status === 'PASS').length;
   const fail = results.filter((r) => r.status === 'FAIL').length;
-  const skip = results.filter((r) => r.status === 'SKIP' || r.status === 'INFO').length;
+  const skip = results.filter((r) => r.status === 'SKIP' || r.status === 'INFO' || r.status === 'WARN').length;
   for (const r of results) {
     const tail = r.detail ? `\n    ${r.detail}` : '';
     console.log(`[${r.status}] ${r.check} ${r.msg}${tail}`);
   }
-  console.log(`\n${fail ? 'FAIL' : 'PASS'}：${pass}/${pass + fail} 项通过（SKIP/INFO ${skip} 项不影响）`);
+  console.log(`\n${fail ? 'FAIL' : 'PASS'}：${pass}/${pass + fail} 项通过（SKIP/INFO/WARN ${skip} 项不影响）`);
   process.exit(fail ? 1 : 0);
 }

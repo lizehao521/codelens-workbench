@@ -6,6 +6,23 @@
 
 ## [Unreleased]
 
+## [2.88.0] - 2026-12-26
+
+### 增强 / 修复（R12 · 策略矩阵进化轮 · 四单合并交付，一单驳回）
+
+> 排名键 `min(红队, 蓝军)`：R12-3 71.0 > R12-1 64.0 > R12-4 63.0 > R12-2 60.2 > R12-5 53.3（驳回不实施）。
+> 净增闸 **1**（R12-3 的 V9 通道），合并旧缺口 **≥5**（F5–F7 / V6–V8 全部长在既有闸里）。
+
+- **R12-3 §13.1 三指标数据源打通**：新增 `docs/review/metrics-log.jsonl`（追加式 11 字段）+ `scripts/lib/value-metrics.mjs`（V9 纯函数）+ `check:value --metrics` 通道。判据：字段齐、窗口 30±3 天、`basis=manual` 必须有 `evidence_cmd` 且 `sample_rows≥1`、同 metric 同窗口禁重复、**`basis=telemetry` 一律 `telemetry-basis not-implemented` 拒收**（仓内无 origin/工时列，不做「值相同即过」的恒等校验）。首落 3 行真实登记（`active_use` 49 提交含自动提交已标口径偏宽 / `maintenance_cost=无观测` / `external_users=仅本人`）。
+- **R12-1 `check-change-forms` 扩 F5/F6/F7**：回滚点必填（sha/tag/仓内路径三类，占位词 FAIL）、重构单必含目标度量+停止条件、`--base` 通道下测试符号 0 命中出 **WARN 并打印命中 0**（0 命中 ≠ PASS）。**范围按 `since=R12-1` 划线，历史 62 张单只 WARN 不回溯**。F5 取**末条** `回滚点=` —— 首条匹配可被正文自指伪造（本轮实测踩到，已补两条红例：伪造成 FAIL、自指不误伤）。
+- **R12-2 `check-value` 扩 V6/V7/V8**（与 R12-3 同脚本同批）：单一枚举表 `docs/review/type-enum.json`（手册 §3 五类 ∪ 日志实际用词）、对外面一致性、三查指针可解析（路径存在 + 行号 ≤ 文件行数）；历史存量只 WARN。
+- **R12-4 服务层 7 条 write-point gap 收口**：抽 `server/src/services/rsi/service-audit-log.ts`（46 行）承载 `appendServiceAudit`，5 条 gap（lesson-deposit / propose / mcp-config / change-domain / rsi-bridge）补追加式审计行；2 条（model-sync / backlog-store）落量化 deferred（2027-01-24 到期）。`check:service-writes` 加 **S5 反假绿**（审计行必须在登记 `symbol` 体内 grep 到调用，错 symbol 必红）。台账三数：**fixed 31 / deferred 28 / open 0**；③-K5 因 F4/F7 只做包级配对与符号 `includes`、未解析 import 图与断言计数，**退回 deferred 不凑数**，③-K3 记「半落」。
+- **R12-5 characterization 等价闸**：**驳回**，本轮零交付对象、三断言只验簿记不验等价，并入既有 deferred 台账。
+- **行数棘轮零放宽**：R12 一度把 8 个文件顶过 300 行上限（`check-change-forms.mjs` 350 / `check-value.mjs` 429 / 两个测试 308、317 / 三个服务文件超棘轮 38、23、20 行 / `propose.ts` 301），全部靠**抽 lib**（`change-forms-asserts` 143、`value-metrics` 93、`value-facts` 80、`service-audit-log` 46）回到上限内，`file-size-baseline.json` 一字未改。终态：1378 文件 0 越线。
+- 口径修正：仓库**没有 `check:file-size` 这个 npm script**，行数闸的正确入口是 `node scripts/check-file-size.mjs`（R11 报告里写的 `npm run check:file-size` 属笔误，读者别照抄）。
+- 独立性：D0s（本轮只扩既有闸口径 + 抽 lib + 追加式审计行，未改写范围锁 / 审批 / jail 顺序 / 契约文件；新闸仅 V9 一通道且为只读复算）
+
+
 ## [2.87.0] - 2026-12-26
 
 ### 新增（R11-C1 · 接线 · v4.1 手册自喂：把规程接进 agent 运行时）

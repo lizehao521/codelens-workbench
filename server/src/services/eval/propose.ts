@@ -15,9 +15,11 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { runSourceCases } from './runner.js';
 import { deepEqual } from './runner.js';
 import { EVAL_SUITES, suiteStoreDir, type EvalCase, type EvalSuite } from './suites.js';
+import { appendServiceAudit } from '../rsi/service-audit-log.js';
 
 export interface EvalProposal {
   id: string;
@@ -211,6 +213,9 @@ export function validateProposal(
  * 因此工具只走本函数：写进 pending/ 沙箱外暂存区，绝不触碰 eval-suites/ 与 eval-fixtures/。
  * 人工审核通过后再由人（CLI / 手工）调用 promoteProposal 正式晋升。
  */
+const sha8 = (text: string): string =>
+  createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 8);
+
 export function stageProposal(
   sandboxRoot: string,
   p: EvalProposal,
@@ -229,20 +234,21 @@ export function stageProposal(
     publicCases: p.publicCases,
     hiddenCases: p.hiddenCases,
   };
+  const suiteBody = `${JSON.stringify(suite, null, 2)}\n`;
   const suiteAbs = path.join(pendingDir, 'suite.json');
-  writeFileSync(suiteAbs, `${JSON.stringify(suite, null, 2)}\n`, 'utf8');
+  writeFileSync(suiteAbs, suiteBody, 'utf8');
 
   // 暂存件标记：让下游/审计明确这是待人工 promote 的候选，不是正式判据。
   const stagedPath = path.join(pendingDir, 'STAGED.json');
-  writeFileSync(
-    stagedPath,
-    `${JSON.stringify(
-      { id: p.id, status: 'pending_human_promote', at: new Date().toISOString() },
-      null,
-      2,
-    )}\n`,
-    'utf8',
+  const stagedBody = JSON.stringify(
+    { id: p.id, status: 'pending_human_promote', at: new Date().toISOString() },
+    null,
+    2,
   );
+  writeFileSync(stagedPath, `${stagedBody}\n`, 'utf8');
+
+  // R12-4 G2：提案暂存三文件落盘后追加审计行（提案 id / 暂存目录 / 三文件哈希前 8 位）。
+  appendServiceAudit('propose-stage', { proposalId: p.id, pendingDir: path.relative(process.cwd(), pendingDir), hashes: { impl: sha8(p.buggy), suite: sha8(suiteBody), staged: sha8(stagedBody) } }, 'internal');
 
   return { implPath: implRel, suitePath: suiteAbs, stagedPath };
 }

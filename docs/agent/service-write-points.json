@@ -1,11 +1,11 @@
 {
-  "_comment": "服务层持久化写点登记表（W3 · R9-RB-C1/C2/C3）。口径：只登记**真实落盘**的写 API（writeFile(Sync)/appendFile(Sync)/createWriteStream/rmSync/renameSync/mkdirSync/copyFileSync），目录操作按文件去重，不按调用点重复。`guard=jail` 表示该写点经 jail/writeScopeFor 判定（jail-first 契约不变）；`guard=internal` 表示写固定内部目录，**必须**给 audit（line=已有审计行 / gap=无审计行 + gap_reason + expiry）。改这份表等于改「谁能写哪里」：只许加严。",
-  "_round": "W3 · 2026-12-25 · v2.86.4",
+  "_comment": "服务层持久化写点登记表（W3 · R9-RB-C1/C2/C3；R12-4 收口）。口径：只登记**真实落盘**的写 API（writeFile(Sync)/appendFile(Sync)/createWriteStream/rmSync/renameSync/mkdirSync/copyFileSync），目录操作按文件去重，不按调用点重复。`guard=jail` 表示该写点经 jail/writeScopeFor 判定（jail-first 契约不变）；`guard=internal` 表示写固定内部目录，**必须**给 audit（line=已有审计行 / gap=无审计行 + gap_reason + expiry）。`symbol` 是审计调用所在函数/方法名（供 S3 反假绿回源 grep）；`audit=line` 行必须给 `audit_at`；`audit=gap` 且 `accepted=true` 的行给 `reason`（量化到期判据 + 对应 defects 单）。改这份表等于改「谁能写哪里」：只许加严。",
+  "_round": "R12-4 · 2026-12-26 · v2.87.0",
   "_baseline": {
-    "files": 13,
-    "sites": 39,
+    "files": 14,
+    "sites": 41,
     "jail": 5,
-    "internal": 8
+    "internal": 9
   },
   "entries": [
     {
@@ -13,9 +13,9 @@
       "guard": "internal",
       "target": "KB 知识库 json（KB_FILE，同文件 :107 目录）",
       "constraint": "同文件常量 KB_FILE（:107 mkdirSync(dirname(KB_FILE))）",
-      "audit": "gap",
-      "gap_reason": "落盘即写、无审计行；属知识库自沉积，非用户可控路径",
-      "expiry": "2027-01-24"
+      "symbol": "appendKnowledgeBaseItem",
+      "audit": "line",
+      "audit_at": ":134 appendServiceAudit 追加 service-audit.jsonl（lesson-deposit：itemCount / kbFile 相对路径 / itemId）"
     },
     {
       "file": "server/src/services/code-review/merge.service.ts",
@@ -30,9 +30,9 @@
       "guard": "internal",
       "target": "../data/eval-proposals（沙箱外固定目录）",
       "constraint": "R4-A-C2 判据钉边界：只落 ../data/eval-proposals（:220 pendingDir）",
-      "audit": "gap",
-      "gap_reason": "提案写点无审计行；判据只保证目录固定，不保证谁写的（越界不可证明）",
-      "expiry": "2027-01-24"
+      "symbol": "stageProposal",
+      "audit": "line",
+      "audit_at": ":251 appendServiceAudit 追加 service-audit.jsonl（propose-stage：proposalId / pendingDir 相对路径 / 三文件哈希前 8）"
     },
     {
       "file": "server/src/services/fullstack-adapt/adapt-merge.service.ts",
@@ -47,16 +47,19 @@
       "guard": "internal",
       "target": "config/mcp-servers.json（原子写：tmp + rename）",
       "constraint": "同文件 :40-42 配置发现（package.json 同级 config/）",
-      "audit": "gap",
-      "gap_reason": "MCP 配置写点无审计行；tmp+rename 只保证原子性，不记录写入者",
-      "expiry": "2027-01-24"
+      "symbol": "McpConfigStore.save",
+      "audit": "line",
+      "audit_at": ":126 appendServiceAudit 追加 service-audit.jsonl（mcp-config-save：before/after ids+count / configFile 相对路径）"
     },
     {
       "file": "server/src/services/model-sync/model-sync.service.ts",
       "guard": "internal",
       "target": "cfg.logFilePath（配置注入的日志文件）",
       "constraint": "配置注入（cfg.logFilePath，:243 appendFileSync）",
+      "symbol": null,
       "audit": "gap",
+      "accepted": true,
+      "reason": "日志追加属运维面、非用户可控写点：appendFileSync 仅写 cfg.logFilePath（配置注入），catch 内吞掉落盘失败。30 自然日窗口（2027-01-24）复核：若 logFilePath 仍只由配置注入、写体为纯运维日志追加且不落配置/凭据/用户数据，维持 gap 并从审计覆盖分母剔除；一旦该写点开始落配置或用户数据，必须补审计行并立即转硬性待办（defects R12-B-C1）",
       "gap_reason": "日志追加本身是运维面，非用户写入；无独立审计行",
       "expiry": "2027-01-24"
     },
@@ -65,7 +68,10 @@
       "guard": "internal",
       "target": ".self-upgrade/backlog.json（+ lock 文件 rm/rename）",
       "constraint": "同文件 :47 lockPath（与数据同目录）",
+      "symbol": null,
       "audit": "gap",
+      "accepted": true,
+      "reason": "运行态 backlog 写点与锁文件无审计行，前置依赖 R9-RC-C1 运行态产物外置出仓（连续两轮 git diff 误扫 .self-upgrade/ 计数为 0）。30 自然日窗口（2027-01-24）复核：外置完成且 backlog.json 落 DB 或固定审计目录后，补 actor/label/条目数/变更摘要审计行即关；到期运行态仍混在 git 跟踪目录且无审计行 → 升级硬性待办并指派（defects R12-B-C2）",
       "gap_reason": "运行态存储写点无审计行；与 C-2 运行态外置同批处理",
       "expiry": "2027-01-24"
     },
@@ -78,22 +84,31 @@
       "audit_at": "writeAuditLog() 每次追加即审计行（jsonl 本身即审计）"
     },
     {
+      "file": "server/src/services/rsi/service-audit-log.ts",
+      "guard": "internal",
+      "target": ".self-upgrade/service-audit.jsonl（服务层写点审计 sink）",
+      "constraint": "同模块 :7 SERVICE_AUDIT_LOG_PATH 常量（.self-upgrade 固定目录）",
+      "symbol": null,
+      "audit": "line",
+      "audit_at": "appendServiceAudit() 内 appendFileSync 追加 service-audit.jsonl（单行 JSONL，失败 warn 不阻断）"
+    },
+    {
       "file": "server/src/services/rsi/change-domain.ts",
       "guard": "internal",
       "target": ".self-upgrade/（rsi 域文件，含 rm + mkdir + write）",
       "constraint": "同文件 :357-359（abs = .self-upgrade 下路径）",
-      "audit": "gap",
-      "gap_reason": "域内文件增删无审计行；删除类写点（rm）风险最高",
-      "expiry": "2027-01-24"
+      "symbol": "rollbackTo",
+      "audit": "line",
+      "audit_at": ":357/:360 appendServiceAudit 追加 service-audit.jsonl（rsi-domain-restore：op delete/write / rel / hash8 / priorHash）"
     },
     {
       "file": "server/src/services/rsi/rsi-bridge.service.ts",
       "guard": "internal",
       "target": ".self-upgrade/rsi/（evidence + 下一代 manifest）",
       "constraint": "同文件 :81 rsiDir = join(dbDir,'rsi')",
-      "audit": "gap",
-      "gap_reason": "证据/manifest 写点无审计行",
-      "expiry": "2027-01-24"
+      "symbol": "RsiBridgeService._compare",
+      "audit": "line",
+      "audit_at": ":326 appendServiceAudit 追加 service-audit.jsonl（rsi-bridge-evidence：sessionId / generation / evidenceSha256 / bytes / manifestRel）"
     },
     {
       "file": "server/src/services/tools/executor.service.ts",

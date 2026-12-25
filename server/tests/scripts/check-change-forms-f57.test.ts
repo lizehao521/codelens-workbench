@@ -1,0 +1,178 @@
+/**
+ * 变更单表单闸 · R12-1 扩口径判据（F5 回滚点 / F6 重构停止条件 / F7 符号命中）。
+ *
+ * 与 check-change-forms.test.ts（F1–F4）拆分的理由：行数棘轮 ≤300 行；F5/F6/F7 判定纯函数
+ * 在 `scripts/lib/change-forms-asserts.mjs`，本文件只钉闸的红例与绿例。
+ *
+ * 夹具口径：闸副本 + lib 副本都 copy 进临时仓（ROOT 由脚本自身位置派生，否则夹具永远跑真仓、永假绿）。
+ */
+import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(here, '..', '..', '..');
+const GATE = path.join(repoRoot, 'scripts', 'check-change-forms.mjs');
+const ASSERT_LIB = path.join(repoRoot, 'scripts', 'lib', 'change-forms-asserts.mjs');
+
+const SEVEN = '| 编号 | 所属轮次 | 类型 | 来源 | 处理 | 自用状态 | 验收状态 |\n| --- | --- | --- | --- | --- | --- | --- |\n';
+const ROW7 = '| R1-C1 | 1 | 增强 | 未接线 | 加闸 | 自用中（验用） | 绿 |\n';
+const FIVE = '| 需求 | 为什么搁置 | 缺哪段回路 | 登记轮次 | 状态 |\n| --- | --- | --- | --- | --- | --- |\n';
+const ROW5 = '| a | b | c | R5 | 搁置 |\n';
+
+const runIn = (dir: string, args: string[] = []) =>
+  spawnSync(process.execPath, [path.join(dir, 'scripts', 'check-change-forms.mjs'), ...args], {
+    cwd: dir,
+    encoding: 'utf8',
+    timeout: 90_000,
+  });
+
+const fixture = (log: string) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'ccf-r12-'));
+  mkdirSync(path.join(dir, 'scripts', 'lib'), { recursive: true });
+  copyFileSync(GATE, path.join(dir, 'scripts', 'check-change-forms.mjs'));
+  copyFileSync(ASSERT_LIB, path.join(dir, 'scripts', 'lib', 'change-forms-asserts.mjs'));
+  writeFileSync(path.join(dir, 'RSI-REVIEW-LOG-NEW.md'), log, 'utf8');
+  mkdirSync(path.join(dir, 'docs', 'agent'), { recursive: true });
+  return dir;
+};
+
+const head = `# log\n\n${SEVEN}${ROW7}\n## 需求池（搁置）\n\n${FIVE}${ROW5}\n`;
+const SINCE = '<!-- change-forms: since=R12-1 -->';
+const gitEnv = {
+  ...process.env,
+  GIT_AUTHOR_NAME: 't',
+  GIT_AUTHOR_EMAIL: 't@t',
+  GIT_COMMITTER_NAME: 't',
+  GIT_COMMITTER_EMAIL: 't@t',
+};
+const git = (dir: string, args: string[]) => spawnSync('git', args, { cwd: dir, encoding: 'utf8', env: gitEnv });
+
+describe('check:change-forms · R12-1 F5/F6/F7（since 口径）', () => {
+  it('F5 红例一：变更单缺 `回滚点=` 字段 → exit 1', () => {
+    const log = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：扩 check-change-forms F5/F6/F7；判据= check:change-forms；闸门= 不放宽；账本= §4 附 1 行\n`;
+    const r = runIn(fixture(log));
+    expect(r.status, r.stdout).toBe(1);
+    expect(r.stdout).toContain('F5');
+    expect(r.stdout).toContain('回滚点');
+  });
+
+  it('F5 红例二：回滚点占位词 / 未命中 sha·tag·路径三类模式 → exit 1', () => {
+    const log = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：扩闸；回滚点=后补；判据= x；闸门= y；账本= z\n`;
+    const r1 = runIn(fixture(log));
+    expect(r1.status, r1.stdout).toBe(1);
+    expect(r1.stdout).toContain('缺合规回滚点');
+
+    const free = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：扩闸；回滚点=那个旧版本再说；判据= x；闸门= y；账本= z\n`;
+    const r2 = runIn(fixture(free));
+    expect(r2.status, r2.stdout).toBe(1);
+    expect(r2.stdout).toContain('缺合规回滚点');
+  });
+
+  it('F5 红例三（防伪造假绿）：正文先写合规值、真字段写 `回滚点=无` → 必须 FAIL（取末条匹配）', () => {
+    const log = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：口径见 回滚点=v2.87.0；真字段 回滚点=无；判据= x；闸门= y；账本= z\n`;
+    const r = runIn(fixture(log));
+    expect(r.status, r.stdout).toBe(1);
+    expect(r.stdout).toContain('缺合规回滚点');
+  });
+
+  it('F5 绿例一：正文自指提及字段名、真字段写合规值 → PASS（防自指假红）', () => {
+    const log = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：本单必含 回滚点= 字段；回滚点=docs/x.md；判据= x；闸门= y；账本= z\n`;
+    const r = runIn(fixture(log));
+    expect(r.status, r.stdout).toBe(0);
+    expect(r.stdout).toContain('回滚点合规');
+  });
+
+  it('F5 绿例二：回滚点命中 sha / tag / 路径三类之一 → PASS（since=R12-1 起 1 张）', () => {
+    const log = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：回滚点=git revert 6a9bce4；判据= x；闸门= y；账本= z\n`;
+    const r = runIn(fixture(log));
+    expect(r.status, r.stdout).toBe(0);
+    expect(r.stdout).toContain('回滚点合规');
+
+    const tag = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：回滚点=v2.87.0；判据= x；闸门= y；账本= z\n`;
+    const rTag = runIn(fixture(tag));
+    expect(rTag.status, rTag.stdout).toBe(0);
+
+    const path = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：回滚点=docs/x.md；判据= x；闸门= y；账本= z\n`;
+    const rPath = runIn(fixture(path));
+    expect(rPath.status, rPath.stdout).toBe(0);
+  });
+
+  it('F6 红例一：重构单停止条件命中占位词（视情况 / 等等 / 尽量 / 后面再说 / 待定）→ exit 1', () => {
+    const placeholders = ['视情况而定', '等等', '尽量', '后面再说', '待定'];
+    for (const w of placeholders) {
+      const log = `${head}\n${SINCE}\n\n- **R12-1｜重构｜精简**：目标度量=行数 1543→1507；停止条件=${w}；回滚点=v2.87.0；判据= x；闸门= y；账本= z\n`;
+      const r = runIn(fixture(log));
+      expect(r.status, `${w}\n${r.stdout}`).toBe(1);
+      expect(r.stdout).toContain('目标度量');
+    }
+  });
+
+  it('F6 红例二：重构单缺 `目标度量=` / `停止条件=` 任一 → exit 1', () => {
+    const noStop = `${head}\n${SINCE}\n\n- **R12-1｜重构｜精简**：目标度量=行数 1543→1507；回滚点=v2.87.0；判据= x；闸门= y；账本= z\n`;
+    const r1 = runIn(fixture(noStop));
+    expect(r1.status, r1.stdout).toBe(1);
+    expect(r1.stdout).toContain('齐套');
+
+    const noMetric = `${head}\n${SINCE}\n\n- **R12-1｜重构｜精简**：停止条件=剩余未用 import 清零即停；回滚点=v2.87.0；判据= x；闸门= y；账本= z\n`;
+    const r2 = runIn(fixture(noMetric));
+    expect(r2.status, r2.stdout).toBe(1);
+  });
+
+  it('F6 绿例：重构单目标度量 + 停止条件齐套且非占位 → PASS', () => {
+    const log = `${head}\n${SINCE}\n\n- **R12-1｜重构｜精简**：目标度量=行数 1543→1507；停止条件=剩余未用 import 清零即停；回滚点=v2.87.0；判据= x；闸门= y；账本= z\n`;
+    const r = runIn(fixture(log));
+    expect(r.status, r.stdout).toBe(0);
+    expect(r.stdout).toContain('停止条件齐套');
+  });
+
+  it('F7 红例：测试文件 0 命中改动符号 → WARN 读数，退出码仍 0（0 命中 ≠ PASS）', () => {
+    const dir = fixture(`${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：回滚点=v2.87.0；判据= x；闸门= y；账本= z\n`);
+    expect(git(dir, ['init', '-q', '-b', 'main']).status).toBe(0);
+    writeFileSync(path.join(dir, 'README.md'), 'x\n');
+    git(dir, ['add', '-A']);
+    expect(git(dir, ['commit', '-qm', 'base']).status).toBe(0);
+    const base = git(dir, ['rev-parse', 'HEAD']).stdout.trim();
+
+    mkdirSync(path.join(dir, 'server', 'src'), { recursive: true });
+    mkdirSync(path.join(dir, 'server', 'tests'), { recursive: true });
+    writeFileSync(path.join(dir, 'server', 'src', 'a.ts'), 'export const alphaHelper = 1;\n');
+    // 空断言：测试挂名，未触任何改动符号
+    writeFileSync(path.join(dir, 'server', 'tests', 'a.test.ts'), 'it("x", () => {});\n');
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'with test']);
+
+    const r = runIn(dir, [`--base=${base}`]);
+    expect(r.status, r.stdout).toBe(0);
+    expect(r.stdout).toContain('F7');
+    expect(r.stdout).toContain('WARN');
+    expect(r.stdout).toContain('扫 1 个测试文件，命中 0');
+    expect(r.stdout).toContain('0 命中 ≠ PASS');
+  });
+
+  it('F7 绿例：测试 import 改动符号 → PASS（命中数如实读数）', () => {
+    const dir = fixture(`${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：回滚点=v2.87.0；判据= x；闸门= y；账本= z\n`);
+    expect(git(dir, ['init', '-q', '-b', 'main']).status).toBe(0);
+    writeFileSync(path.join(dir, 'README.md'), 'y\n');
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'base']);
+    const base = git(dir, ['rev-parse', 'HEAD']).stdout.trim();
+
+    mkdirSync(path.join(dir, 'server', 'src'), { recursive: true });
+    mkdirSync(path.join(dir, 'server', 'tests'), { recursive: true });
+    writeFileSync(path.join(dir, 'server', 'src', 'a.ts'), 'export const alphaHelper = 1;\n');
+    writeFileSync(
+      path.join(dir, 'server', 'tests', 'a.test.ts'),
+      "import { alphaHelper } from '../src/a';\nit('x', () => { expect(alphaHelper).toBe(1); });\n",
+    );
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'with test']);
+
+    const r = runIn(dir, [`--base=${base}`]);
+    expect(r.status, r.stdout).toBe(0);
+    expect(r.stdout).toContain('符号命中：1/1 个测试文件命中改动符号');
+  });
+});

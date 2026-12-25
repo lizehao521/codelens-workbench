@@ -58,6 +58,10 @@ function fixture(opts: { entries: unknown[]; ticket?: string; log?: string; noDa
   mkdirSync(join(dir, 'docs', 'review'), { recursive: true });
   copyFileSync(script, join(dir, 'scripts', 'check-value.mjs'));
   copyFileSync(path.join(repoRoot, 'scripts', 'lib', 'gate-root.mjs'), join(dir, 'scripts', 'lib', 'gate-root.mjs'));
+  copyFileSync(path.join(repoRoot, 'scripts', 'lib', 'value-metrics.mjs'), join(dir, 'scripts', 'lib', 'value-metrics.mjs'));
+  copyFileSync(path.join(repoRoot, 'scripts', 'lib', 'value-facts.mjs'), join(dir, 'scripts', 'lib', 'value-facts.mjs'));
+  const enumSrc = path.join(repoRoot, 'docs', 'review', 'type-enum.json');
+  if (existsSync(enumSrc)) copyFileSync(enumSrc, join(dir, 'docs', 'review', 'type-enum.json'));
   const ticket =
     opts.ticket ??
     '- **R10-C1｜增强｜需求#用户**：v4.1 文档补丁；判据= check:value 5 项；闸门= 不新增不放宽；账本= 实体账本不动';
@@ -74,12 +78,12 @@ function fixture(opts: { entries: unknown[]; ticket?: string; log?: string; noDa
 }
 
 describe('check:value', () => {
-  it('三问齐备 + 判定自洽 → PASS 4/4（V5 为 INFO 不计分）', () => {
+  it('三问齐备 + 判定自洽 → PASS（V5/V9 为 INFO/SKIP 不计分）', () => {
     const dir = fixture({ entries: [entry()] });
     const r = run(dir);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toMatch(/\[PASS\] V2 since=R10-C1 起的 1 张变更单两套三问齐备/);
-    expect(r.stdout).toContain('4/4');
+    expect(r.stdout).toMatch(/PASS：\d+\/\d+/);
   });
 
   it('红例一：新增变更单缺三问条目 → V2 FAIL', () => {
@@ -179,5 +183,62 @@ describe('check:value', () => {
   it('仓库现状：真仓 check:value 全绿（floor 之后的新增单都已落条）', () => {
     const r = spawnSync(process.execPath, [script], { cwd: repoRoot, encoding: 'utf8', timeout: 60_000 });
     expect(r.status, r.stdout + r.stderr).toBe(0);
+  });
+
+  // ── R12-2：V6 类型枚举一致 / V7 对外面一致 / V8 三查指针可解析 ──
+
+  it('V6 红例一：since 后新增单 type 不在枚举表 → V6 FAIL', () => {
+    const dir = fixture({ entries: [entry({ type: '重构X' })] });
+    const r = run(dir);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toMatch(/\[FAIL\] V6 .*类型不在枚举表/);
+    expect(r.stdout).toContain('重构X');
+  });
+
+  it('V6 红例二：历史存量 type 不在清单 → 只 WARN + 违规条数，不打红（存量不回溯）', () => {
+    const dir = fixture({
+      entries: [
+        entry(),
+        entry({
+          id: 'legacy-1',
+          round: 9,
+          type: '飞书集成',
+          alt_cost: '未评',
+          verdict: '未评',
+          exempt: true,
+          exempt_reason: '存量不回溯：类型词属历史台账，不在本闸枚举清单内，到期复核时再归一',
+          recheck_date: '2027-01-25',
+        }),
+      ],
+    });
+    const r = run(dir);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toMatch(/\[WARN\] V6 .*历史存量 1 条/);
+    expect(r.stdout).not.toMatch(/\[FAIL\] V6/);
+  });
+
+  it('V7 红例：外部使用方挂在「治理」类条目上 → 对外面自相矛盾 FAIL', () => {
+    const dir = fixture({ entries: [entry({ who_uses: '外部方:某团队', type: '治理' })] });
+    const r = run(dir);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toMatch(/\[FAIL\] V7 .*对外面/);
+    expect(r.stdout).toContain('外部方:某团队');
+  });
+
+  it('V8 红例：三查指针文件不存在 → V8 FAIL（指针指向空气不得判「自用中」成立）', () => {
+    const dir = fixture({ entries: [entry({ source_doc: 'docs/review/does-not-exist.md' })] });
+    const r = run(dir);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toMatch(/\[FAIL\] V8/);
+    expect(r.stdout).toContain('指针文件不存在');
+    expect(r.stdout).toContain('does-not-exist.md');
+  });
+
+  it('V8 红例：指针行号超出文件实际行数 → V8 FAIL', () => {
+    const dir = fixture({ entries: [entry({ source_doc: 'docs/review/value-check.json', source_line: 9999 })] });
+    const r = run(dir);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toMatch(/\[FAIL\] V8/);
+    expect(r.stdout).toContain('行号 9999 超出');
   });
 });

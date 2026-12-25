@@ -6,6 +6,7 @@
  *
  * 本判据钉住 `scripts/check-change-forms.mjs` 的 F1–F4，并用负例证明它真是闸而不是装饰：
  *   F1 需求池五列 + 非空（空表 = 没落地）｜F2 七列对账表（含自用状态）｜F3 三问（按 floor 声明）｜F4 判据先行配对（需 git base）
+ * F5/F6/F7（R12-1 扩口径）的用例见 check-change-forms-f57.test.ts（行数棘轮拆分）。
  */
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';

@@ -20,6 +20,7 @@ import type { UpdateService } from './update.service.js';
 import type { JudgeService } from '../judge/judge.service.js';
 import type { CriterionVerdict } from '../judge/types.js';
 import { budgetKindEvidence } from './budget-kind-evidence.js';
+import { appendServiceAudit } from '../rsi/service-audit-log.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,7 +102,10 @@ export function buildKnowledgeBody(summaryJson: string | null, lessons: string[]
  * - 文件缺失先以 `{"items":[]}` 种子创建；
  * - 任何失败只旁路告警，不阻断主链路（与沉淀/判决同口径）。
  */
-function appendKnowledgeBaseItem(entry: { title: string; body: string; tags?: string[] }): void {
+function appendKnowledgeBaseItem(
+  entry: { title: string; body: string; tags?: string[] },
+  actor: string,
+): void {
   try {
     if (!existsSync(KB_FILE)) {
       mkdirSync(path.dirname(KB_FILE), { recursive: true });
@@ -117,14 +121,17 @@ function appendKnowledgeBaseItem(entry: { title: string; body: string; tags?: st
     const title = String(entry.title ?? '').trim().slice(0, 200) || '未命名会话';
     const body = String(entry.body ?? '').trim().slice(0, 400);
     if (!body) return; // 无可写正文：不产生空条目
+    const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     items.push({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      id: itemId,
       title,
       tags: Array.isArray(entry.tags) ? entry.tags.map(String).slice(0, 8) : [],
       body,
       createdAt: Date.now(),
     });
     writeFileSync(KB_FILE, JSON.stringify({ items }, null, 2));
+    // R12-4 G1：知识库自沉积落盘后追加审计行（条目数 / KB_FILE 相对路径 / 条目 id）。
+    appendServiceAudit('lesson-deposit', { itemCount: 1, kbFile: path.relative(process.cwd(), KB_FILE), itemId }, actor);
   } catch (err) {
     console.warn('[knowledge-base] 追加失败:', err instanceof Error ? err.message : String(err));
   }
@@ -162,7 +169,10 @@ export function maybeDepositLesson(input: LessonDepositInput): void {
       // 知识库 writer（刀1 / P0-3）：把 Judge 验证过的经验文案落盘为可召回条目（只写 title+正文片段，无密钥）。
       const taught = policy.lessonsFor(run);
       if (taught.length > 0) {
-        appendKnowledgeBaseItem({ title: session.title, body: buildKnowledgeBody(session.summary ?? null, taught), tags: [session.project] });
+        appendKnowledgeBaseItem(
+          { title: session.title, body: buildKnowledgeBody(session.summary ?? null, taught), tags: [session.project] },
+          `session:${session.id}`,
+        );
       }
       const nextPolicy = deps.monotonicGate
         ? (deps.monotonicGate(policy, run, run.runId ?? 0) as import('../../repositories/policy.repository.js').Policy | null)

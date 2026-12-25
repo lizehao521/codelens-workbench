@@ -30,7 +30,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-
+import { appendServiceAudit, sha8 } from './service-audit-log.js';
 export type ChangeDomainId = 'D0' | 'D1' | 'D2' | 'D3' | 'D4';
 
 /** 触发方式。不同触发方式允许的最高域不同——无人值守时不该碰架构。 */
@@ -354,10 +354,10 @@ export function rollbackTo(point: RollbackPoint, root: string): RollbackResult {
     try {
       if (content === null) {
         // 这一轮新建的文件：回滚 = 删除（它原本不存在）
-        rmSync(abs, { force: true });
+        rmSync(abs, { force: true }); appendServiceAudit('rsi-domain-restore', { op: 'delete', rel, priorHash: null }, 'internal');
       } else {
         mkdirSync(path.dirname(abs), { recursive: true });
-        writeFileSync(abs, content, 'utf8');
+        writeFileSync(abs, content, 'utf8'); appendServiceAudit('rsi-domain-restore', { op: 'write', rel, hash8: sha8(content) }, 'internal');
       }
       restored.push(rel);
     } catch (e) {

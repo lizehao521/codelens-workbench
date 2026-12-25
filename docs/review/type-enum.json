@@ -1,0 +1,10 @@
+{
+  "_comment": "变更单类型的单一枚举表（R12-2 · V6）。来源 = 手册 v4.1 §3 五类变更 ∪ 日志/变更单实际出现过的类型词。check-value.mjs 启动时读本清单；value-check.json 条目 type 与 RSI-REVIEW-LOG-NEW.md 变更单 type 都必须 ⊆ all。新增类型词必须先登记进本清单，不许在单条目里自由填。",
+  "manual_categories": ["修复", "精炼", "增强", "重构", "新功能"],
+  "log_extra": ["接线", "文档", "治理"],
+  "all": ["修复", "精炼", "增强", "重构", "新功能", "接线", "文档", "治理"],
+  "_provenance": {
+    "manual": "docs/agent/CODELENS-EVOLUTION-PLAYBOOK-v4.md §3 五类变更（修复/精炼/增强/重构/新功能）",
+    "log_extra": "RSI-REVIEW-LOG-NEW.md 与 value-check.json 实际用词：接线（R11-C1）、治理（R12-5 / legacy-*）、文档（文档类整理单）"
+  }
+}

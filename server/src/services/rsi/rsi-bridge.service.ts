@@ -24,6 +24,7 @@ import {
   type SuiteScore,
 } from '../judge/eval-rate.js';
 import { reconstructedMeta, reconstructionAuditFields, auditReasons } from './rsi-reconstruction.js';
+import { appendServiceAudit } from './service-audit-log.js';
 
 export type RsiVerdictState = 'improved' | 'not_improved' | 'refused' | 'undecidable' | 'skipped' | 'error';
 
@@ -322,8 +323,7 @@ export class RsiBridgeService {
       // 缩进必须与 nextPath 完全一致：prev 复用的是上一代落库原文，
       // 若这一侧用紧凑 JSON 写盘、那一侧用 2 空格缩进，同一个对象会得到不同字节，
       // R6 的「同一代 manifest 必须逐字节一致」就会误报。统一 2 空格。
-      await writeFile(prevPath, JSON.stringify(prevManifest, null, 2));
-
+      await writeFile(prevPath, JSON.stringify(prevManifest, null, 2)); appendServiceAudit('rsi-bridge-evidence', { sessionId, generation, evidenceSha256, evidenceBytes, evidenceRel: path.relative(process.cwd(), evidencePath), manifestRel: path.relative(process.cwd(), nextPath) }, this.producer);
       // ── 3. spawn krsi ────────────────────────────────────────────────────────
       const result = await this.spawnKrsi(prevPath, nextPath, reportPath, ledgerPath);
       await this.recordRun(judgeRunId, sessionId, generation, result, prevManifest, nextManifest, traceId);

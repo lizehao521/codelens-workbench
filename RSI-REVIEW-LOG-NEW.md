@@ -5501,6 +5501,7 @@ function stableStringify(value: unknown): string {
 ---
 
 <!-- change-forms: floor=55 -->
+<!-- change-forms: since=R12-1 -->
 <!-- value-check: since=R10-C1 -->
 
 ## 需求池（搁置）
@@ -5605,3 +5606,49 @@ function stableStringify(value: unknown): string {
 
 - **R11-C1｜接线｜需求#用户**：v4.1 手册接进 agent 运行时（摘要+索引注入，`AGENT_PLAYBOOK_INJECT` 默认 `summary`、`MAX_TOKENS` 默认 900、`PLAYBOOK_PATH` 默认手册路径；段首 `<!-- playbook: v4.1 sha256:<12位> mode:… -->` 版本标识；四种降级各留日志；段级 `playbook_inject` span + `runState.playbookInjected`）；判据= C1 开含三问/三指标特征串且关时留 `playbook-inject:off` · C2 超预算整段降 index 不切半句 · C3 标识 sha256==文件实算值、文件改了标识没更即 FAIL · C4 非法开关值/缺文件走上限默认+warn 不崩（`server/tests/agent/playbook-injection.test.ts` ≥6 例，四红例先红后绿）+ `check:env-docs` 绿；闸门= 不改 `executor.service.ts`/write-scope/审批/jail 顺序/任何既有 check 判据，不碰 `PERSONA-CODELENS-V1.md`（被 sha256 钉死）；账本= §4 附 增 1 行（`playbook-injection.ts`，自用中·验用）
 - 回滚点：`git revert <sha>`（新增一个模块 + 三处接线，无数据面迁移）
+
+---
+
+## 轮 12 · 策略矩阵进化轮（v4.1 规程）· 五张变更单（v2.88.0 · 2026-12-26）
+
+> 方法：策略矩阵（A/B/C/D 四片并行 map → 红队 → 蓝军 → 元裁决）。详见外部评审目录
+> `codelens-进化评审-2026-12-25/阶段-R12-策略矩阵-v41.md`、`raw/R12-A/B/C/D-*.md`、`raw/R12-红队.md`、`raw/R12-蓝军.md`。
+> **排名键口径：`min(红队, 蓝军)`** —— 两读者分差不调和，红队每条带 `文件:行` 实证，实证优先于加权推断。
+
+### ① 本轮换的问法（策略矩阵）
+
+侧向思维把「如何多补几道闸」重述为「**如何减少需要闸的地方**」：闸数量是**反向指标**，新增闸必须合并 ≥2 条旧缺口。形态矩阵「闸类型 × 触发时机」30 格里**最空的整行是「遥测观测闸」** —— 这一格空缺正是 §13.1 三指标永远只能写「无观测」的结构原因（R12-3 的真正立项理由）。
+
+### ② 终裁表
+
+| 案 | 红队 | 蓝军 | min | 终裁 | 级别 |
+|---|---|---|---|---|---|
+| R12-3 | 71.0 | 75.50 | **71.0** | 采纳（含 P0-4 修复） | 增强 |
+| R12-1 | 64.0 | 82.45 | **64.0** | 部分采纳（F5/F6 阻断、F7 落 WARN） | 增强 |
+| R12-4 | 63.0 | 77.85 | **63.0** | 采纳（含 P0-5 修复） | 修复 |
+| R12-2 | 60.2 | 72.00 | **60.2** | 部分采纳（与 R12-3 同脚本同批，不独立成单） | 增强 |
+| R12-5 | 53.3 | 62.15 | **53.3** | **驳回（本轮不立项）** | 治理 |
+
+锚点：35.0/72.0/88.0 —— 红队偏差 **0.0/0.0/0.0**；蓝军 88.0 偏差 5.55、35.0→R12-5 偏差 27.15（判本轮无低档对象、锚点失配，不作废整体）。
+
+### ③ §0.5 三问（五条均已落 `docs/review/value-check.json`，`check:value` V2 覆盖）
+
+| 单 | 谁用 | 用多少 | 不用会怎样（替代成本） | 结论 |
+|---|---|---|---|---|
+| R12-1 | 本人 | 无观测 | 高（只能人工看变更单，62 张历史单已证明无人核） | 立项 |
+| R12-2 | 本人 | 无观测 | 低（人工读 json 30 秒可补回，但 5 条以上就漏） | 立项 |
+| R12-3 | 本人 | 无观测 | 高（不打通则三指标永远无观测，止损判据永远无结论，无第二种载体） | 立项 |
+| R12-4 | 本人 | 无观测 | 低（7 条 gap 已被 S 闸明示接受，不收口也不出事） | 立项 |
+| R12-5 | 本人 | 无观测 | 低（本轮无重构单要用它） | **私人自用 → 不立项** |
+
+### ④ 变更单
+
+- **R12-1｜增强｜需求#用户**：`check-change-forms` 扩 F5/F6/F7 —— F5 变更单必含回滚点字段，且其值命中 sha/tag/仓内路径三类（`无`/`后补`/`待定` 等黑名单 FAIL）；F6 类型含「重构」的单必含 `目标度量=`+`停止条件=` 且非占位词（待定/视情况/等等/尽量/后面再说）；F7（`--base` 通道）本次改动符号在新增/改动测试里 0 命中 → **WARN 并打印「扫 N 个测试文件、命中 0」**，退出码仍 0（0 命中 ≠ PASS）；**范围按 `<!-- change-forms: since=R12-1 -->` 划线，历史 62 张单只 WARN 不回溯**；判据= `server/tests/scripts/check-change-forms*.test.ts`（F5 缺字段/黑名单 FAIL、F6 五占位词逐词 FAIL、F7 0 命中 WARN 且 exit 0，夹具 `copyFileSync` 落临时仓防永假绿）；闸门= 不改 `floor=55` 既有语义、不放宽任何既有断言；账本= §4 附 `check-change-forms.mjs` 行判据列补 F5–F7；回滚点= v2.87.0（`git revert` 本轮 R12-1 段；纯闸内扩口径，无数据面）
+- **R12-2｜增强｜需求#用户**：`check-value` 扩 V6/V7/V8（与 R12-3 同脚本同批交付，不独立成单）—— V6 类型枚举一致（单一枚举表 `docs/review/type-enum.json` = 手册 §3 五类 ∪ 日志实际用词，`since=R10-C1` 起违规 FAIL、历史存量只 WARN + 报违规条数）；V7 对外面一致（`who_uses=外部方:` 只能配 新功能/增强；顶层「不做对外」时条目再写外部方 FAIL）；V8 三查指针可解析（`source_doc/evidence_doc/…` 路径必须存在可读，给行号则 ≤ 文件行数）；判据= `server/tests/scripts/check-value.test.ts` 红例（枚举不符 / 存量只 WARN / 对外面矛盾 / 路径不存在 / 行号越界）；闸门= 不删改既有条目字段值、不把历史存量打红；账本= 同上行（V6–V8）；回滚点= v2.87.0（`git revert` 本轮 R12-2 段；删 `type-enum.json` 即回落）
+- **R12-3｜增强｜需求#用户**：§13.1 三指标数据源打通 —— 新增 `docs/review/metrics-log.jsonl`（追加式 11 字段登记：metric/window/value/unit/basis/evidence_cmd/sample_rows/registrant/at…）+ `scripts/lib/value-metrics.mjs` 承载 V9 复算（`check:value -- --metrics`：字段齐、窗口 30±3 天、`basis=manual` 必须有 `evidence_cmd` 且 `sample_rows≥1`、同 metric 同窗口禁重复、**`basis=telemetry` 一律 `telemetry-basis not-implemented` 拒收**，不做「值相同即过」的恒等校验）；首落 3 行真实登记（active_use / maintenance_cost=无观测 / external_users=仅本人，证据命令可复算）；判据= `server/tests/scripts/check-value-metrics.test.ts` 红例先行（缺 evidence_cmd / 窗口不足 / 重复登记 / telemetry 拒收）；闸门= 不新增遥测正数、不改 `active_use`/`maintenance_cost` 既有口径、不碰数据库 schema；账本= §4 附 `check-value.mjs` 行判据列补 `--metrics`；回滚点= v2.87.0（`git revert` 本轮 R12-3 段；只新增 jsonl+lib+V9 通道，无数据迁移）
+- **R12-4｜修复｜结构债**：服务层 7 条 write-point gap 收口 —— 5 条（G1 lesson-deposit / G2 propose / G3 mcp-config / G6 change-domain / G7 rsi-bridge）补追加式审计行（抽 `server/src/services/rsi/service-audit-log.ts` 的 `appendServiceAudit`，写 `.self-upgrade/service-audit.jsonl`）；2 条（G4 model-sync / G5 backlog-store）落量化 deferred（30 自然日、`recheck_date=2027-01-24`、到期仍无 X 则转 open）；`check:service-writes` 加 S5 反假绿（`audit=line` 必须在登记 `symbol` 体内 grep 到审计调用，grep 不到 FAIL）；8 项 uncovered 按「真收口才 fixed」落盘（③-K5 落 fixed、③-K3 只落一半如实记 deferred）；判据= S5 红夹具（错 symbol 必红）+ `check:service-writes` 5/5；闸门= 不改 `executor.service.ts` 写顺序、不新造审计设施、不改行数棘轮上限；账本= §1 服务行状态列更新；回滚点= v2.87.0（`git revert` 本轮 R12-4 段；追加式 jsonl，删 5 处调用行+新模块）
+- **R12-5｜治理｜需求#用户**：characterization 快照等价闸（C-1/G-D）—— **本轮驳回不立项**，鉴于「三断言只验簿记不验等价、本轮零交付对象」，并入既有 deferred 台账，等真有重构单再立；判据= 无（不实施）；闸门= 不写空壳闸；账本= 不增行，仅在 deferred 台账登记一行；回滚点= v2.87.0（未实施，无代码面；删台账一行即回滚）
+
+### ⑤ 读数
+
+（实施完成后回填：`check:value` 6/6 + `--metrics` 7/7、`check:change-forms` 8/8、`check:service-writes` 5/5、`check:defects` 三数、`node scripts/check-file-size.mjs` 0 越线。）

@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { appendServiceAudit } from '../rsi/service-audit-log.js';
 
 export interface McpServerConfig {
   id: string;
@@ -112,11 +113,17 @@ export class McpConfigStore {
   private save(servers: McpServerConfig[]): void {
     const dir = path.dirname(this.file);
     mkdirSync(dir, { recursive: true });
+    // R12-4 G3：落盘前取 before（load），after 用入参；审计行记前后名单与数量。
+    const before = this.load();
+    const beforeIds = before.map((server) => server.id);
+    const afterIds = servers.map((server) => server.id);
     // A23-B-1：写临时文件 + rename 原子替换，避免写入中途崩溃留下截断 JSON 导致全量配置丢失。
     const tmp = `${this.file}.${process.pid}.tmp`;
     try {
       writeFileSync(tmp, `${JSON.stringify({ servers } satisfies ConfigFile, null, 2)}\n`, 'utf8');
       renameSync(tmp, this.file);
+      // R12-4 G3：原子替换成功后追加审计行（actor / 前后 servers 名单与数量 / 配置文件相对路径）。
+      appendServiceAudit('mcp-config-save', { before: { count: beforeIds.length, ids: beforeIds }, after: { count: afterIds.length, ids: afterIds }, configFile: path.relative(process.cwd(), this.file) }, 'internal');
     } finally {
       // rename 成功后 tmp 已不存在；异常时清理残留，供下次重试。
       if (existsSync(tmp)) rmSync(tmp, { force: true });

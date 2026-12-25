@@ -1,29 +1,32 @@
 #!/usr/bin/env node
 /**
- * 变更单表单闸 · 只读检查（R5-C1/C2/C3，v2.82.0）。
- *
- * 为什么加这条闸：
- *   v4 的五道硬闸里，A1（自用回路写不出不立项）、A2（判据先行红→绿）、A5（缺闸补三问）
- *   在仓库里**只有文字约束、没有任何机器兜底**（阶段 0 W3 实证：`raw/W3-闸门实证.md` §②）。
- *   同时 v4 §3 的「需求池（搁置）」段落从未以同名形式落地（只有「登记（不立项）」），
- *   缺「为什么搁置 / 缺哪段回路」两字段 —— 于是"不立项"变成一句无法复核的话。
- *
- * 四项断言（F4 需要 git base，只在有"本次改动集"的场合跑）：
- *   F1 需求池 —— 日志存在「## 需求池（搁置）」段，表头含 需求 / 为什么搁置 / 缺哪段回路 / 登记轮次 / 状态 五列，
- *                且至少 1 条数据行（反假绿：空表不算落地）
- *   F2 对账表 —— 日志里表头等于 v4 §13 七列（含「自用状态」）的对账表，每行必须 7 列；且至少存在 1 张（反假绿）
- *   F3 三问   —— 变更单行（`- R<轮>-C<序>：…`）必须含 `判据=` / `闸门=` / `账本=` 三问；
- *                适用范围由日志内 `<!-- change-forms: floor=<轮号> -->` 声明（历史轮次不回改，见该注释）
- *   F4 判据先行 —— 给定 `--base=<ref>`：本次改动里新增/修改的 `server/src/**`、`client/src/**` 非测试文件，
- *                必须同批出现 `*.test.ts(x)` 新增/修改，或在 `docs/agent/judgment-exemptions.json` 登记豁免（含 reason 与 review_by）
- *
- * 退出码：0 = 全 PASS（F4 无 base 时打印 SKIP 不影响退出码）；1 = 存在 FAIL。
+ * 变更单表单闸 · 只读检查（R5-C1/C2/C3；R12-1 扩 F5/F6/F7）。
+ * 为什么加：v4 五道硬闸里 A1/A2/A5 此前只有文字约束、无机器兜底（W3 实证 raw/W3-闸门实证.md §②）。
+ * 断言（F4/F7 需要 git base，只在有「本次改动集」的场合跑；判定纯函数见 lib/change-forms-asserts.mjs）：
+ *   F1 需求池 —— 「## 需求池（搁置）」段五列齐 + 非空（空表不算落地）
+ *   F2 对账表 —— v4 §13 七列对账表（含自用状态），每行 7 列，≥1 张
+ *   F3 三问   —— 变更单含 判据=/闸门=/账本=；范围由 <!-- change-forms: floor=N --> 声明
+ *   F4 判据先行 —— src 改动须同包出现测试，或在 judgment-exemptions.json 登记豁免（reason≥8 字 + review_by）
+ *   F5 回滚点 —— 回滚点= 值命中 sha/tag/路径三类；黑名单（无/后补/待定…）FAIL；范围由 since=<id> 声明
+ *   F6 重构停止条件 —— 重构单须 目标度量=+停止条件= 且非占位词；范围同 F5
+ *   F7 符号命中 —— 测试文本命中改动 src 导出符号；0 命中 WARN 不阻断（0 命中 ≠ PASS）
+ * 退出码：0 全 PASS（SKIP/WARN 不影响退出码）；1 存在 FAIL。
  * 用法：node scripts/check-change-forms.mjs [--json] [--root=<dir>] [--base=origin/main]
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  PLACEHOLDERS,
+  evaluateRefactor,
+  evaluateRollback,
+  extractExportSymbols,
+  extractTickets,
+  parseSinceId,
+  resolveScope,
+  testHitsSymbol,
+} from './lib/change-forms-asserts.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argRoot = process.argv.find((a) => a.startsWith('--root='));
@@ -73,11 +76,7 @@ if (!pool) {
 } else {
   const miss = POOL_COLS.filter((c) => !pool.head.includes(c));
   add('F1', miss.length ? 'FAIL' : 'PASS', miss.length ? `需求池表头缺列：${miss.join(', ')}` : `需求池表头五列齐（${POOL_COLS.join(' / ')}）`, `:${pool.headLine}`);
-  add(
-    'F1',
-    pool.rows.length ? 'PASS' : 'FAIL',
-    pool.rows.length ? `需求池 ${pool.rows.length} 条（非空表）` : '需求池表为空（空表 = 没落地，不算通过）',
-  );
+  add('F1', pool.rows.length ? 'PASS' : 'FAIL', pool.rows.length ? `需求池 ${pool.rows.length} 条（非空表）` : '需求池表为空（空表 = 没落地，不算通过）');
   const badRows = pool.rows.filter((r) => r.cells.length !== POOL_COLS.length);
   if (badRows.length) add('F1', 'FAIL', `${badRows.length} 条需求池行不是 ${POOL_COLS.length} 列`, badRows.map((r) => `:${r.line}`).join(' '));
 }
@@ -124,11 +123,62 @@ if (!floorM) {
     add(
       'F3',
       missing.length ? 'FAIL' : 'PASS',
-      missing.length
-        ? `${missing.length} 张变更单（轮 ≥${floor}）缺「判据= / 闸门= / 账本=」三问`
-        : `轮 ≥${floor} 的 ${tickets.length} 张变更单三问齐备（A5：缺闸补三问）`,
+      missing.length ? `${missing.length} 张变更单（轮 ≥${floor}）缺「判据= / 闸门= / 账本=」三问` : `轮 ≥${floor} 的 ${tickets.length} 张变更单三问齐备（A5：缺闸补三问）`,
       missing.slice(0, 10).map((t) => `:${t.i}`).join(' '),
     );
+  }
+}
+
+// ── F5/F6：变更单解析 + since 范围口径（判定纯函数在 lib/change-forms-asserts.mjs） ──
+// 与 F3 的数字 floor 并存：F3 按治理轮号画范围；F5/F6 按变更单 id 画范围（日志存在两套轮号，
+// 数字比较会把 62 张历史单误判成新增单，见 check-value V2 同款事故记录）。
+const allTickets = extractTickets(lines);
+const SINCE = parseSinceId(lines.join('\n'));
+
+// ── F5：回滚点（按 since 声明划定范围） ──────────────────────
+{
+  const scope = resolveScope(allTickets, SINCE);
+  if (!scope.declared) {
+    add('F5', 'SKIP', '日志未声明 <!-- change-forms: since=<变更单 id> -->，回滚点闸不启用（无法界定适用单）');
+  } else if (scope.at < 0) {
+    // 反假绿：声明的起点单不在日志里，0 张就说 0 张，不冒充 PASS
+    add('F5', 'SKIP', `since=${SINCE} 在日志里找不到对应变更单行（0 张在范围），回滚点闸未生效 —— 下一张单落单即生效`);
+  } else if (!scope.list.length) {
+    add('F5', 'SKIP', `since=${SINCE} 起尚无变更单（0 张），回滚点闸未生效`);
+  } else {
+    const bad = evaluateRollback(scope.list);
+    add(
+      'F5',
+      bad.length ? 'FAIL' : 'PASS',
+      bad.length
+        ? `${bad.length} 张变更单（since=${SINCE} 起共 ${scope.list.length} 张）缺合规回滚点（字段缺失 / 占位词 / 未命中 sha·tag·路径）`
+        : `since=${SINCE} 起的 ${scope.list.length} 张变更单回滚点合规（sha / tag / 路径三类之一）`,
+      bad.slice(0, 10).map((t) => `:${t.i}`).join(' '),
+    );
+  }
+}
+
+// ── F6：重构单目标度量 + 停止条件（按 since 声明划定范围） ────
+{
+  const scope = resolveScope(allTickets, SINCE);
+  if (!scope.declared) {
+    add('F6', 'SKIP', '日志未声明 <!-- change-forms: since=<变更单 id> -->，重构停止条件闸不启用（无法界定适用单）');
+  } else if (scope.at < 0) {
+    add('F6', 'SKIP', `since=${SINCE} 在日志里找不到对应变更单行（0 张在范围），重构停止条件闸未生效 —— 下一张单落单即生效`);
+  } else {
+    const { refactors, bad } = evaluateRefactor(scope.list);
+    if (!refactors.length) {
+      add('F6', 'SKIP', `since=${SINCE} 起的 ${scope.list.length} 张变更单中无类型=重构 的单，停止条件闸未生效`);
+    } else {
+      add(
+        'F6',
+        bad.length ? 'FAIL' : 'PASS',
+        bad.length
+          ? `${bad.length} 张重构单（since=${SINCE} 起共 ${refactors.length} 张）缺齐套「目标度量= / 停止条件=」，或命中占位词（${PLACEHOLDERS.join(' / ')}）`
+          : `since=${SINCE} 起的 ${refactors.length} 张重构单目标度量 + 停止条件齐套且非占位`,
+        bad.slice(0, 10).map((t) => `:${t.i}`).join(' '),
+      );
+    }
   }
 }
 
@@ -136,10 +186,12 @@ if (!floorM) {
 const isTest = (p) => /(^|\/)tests?\//.test(p) || /\.test\.[cm]?[jt]sx?$/.test(p) || /__tests__\//.test(p);
 const isSrc = (p) => /^(server|client)\/src\//.test(p);
 const pkgOf = (p) => (/^(server|client)\//.exec(p) ?? [])[1] ?? '';
+let changed = [];
+let srcChanged = [];
+let testChanged = [];
 if (!BASE) {
   add('F4', 'SKIP', '未给 --base，跳过判据先行配对（该断言只在有「本次改动集」的 PR 上成立）');
 } else {
-  let changed = [];
   try {
     changed = execFileSync('git', ['diff', '--name-only', `${BASE}...HEAD`], { cwd: ROOT, encoding: 'utf8' })
       .split('\n')
@@ -147,8 +199,8 @@ if (!BASE) {
   } catch (err) {
     add('F4', 'FAIL', `git diff ${BASE}...HEAD 失败：${err.message.split('\n')[0]}`);
   }
-  const srcChanged = changed.filter((p) => isSrc(p) && !isTest(p));
-  const testChanged = changed.filter(isTest);
+  srcChanged = changed.filter((p) => isSrc(p) && !isTest(p));
+  testChanged = changed.filter(isTest);
   let exempt = [];
   if (existsSync(path.join(ROOT, EXEMPT))) {
     try {
@@ -172,20 +224,42 @@ if (!BASE) {
     return !testChanged.some((t) => pkgOf(t) === pkg);
   });
   if (uncovered.length) {
-    add(
-      'F4',
-      'FAIL',
-      `判据先行（A2）：${uncovered.length} 个 src 改动在本包内没有同批测试变更，也未登记豁免`,
-      uncovered.slice(0, 10).join(' | '),
-    );
+    add('F4', 'FAIL', `判据先行（A2）：${uncovered.length} 个 src 改动在本包内没有同批测试变更，也未登记豁免`, uncovered.slice(0, 10).join(' | '));
   } else if (srcChanged.length) {
-    add(
-      'F4',
-      'PASS',
-      `判据先行：${srcChanged.length} 个 src 改动 ↔ ${testChanged.length} 个测试改动（同包覆盖或豁免 ${srcChanged.length}/${srcChanged.length}）`,
-    );
+    add('F4', 'PASS', `判据先行：${srcChanged.length} 个 src 改动 ↔ ${testChanged.length} 个测试改动（同包覆盖或豁免 ${srcChanged.length}/${srcChanged.length}）`);
   } else {
     add('F4', 'PASS', '本次无 src 改动（纯文档/脚本/CI），判据先行不适用但已记录（0 src）');
+  }
+}
+
+// ── F7：符号命中（并入 F4 的 --base 通道；0 命中只 WARN，不阻断） ──
+const testFiles = testChanged.filter((p) => /\.test\.[cm]?[jt]sx?$/.test(p));
+if (!BASE) {
+  add('F7', 'SKIP', '未给 --base，跳过符号命中检查（与 F4 同一改动集通道）');
+} else if (!srcChanged.length) {
+  add('F7', 'SKIP', '本次无 src 改动，符号命中不适用（0 src）');
+} else if (!testFiles.length) {
+  // 反假绿：本次没有 *.test.ts(x) 可扫，如实写 0 文件，不冒充 PASS
+  add('F7', 'SKIP', `本次改动集里 0 个 *.test.ts(x)（扫到 ${testChanged.length} 个测试路径），符号命中未扫到文件（0 文件 ≠ PASS）`);
+} else {
+  const srcSymbols = new Set();
+  for (const p of srcChanged) {
+    const fp = path.join(ROOT, p);
+    if (!existsSync(fp)) continue;
+    for (const s of extractExportSymbols(readFileSync(fp, 'utf8'))) srcSymbols.add(s);
+  }
+  let hitFiles = 0;
+  for (const p of testFiles) {
+    const fp = path.join(ROOT, p);
+    if (!existsSync(fp)) continue;
+    if (testHitsSymbol(readFileSync(fp, 'utf8'), srcSymbols)) hitFiles += 1;
+  }
+  if (!srcSymbols.size) {
+    add('F7', 'WARN', `符号命中：改动 src 未解析到导出符号（0 个可命中符号），扫 ${testFiles.length} 个测试文件，命中 ${hitFiles} —— 0 命中 ≠ PASS，测试可能挂名未触代码`, `src=${srcChanged.slice(0, 5).join(' | ')}`);
+  } else if (hitFiles === 0) {
+    add('F7', 'WARN', `符号命中：扫 ${testFiles.length} 个测试文件，命中 ${hitFiles}（改动符号 ${[...srcSymbols].slice(0, 5).join(', ')}）—— 0 命中 ≠ PASS：测试可能挂名未触代码，首跑红证据须进报告`, `test=${testFiles.slice(0, 5).join(' | ')}`);
+  } else {
+    add('F7', 'PASS', `符号命中：${hitFiles}/${testFiles.length} 个测试文件命中改动符号（import 名或调用名）`);
   }
 }
 

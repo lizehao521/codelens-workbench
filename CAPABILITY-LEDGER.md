@@ -118,12 +118,12 @@
 | `scripts/build-hash.mjs` | server:build | CI | CI 步骤经 npm 入口调用：server:build | 2026-12-25 | 自用中（验用） |
 | `scripts/check-a12-candidate.mjs` | （无 npm 入口） | import×1 | 被 `server/scripts/check-a12-candidate.mjs` import，但该调用方自身未接线（仍在库内） | — | 已写未接线 |
 | `scripts/check-arch-drift.mjs` | root:check:arch-drift | CI | CI 步骤经 npm 入口调用：root:check:arch-drift | 2026-12-25 | 自用中（验用） |
-| `scripts/check-change-forms.mjs` | root:check:change-forms | CI | CI 步骤经 npm 入口调用：root:check:change-forms | 2026-12-25 | 自用中（验用） |
+| `scripts/check-change-forms.mjs` | root:check:change-forms | CI | CI 步骤经 npm 入口调用：root:check:change-forms | 2026-12-26 | 自用中（验用）；R12-1 扩 F5/F6/F7（回滚点 / 重构停止条件 / 符号命中 WARN），判定下沉 `lib/change-forms-asserts.mjs` |
 | `scripts/check-defects.mjs` | root:check:defects | CI | CI 步骤经 npm 入口调用：root:check:defects（R8-C2 · 缺陷/证伪台账八项断言） | 2026-12-25 | 自用中（验用） |
 | `scripts/check-coverage-floor.mjs` | server:check:coverage-floor,client:check:coverage-floor | CI | CI 步骤经 npm 入口调用：server:check:coverage-floor,client:check:coverage-floor | 2026-12-25 | 自用中（验用） |
 | `scripts/check-doc-figures.mjs` | root:check:doc-figures | CI | CI 步骤经 npm 入口调用：check:doc-figures（W4 阻断步）；判据 `server/tests/scripts/check-doc-figures.test.ts`（7 例含 4 红例） | 2026-12-25 | 自用中（验用） |
 | `scripts/check-doc-refs.mjs` | root:check:doc-refs | CI | CI 步骤经 npm 入口调用：root:check:doc-refs | 2026-12-25 | 自用中（验用） |
-| `scripts/check-value.mjs` | root:check:value | CI | CI 步骤经 npm 入口调用：check:value + -- --project（R10-C1 · §0.5 三问与 §13.1 三指标）；判据 `server/tests/scripts/check-value.test.ts`（11 例含 9 红例） | 2026-12-26 | 自用中（验用） |
+| `scripts/check-value.mjs` | root:check:value | CI | CI 步骤经 npm 入口调用：check:value + -- --project（R10-C1 · §0.5 三问与 §13.1 三指标）；判据 `server/tests/scripts/check-value.test.ts`（11 例含 9 红例） | 2026-12-26 | 自用中（验用）；R12-2/3 扩 V6–V8 + `--metrics` V9（复算下沉 `lib/value-metrics.mjs`、事实解析 `lib/value-facts.mjs`，数据面 `docs/review/metrics-log.jsonl` 3 行 real 登记） |
 | `scripts/check-eval-config.mjs` | root:check:config | CI | CI 步骤经 npm 入口调用：root:check:config | 2026-12-25 | 自用中（验用） |
 | `scripts/check-file-size.mjs` | server:check:file-size,client:check:file-size | CI | CI 步骤经 npm 入口调用：server:check:file-size,client:check:file-size | 2026-12-25 | 自用中（验用） |
 | `scripts/check-ledger.mjs` | root:check:ledger | CI | CI 步骤经 npm 入口调用：root:check:ledger | 2026-12-25 | 自用中（验用） |
