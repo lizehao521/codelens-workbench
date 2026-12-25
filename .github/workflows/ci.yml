@@ -84,6 +84,20 @@ jobs:
           # R3-C3：v4 §8 的账本口径从"人眼"变读数。降级待查清单属人工动作，不判红。
           npm run check:ledger
 
+      - name: 变更单表单（需求池 / 七列对账表 / 三问）
+        run: |
+          # R5-C1：v4 §3 的「需求池（搁置）」段落 + §13 七列对账表 + A5 三问（适用范围由日志内 floor 声明）。
+          npm run check:change-forms
+
+      - name: 判据先行配对（A5 · 仅 PR）
+        if: github.event_name == 'pull_request'
+        run: |
+          # R5-C2：改了 server/src 或 client/src 的非测试文件，必须同批出现测试文件变更，
+          # 或在 docs/agent/judgment-exemptions.json 登记豁免（path + reason + review_by）。
+          # main 推送没有"本次改动集"语义（一次推送可能含多个 squash 提交），故只在 PR 上判定。
+          git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"
+          npm run check:change-forms -- --base="origin/${{ github.base_ref }}"
+
       - name: 文档引用可达性（v4 手册载体 + `v4 §N` / `v4 第 K 轮` 引用）
         run: |
           # R1-C3：手册正文入库后，任何 §/轮号引用都必须还能解析到真实章节与轮次记录。
