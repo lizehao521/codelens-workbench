@@ -25,7 +25,7 @@ import { textDiffTool } from './text-diff.tool.js';
 import { timeNowTool } from './time-now.tool.js';
 import { uuidGenerateTool } from './uuid-generate.tool.js';
 import { recordForgedTool, markForgedToolUsed, markForgedToolRecycled } from '../../services/tools/forged-tool-lifecycle.js';
-import { scopeDir, libraryDir, defPath, libraryPath, appendEvent, runPromotion, scopeOutcome } from './tool-forge-shared.js';
+import { scopeDir, libraryDir, defPath, libraryPath, appendEvent, runPromotion, writeDefinitionFile } from './tool-forge-shared.js';
 /** 允许被宏调用的工具（读/算类）。刻意排除 sys.exec / http.request / fs.write：
  *  宏是「复用读算能力」，不是「批量执行副作用」的通道。 */
 const STEP_TOOLS = [fsReadTool, fsListTool, calcEvaluateTool, jsonFormatTool, textDiffTool, timeNowTool, uuidGenerateTool];
@@ -238,13 +238,8 @@ export const toolForgeTool: ToolDefinition = {
       } catch {
         /* 不存在 = 可以创建 */
       }
-      // R4-A：定义文件也是写盘，同样受写范围锁（越界返回 WRITE_GATE_CLOSED，不落盘）
-      {
-        const denied = scopeOutcome(ctx, file);
-        if (denied) return denied;
-      }
-      await mkdir(scopeDir(ctx), { recursive: true });
-      await writeFile(file, `${JSON.stringify(v.spec, null, 2)}\n`, 'utf8');
+      const writeDenied = await writeDefinitionFile(ctx, v.spec.name, v.spec); // R4-A：定义写盘同受写范围锁
+      if (writeDenied) return writeDenied;
       recordForgedTool(ctx.sessionId, v.spec.name, file);
       await appendEvent(ctx, 'tool_created', {
         name: v.spec.name,

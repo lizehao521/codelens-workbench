@@ -123,6 +123,16 @@ async function appendEvent(ctx: ToolExecutionContext, event: string, payload: Re
   await appendFile(path.join(dir, 'events.jsonl'), `${JSON.stringify({ ts: Date.now(), event, ...payload })}\n`, 'utf8');
 }
 
+/** writeDefinitionFile: 定义文件落盘（R4-A 收口；先判写范围再 mkdir/写，越界返回 WRITE_GATE_CLOSED） */
+export async function writeDefinitionFile(ctx: ToolExecutionContext, name: string, spec: ForgeSpec): Promise<ToolOutcome | null> {
+  const target = defPath(ctx, name);
+  const denied = scopeOutcome(ctx, target);
+  if (denied) return denied;
+  await mkdir(scopeDir(ctx), { recursive: true });
+  await writeFile(target, `${JSON.stringify(spec, null, 2)}\n`, 'utf8');
+  return null;
+}
+
 /** runPromotion: full promotion flow (generate tests -> gate -> versioning -> library) */
 async function runPromotion(
   ctx: ToolExecutionContext,

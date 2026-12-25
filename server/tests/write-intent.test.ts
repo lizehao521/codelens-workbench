@@ -8,6 +8,9 @@
  *   ④ opaque 写入的兜底：无审批闸的 opaque 写入在声明范围时拒；有审批闸的放行但必须带 `scopeUnverifiable`；
  *   ⑤ 不回归：未声明写范围时一律放行；jail 先于 scope 的顺序契约判据仍绿（另跑 order-guard）。
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_TOOLS } from '../src/tools/builtin/index.js';
 import { WRITE_INTENTS, missingWriteIntents, preAdmitWriteIntent } from '../src/services/tools/write-intent.js';
@@ -23,6 +26,29 @@ describe('R4-B · 写意图登记完整性', () => {
     expect(fileTools.length).toBeGreaterThanOrEqual(6);
     expect(missingWriteIntents(BUILTIN_TOOLS)).toEqual([]);
     expect(Object.keys(WRITE_INTENTS).length).toBeGreaterThanOrEqual(fileTools.length);
+  });
+
+  // R4-B′（v2.85.1）修红队 B-1：只扫 category:'file' 会漏掉 compute 类里确实写盘的工具
+  // （tool_forge / eval_propose）。这里静态扫描 builtin 源码里的写 API，把「谁真的会写盘」
+  // 作为独立来源，防止新加一个 compute 写盘工具时无人报警。
+  it('源码里出现写 API 的工具都必须登记（compute 类漏网即红）', () => {
+    const builtinDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/tools/builtin');
+    const writeApi = /\b(writeFile|appendFile|mkdir|copyFile|rename|rm)(Sync)?\s*\(/;
+    const scanned: string[] = [];
+    for (const f of readdirSync(builtinDir).filter((n) => n.endsWith('.tool.ts'))) {
+      const src = readFileSync(path.join(builtinDir, f), 'utf8');
+      if (!writeApi.test(src)) continue;
+      const wire = /wireName:\s*'([a-z_]+)'/.exec(src)?.[1];
+      if (wire) scanned.push(wire);
+    }
+    // 反假绿：扫描本身至少要命中这几个已知写盘工具，否则是正则失效而非"没人写盘"
+    expect(scanned).toEqual(expect.arrayContaining(['fs_write', 'tool_forge', 'eval_propose']));
+    expect(missingWriteIntents(BUILTIN_TOOLS, scanned)).toEqual([]);
+    for (const wire of scanned) expect(WRITE_INTENTS[wire].kind).not.toBe('none');
+  });
+
+  it('新加的 compute 写盘工具若漏登记，必须被报出来（不是静默放过）', () => {
+    expect(missingWriteIntents(BUILTIN_TOOLS, ['fs_write', 'brand_new_writer'])).toEqual(['brand_new_writer']);
   });
 
   it('登记表里每条都必须有 why（说明为什么这样判）', () => {
@@ -54,6 +80,12 @@ describe('R4-B · argsPath 类：词法前置', () => {
     expect(preAdmitWriteIntent(def('fs_write'), { path: '/tmp/anywhere.txt' }, scope).allowed).toBe(true);
   });
 
+  it('rename 的 newPath 越界 → 拒（写入目标不止 args.path）', () => {
+    const v = preAdmitWriteIntent(def('fs_write'), { path: 'server/src/a.ts', operation: 'rename', newPath: 'docs/leak.md' }, scope);
+    expect(v.allowed).toBe(false);
+    expect(preAdmitWriteIntent(def('fs_write'), { path: 'server/src/a.ts', operation: 'rename', newPath: 'server/src/b.ts' }, scope).allowed).toBe(true);
+  });
+
   it('未声明写范围 → 一律放行（向后兼容）', () => {
     expect(preAdmitWriteIntent(def('fs_write'), { path: 'docs/x.md' }, {}).allowed).toBe(true);
   });
@@ -78,6 +110,15 @@ describe('R4-B · opaque 类：审批兜底', () => {
     const v = preAdmitWriteIntent(noApproval, { resultId: 'r1', operation: 'merge' }, { writeScope: { allow: ['server/src'] } });
     expect(v.allowed).toBe(false);
     expect(v.reason).toContain('无法从入参推出');
+  });
+
+  it('internal 类（tool_forge / eval_propose）→ 放行且不带 scopeUnverifiable（自查不冒充"无法验证"）', () => {
+    for (const wire of ['tool_forge', 'eval_propose']) {
+      const v = preAdmitWriteIntent(def(wire), {}, { writeScope: { allow: ['server/src'] } });
+      expect(v.allowed, wire).toBe(true);
+      expect(v.scopeUnverifiable, wire).toBeUndefined();
+      expect(WRITE_INTENTS[wire].kind).toBe('internal');
+    }
   });
 
   it('fs_write 是 argsPath 而不是 opaque（防止有人图省事改成 opaque 绕过判定）', () => {

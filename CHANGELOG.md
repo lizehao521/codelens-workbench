@@ -6,6 +6,43 @@
 
 ## [Unreleased]
 
+## [2.85.1] - 2026-12-25
+
+### 修复（R4-B′ · D2 红队 3 击：登记覆盖面 / 标记被消费 / rename 目标）
+
+独立红队对 R4-A/R4-B 的攻击（`raw/W8-红队-R4AB.md`）未击破词法逃逸矩阵（`//server/share`、`\\server\share`、
+`C:/x`、`~/x`、`./..`、`src/../../etc` 归一后全拒；软链归 jail realpath），但击出 3 处：
+
+- **B-1（中）登记制只覆盖 `category:'file'`**：`tool_forge` / `eval_propose` 是 `compute` 类却真写盘，完全漏网 ——
+  新加一个 compute 写盘工具不会报警。→ `WRITE_INTENTS` 新增 `internal` 三态之外的第四态（写点在工具内部、
+  已由 R4-A 的 `scopeOutcome` 自查），`missingWriteIntents(defs, writeCapable)` 改为「file 类 ∪ 源码里出现写 API 的工具」
+  的并集判定；判据新增**静态扫描** `server/src/tools/builtin/*.tool.ts` 的 `writeFile*/appendFile*/mkdir*/copyFile*/rename*/rm*`。
+  （写扫描正则时先踩了一次坑：`writeFileSync` 不被 `writeFile(` 匹配 → 反假绿断言 `arrayContaining(['fs_write','tool_forge','eval_propose'])` 先红后修。）
+- **B-2（中）`scopeUnverifiable` 写了没人看**：全仓只有"类型/置位/测试断言"3 处，执行器/SSE/审计无人消费。→ 执行器在
+  `runHandler` 结算处把标记写进 `outcome.summary`，因此进 `tool_result` SSE、进 `tool_calls.result_summary`（审计行）、
+  也进模型 observation；判据 `executor.service.test.ts` 两例（opaque 带标记 / argsPath 不带标记，防"给已验证的调用贴标签"）。
+- **B-4（轻）argsPath 只抽 `args.path`**：`fs.write` 的 `rename` 写入目标是 `newPath`，本层漏判（不是越界洞 ——
+  `fs-write.tool.ts:263-266` 仍会判 newPath，只是"更早拒绝"没覆盖）。→ 抽 `path` + `newPath`，判据一例（newPath 越界拒 / 范围内放行）。
+
+**未改（附理由，见 `阶段-R4-B.md` §6.2）**：
+- **A-1（中）`events.jsonl` 与 recycle 三处 `rm` 未走 `scopeOutcome`**：审计日志是"拒绝事件本身要落地"的载体，
+  给它加写范围锁会出现"因为越界所以连拒绝记录都写不了"的自噬；删除(rm)不在写范围语义内（scope 管写目标，不管删）。
+  记录为已知残差 + refutation 条款，不假装已修。
+- **B-3（轻）opaque 兜底读静态 `definition.approvalMode`，执行器审批门读运行时 verdict**：两处口径可能分叉。
+  本轮不改（改它要动审批状态机，属契约面）；已列入残差，若后续出现"静态声明无审批、运行时却有审批"的工具再收口。
+
+**顺手收口一条**：`file-size-ratchet`（`tests/self-upgrade/file-size-ratchet.test.ts`，属 integration 分片，不在 `test:unit` 里）
+在 R4-A 起就是红的 —— `tool-forge.tool.ts` 实测 369 > 上限 364（判定口径是 `content.split('\n').length`，比 `awk` 多 1）。
+本轮一并收干净，且**没有抬高任何刻度**（棘轮只许降）：
+- `tool-forge.tool.ts` 369→364：定义写盘（判范围 + mkdir + 写文件）下沉成 `writeDefinitionFile()`（`tool-forge-shared.ts`）；
+- `executor.service.ts` 754 封顶：把 `scopeUnverifiable` 的消费逻辑放 `write-intent.ts`（`markScopeUnverified()`），执行器只换一行调用，零增长；
+- `executor.service.test.ts` 368 封顶：新增两例改落新文件 `tests/executor-scope-marker.test.ts`（119 行）；
+- `check-ledger.test.ts` 的期望 4 张表 → **5 张表**：R7 真的新增了一张能力表（§4 附 68 项），仍是精确相等，不是放宽成范围。
+
+- 判据读数：write-intent 15 / executor-scope-marker 3 / write-scope-tool-forge 6 / order-guard 3 / tool-forge 与 file-size-ratchet **79/79 绿**；
+  `check:version-ssot` 六项 PASS；四道结构闸全 PASS。
+- 改动类型：**patch**（修红队击出的缺陷 + 补判据 + 收口既有行数棘轮，无对外新能力、无契约变更）。
+
 ## [2.85.0] - 2026-12-25
 
 ### 增强（R7 · 「未登记」清零：68 个脚本/CLI 逐项归类到四档）
