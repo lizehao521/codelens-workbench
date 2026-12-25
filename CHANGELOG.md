@@ -6,6 +6,25 @@
 
 ## [Unreleased]
 
+## [2.84.0] - 2026-12-25
+
+### 增强（R6 · 四项孤儿闸接进 CI：3 项阻断 + 1 项「已知红断言」）
+
+阶段 0 查出 29 个孤儿闸（脚本在、CI 不跑）。按 `raw/W5-孤儿闸取舍.md` 的取舍，本轮接 4 项：
+
+| 闸 | 位置 | 接法 | 实跑读数（本机 2026-12-25） |
+|---|---|---|---|
+| `check:env-docs` | `static` | **阻断** | `env schema 键数=86 / README 表项=86 / 独立读取键=1`，OK |
+| `preferences:check` | `static` | **阻断** | `评审偏好注册表：12 条 / 主题 review,token,criteria,scope / source 全部存在`，OK |
+| `test:krsi:ci` | `server-gates` | **阻断** | `KRSI_RESULT=PASS`（10 项对账全 PASS）；卡点「需 Go 工具链 + 已编译 /tmp/krsi」在本 job 上方已满足（`setup-go 1.23.x` + `go build -C server/krsi -o /tmp/krsi`） |
+| `check:rsi-contract` | `server-gates` | **已知红断言（非阻断）** | 当前 **2/14 FAIL**：C6 缺 `client/src/components/agent/RsiDashboardModal.tsx`、C8 该看板未消费 `reasonRuleIdPattern` —— 下游 client 资产未入库，本仓库无从修复 |
+
+**为什么第 4 项不是「接成阻断」也不是「静默不接」**：接阻断会让 CI 永久红；静默不接等于把"记着"当治理。
+CI 里加的是**正面断言"它仍然红"**的步骤 —— 红的闸没有被放行（不是 fail-open），但一旦有人补上资产、闸转绿，
+该步立刻失败并提示"升级为阻断步骤"（自愈式提醒，避免永久遗忘）。恢复条件写在 `阶段-孤儿闸接线.md` §R6-3。
+
+- 改动类型：**增强（CI 新增 3 道阻断门禁 + 1 道自愈式已知红断言）** → minor 2.83.0 → 2.84.0。
+
 ## [2.83.0] - 2026-12-25
 
 ### 增强（R4-B · 执行器级写范围前置准入：写意图登记制）

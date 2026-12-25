@@ -84,6 +84,16 @@ jobs:
           # R3-C3：v4 §8 的账本口径从"人眼"变读数。降级待查清单属人工动作，不判红。
           npm run check:ledger
 
+      - name: env 文档同口径（schema 键 ↔ README 表 / 独立读取键已登记）
+        run: |
+          # R6-1：check:env-docs 原为孤儿闸（脚本在、CI 不跑）。纯静态、秒级，接成阻断。
+          npm run check:env-docs
+
+      - name: 评审偏好注册表（source 可达 / 主题齐备）
+        run: |
+          # R6-2：preferences:check 原为孤儿闸。纯静态，接成阻断（12 条注册表全绿）。
+          npm run preferences:check
+
       - name: 变更单表单（需求池 / 七列对账表 / 三问）
         run: |
           # R5-C1：v4 §3 的「需求池（搁置）」段落 + §13 七列对账表 + A5 三问（适用范围由日志内 floor 声明）。
@@ -233,6 +243,26 @@ jobs:
         working-directory: server
       - name: 构建 krsi 二进制（check:suite-floor 默认读取 /tmp/krsi；缺 Go/二进制时退 2 视为门禁失败）
         run: go build -C server/krsi -o /tmp/krsi .
+      - name: krsi 一致性对账（strict：判据指纹 / 指标不缩小 / 产物哈希 / 台账冲突）
+        run: |
+          # R6-4：test:krsi:ci 原为孤儿闸，卡点是"需要 Go 工具链 + 已编译的 /tmp/krsi"。
+          # 本 job 上方已有 setup-go 与 `go build -C server/krsi -o /tmp/krsi`，前置已满足，故接成阻断。
+          npm run test:krsi:ci
+        working-directory: server
+
+      - name: 已知红断言 · check:rsi-contract（阻断待解锁，不是跳过）
+        run: |
+          # R6-3：check:rsi-contract 当前 2/14 FAIL（C6 缺 client/src/components/agent/RsiDashboardModal.tsx；
+          # C8 该看板未消费 reasonRuleIdPattern）——下游 client 资产未入库，本仓库无从修复。
+          # 因此**不接成阻断**（接了会让 CI 永久红），但也**不许静默不接**：
+          # 本步正面断言"它仍然是红的"。一旦有人把资产补上、闸转绿，本步立刻失败并提示升级为阻断步骤。
+          # 这不是 fail-open：红的闸没被放行，只是把"执行"换成"钉住它的红"。
+          if npm run --silent check:rsi-contract; then
+            echo "::error::check:rsi-contract 已转绿 → 请把它升级为阻断步骤（见 阶段-孤儿闸接线.md §R6-3 恢复条件）"
+            exit 1
+          fi
+          echo "check:rsi-contract 仍为已知红（C6/C8）；阻断未接的原因与恢复条件见 阶段-孤儿闸接线.md §R6-3"
+
       - name: 套件地板 / 任务元数据 / 工具契约 / 运行时视图 / 终局 return
         run: |
           npm run check:suite-floor
