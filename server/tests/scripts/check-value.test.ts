@@ -59,6 +59,8 @@ function fixture(opts: { entries: unknown[]; ticket?: string; log?: string; noDa
   copyFileSync(script, join(dir, 'scripts', 'check-value.mjs'));
   copyFileSync(path.join(repoRoot, 'scripts', 'lib', 'gate-root.mjs'), join(dir, 'scripts', 'lib', 'gate-root.mjs'));
   copyFileSync(path.join(repoRoot, 'scripts', 'lib', 'value-metrics.mjs'), join(dir, 'scripts', 'lib', 'value-metrics.mjs'));
+  // H8（D2 第三轮）：V9 复算器同批新增，夹具漏拷会让 15 个旧用例 ERR_MODULE_NOT_FOUND —— 回归面必须完整。
+  copyFileSync(path.join(repoRoot, 'scripts', 'lib', 'value-recompute.mjs'), join(dir, 'scripts', 'lib', 'value-recompute.mjs'));
   copyFileSync(path.join(repoRoot, 'scripts', 'lib', 'value-facts.mjs'), join(dir, 'scripts', 'lib', 'value-facts.mjs'));
   const enumSrc = path.join(repoRoot, 'docs', 'review', 'type-enum.json');
   if (existsSync(enumSrc)) copyFileSync(enumSrc, join(dir, 'docs', 'review', 'type-enum.json'));

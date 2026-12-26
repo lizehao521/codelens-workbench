@@ -85,12 +85,23 @@ describe('check:change-forms · R12-1 F5/F6/F7（since 口径）', () => {
       '后补',
       '../../etc/passwd',
       'snapshot:docs/agent/does-not-exist.md',
+      // R13-复评 · C5 同批：含中文一律 FAIL（结构式，不再靠"剥离括号后残余"放行）
+      'v2.88.0（备注：git revert 本轮）',
+      'v2.88.0 备注见 changelog',
+      'commit:deadbeef（回滚整段）',
     ]) {
       const log = `${head}\n${SINCE}\n\n${ticketWith(bad)}`;
       const r = runIn(fixture(log));
       expect(r.status, `${bad}\n${r.stdout}`).toBe(1);
       expect(r.stdout).toContain('缺合规回滚点');
     }
+  });
+
+  it('F5 绿例三：中文理由写在旁边字段 `；回滚方式=` → PASS（理由不许挤进值里，但允许并列）', () => {
+    const log = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：扩闸；回滚点= v2.87.0；回滚方式= git revert 本轮 R12-1 段；判据= x；闸门= y；账本= z\n`;
+    const r = runIn(fixture(log));
+    expect(r.status, r.stdout).toBe(0);
+    expect(r.stdout).toContain('回滚点合规');
   });
 
   it('F5 红例二：自由文本未命中四类整值 → exit 1', () => {

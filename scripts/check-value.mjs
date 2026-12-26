@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { rootFromHere } from './lib/gate-root.mjs';
 import { evaluateMetricsLog } from './lib/value-metrics.mjs';
+import { recomputeTelemetry } from './lib/value-recompute.mjs';
 import {
   loadTypeEnum,
   normalizeTicketId,
@@ -182,12 +183,17 @@ else {
   if (!total) add('V9', 'FAIL', 'metrics-log.jsonl 为空：0 登记行不得冒充遥测达标（样本为零必须回落「无观测」）');
   else if (errors.length) add('V9', 'FAIL', `${errors.length} 处指标登记不合契约`, errors.slice(0, 12).join(' ; '));
   else {
-    const telemetryDetail = telemetry.length
-      ? telemetry
-          .map((t) => `遥测复算宿主 · ${t.metric}（sample_rows=${t.sample_rows}）：${t.evidence_cmd}`)
-          .join(' ; ')
-      : 'telemetry 未启用';
-    add('V9', 'PASS', `指标登记台账齐备（${total} 行；窗口 30±3 天；manual 必带证据命令 + 样本行数；telemetry 白名单 ${telemetry.length} 项）`, telemetryDetail);
+    // R13-复评：白名单遥测指标**真跑一次复算并比对 value**（不执行 = "可复算"只是纸面）。
+    const { checked, errors: recomputeErrors } = recomputeTelemetry(telemetry);
+    if (recomputeErrors.length) add('V9', 'FAIL', `${recomputeErrors.length} 条遥测复算对账不符`, recomputeErrors.slice(0, 6).join(' ; '));
+    else {
+      const telemetryDetail = telemetry.length
+        ? checked
+            .map((c) => `遥测复算一致 · ${c.metric}: 台账 ${c.expect} = 实跑 ${c.actual}（${c.detail}；宿主 ${telemetry.find((t) => t.id === c.id)?.evidence_cmd}）`)
+            .join(' ; ')
+        : 'telemetry 未启用';
+      add('V9', 'PASS', `指标登记台账齐备（${total} 行；窗口 30±3 天；manual 必带证据命令 + 样本行数；telemetry 白名单 ${telemetry.length} 项，复算 ${checked.length} 条全对账）`, telemetryDetail);
+    }
   }
 }
 

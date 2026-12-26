@@ -106,6 +106,7 @@ export function evaluateMetricsLog(text) {
           telemetry.push({
             id: row.id,
             metric: row.metric,
+            value: row.value,
             evidence_cmd: String(row.evidence_cmd).trim(),
             sample_rows: Number(row.sample_rows),
           });

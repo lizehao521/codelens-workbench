@@ -53,6 +53,7 @@ function fixture(opts: { entries: unknown[]; metrics?: string }) {
   copyFileSync(path.join(repoRoot, 'scripts', 'lib', 'gate-root.mjs'), join(dir, 'scripts', 'lib', 'gate-root.mjs'));
   copyFileSync(path.join(repoRoot, 'scripts', 'lib', 'value-metrics.mjs'), join(dir, 'scripts', 'lib', 'value-metrics.mjs'));
   copyFileSync(path.join(repoRoot, 'scripts', 'lib', 'value-facts.mjs'), join(dir, 'scripts', 'lib', 'value-facts.mjs'));
+  copyFileSync(path.join(repoRoot, 'scripts', 'lib', 'value-recompute.mjs'), join(dir, 'scripts', 'lib', 'value-recompute.mjs'));
   const enumSrc = path.join(repoRoot, 'docs', 'review', 'type-enum.json');
   if (existsSync(enumSrc)) copyFileSync(enumSrc, join(dir, 'docs', 'review', 'type-enum.json'));
   writeFileSync(
@@ -166,8 +167,31 @@ describe('check:value · V9 指标登记台账', () => {
     const r = run(dir, ['--metrics']);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toMatch(/\[PASS\] V9 .*telemetry 白名单 1 项/);
-    expect(r.stdout).toContain('遥测复算宿主 · active_use');
-    expect(r.stdout).toContain("agent_runs=1");
+    expect(r.stdout).toContain('遥测复算一致 · active_use');
+    expect(r.stdout).toContain('台账 1 = 实跑 1');
+  });
+
+  // R13-复评 · C5 收口：白名单遥测必须**真跑一次复算并与 value 对账**（不执行 = 纸面可复算）。
+  it('红例八：遥测 value 虚标（命令实跑 1，台账写 999）→ FAIL 且点名实跑值', () => {
+    const dir = fixture({
+      entries: [entry()],
+      metrics: metricRow({ metric: 'active_use', value: '999', basis: 'telemetry', evidence_cmd: 'node -e "console.log(1)"', sample_rows: 1 }),
+    });
+    const r = run(dir, ['--metrics']);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toMatch(/\[FAIL\] V9 .*复算对账不符/);
+    expect(r.stdout).toContain('台账 value=999');
+  });
+
+  it('红例九：命令形态可执行但输出无数（node -e 打印文本）→ FAIL（复算拿不到数）', () => {
+    const dir = fixture({
+      entries: [entry()],
+      metrics: metricRow({ metric: 'active_use', value: '1', basis: 'telemetry', evidence_cmd: 'node -e "console.log(\'no-number\')"', sample_rows: 1 }),
+    });
+    const r = run(dir, ['--metrics']);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toMatch(/\[FAIL\] V9/);
+    expect(r.stdout).toContain('没有数字');
   });
 
   it('绿例：3 行合法 manual 登记（窗口 29 天 + 证据命令 + 样本行数）→ PASS', () => {

@@ -7,7 +7,7 @@
  *   F2 对账表 —— v4 §13 七列对账表（含自用状态），每行 7 列，≥1 张
  *   F3 三问   —— 变更单含 判据=/闸门=/账本=；范围按 --base 日志 diff 新增行，无 --base 退化 since 起点
  *   F4 判据先行 —— src 改动须同包出现测试，或在 judgment-exemptions.json 登记豁免（reason≥8 字 + review_by）
- *   F5 回滚点 —— 回滚点= 整值命中 tag/sha/commit:/snapshot: 四类之一；黑名单（无/后补/待定…）FAIL；范围由 since=<id> 声明
+ *   F5 回滚点 —— 回滚点= 整值命中 tag/sha/commit:/snapshot: 四类之一；**含中文/非 ASCII 一律 FAIL**（结构式，理由写旁边字段）；范围由 since=<id> 声明
  *   F6 重构停止条件 —— 重构单须 目标度量=+停止条件= 且非占位词；范围同 F5
  *   F7 符号命中 —— 测试文本命中改动 src 导出符号；0 命中 WARN 不阻断（0 命中 ≠ PASS）
  * 退出码：0 全 PASS（SKIP/WARN 不影响退出码）；1 存在 FAIL。
@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import {
   PLACEHOLDERS,
   evaluateRefactor,
-  evaluateRollback,
+  rollbackReason,
   extractExportSymbols,
   extractTickets,
   hasThreeQuestions,
@@ -163,14 +163,15 @@ if (badRecon.length) {
   } else if (!scope.list.length) {
     add('F5', 'SKIP', `since=${SINCE} 起尚无变更单（0 张），回滚点闸未生效`);
   } else {
-    const bad = evaluateRollback(scope.list, (rel) => existsSync(path.join(ROOT, rel)));
+    const exists = (rel) => existsSync(path.join(ROOT, rel));
+    const bad = scope.list.filter((t) => rollbackReason(t.l, exists) !== '');
     add(
       'F5',
       bad.length ? 'FAIL' : 'PASS',
       bad.length
-        ? `${bad.length} 张变更单（since=${SINCE} 起共 ${scope.list.length} 张）缺合规回滚点（字段缺失 / 占位词 / 二次键名 / 整值未命中 tag·sha·commit:·snapshot:）`
-        : `since=${SINCE} 起的 ${scope.list.length} 张变更单回滚点合规（tag / sha / commit: / snapshot: 四类之一）`,
-      bad.slice(0, 10).map((t) => `:${t.i}`).join(' '),
+        ? `${bad.length} 张变更单（since=${SINCE} 起共 ${scope.list.length} 张）缺合规回滚点（值只允许 ASCII 的 tag/sha/commit:/snapshot:；含中文/非 ASCII 一律 FAIL）`
+        : `since=${SINCE} 起的 ${scope.list.length} 张变更单回滚点合规（纯 ASCII 的 tag / sha / commit: / snapshot: 四类之一）`,
+      bad.slice(0, 10).map((t) => `:${t.i} ${rollbackReason(t.l, exists)}`).join(' ; '),
     );
   }
 }

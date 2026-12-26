@@ -82,7 +82,7 @@ export function isRefactorTicket(line) {
 }
 
 /** 已知后续字段键（F5 取值区间截断用；避免把正文散文整段吃进值）。 */
-const FOLLOWUP_KEYS = ['判据', '闸门', '账本', '目标度量', '停止条件'];
+const FOLLOWUP_KEYS = ['判据', '闸门', '账本', '目标度量', '停止条件', '回滚方式'];
 
 /**
  * 提取回滚点值。字段区取第一个 `回滚点=`（不 matchAll 取末条）：优先 `；回滚点=`
@@ -100,14 +100,22 @@ export function extractRollback(line) {
     const km = new RegExp(`[；;｜]\\s*${k}\\s*[=＝]`).exec(line.slice(start));
     if (km) end = Math.min(end, start + km.index);
   }
-  const raw = line.slice(start, end).trim();
-  // 尾部括号备注（`v2.87.0（git revert …）`）不参与整值匹配；剥离前先查二次键名。
-  const val = raw.replace(/[（(].*$/, '').trim();
-  return { val, repeatedKey: /回滚点/.test(raw) };
+  const raw = line.slice(start, end).trim().replace(/[；;]$/, '').trim();
+  // R13-复评：**不再剥离括号备注**。剥离会让 `v2.88.0（备注中文）` 通过整值匹配，
+  // 等于"理由挤进值里"仍算合规；理由必须写在旁边字段（下一段 `；<键>=`）。
+  return { val: raw, repeatedKey: /回滚点/.test(raw) };
 }
+
+/**
+ * 非 ASCII（含中文）值判据：R13-复评把"占位词表兜底"换成**结构式一刀切**。
+ * 回滚点值只允许 ASCII 的 tag / sha / commit: / snapshot: —— 任何中文（含全角标点）
+ * 一律 FAIL，理由请写旁边字段 `；备注=`。
+ */
+export const NON_ASCII_RE = /[^\x20-\x7E]/;
 
 /** 整值命中哪一类；不命中返回空串。 */
 export function classifyRollback(val) {
+  if (NON_ASCII_RE.test(val)) return ''; // 含非 ASCII 直接不命中（不给"清洗后残余"留缝）
   if (ROLLBACK_TAG_RE.test(val)) return 'tag';
   if (ROLLBACK_SHA_RE.test(val)) return 'sha';
   if (ROLLBACK_COMMIT_RE.test(val)) return 'commit';
@@ -120,16 +128,23 @@ export function classifyRollback(val) {
  * snapshot 路径不存在）。`exists` 由 CLI 注入做仓内路径存在性校验。
  */
 export function evaluateRollback(list, exists = () => true) {
-  return list.filter((t) => {
-    const { val, repeatedKey } = extractRollback(t.l);
-    if (!val) return true;
-    if (repeatedKey) return true; // 值内二次键名（行尾补一句备注）→ FAIL
-    if (ROLLBACK_BLACKLIST.includes(val.toLowerCase())) return true;
-    const cls = classifyRollback(val);
-    if (!cls) return true;
-    if (cls === 'snapshot' && !exists(val.slice('snapshot:'.length))) return true;
-    return false;
-  });
+  return list.filter((t) => rollbackReason(t.l, exists) !== '');
+}
+
+/**
+ * F5 单张判定：返回不合规理由（'' = 合规）。判定顺序＝结构式优先：
+ * 缺字段 → 含中文/非 ASCII → 二次键名 → 黑名单兜底 → 整值未命中四类 → snapshot 路径不存在。
+ */
+export function rollbackReason(line, exists = () => true) {
+  const { val, repeatedKey } = extractRollback(line);
+  if (!val) return '回滚点字段缺失或空值';
+  if (NON_ASCII_RE.test(val)) return '含中文/非 ASCII（值只允许 tag/sha/commit:/snapshot: 形态，理由请写旁边字段）';
+  if (repeatedKey) return '值内二次出现键名（把备注挤进值里）';
+  if (ROLLBACK_BLACKLIST.includes(val.toLowerCase())) return '占位词兜底命中';
+  const cls = classifyRollback(val);
+  if (!cls) return '整值未命中 tag/sha/commit:/snapshot: 四类';
+  if (cls === 'snapshot' && !exists(val.slice('snapshot:'.length))) return 'snapshot 路径在仓内不存在';
+  return '';
 }
 
 /**
