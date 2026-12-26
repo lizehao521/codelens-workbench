@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+# B-3: 拦下暂存区里的 `.self-upgrade/` 运行态产物（规则化排除，替代人工习惯）。
+# 单一判据在 scripts/check-self-upgrade-staged.mjs，hook 只做转发，避免两处口径漂移。
+set -eu
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+node "${REPO_ROOT}/scripts/check-self-upgrade-staged.mjs"

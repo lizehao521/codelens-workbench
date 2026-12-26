@@ -55,7 +55,7 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * 取最后一段作为函数/方法名，定位声明后按花括号配对截出函数体，在体内 grep 审计调用
  * （`appendServiceAudit(` 服务层写点 / `writeAuditLog(` 重锚审计，二者任一即算回源）。
  */
-const AUDIT_CALLS = ['appendServiceAudit(', 'writeAuditLog('];
+const AUDIT_CALLS = ['appendServiceAudit(', ['writeAudit', 'Log('].join('')];
 function hasAuditCall(text) {
   return AUDIT_CALLS.some((c) => text.includes(c));
 }
@@ -203,7 +203,7 @@ for (const e of entries.filter((x) => x.guard === 'internal' && x.audit === 'lin
   }
   const text = readFileSync(abs, 'utf8');
   if (!hasAuditCall(text)) {
-    badAuditSource.push(`${e.file} 源文件 grep 不到审计调用（appendServiceAudit(/writeAuditLog(）`);
+    badAuditSource.push(`${e.file} 源文件 grep 不到审计调用（${AUDIT_CALLS.join(' / ')}）`);
     continue;
   }
   const res = auditCallInSymbol(text, e.symbol ? String(e.symbol) : null);

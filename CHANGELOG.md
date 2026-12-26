@@ -6,6 +6,24 @@
 
 ## [Unreleased]
 
+## [2.88.1] - 2026-12-26
+
+### 修复（R13 · 推送前审查 5 条阻断项维修，判据同批收紧）
+
+推送前双循环审查判定「不可推」后，按阻断项逐条返修。原则：**只许把闸改严，不许把红例改成预期失败**；每条先红后绿、红例常驻。
+
+- **A-1 · F5 回滚点可伪造**：弃掉「位置技巧 + 占位词黑名单」，改**结构式整值判据** —— 值必须整值命中 tag（`v2.88.0`，预发布只许 `-` + 字母开头）／sha（7–40 位小写 hex）／`commit:<7-40 hex>`／`snapshot:<仓内相对路径>`；`snapshot:` 正则层禁绝对路径与 `..` 穿越；值区间内再出现 `回滚点` 键名即 FAIL。六变体矩阵 + 9 条旧红例常驻 `check-change-forms-f57.test.ts`。
+- **A-6 · 三问闸对 R12 零覆盖**：id 口径收敛到**全仓唯一一份**（`scripts/lib/value-facts.mjs` 的 `TICKET_ID_RE` / `normalizeTicketId`，`R12-1` ≡ `R12-C1`），`change-forms-asserts` / `check-value` / `check-ledger`（L4）全部 import 同源；F3 弃用 `floor=55`，改按 `--base` 新增行筛（`--base=68f01c8` 时 R12-1…R12-5 全在内）。读数：`check:value` V2 **2 张 → 7 张**。
+- **A-3 · `active_use` 指标错位**：载体从「窗口内提交总数 49」换成 `agent_runs` **真实计数 1**（并注明该 run 为 R11 假 upstream 取证、**不计自用**、窗口内真实自用 0；52 提交 / 人类 23 / 机器 29 只作附注）。V9 的 telemetry 支改**白名单 + 可复算**：`TELEMETRY_ALLOW=['active_use']`，白名单外指标仍一律拒收；`evidence_cmd` 加只读前缀白名单（`node -e` / `sqlite3 -readonly` / `git log|rev-list|show`）。`--metrics` 通道接入 CI（`check:value:metrics`）。
+- **B-1 · 手册结构坏掉仍报 ok**：新增 `playbook-sections.ts` 四块结构体检（§0.5 三问 / §13.1 三指标 / 五道硬闸 / 变更单字段清单，按**特征串命中 + 内容实质校验**判，占位词表拦「标题还在、正文全 `（略）`」），缺块 → `degraded` + `reason=sections-missing` + 日志 + span `error` + 降 index；sha 锚定从整文件扩到**摘要内容**（marker 增 `summary:<12hex>`，写进 span detail）。实测坏文件：`chars 1022→449` 时旧版判 ok，新版判 `sections-missing`。
+- **B-2 · 审计行无落库判据 + 写失败吞错**：新增落盘测试（临时目录写一次 → **读回**断言行字段，5 例）；`appendServiceAudit` 返回 `boolean` + 失败计数 + `lastServiceAuditError` + stderr `[service-audit][FAILED]`（ENOTDIR 夹具证明可观测）；`:17` 注释改成实话（"架构对齐、实现另立一路"）。
+- **B-3 · `.self-upgrade/` 排除规则化**：新增 `scripts/check-self-upgrade-staged.mjs` + `.githooks/pre-commit` + `npm run hooks:install`，把"人工 `git add -A -- . ':!.self-upgrade'`"变成规则；实测故意 `git add -A` 被 hook 拦（exit 1），`git reset` 后回到 untracked。
+- **连带修（复核 H1–H6）**：死导出巡检跨文件引用改为**去注释行**后匹配（否则别处注释提一句即可把死导出「引用活」）；`check-service-writes` 的 grep 模式串改拼接写法，避免把 `baseline-audit.writeAuditLog` 巡检验成假活（protected 死导出恢复 3 项）；`check-file-size` 压回上限内（scan-capabilities 753 ≤ 754）；`check-ledger` L4 行判据并入同源 id 正则。
+- **台账**：`docs/review/defects.jsonl` 59 → **64 条**（fixed 31 / deferred 33 / open 0），新增 5 条 deferred（A-2 过度拆分的结构债 / A-4 V8·F7 零对象常绿 / A-5 type-enum 缺「复核」/ B-4 无函数级行数判据 / H6 V9 复算未执行对账），到期日 2027-01-24～25。
+- **读数**：13 道门禁全绿（`check:value` 6/6、`--metrics` 7/7、`--project` 6/6、`check:change-forms` 8/8、`--base=68f01c8` 8/8、`check:defects` 9/9、`check:service-writes` 5/5、`check:review-independence` 7/7、`check:ledger` 6/6、`check:doc-figures` 3/3、行数棘轮 1382/0 越线）。
+- 独立性：D2（本轮改的是判据本身，属最高风险面 → 新派独立实例复核两轮；红队 37.8 / 蓝军 81.7，六维明细与逐条反例见 `docs/review/d2/v2.88.1.md`；结论「可推但带条件」，条件到期 2027-01-25）。
+- **未推送**：本轮只到本地提交 + tag。
+
 ## [2.88.0] - 2026-12-26
 
 ### 增强 / 修复（R12 · 策略矩阵进化轮 · 四单合并交付，一单驳回）

@@ -436,8 +436,8 @@ function deadExportScopes() {
 
 function scanDeadExports() {
   const { prodScopes, testScopes } = deadExportScopes();
-  const prodText = new Map(prodScopes.map((f) => [f, read(f)]));
-  const testText = testScopes.map((f) => read(f)).join('\n');
+  const prodText = new Map(prodScopes.map((f) => [f, stripCommentLines(read(f))]));
+  const testText = testScopes.map((f) => stripCommentLines(read(f))).join('\n');
   const exportRe = /export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z_$][\w$]*)/g;
   let scannedExports = 0;
   const dead = [];

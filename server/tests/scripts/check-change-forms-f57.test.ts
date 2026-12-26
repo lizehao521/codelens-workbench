@@ -17,6 +17,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..');
 const GATE = path.join(repoRoot, 'scripts', 'check-change-forms.mjs');
 const ASSERT_LIB = path.join(repoRoot, 'scripts', 'lib', 'change-forms-asserts.mjs');
+const FACTS_LIB = path.join(repoRoot, 'scripts', 'lib', 'value-facts.mjs');
 
 const SEVEN = '| 编号 | 所属轮次 | 类型 | 来源 | 处理 | 自用状态 | 验收状态 |\n| --- | --- | --- | --- | --- | --- | --- |\n';
 const ROW7 = '| R1-C1 | 1 | 增强 | 未接线 | 加闸 | 自用中（验用） | 绿 |\n';
@@ -35,8 +36,12 @@ const fixture = (log: string) => {
   mkdirSync(path.join(dir, 'scripts', 'lib'), { recursive: true });
   copyFileSync(GATE, path.join(dir, 'scripts', 'check-change-forms.mjs'));
   copyFileSync(ASSERT_LIB, path.join(dir, 'scripts', 'lib', 'change-forms-asserts.mjs'));
+  copyFileSync(FACTS_LIB, path.join(dir, 'scripts', 'lib', 'value-facts.mjs'));
   writeFileSync(path.join(dir, 'RSI-REVIEW-LOG-NEW.md'), log, 'utf8');
+  // snapshot: 白名单要求仓内路径存在；夹具里落这两个供 snapshot 绿例命中
   mkdirSync(path.join(dir, 'docs', 'agent'), { recursive: true });
+  writeFileSync(path.join(dir, 'docs', 'agent', 'CODELENS-MANUAL.md'), '# manual\n');
+  writeFileSync(path.join(dir, 'docs', 'x.md'), '# x\n');
   return dir;
 };
 
@@ -60,35 +65,58 @@ describe('check:change-forms · R12-1 F5/F6/F7（since 口径）', () => {
     expect(r.stdout).toContain('回滚点');
   });
 
-  it('F5 红例二：回滚点占位词 / 未命中 sha·tag·路径三类模式 → exit 1', () => {
-    const log = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：扩闸；回滚点=后补；判据= x；闸门= y；账本= z\n`;
-    const r1 = runIn(fixture(log));
-    expect(r1.status, r1.stdout).toBe(1);
-    expect(r1.stdout).toContain('缺合规回滚点');
+  const ticketWith = (rollback: string) =>
+    `- **R12-1｜治理｜闸扩展**：扩闸；回滚点= ${rollback}；判据= x；闸门= y；账本= z\n`;
 
+  it('F5 矩阵 · PASS ×3：tag / commit: / snapshot: 整值锚定命中 → exit 0', () => {
+    for (const ok of ['v2.88.0', 'commit:deadbeef', 'snapshot:docs/agent/CODELENS-MANUAL.md']) {
+      const log = `${head}\n${SINCE}\n\n${ticketWith(ok)}`;
+      const r = runIn(fixture(log));
+      expect(r.status, `${ok}\n${r.stdout}`).toBe(0);
+      expect(r.stdout).toContain('回滚点合规');
+    }
+  });
+
+  it('F5 矩阵 · FAIL ×5+：占位 / 备注夹带版本号 / 二次键名 / 裸相对路径 / snapshot 缺失 → exit 1', () => {
+    for (const bad of [
+      '无（见 v2.88.0）',
+      '待定，参考 v2.87.0',
+      '无；备注 回滚点= v2.88.0',
+      '后补',
+      '../../etc/passwd',
+      'snapshot:docs/agent/does-not-exist.md',
+    ]) {
+      const log = `${head}\n${SINCE}\n\n${ticketWith(bad)}`;
+      const r = runIn(fixture(log));
+      expect(r.status, `${bad}\n${r.stdout}`).toBe(1);
+      expect(r.stdout).toContain('缺合规回滚点');
+    }
+  });
+
+  it('F5 红例二：自由文本未命中四类整值 → exit 1', () => {
     const free = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：扩闸；回滚点=那个旧版本再说；判据= x；闸门= y；账本= z\n`;
     const r2 = runIn(fixture(free));
     expect(r2.status, r2.stdout).toBe(1);
     expect(r2.stdout).toContain('缺合规回滚点');
   });
 
-  it('F5 红例三（防伪造假绿）：正文先写合规值、真字段写 `回滚点=无` → 必须 FAIL（取末条匹配）', () => {
-    const log = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：口径见 回滚点=v2.87.0；真字段 回滚点=无；判据= x；闸门= y；账本= z\n`;
+  it('F5 红例三（防伪造假绿）：正文先写合规值、真字段写 `回滚点=无` → 必须 FAIL', () => {
+    const log = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：口径见 回滚点=v2.87.0；回滚点=无；判据= x；闸门= y；账本= z\n`;
     const r = runIn(fixture(log));
     expect(r.status, r.stdout).toBe(1);
     expect(r.stdout).toContain('缺合规回滚点');
   });
 
   it('F5 绿例一：正文自指提及字段名、真字段写合规值 → PASS（防自指假红）', () => {
-    const log = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：本单必含 回滚点= 字段；回滚点=docs/x.md；判据= x；闸门= y；账本= z\n`;
+    const log = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：本单必含 回滚点= 字段；回滚点=snapshot:docs/x.md；判据= x；闸门= y；账本= z\n`;
     const r = runIn(fixture(log));
     expect(r.status, r.stdout).toBe(0);
     expect(r.stdout).toContain('回滚点合规');
   });
 
-  it('F5 绿例二：回滚点命中 sha / tag / 路径三类之一 → PASS（since=R12-1 起 1 张）', () => {
-    const log = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：回滚点=git revert 6a9bce4；判据= x；闸门= y；账本= z\n`;
-    const r = runIn(fixture(log));
+  it('F5 绿例二：回滚点命中 sha / tag / snapshot: 之一 → PASS（since=R12-1 起 1 张）', () => {
+    const sha = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：回滚点=6a9bce4；判据= x；闸门= y；账本= z\n`;
+    const r = runIn(fixture(sha));
     expect(r.status, r.stdout).toBe(0);
     expect(r.stdout).toContain('回滚点合规');
 
@@ -96,9 +124,9 @@ describe('check:change-forms · R12-1 F5/F6/F7（since 口径）', () => {
     const rTag = runIn(fixture(tag));
     expect(rTag.status, rTag.stdout).toBe(0);
 
-    const path = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：回滚点=docs/x.md；判据= x；闸门= y；账本= z\n`;
-    const rPath = runIn(fixture(path));
-    expect(rPath.status, rPath.stdout).toBe(0);
+    const snap = `${head}\n${SINCE}\n\n- **R12-1｜治理｜闸扩展**：回滚点=snapshot:docs/x.md；判据= x；闸门= y；账本= z\n`;
+    const rSnap = runIn(fixture(snap));
+    expect(rSnap.status, rSnap.stdout).toBe(0);
   });
 
   it('F6 红例一：重构单停止条件命中占位词（视情况 / 等等 / 尽量 / 后面再说 / 待定）→ exit 1', () => {

@@ -14,6 +14,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { normalizeTicketId } from '../../../scripts/lib/value-facts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..');
@@ -76,29 +77,49 @@ describe('check:change-forms · 变更单表单', () => {
     expect(r.stdout).toContain('行对账表不是 7 列');
   });
 
-  it('F3：floor 之后的变更单缺三问 → exit 1；补齐三问 → PASS', () => {
+  it('F3：R99-9（无 -C 写法）缺三问 → 认出并 FAIL；R99-C9 补齐 → PASS；两种写法归一等价', () => {
+    // 等价性：`R99-9` ≡ `R99-C9`（全仓唯一 id 正则在 value-facts.mjs）
+    expect(normalizeTicketId('R99-9')).toBe(normalizeTicketId('R99-C9'));
+
     const head = `# log\n\n${SEVEN}${ROW7}\n## 需求池（搁置）\n\n${FIVE}${ROW5}`;
-    const bad = `${head}\n<!-- change-forms: floor=55 -->\n\n- R55-C1：改了 A。\n`;
+    // 无 -C 写法的单据必须被 F3 看见（旧正则只认 `-C\d+`，这类单两张闸都漏）
+    const bad = `${head}\n<!-- change-forms: since=R99-9 -->\n\n- **R99-9｜治理｜x**：只写了标题，没写三问。回滚点= v2.88.0\n`;
     const r1 = run([`--root=${mkRoot(bad)}`]);
     expect(r1.status, r1.stdout).toBe(1);
+    expect(r1.stdout).toContain('R99-9');
     expect(r1.stdout).toContain('缺「判据= / 闸门= / 账本=」三问');
 
-    const good = `${head}\n<!-- change-forms: floor=55 -->\n\n- R55-C1：改了 A。判据=\`x.test.ts\`；闸门=check:change-forms；账本=§5 轮 55 段。\n- R10-C1：历史轮次（< floor）不追溯。\n`;
+    // 带 C 写法补齐三问 → PASS；加粗写法同样纳入
+    const good = `${head}\n<!-- change-forms: since=R99-C9 -->\n\n- **R99-C9｜治理｜x**：判据=\`x.test.ts\`；闸门=check:change-forms；账本=§5 段；回滚点= v2.88.0\n`;
     const r2 = run([`--root=${mkRoot(good)}`]);
     expect(r2.status, r2.stdout).toBe(0);
-    expect(r2.stdout).toContain('轮 ≥55 的 1 张变更单三问齐备');
-
-    // 加粗写法（`- **R55-C2 改**：…`）也必须被纳入 —— 仓库既有风格，漏检即闸失效
-    const boldNoAsk = `${head}\n<!-- change-forms: floor=55 -->\n\n- **R55-C2 改**：只写了改动，没写三问。\n`;
-    const r3 = run([`--root=${mkRoot(boldNoAsk)}`]);
-    expect(r3.status, r3.stdout).toBe(1);
-    expect(r3.stdout).toContain('缺「判据= / 闸门= / 账本=」三问');
+    expect(r2.stdout).toContain('三问齐备');
 
     // 0 张必须如实 SKIP，不许冒充 PASS（反假绿）
-    const noTickets = `${head}\n<!-- change-forms: floor=99 -->\n`;
+    const noTickets = `${head}\n<!-- change-forms: since=R99-9 -->\n`;
     const r4 = run([`--root=${mkRoot(noTickets)}`]);
     expect(r4.status, r4.stdout).toBe(0);
     expect(r4.stdout).toContain('三问闸未生效');
+  });
+
+  it('F3：--base 通道按日志 diff 新增行认单；R99-9 新增行缺三问 → FAIL', () => {
+    const root = mkRoot(`# log\n\n${SEVEN}${ROW7}\n## 需求池（搁置）\n\n${FIVE}${ROW5}`);
+    const git = (args: string[]) =>
+      spawnSync('git', args, { cwd: root, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+    expect(git(['init', '-q', '-b', 'main']).status, 'git init 不可用则本判据无意义').toBe(0);
+    writeFileSync(path.join(root, 'README.md'), 'x\n');
+    git(['add', '-A']);
+    expect(git(['commit', '-qm', 'base']).status).toBe(0);
+    const base = git(['rev-parse', 'HEAD']).stdout.trim();
+
+    writeFileSync(path.join(root, 'RSI-REVIEW-LOG-NEW.md'),
+      `# log\n\n${SEVEN}${ROW7}\n## 需求池（搁置）\n\n${FIVE}${ROW5}\n\n- **R99-9｜治理｜x**：新增行，没写三问。回滚点= v2.88.0\n`);
+    git(['add', '-A']);
+    git(['commit', '-qm', 'ticket']);
+    const r = run([`--root=${root}`, `--base=${base}`]);
+    expect(r.status, r.stdout).toBe(1);
+    expect(r.stdout).toContain('R99-9');
+    expect(r.stdout).toContain('缺「判据= / 闸门= / 账本=」三问');
   });
 
   it('F4：判据先行 —— src 改动无同批测试 → exit 1；带测试或登记豁免 → PASS', () => {

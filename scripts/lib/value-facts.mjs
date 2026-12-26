@@ -9,6 +9,32 @@ export const FALLBACK_TYPES = ['修复', '精炼', '增强', '重构', '新功�
 export const POINTER_KEYS = ['source_doc', 'evidence_doc', 'source_path', 'evidence_path', 'pointer'];
 export const LINE_KEYS = ['source_line', 'line', 'evidence_line'];
 
+/**
+ * 变更单 id 口径（全仓唯一一份；check-change-forms / change-forms-asserts / check-value 共用，
+ * 不许各写一份正则）。两种写法等价：`R12-1` ≡ `R12-C1`，归一为大写带 C 形式。
+ */
+export const TICKET_ID_RE = /^R\d+(?:-C?\d+)?$/i;
+
+/** 归一 id：`r12-1` / `R12-C1` → `R12-C1`；不匹配返回空串。 */
+export function normalizeTicketId(raw) {
+  const m = /^\s*R(\d+)(?:-C(\d+)|-(\d+))?/i.exec(String(raw ?? ''));
+  if (!m) return '';
+  const seq = m[2] ?? m[3];
+  return `R${m[1]}${seq ? `-C${seq}` : ''}`;
+}
+
+/** 从 bullet 行首提取变更单 id（兼容 `R12-C1` / `R12-1` / 加粗写法），归一大写；无则空串。 */
+export function parseTicketId(line) {
+  const m = /^[-*]\s*\**\s*R(\d+)(?:-C(\d+)|-(\d+))/.exec(String(line ?? ''));
+  return m ? normalizeTicketId(`R${m[1]}-C${m[2] ?? m[3] ?? ''}`) : '';
+}
+
+/** 提取原始写法（不做 `-1`→`-C1` 归一），用于闸读数展示；无则空串。 */
+export function parseTicketIdRaw(line) {
+  const m = /^[-*]\s*\**\s*(R\d+(?:-C?\d+)?)/i.exec(String(line ?? ''));
+  return m ? m[1].toUpperCase() : '';
+}
+
 /** 类型词归一：去掉 `（…）/(…)` 注释与 `+接线` 后缀，只取主类型。 */
 export function normalizeType(raw) {
   return String(raw ?? '')
@@ -41,8 +67,9 @@ export function loadTypeEnum(root, enumFile) {
 export function parseLogTickets(text) {
   const out = [];
   String(text ?? '').split('\n').forEach((line, i) => {
-    const bullet = /^[-*]\s*\**\s*(R\d+-C\d+)[｜|]\s*([^｜|]*?)\s*[｜|]/.exec(line);
-    if (bullet) out.push({ id: bullet[1].toUpperCase(), type: normalizeType(bullet[2]), line: i });
+    const bullet = /^[-*]\s*\**\s*R\d+(?:-C?\d+)?[｜|]\s*([^｜|]*?)\s*[｜|]/.exec(line);
+    if (!bullet) return;
+    out.push({ id: parseTicketId(line), type: normalizeType(bullet[1]), line: i });
   });
   return out;
 }

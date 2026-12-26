@@ -633,13 +633,14 @@ export class AgentLoopService {
         kind: 'update',
         name: 'playbook_inject',
         status: playbook.degraded ? 'error' : 'ok',
-        detail: `mode=${playbook.mode}; version=${playbook.version}; sha12=${playbook.sha12}; chars=${playbook.chars}; estTokens=${playbook.estTokens}`,
+        detail: `mode=${playbook.mode}; version=${playbook.version}; sha12=${playbook.sha12}; summarySha12=${playbook.summarySha12}; chars=${playbook.chars}; estTokens=${playbook.estTokens}`,
       });
       if (playbook.section) {
         void this.deps.runState?.playbookInjected(runId, {
           mode: playbook.mode,
           version: playbook.version,
           sha12: playbook.sha12,
+          summarySha12: playbook.summarySha12,
         });
       }
       // 任务书/规划/召回段均为 run 级常量：有才拼、无则原样；全空时 join 恰为 base。

@@ -176,6 +176,8 @@ export interface RunPlaybookRecord {
   version: string;
   /** 文件 sha256 前 12 位指纹。 */
   sha12: string;
+  /** 注入正文（不含段首 marker）sha256 前 12 位指纹。 */
+  summarySha12: string;
 }
 
 export interface RunStateData {

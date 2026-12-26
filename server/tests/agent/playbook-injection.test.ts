@@ -13,13 +13,16 @@
  *  - 超预算时按字符截断字符串 ⇒ C2「完整句结尾」变红；
  *  - sha12 取静态值或文件改动后不重算 ⇒ C3 变红；
  *  - 非法值抛穿配置解析 ⇒ C4a 变红；缺文件抛错 ⇒ C4b 变红。
+ *
+ * B-1 结构完整性（16 例：原 10 例 + 缺块 4 例 + 组合坏文件 1 例 + 指纹 1 例）：
+ *  - 任一块缺特征串 / bullet 不足 ⇒ sections-missing 用例变红；
+ *  - 摘要正文一变 summarySha12 不变 ⇒ 指纹用例变红。
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   buildPlaybookInjection,
   playbookLogLine,
@@ -27,11 +30,7 @@ import {
 } from '../../src/services/agent/playbook-injection.js';
 import { envSchema } from '../../src/config/env.js';
 import { mapAgentSliceConfig } from '../../src/config/env-agent-slice.js';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(here, '..', '..', '..');
-const realPlaybook = path.join(repoRoot, 'docs/agent/CODELENS-EVOLUTION-PLAYBOOK-v4.md');
-const REL = path.join('docs', 'agent', 'CODELENS-EVOLUTION-PLAYBOOK-v4.md');
+import { REL, fixtureFromText, manglePlaybook, placeholderPlaybook, realPlaybook, repoRoot } from './fixtures/playbook-mangle.js';
 
 const sha12 = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 12);
 
@@ -167,5 +166,93 @@ describe('R11 手册注入 · 正常路径与 env 映射', () => {
     );
     expect(bad.agentPlaybookMaxTokens).toBe(900);
     expect(bad.agentPlaybookInject).toBe('garbage');
+  });
+});
+
+describe('B-1 结构完整性：四块缺块必判 sections-missing', () => {
+  const realText = readFileSync(realPlaybook, 'utf8');
+
+  it('删 §0.5 三问块 → degraded / reason=sections-missing / missing=sec05 / 降 index / 日志一行', () => {
+    const { dir, rel } = fixtureFromText(manglePlaybook(realText, 'section05'));
+    const res = buildPlaybookInjection({ rawMode: 'summary', maxTokens: 900, relPath: rel, repoRoot: dir });
+    expect(res.degraded).toBe(true);
+    expect(res.degradedReason).toBe('sections-missing');
+    expect(res.missingSections).toContain('sec05');
+    expect(res.missing).toBe(false);
+    expect(['index', 'pointer']).toContain(res.mode);
+    expect(playbookLogLine(res)).toContain('missing=sec05');
+  });
+
+  it('删 §13.1 三指标块 → degraded / missing=sec131 / 日志含 sec131', () => {
+    const { dir, rel } = fixtureFromText(manglePlaybook(realText, 'section131'));
+    const res = buildPlaybookInjection({ rawMode: 'summary', maxTokens: 900, relPath: rel, repoRoot: dir });
+    expect(res.degraded).toBe(true);
+    expect(res.degradedReason).toBe('sections-missing');
+    expect(res.missingSections).toContain('sec131');
+    expect(playbookLogLine(res)).toContain('missing=sec131');
+  });
+
+  // D2-H1 反假绿：结构「还在」但内容换成占位词——旧判据（数条数）会判健康，新判据必须判 sections-missing。
+  it('假行占位（四块标题/加粗名/bullet 全留、正文全 `（略）`）→ degraded / missing 四块全列', () => {
+    const { dir, rel } = fixtureFromText(placeholderPlaybook(realText));
+    const res = buildPlaybookInjection({ rawMode: 'summary', maxTokens: 900, relPath: rel, repoRoot: dir });
+    expect(res.degraded).toBe(true);
+    expect(res.degradedReason).toBe('sections-missing');
+    expect(res.missingSections).toEqual(expect.arrayContaining(['sec05', 'sec131', 'gates', 'ticket']));
+    expect(playbookLogLine(res)).toContain('reason=sections-missing');
+  });
+
+  it('只占位 §0.5 一块 → missing 含 sec05（其余块正常时不全列）', () => {
+    const { dir, rel } = fixtureFromText(placeholderPlaybook(realText, 'section05'));
+    const res = buildPlaybookInjection({ rawMode: 'summary', maxTokens: 900, relPath: rel, repoRoot: dir });
+    expect(res.missingSections).toContain('sec05');
+    expect(res.missingSections).not.toContain('sec131');
+  });
+
+  it('删五道硬闸 bullet（≥3 条判据不达标）→ degraded / missing=gates', () => {
+    const { dir, rel } = fixtureFromText(manglePlaybook(realText, 'gates'));
+    const res = buildPlaybookInjection({ rawMode: 'summary', maxTokens: 900, relPath: rel, repoRoot: dir });
+    expect(res.degraded).toBe(true);
+    expect(res.degradedReason).toBe('sections-missing');
+    expect(res.missingSections).toContain('gates');
+    expect(playbookLogLine(res)).toContain('missing=gates');
+  });
+
+  it('删变更单字段清单（≥5 条判据不达标）→ degraded / missing=ticket', () => {
+    const { dir, rel } = fixtureFromText(manglePlaybook(realText, 'fields'));
+    const res = buildPlaybookInjection({ rawMode: 'summary', maxTokens: 900, relPath: rel, repoRoot: dir });
+    expect(res.degraded).toBe(true);
+    expect(res.degradedReason).toBe('sections-missing');
+    expect(res.missingSections).toContain('ticket');
+    expect(playbookLogLine(res)).toContain('missing=ticket');
+  });
+
+  it('坏文件（meta 保留 + §0.5/§13.1/硬闸同删）→ 降 index，marker 带 summary 指纹，degraded 触发 span error', () => {
+    const broken = manglePlaybook(manglePlaybook(manglePlaybook(realText, 'section05'), 'section131'), 'gates');
+    const { dir, rel } = fixtureFromText(broken);
+    const res = buildPlaybookInjection({ rawMode: 'summary', maxTokens: 900, relPath: rel, repoRoot: dir });
+    expect(res.degraded).toBe(true);
+    expect(res.degradedReason).toBe('sections-missing');
+    expect(res.mode).toBe('index');
+    expect(res.missingSections).toEqual(expect.arrayContaining(['sec05', 'sec131', 'gates']));
+    expect(res.section).toContain(`summary:${res.summarySha12}`);
+    // agent-loop 既有口径：degraded=true ⇒ span status=error（该行逻辑未改）。
+    expect(res.degraded ? 'error' : 'ok').toBe('error');
+  });
+});
+
+describe('B-1 摘要正文指纹 summarySha12', () => {
+  it('健康手册：marker 带 summary:<sha12>；正文一变指纹必变', () => {
+    const { dir, rel } = fixturePlaybook();
+    const ra = buildPlaybookInjection({ rawMode: 'summary', maxTokens: 900, relPath: rel, repoRoot: dir });
+    expect(ra.summarySha12).toMatch(/^[0-9a-f]{12}$/);
+    expect(ra.section).toContain(`summary:${ra.summarySha12}`);
+    expect(playbookLogLine(ra)).toBe('');
+
+    const mutated = readFixture(dir, rel).replace('除了「我自己」', '除了「咱自己」');
+    writeFileSync(path.join(dir, rel), mutated);
+    const rb = buildPlaybookInjection({ rawMode: 'summary', maxTokens: 900, relPath: rel, repoRoot: dir });
+    expect(rb.summarySha12).not.toBe(ra.summarySha12);
+    expect(rb.section).toContain(`summary:${rb.summarySha12}`);
   });
 });

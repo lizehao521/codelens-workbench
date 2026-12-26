@@ -25,6 +25,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TICKET_ID_RE } from './lib/value-facts.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argRoot = process.argv.find((a) => a.startsWith('--root='));
@@ -138,9 +139,15 @@ add(
 );
 
 // ── L4：两本账分离 ─────────────────────────────────────────
+// L4 行判据：变更单 id 口径与 check-change-forms / check-value 同源（R13 · D2-H5：
+// 此处曾自写 `R\d+-C\d+`，漏掉 `R12-1` 写法；现取首列去 `|` 与 `*` 后用唯一正则整值判定）。
+const ledgerRowId = (l) => {
+  const cell = l.replace(/^\|/, '').split('|')[0].replace(/\*/g, '').trim();
+  return TICKET_ID_RE.test(cell) ? cell : '';
+};
 const flowRows = lines
   .map((l, i) => ({ l, i: i + 1 }))
-  .filter(({ l }) => /^\|\s*\*{0,2}R\d+-C\d+/.test(l));
+  .filter(({ l }) => ledgerRowId(l) !== '');
 const flowSections = lines
   .map((l, i) => ({ l, i: i + 1 }))
   .filter(({ l }) => /^#{2,4}\s*轮\s*\d+\s*段/.test(l));

@@ -155,6 +155,8 @@ jobs:
           # 范围只对 `<!-- value-check: since=R10-C1 -->` 之后的新增单生效；存量 62 张历史单按 exempt 登记，不回溯。
           npm run --silent check:value
           npm run --silent check:value -- --project
+          # D2-A7：--metrics 通道（V9 指标登记台账）此前未进 CI，这里补上阻断步骤。
+          npm run --silent check:value:metrics
 
       - name: 双向审查（逻辑→质量 × 质量→逻辑）
         shell: bash

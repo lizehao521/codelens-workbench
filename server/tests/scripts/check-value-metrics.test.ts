@@ -1,6 +1,6 @@
 /**
  * check:value · V9 指标登记台账（--metrics 通道）红例夹具（R12-3 · 档 C 人工登记 + 反假绿）。
- * 与 check-value.test.ts 分开：本文件只钉 V9（manual 证据命令 / 窗口 30±3 天 / 禁重复 / telemetry 拒收）。
+ * 与 check-value.test.ts 分开：本文件只钉 V9（manual 证据命令 / 窗口 30±3 天 / 禁重复 / telemetry 白名单 + 可复算）。
  */
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
@@ -77,7 +77,7 @@ const metricRow = (over: Record<string, unknown> = {}) =>
     value: '1',
     unit: 'commits',
     basis: 'manual',
-    evidence_cmd: 'echo ok',
+    evidence_cmd: 'node -e "1"',
     sample_rows: 1,
     registrant: '本人',
     at: '2026-12-26',
@@ -91,6 +91,14 @@ describe('check:value · V9 指标登记台账', () => {
     expect(r.status).toBe(1);
     expect(r.stdout).toMatch(/\[FAIL\] V9/);
     expect(r.stdout).toContain('evidence_cmd');
+  });
+
+  it('红例七：evidence_cmd 非只读命令（写操作/网络）→ FAIL（R13 · D2-H6 最小收紧）', () => {
+    const dir = fixture({ entries: [entry()], metrics: metricRow({ evidence_cmd: 'rm -rf /tmp/x && curl http://a/b' }) });
+    const r = run(dir, ['--metrics']);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toMatch(/\[FAIL\] V9/);
+    expect(r.stdout).toContain('只读命令');
   });
 
   it('红例二：窗口跨度不足（9 天，不在 30±3 天）→ FAIL', () => {
@@ -110,15 +118,56 @@ describe('check:value · V9 指标登记台账', () => {
     expect(r.stdout).toContain('重复登记');
   });
 
-  it('红例四：basis=telemetry 一律 not-implemented 拒收（不做值相同即过的恒等校验）', () => {
+  it('红例四：basis=telemetry 非白名单指标仍拒收（不做值相同即过的恒等校验）', () => {
     const dir = fixture({
       entries: [entry()],
-      metrics: metricRow({ basis: 'telemetry', evidence_cmd: 'node -e "1"', sample_rows: 49 }),
+      metrics: metricRow({ basis: 'telemetry', metric: 'maintenance_cost', evidence_cmd: 'node -e "1"', sample_rows: 49 }),
     });
     const r = run(dir, ['--metrics']);
     expect(r.status).toBe(1);
-    expect(r.stdout).toContain('telemetry-basis not-implemented');
+    expect(r.stdout).toContain('非白名单指标不得走遥测：maintenance_cost');
     expect(r.stdout).toMatch(/\[FAIL\] V9/);
+  });
+
+  it('红例五：白名单指标走 telemetry 但缺 evidence_cmd → FAIL（可复算条件不满足）', () => {
+    const dir = fixture({
+      entries: [entry()],
+      metrics: metricRow({ basis: 'telemetry', evidence_cmd: '', sample_rows: 1 }),
+    });
+    const r = run(dir, ['--metrics']);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('白名单遥测指标仍须可复算');
+    expect(r.stdout).toMatch(/\[FAIL\] V9/);
+  });
+
+  it('红例六：白名单指标走 telemetry 但 sample_rows=0 → FAIL（样本为零须回落「无观测」）', () => {
+    const dir = fixture({
+      entries: [entry()],
+      metrics: metricRow({ basis: 'telemetry', evidence_cmd: 'node -e "1"', sample_rows: 0 }),
+    });
+    const r = run(dir, ['--metrics']);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('白名单遥测指标仍须可复算');
+    expect(r.stdout).toMatch(/\[FAIL\] V9/);
+  });
+
+  it('绿例二：白名单 active_use 走 telemetry（evidence_cmd + sample_rows≥1）→ PASS 并打印复算宿主', () => {
+    const dir = fixture({
+      entries: [entry()],
+      metrics: metricRow({
+        id: 'M-T-1',
+        basis: 'telemetry',
+        value: '1',
+        unit: 'runs',
+        evidence_cmd: "node -e \"console.log('agent_runs=1')\"",
+        sample_rows: 1,
+      }),
+    });
+    const r = run(dir, ['--metrics']);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toMatch(/\[PASS\] V9 .*telemetry 白名单 1 项/);
+    expect(r.stdout).toContain('遥测复算宿主 · active_use');
+    expect(r.stdout).toContain("agent_runs=1");
   });
 
   it('绿例：3 行合法 manual 登记（窗口 29 天 + 证据命令 + 样本行数）→ PASS', () => {

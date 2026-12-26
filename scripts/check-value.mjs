@@ -14,6 +14,7 @@ import { rootFromHere } from './lib/gate-root.mjs';
 import { evaluateMetricsLog } from './lib/value-metrics.mjs';
 import {
   loadTypeEnum,
+  normalizeTicketId,
   parseLogTickets,
   resolvePointers,
 } from './lib/value-facts.mjs';
@@ -58,7 +59,7 @@ const TODAY = new Date().toISOString().slice(0, 10);
 
 const { types: TYPES, loaded: enumLoaded } = loadTypeEnum(ROOT, ENUM_FILE);
 const allTickets = parseLogTickets(logText);
-const at = allTickets.findIndex((t) => t.id === SINCE.toUpperCase());
+const at = allTickets.findIndex((t) => t.id === normalizeTicketId(SINCE));
 const scoped = at < 0 ? [] : allTickets.slice(at);
 const inScopeIds = new Set(scoped.map((t) => t.id));
 
@@ -93,7 +94,7 @@ else if (!SINCE) add('V2', 'SKIP', '日志未声明 since= 标记，三问闸不
 else if (at < 0) add('V2', 'FAIL', `since=${SINCE} 在日志里找不到对应变更单行（声明与实际不符）`);
 else if (!scoped.length) add('V2', 'SKIP', `since=${SINCE} 之后尚无变更单 —— 下一轮写单即生效`);
 else {
-  const byId = new Map(entries.map((e) => [String(e.id).toUpperCase(), e]));
+  const byId = new Map(entries.map((e) => [normalizeTicketId(String(e.id)), e]));
   const missing = scoped.filter((t) => !byId.get(t.id) || byId.get(t.id).exempt === true);
   const noThree = scoped.filter((t) => {
     const l = logText.split('\n')[t.line] ?? '';
@@ -128,7 +129,7 @@ else add('V3', 'PASS', `判定一致性通过（${entries.filter((e) => e.exempt
 const exempt = entries.filter((e) => e.exempt === true);
 const eBad = [];
 exempt.forEach((e) => {
-  if (inScopeIds.has(String(e.id).toUpperCase())) eBad.push(`${e.id}: 属 since=${SINCE} 之后的新增单，不得豁免`);
+  if (inScopeIds.has(normalizeTicketId(String(e.id)))) eBad.push(`${e.id}: 属 since=${SINCE} 之后的新增单，不得豁免`);
   if (ISO.test(String(e.recheck_date ?? '')) && String(e.recheck_date) < TODAY)
     eBad.push(`${e.id}: 豁免到期未复核（recheck_date=${e.recheck_date}，到期即收）`);
 });
@@ -141,7 +142,7 @@ entries.forEach((e) => {
   const t = String(e.type ?? '');
   if (TYPES.includes(t)) return;
   const rec = `${e.id}: type=${t || '（空）'}`;
-  (inScopeIds.has(String(e.id).toUpperCase()) ? v6InScope : v6Legacy).push(rec);
+  (inScopeIds.has(normalizeTicketId(String(e.id))) ? v6InScope : v6Legacy).push(rec);
 });
 allTickets.forEach((t) => {
   if (TYPES.includes(t.type)) return;
@@ -177,10 +178,17 @@ if (!metricsMode) add('V9', 'SKIP', '未启用 --metrics 通道；指标台账�
 else if (!existsSync(path.join(ROOT, METRICS_FILE)))
   add('V9', 'FAIL', `指标登记台账不存在：${METRICS_FILE}（三指标人工登记必须有可查载体）`);
 else {
-  const { total, errors } = evaluateMetricsLog(readFileSync(path.join(ROOT, METRICS_FILE), 'utf8'));
+  const { total, errors, telemetry } = evaluateMetricsLog(readFileSync(path.join(ROOT, METRICS_FILE), 'utf8'));
   if (!total) add('V9', 'FAIL', 'metrics-log.jsonl 为空：0 登记行不得冒充遥测达标（样本为零必须回落「无观测」）');
   else if (errors.length) add('V9', 'FAIL', `${errors.length} 处指标登记不合契约`, errors.slice(0, 12).join(' ; '));
-  else add('V9', 'PASS', `指标登记台账齐备（${total} 行；窗口 30±3 天；manual 必带证据命令 + 样本行数；telemetry 未启用）`);
+  else {
+    const telemetryDetail = telemetry.length
+      ? telemetry
+          .map((t) => `遥测复算宿主 · ${t.metric}（sample_rows=${t.sample_rows}）：${t.evidence_cmd}`)
+          .join(' ; ')
+      : 'telemetry 未启用';
+    add('V9', 'PASS', `指标登记台账齐备（${total} 行；窗口 30±3 天；manual 必带证据命令 + 样本行数；telemetry 白名单 ${telemetry.length} 项）`, telemetryDetail);
+  }
 }
 
 // ── V5：项目级读数（§13.1，不判红） ──────────────────────────

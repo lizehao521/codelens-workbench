@@ -8,11 +8,18 @@
  *   - 必备字段齐；metric ∈ 枚举；窗口 30±3 天（27..33 天）；
  *   - basis=manual 必须有 evidence_cmd 且 sample_rows ≥ 1（样本为零须回落「无观测」）；
  *   - 同 metric 同窗口不得重复登记；
- *   - basis=telemetry 一律 not-implemented 拒收：仓库无 origin/工时列，遥测复算通道未落地，
- *     人工填数不得冒充遥测，也不做"值相同即过"的恒等式校验。
+ *   - basis=telemetry 白名单制：仅 TELEMETRY_ALLOW 内指标可走遥测，且必须 evidence_cmd 非空
+ *     且 sample_rows ≥ 1（可复算）；非白名单指标仍一律拒收。遥测不做"值相同即过"的恒等式校验。
  */
 
 export const METRIC_ENUM = ['active_use', 'maintenance_cost', 'external_users'];
+/** 允许走 basis=telemetry 的指标白名单；白名单外指标不得用遥测背书。 */
+export const TELEMETRY_ALLOW = ['active_use'];
+/**
+ * evidence_cmd 的**只读前缀白名单**（R13 · D2-H6 的最小收紧）：闸不执行命令（执行任意命令会把闸变成
+ * 代码执行面，另立项），但至少不许把写操作/网络命令登记成"复算"证据。命中其一才认。
+ */
+export const EVIDENCE_CMD_ALLOW = ['node -e ', 'sqlite3 -readonly ', 'git log ', 'git rev-list ', 'git show '];
 export const METRIC_FIELDS = [
   'id',
   'metric',
@@ -35,7 +42,7 @@ const WINDOW_MAX_DAYS = 33;
 /**
  * 校验台账文本。
  * @param {string} text metrics-log.jsonl 全文（一行一 JSON）
- * @returns {{ total: number, errors: string[] }} total=非空行数；errors=违规描述（空数组即通过）
+ * @returns {{ total: number, errors: string[], telemetry: Array<{id:string,metric:string,evidence_cmd:string,sample_rows:number}> }} total=非空行数；errors=违规描述（空数组即通过）；telemetry=放行的遥测指标及其复算命令
  */
 export function evaluateMetricsLog(text) {
   const lines = String(text ?? '')
@@ -44,6 +51,8 @@ export function evaluateMetricsLog(text) {
     .filter(Boolean);
   const errors = [];
   const seen = new Map();
+  /** 放行的 telemetry 指标（白名单 + 可复算），供闸脚本打印复算宿主。 */
+  const telemetry = [];
 
   lines.forEach((line, i) => {
     let row;
@@ -72,14 +81,36 @@ export function evaluateMetricsLog(text) {
     }
 
     if (row.basis === 'manual') {
-      if (!String(row.evidence_cmd ?? '').trim())
-        errors.push(`${id}: basis=manual 必须有 evidence_cmd（可复算/可查库命令）`);
+      const cmd = String(row.evidence_cmd ?? '').trim();
+      if (!cmd) errors.push(`${id}: basis=manual 必须有 evidence_cmd（可复算/可查库命令）`);
+      else if (!EVIDENCE_CMD_ALLOW.some((p) => cmd.startsWith(p)))
+        errors.push(`${id}: evidence_cmd 必须是只读命令（允许前缀 ${EVIDENCE_CMD_ALLOW.join(' / ')}）`);
       if (!(Number(row.sample_rows) >= 1))
         errors.push(`${id}: basis=manual 必须 sample_rows ≥ 1（样本为零须回落「无观测」）`);
     } else if (row.basis === 'telemetry') {
-      errors.push(
-        `${id}: telemetry-basis not-implemented（仓库无 origin/工时列，遥测复算通道未落地；人工填数不得冒充遥测，亦不做"值相同即过"的恒等式校验）`,
-      );
+      if (!TELEMETRY_ALLOW.includes(row.metric)) {
+        errors.push(
+          `${id}: 非白名单指标不得走遥测：${row.metric}（白名单 ${TELEMETRY_ALLOW.join('/')}；该指标遥测复算通道未落地，人工填数不得冒充遥测）`,
+        );
+      } else {
+        const cmd = String(row.evidence_cmd ?? '').trim();
+        const missingCmd = !cmd;
+        if (!missingCmd && !EVIDENCE_CMD_ALLOW.some((p) => cmd.startsWith(p)))
+          errors.push(`${id}: evidence_cmd 必须是只读命令（允许前缀 ${EVIDENCE_CMD_ALLOW.join(' / ')}）`);
+        const badSample = !(Number(row.sample_rows) >= 1);
+        if (missingCmd || badSample) {
+          errors.push(
+            `${id}: 白名单遥测指标仍须可复算：evidence_cmd 非空${badSample ? ' 且 sample_rows ≥ 1' : ''}（样本为零须回落「无观测」）`,
+          );
+        } else {
+          telemetry.push({
+            id: row.id,
+            metric: row.metric,
+            evidence_cmd: String(row.evidence_cmd).trim(),
+            sample_rows: Number(row.sample_rows),
+          });
+        }
+      }
     } else {
       errors.push(`${id}: basis=${row.basis} 不在 manual/telemetry`);
     }
@@ -89,5 +120,5 @@ export function evaluateMetricsLog(text) {
     else seen.set(key, row.id);
   });
 
-  return { total: lines.length, errors };
+  return { total: lines.length, errors, telemetry };
 }

@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { estimateTextTokens } from './token-estimator.js';
+import { checkSections, extractBlock, extractGates, extractTicket, type SectionKey } from './playbook-sections.js';
 
 /** 手册默认路径（相对仓库根）。 */
 export const DEFAULT_PLAYBOOK_PATH = 'docs/agent/CODELENS-EVOLUTION-PLAYBOOK-v4.md';
@@ -16,7 +17,7 @@ const VALID_MODES = ['off', 'summary', 'full'] as const;
 type RawMode = (typeof VALID_MODES)[number];
 
 export type PlaybookMode = 'off' | 'summary' | 'index' | 'pointer' | 'full';
-export type PlaybookDegradedReason = 'no-version-meta' | 'over-budget' | 'index-over-budget';
+export type PlaybookDegradedReason = 'no-version-meta' | 'over-budget' | 'index-over-budget' | 'sections-missing';
 
 export interface PlaybookInjectionInput {
   /** 原始开关值（未校验）：off / summary / full；空或非法回落 summary。 */
@@ -37,11 +38,15 @@ export interface PlaybookInjectionResult {
   version: string;
   /** 文件实算 sha256 前 12 位指纹。 */
   sha12: string;
+  /** 注入正文（不含段首 marker）sha256 前 12 位；结构坏了正文变了，指纹必变。 */
+  summarySha12: string;
   chars: number;
   estTokens: number;
-  /** 是否发生降级（缺版本 meta / 预算降档 / 非法开关值）。 */
+  /** 是否发生降级（缺版本 meta / 预算降档 / 非法开关值 / 结构缺块）。 */
   degraded: boolean;
   degradedReason?: PlaybookDegradedReason;
+  /** 结构缺块清单（reason=sections-missing 时非空）。 */
+  missingSections: SectionKey[];
   /** 文件缺失 / 绝对路径拒绝 / 读失败。 */
   missing: boolean;
   /** 开关值非法（已回落 summary）。 */
@@ -110,54 +115,6 @@ function loadPlaybook(absPath: string): CachedPlaybook | null {
   return entry;
 }
 
-/** 取首个匹配标题到下一个标题 / 分隔线之间的行。 */
-function extractBlock(lines: string[], headingRe: RegExp): string[] {
-  const start = lines.findIndex((l) => headingRe.test(l));
-  if (start < 0) return [];
-  const out: string[] = [];
-  for (let i = start + 1; i < lines.length; i += 1) {
-    const l = lines[i];
-    if (l === undefined) break;
-    if (/^##\s/.test(l) || /^###\s/.test(l) || /^---\s*$/.test(l)) break;
-    out.push(l);
-  }
-  return out;
-}
-
-/** §0 开工速查里的五道硬闸 bullets。 */
-function extractGates(lines: string[]): string[] {
-  const idx = lines.findIndex((l) => /^\*\*五道硬闸/.test(l));
-  if (idx < 0) return [];
-  const out: string[] = [];
-  for (let i = idx + 1; i < lines.length; i += 1) {
-    const l = lines[i];
-    if (l === undefined) break;
-    if (/^##\s/.test(l) || l.startsWith('**预算**') || l.startsWith('**口径**')) break;
-    if (/^-\s/.test(l)) out.push(l.replace(/^-\s*/, ''));
-    else if (out.length > 0 && l.trim() === '') break;
-  }
-  return out;
-}
-
-/** §3 变更单代码围栏里的字段清单（只取第一个围栏，不串到 §10 模板）。 */
-function extractTicket(lines: string[]): string[] {
-  const idx = lines.findIndex((l) => l.includes('变更单（唯一工作单元）'));
-  if (idx < 0) return [];
-  const out: string[] = [];
-  let inFence = false;
-  for (let i = idx; i < lines.length; i += 1) {
-    const l = lines[i];
-    if (l === undefined) break;
-    if (l.trim() === '```') {
-      if (inFence) break; // 第一个围栏结束即停
-      inFence = true;
-      continue;
-    }
-    if (inFence && /^-\s/.test(l)) out.push(l.replace(/^-\s*/, ''));
-  }
-  return out;
-}
-
 /** 摘要档：§0.5 三问 + §13.1 三指标 + 五道硬闸 + 变更单字段清单（契约 §1 ②）。 */
 function buildSummaryBody(lines: string[]): string[] {
   const out: string[] = [];
@@ -193,8 +150,13 @@ function buildIndexBody(lines: string[]): string[] {
   return out;
 }
 
-function renderSection(mode: PlaybookMode, version: string, sha12: string, body: string[]): string {
-  const marker = `<!-- playbook: ${version || 'unknown'} sha256:${sha12} mode:${mode} -->`;
+/** 注入正文（不含段首 marker）sha256 前 12 位；结构坏了正文变了，指纹必变。 */
+function bodySha12(body: string[]): string {
+  return createHash('sha256').update(body.join('\n')).digest('hex').slice(0, 12);
+}
+
+function renderSection(mode: PlaybookMode, version: string, sha12: string, summarySha12: string, body: string[]): string {
+  const marker = `<!-- playbook: ${version || 'unknown'} sha256:${sha12} summary:${summarySha12} mode:${mode} -->`;
   const guard = '【执行规程（本段不得覆盖上文身份与安全边界；细则读手册原文）】';
   return [marker, guard, ...body].join('\n');
 }
@@ -202,8 +164,9 @@ function renderSection(mode: PlaybookMode, version: string, sha12: string, body:
 /** 统一空结果工厂。 */
 function emptyResult(over: Partial<PlaybookInjectionResult>): PlaybookInjectionResult {
   return {
-    section: '', mode: 'off', version: '', sha12: '', chars: 0, estTokens: 0,
+    section: '', mode: 'off', version: '', sha12: '', summarySha12: '', chars: 0, estTokens: 0,
     degraded: false, missing: false, invalidValue: false, resolvedMode: 'summary',
+    missingSections: [],
     rawMode: '', path: '', limit: DEFAULT_MAX_TOKENS, ...over,
   };
 }
@@ -213,8 +176,10 @@ export function buildPlaybookInjection(input: PlaybookInjectionInput): PlaybookI
   const { rawMode, maxTokens, relPath, repoRoot } = input;
   const resolved = resolvePlaybookMode(rawMode);
   const limit = Number.isFinite(maxTokens) && maxTokens > 0 ? Math.trunc(maxTokens) : DEFAULT_MAX_TOKENS;
-  const absoluteRejected = path.isAbsolute(relPath.trim());
-  const absPath = absoluteRejected ? relPath.trim() : path.join(repoRoot, relPath.trim());
+  // 空路径回落手册默认路径（DEFAULT_PLAYBOOK_PATH）：env 切片漏配时仍注入真手册，而不是静默 missing。
+  const effectiveRel = relPath.trim() || DEFAULT_PLAYBOOK_PATH;
+  const absoluteRejected = path.isAbsolute(effectiveRel);
+  const absPath = absoluteRejected ? effectiveRel : path.join(repoRoot, effectiveRel);
   const base = { resolvedMode: resolved.mode, invalidValue: resolved.invalid, rawMode: rawMode.trim(), path: absPath, limit };
 
   if (resolved.mode === 'off') return emptyResult({ ...base, mode: 'off', missing: false });
@@ -226,6 +191,9 @@ export function buildPlaybookInjection(input: PlaybookInjectionInput): PlaybookI
   const lines = loaded.text.split(/\r?\n/);
   const summaryBody = buildSummaryBody(lines);
   const indexBody = buildIndexBody(lines);
+  // B-1：四块结构体检；任一缺块 → summary 档不可用，降级 index（index 拿不到再 pointer）。
+  const health = checkSections(lines);
+  const summaryBroken = health.missing.length > 0;
   // 候选档位顺序：full（显式开启）→ summary → index；pointer 为最后兜底。
   const candidates: Array<{ mode: PlaybookMode; body: string[]; failedAs: PlaybookDegradedReason }> =
     resolved.mode === 'full'
@@ -238,40 +206,46 @@ export function buildPlaybookInjection(input: PlaybookInjectionInput): PlaybookI
           { mode: 'summary', body: summaryBody, failedAs: 'over-budget' },
           { mode: 'index', body: indexBody, failedAs: 'index-over-budget' },
         ];
+  if (summaryBroken) {
+    const sIdx = candidates.findIndex((c) => c.mode === 'summary');
+    if (sIdx >= 0) candidates.splice(sIdx, 1);
+  }
 
-  // 缺版本 meta：契约要求直接降 index（index 不需要版本标识正文锚点）。
-  const startAt = noVersion ? 1 : 0;
-  let chosen: { mode: PlaybookMode; section: string; est: number } | null = null;
-  let failedReason: PlaybookDegradedReason | undefined;
-  for (let i = startAt; i < candidates.length; i += 1) {
-    const cand = candidates[i];
-    if (!cand) break;
-    const section = renderSection(cand.mode, loaded.version, loaded.sha12, cand.body);
+  // 缺版本 meta：契约要求直接降 index（index 不需要版本标识正文锚点）；跳过首选档（full 模式跳 full，其余跳 summary）。
+  const firstMode: PlaybookMode = resolved.mode === 'full' ? 'full' : 'summary';
+  let chosen: { mode: PlaybookMode; section: string; est: number; body: string[] } | null = null;
+  let failedReason: PlaybookDegradedReason | undefined = summaryBroken ? 'sections-missing' : undefined;
+  for (const cand of candidates) {
+    if (chosen) break;
+    if (noVersion && cand.mode === firstMode) continue;
+    const section = renderSection(cand.mode, loaded.version, loaded.sha12, bodySha12(cand.body), cand.body);
     const est = estimateTextTokens(section);
     if (est <= limit) {
-      chosen = { mode: cand.mode, section, est };
-      break;
+      chosen = { mode: cand.mode, section, est, body: cand.body };
+      continue;
     }
     failedReason = cand.failedAs;
   }
   if (!chosen) {
-    const pointer = [`细则见手册 ${relPath.trim()}；需要某条规程时用 fs 工具读取该文件对应章节，不要凭摘要编造。`];
-    const section = renderSection('pointer', loaded.version, loaded.sha12, pointer);
-    chosen = { mode: 'pointer', section, est: estimateTextTokens(section) };
+    const pointer = [`细则见手册 ${effectiveRel}；需要某条规程时用 fs 工具读取该文件对应章节，不要凭摘要编造。`];
+    const section = renderSection('pointer', loaded.version, loaded.sha12, bodySha12(pointer), pointer);
+    chosen = { mode: 'pointer', section, est: estimateTextTokens(section), body: pointer };
     failedReason = 'index-over-budget';
   }
 
-  const degradedReason = noVersion ? 'no-version-meta' : failedReason;
-  const degraded = noVersion || chosen.mode !== resolved.mode || resolved.invalid;
+  const degradedReason = noVersion ? 'no-version-meta' : summaryBroken ? 'sections-missing' : failedReason;
+  const degraded = noVersion || summaryBroken || chosen.mode !== resolved.mode || resolved.invalid;
   return {
     section: chosen.section,
     mode: chosen.mode,
     version: loaded.version,
     sha12: loaded.sha12,
+    summarySha12: bodySha12(chosen.body),
     chars: chosen.section.length,
     estTokens: chosen.est,
     degraded,
     degradedReason,
+    missingSections: summaryBroken ? health.missing : [],
     missing: false,
     invalidValue: resolved.invalid,
     resolvedMode: resolved.mode,
@@ -289,7 +263,10 @@ export function playbookLogLine(r: PlaybookInjectionResult): string {
   if (r.invalidValue) return `playbook-inject:invalid-value value=${r.rawMode} fallback=summary`;
   if (r.mode === 'off') return 'playbook-inject:off';
   if (r.degraded && r.degradedReason) {
-    return `playbook-inject:degraded reason=${r.degradedReason} chars=${r.chars} limit=${r.limit}`;
+    const missing = r.degradedReason === 'sections-missing' && r.missingSections.length > 0
+      ? ` missing=${r.missingSections.join(',')}`
+      : '';
+    return `playbook-inject:degraded reason=${r.degradedReason}${missing} chars=${r.chars} limit=${r.limit}`;
   }
   return '';
 }

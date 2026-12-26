@@ -5,9 +5,9 @@
  * 断言（F4/F7 需要 git base，只在有「本次改动集」的场合跑；判定纯函数见 lib/change-forms-asserts.mjs）：
  *   F1 需求池 —— 「## 需求池（搁置）」段五列齐 + 非空（空表不算落地）
  *   F2 对账表 —— v4 §13 七列对账表（含自用状态），每行 7 列，≥1 张
- *   F3 三问   —— 变更单含 判据=/闸门=/账本=；范围由 <!-- change-forms: floor=N --> 声明
+ *   F3 三问   —— 变更单含 判据=/闸门=/账本=；范围按 --base 日志 diff 新增行，无 --base 退化 since 起点
  *   F4 判据先行 —— src 改动须同包出现测试，或在 judgment-exemptions.json 登记豁免（reason≥8 字 + review_by）
- *   F5 回滚点 —— 回滚点= 值命中 sha/tag/路径三类；黑名单（无/后补/待定…）FAIL；范围由 since=<id> 声明
+ *   F5 回滚点 —— 回滚点= 整值命中 tag/sha/commit:/snapshot: 四类之一；黑名单（无/后补/待定…）FAIL；范围由 since=<id> 声明
  *   F6 重构停止条件 —— 重构单须 目标度量=+停止条件= 且非占位词；范围同 F5
  *   F7 符号命中 —— 测试文本命中改动 src 导出符号；0 命中 WARN 不阻断（0 命中 ≠ PASS）
  * 退出码：0 全 PASS（SKIP/WARN 不影响退出码）；1 存在 FAIL。
@@ -23,9 +23,11 @@ import {
   evaluateRollback,
   extractExportSymbols,
   extractTickets,
+  hasThreeQuestions,
   parseSinceId,
   resolveScope,
   testHitsSymbol,
+  ticketIdsFromAddedLines,
 } from './lib/change-forms-asserts.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -50,6 +52,8 @@ if (!existsSync(path.join(ROOT, LOG))) {
   report();
 }
 const lines = read(LOG).split('\n');
+const allTickets = extractTickets(lines);
+const SINCE = parseSinceId(lines.join('\n'));
 
 const tableAfter = (headingRe) => {
   const at = lines.findIndex((l) => headingRe.test(l));
@@ -102,38 +106,51 @@ if (badRecon.length) {
   add('F2', 'FAIL', `${badRecon.length} 行对账表不是 7 列`, badRecon.slice(0, 10).map((x) => `:${x.r.line}`).join(' '));
 }
 
-// ── F3：变更单三问（按 floor 声明适用范围） ─────────────────
-const floorM = /<!--\s*change-forms:\s*floor=(\d+)\s*-->/.exec(lines.join('\n'));
-if (!floorM) {
-  add('F3', 'SKIP', '日志未声明 <!-- change-forms: floor=N -->，三问闸不启用（无法界定适用轮次）');
-} else {
-  const floor = Number(floorM[1]);
-  const tickets = lines
-    .map((l, i) => ({ l, i: i + 1 }))
-    // 兼容三种真实写法：`- R55-C1：…`、`- **R50-C2 改**：…`、`* **R53-C1（新功能）**：…`。
-    // 表格行（`| R1-C1 | …`）不是变更单条目（那是七列对账表），F2 管列数、F3 不管它。
-    .filter(({ l }) => /^[-*]\s*\**R(\d+)-C\d+/.test(l))
-    .map(({ l, i }) => ({ l, i, round: Number(/^[-*]\s*\**R(\d+)-C\d+/.exec(l)[1]) }))
-    .filter((t) => t.round >= floor);
-  const missing = tickets.filter((t) => !(/判据\s*[=＝]/.test(t.l) && /闸门\s*[=＝]/.test(t.l) && /账本\s*[=＝]/.test(t.l)));
-  if (!tickets.length) {
-    // 反假绿：扫到 0 张就说 0 张，**不冒充 PASS**（否则闸没生效也显示通过，是历史事故同款）
-    add('F3', 'SKIP', `floor=${floor} 之后尚无变更单（0 张），三问闸未生效 —— 下一轮写单即生效`);
+// ── F3：变更单三问（范围：--base 日志 diff 新增行；无 --base 退化 since 口径） ──
+// 历史声明块 <!-- change-forms: floor=N --> 保留在日志里，但**不再驱动 F3**。
+// 理由：日志存在两套轮号（治理轮 R30–R53 与文档面轮 R10–R12），按数字轮号比较会
+// 误伤历史 62 张单（check-value V2 同款事故）；F3 范围改由 base diff 新增行 / since 起点划定。
+{
+  let scopeTickets = [];
+  let scopeLabel = '';
+  if (BASE) {
+    // 按日志 diff 的**新增行**提取单据（`git diff --name-only` 只能拿到文件，拿不到新增行里的单据）
+    let diffOut = '';
+    try {
+      diffOut = execFileSync('git', ['diff', `${BASE}...HEAD`, '--', LOG], { cwd: ROOT, encoding: 'utf8' });
+    } catch (err) {
+      add('F3', 'FAIL', `git diff ${BASE}...HEAD -- ${LOG} 失败：${err.message.split('\n')[0]}`);
+    }
+    const addedIds = ticketIdsFromAddedLines(diffOut);
+    scopeTickets = allTickets.filter((t) => addedIds.has(t.id));
+    scopeLabel = `base=${BASE} 新增行`;
   } else {
-    add(
-      'F3',
-      missing.length ? 'FAIL' : 'PASS',
-      missing.length ? `${missing.length} 张变更单（轮 ≥${floor}）缺「判据= / 闸门= / 账本=」三问` : `轮 ≥${floor} 的 ${tickets.length} 张变更单三问齐备（A5：缺闸补三问）`,
-      missing.slice(0, 10).map((t) => `:${t.i}`).join(' '),
-    );
+    const scope = resolveScope(allTickets, SINCE);
+    if (!scope.declared) add('F3', 'SKIP', '日志未声明 since= 且未给 --base，三问闸无法界定适用单（floor 声明不再驱动 F3）');
+    else if (scope.at < 0) add('F3', 'SKIP', `since=${SINCE} 在日志里找不到对应变更单行（0 张在范围），三问闸未生效`);
+    else { scopeTickets = scope.list; scopeLabel = `since=${SINCE} 起`; }
+  }
+  if (!results.some((r) => r.check === 'F3')) {
+    if (!scopeTickets.length) {
+      // 反假绿：扫到 0 张就说 0 张，**不冒充 PASS**（否则闸没生效也显示通过，是历史事故同款）
+      add('F3', 'SKIP', `${scopeLabel || '范围'} 尚无变更单（0 张），三问闸未生效 —— 下一张单落单即生效`);
+    } else {
+      const missing = scopeTickets.filter((t) => !hasThreeQuestions(t));
+      add(
+        'F3',
+        missing.length ? 'FAIL' : 'PASS',
+        missing.length
+          ? `${missing.length} 张变更单（${scopeLabel} 共 ${scopeTickets.length} 张）缺「判据= / 闸门= / 账本=」三问`
+          : `${scopeLabel} 的 ${scopeTickets.length} 张变更单三问齐备（A5：缺闸补三问）`,
+        missing.slice(0, 10).map((t) => `${t.raw || t.id}(:${t.i})`).join(' '),
+      );
+    }
   }
 }
 
-// ── F5/F6：变更单解析 + since 范围口径（判定纯函数在 lib/change-forms-asserts.mjs） ──
-// 与 F3 的数字 floor 并存：F3 按治理轮号画范围；F5/F6 按变更单 id 画范围（日志存在两套轮号，
-// 数字比较会把 62 张历史单误判成新增单，见 check-value V2 同款事故记录）。
-const allTickets = extractTickets(lines);
-const SINCE = parseSinceId(lines.join('\n'));
+// ── F5/F6：变更单按 since 范围切片（判定纯函数在 lib/change-forms-asserts.mjs） ──
+// 日志存在两套轮号，数字比较会把 62 张历史单误判成新增单（见 check-value V2 事故记录），
+// 故 F5/F6 一律按变更单 id 画范围，不按数字轮号比较。
 
 // ── F5：回滚点（按 since 声明划定范围） ──────────────────────
 {
@@ -146,13 +163,13 @@ const SINCE = parseSinceId(lines.join('\n'));
   } else if (!scope.list.length) {
     add('F5', 'SKIP', `since=${SINCE} 起尚无变更单（0 张），回滚点闸未生效`);
   } else {
-    const bad = evaluateRollback(scope.list);
+    const bad = evaluateRollback(scope.list, (rel) => existsSync(path.join(ROOT, rel)));
     add(
       'F5',
       bad.length ? 'FAIL' : 'PASS',
       bad.length
-        ? `${bad.length} 张变更单（since=${SINCE} 起共 ${scope.list.length} 张）缺合规回滚点（字段缺失 / 占位词 / 未命中 sha·tag·路径）`
-        : `since=${SINCE} 起的 ${scope.list.length} 张变更单回滚点合规（sha / tag / 路径三类之一）`,
+        ? `${bad.length} 张变更单（since=${SINCE} 起共 ${scope.list.length} 张）缺合规回滚点（字段缺失 / 占位词 / 二次键名 / 整值未命中 tag·sha·commit:·snapshot:）`
+        : `since=${SINCE} 起的 ${scope.list.length} 张变更单回滚点合规（tag / sha / commit: / snapshot: 四类之一）`,
       bad.slice(0, 10).map((t) => `:${t.i}`).join(' '),
     );
   }
