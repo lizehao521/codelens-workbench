@@ -113,14 +113,53 @@ jobs:
           # R5-C1：v4 §3 的「需求池（搁置）」段落 + §13 七列对账表 + A5 三问（适用范围由日志内 floor 声明）。
           npm run check:change-forms
 
-      - name: 判据先行配对（A5 · 仅 PR）
-        if: github.event_name == 'pull_request'
+      - name: 判据先行配对（A5 · PR / push）
+        shell: bash
         run: |
+          set -euo pipefail
           # R5-C2：改了 server/src 或 client/src 的非测试文件，必须同批出现测试文件变更，
           # 或在 docs/agent/judgment-exemptions.json 登记豁免（path + reason + review_by）。
-          # main 推送没有"本次改动集"语义（一次推送可能含多个 squash 提交），故只在 PR 上判定。
-          git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"
-          npm run check:change-forms -- --base="origin/${{ github.base_ref }}"
+          # base 决定 F3/F4/F7 的「本次改动集」；不带 --base 时 F4/F7 会 SKIP（等于假绿），
+          # 因此拿不到基线时显式降级留痕，不许静默跳过、也不许改成不带 base 直接跑。
+          EVENT="${{ github.event_name }}"
+          BASE=""
+          case "$EVENT" in
+            pull_request)
+              REF="${{ github.base_ref }}"
+              # PR 分支 fetch 失败必须真失败（不吞错）
+              git fetch --no-tags --depth=50 origin "$REF"
+              BASE="origin/$REF"
+              ;;
+            push)
+              BEFORE="${{ github.event.before }}"
+              ZERO="0000000000000000000000000000000000000000"
+              if [ "$BEFORE" = "$ZERO" ]; then
+                echo "::warning::A5 判据先行：push 的 before 为全 0（首推 / 新建分支），无『本次改动集』基线 → 本步降级跳过（不是通过）"
+                echo "[A5][DEGRADED] reason=before-all-zero event=push"
+                exit 0
+              fi
+              BASE="$BEFORE"
+              # 浅克隆可能不含 before：先探测，取不到按 sha 单独 fetch，再 deepen 兜底
+              if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+                git fetch --no-tags --depth=50 origin "$BASE" || true
+              fi
+              if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+                git fetch --no-tags --deepen=50 origin || true
+              fi
+              if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+                echo "::warning::A5 判据先行：push 基线 $BASE 在本地与远端都不可达，无法划定『本次改动集』 → 本步降级跳过（不是通过）"
+                echo "[A5][DEGRADED] reason=base-unreachable base=$BASE"
+                exit 0
+              fi
+              ;;
+            *)
+              echo "::warning::A5 判据先行：事件 $EVENT 无 base 基线，本步降级跳过（不是通过）"
+              echo "[A5][DEGRADED] reason=no-base event=$EVENT"
+              exit 0
+              ;;
+          esac
+          echo "[A5][BASE] $BASE"
+          npm run check:change-forms -- --base="$BASE"
 
       - name: 服务层写点登记（WRITE_INTENTS 之外的持久化写点必须登记 + 分级）
         run: |

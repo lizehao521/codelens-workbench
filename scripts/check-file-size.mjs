@@ -131,7 +131,18 @@ if (process.argv.includes('--tighten')) {
 }
 
 const { results, failures, stale, graduated, passed, scanned } = evaluate(files, baseline.entries, limit);
-console.log(`行数棘轮：扫到 ${scanned} 个文件 / ${passed} 达标 / ${failures.length} 越线（上限 ${limit} 行，存量豁免 ${baseline.entries.length} 件）`);
+// R14：读数必须诚实——`0 越线` 的真实语义是「现存文件的行数没有一个比基线涨了」，
+// **不是**「没有文件超过 300 行」（存量豁免 ${baseline.entries.length} 件本身就是超限的）。
+// 存量超限清单单独立项（DR14-M-C3），本闸不假装"全部达标"。
+const overStock = files.filter((f) => (f.lines ?? 0) > limit).length;
+console.log(
+  `行数棘轮：扫到 ${scanned} 个文件 / ${passed} 未超自身上限 / ${failures.length} 越线` +
+    `（增量上限 ${limit} 行；存量豁免 ${baseline.entries.length} 件，其中 ${overStock} 个文件**当前实际超过 ${limit} 行**）`,
+);
+console.log(
+  `  口径：本闸只保证「**行数不增长**」（存量按基线封顶只许缩），` +
+    `**不表示**「没有文件超 ${limit} 行」；存量超限清单见台账 R14-M-C3（deferred）`,
+);
 for (const f of failures) console.log(`  FAIL  ${f.file} ${f.lines ?? '(不存在)'} 行 —— ${f.reason}`);
 if (stale.length > 0) console.log(`  其中清单孤儿 ${stale.length} 件：删除/重命名后必须同步清单`);
 for (const g of graduated) console.log(`  可出清单  ${g.file} 已缩到 ${g.lines} 行（≤${limit}），可从豁免里移除`);
@@ -140,5 +151,5 @@ if (failures.length > 0) {
   console.error(`[FAIL] ${failures.length} 处越线`);
   process.exit(1);
 }
-console.log('[PASS] 行数棘轮全部达标');
+console.log('[PASS] 行数棘轮：无越线（= 行数不增长，非「无文件超限」）');
 process.exit(0);

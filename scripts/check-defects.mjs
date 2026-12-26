@@ -5,8 +5,7 @@
  * 为什么加这条闸：
  *   本轮实测 `grep -rn refutation docs/review/*.md CAPABILITY-LEDGER.md` = **0 命中** ——
  *   缺陷与证伪只活在仓库外的评审目录和未跟踪的 `.self-upgrade/*.jsonl` 里。
- *   于是 v4 §8「登记即承诺」在缺陷面上是空的：A-1 / B-3 / rsi-contract C6-C8 这类残差
- *   写进了 CHANGELOG 散文，却没有任何机器会在到期那天把它们翻出来复核。
+ *   于是 v4 §8「登记即承诺」在缺陷面上是空的：残差写进 CHANGELOG 散文，却没有机器在到期那天翻回来复核。
  *
  * 八项断言：
  *   D1 结构      —— `docs/review/defects.jsonl` 每行合法 JSON，九字段齐（id / clause_id / type /
@@ -14,16 +13,17 @@
  *   D2 主键      —— id 唯一，格式 `<轮>-C<序>`（落地单）或 `K-<两位>`（跨轮卡点）
  *   D3 枚举      —— status ∈ {open,fixed,deferred,superseded}；type ∈ 缺陷五类；location / evidence 非空
  *   D4 条款登记  —— clause_id 必须 ∈ `docs/review/defects-clauses.json`（条款注册表镜像，带 source 指针）
- *   D5 到期未复核 —— `recheck_date < today` 且 status ∈ {open,deferred} 即 FAIL（到期自动视同 open）
+ *   D5 到期未复核 —— 到期当天算到期：`open` 到期日必须 == today（当天必须处理）；`deferred` 到期日必须
+ *                   > today 且 `recheck_date − deferred_since ≤ 30+3`（超一次授权窗口 = 二次延期）。口径见 lib
  *   D6 修必修得实 —— status=fixed 必须给 fixed_in（真实存在的 tag）+ evidence（可定位指针）
- *   D7 证伪口径  —— status ∈ {open,deferred} 必须给 refutation，且含窗口枚举
- *                   （30 自然日 / 20 交易日 / 3 轮）+ 量化条件（含数字）
+ *   D7 证伪口径 —— status ∈ {open,deferred} 必须给 refutation，含窗口枚举（30 自然日/20 交易日/3 轮）+ 量化条件
  *   D8 反假绿    —— 台账 0 条即 FAIL（空台账不算通过）
+ *   D10 分摊闸 —— 同日负债（open+deferred）≤8；到期日 ≥3 个且全在 (today, today+30+3]（R14：原 35 条压两天）
  *   D9 条款镜像自洽 —— `defects-clauses.json` 每条必须带 text_sha256，且 sha256(clause_id\n text)
  *                   重算一致（R9-RA-C6 / W-1：镜像被手改成"像某条款"的文本即判红；
  *                   仓外真源漂移不在 CI 可达范围，由 W4 人工对账，本闸不假装能自动）
  *
- * 退出码：0 = D1–D9 全 PASS；1 = 存在 FAIL。
+ * 退出码：0 = D1–D10 全 PASS；1 = 存在 FAIL。
  * 用法：node scripts/check-defects.mjs [--json] [--root=<dir>] [--today=YYYY-MM-DD]
  */
 import { execFileSync } from 'node:child_process';
@@ -31,12 +31,21 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  WINDOW_DAYS,
+  WINDOW_TOLERANCE,
+  checkRowSemantics,
+  checkRepartition,
+  computeLiability,
+} from './lib/defect-liability.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argRoot = process.argv.find((a) => a.startsWith('--root='));
 const ROOT = argRoot ? path.resolve(argRoot.slice('--root='.length)) : path.resolve(HERE, '..');
 const argToday = process.argv.find((a) => a.startsWith('--today='));
-const TODAY = argToday ? argToday.slice('--today='.length) : new Date().toISOString().slice(0, 10);
+// 取**本地**日期（D2 H15）：`toISOString()` 是 UTC，UTC+8 晨间 00:00–08:00 会拿到"昨天"，误伤 open/deferred 判定。
+const localDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const TODAY = argToday ? argToday.slice('--today='.length) : localDate(new Date());
 const json = process.argv.includes('--json');
 
 const LEDGER = 'docs/review/defects.jsonl';
@@ -69,12 +78,16 @@ if (!existsSync(path.join(ROOT, LEDGER))) {
     }
     const miss = FIELDS.filter((f) => !(f in obj));
     if (miss.length) parseProblems.push(`:${i + 1} 缺字段 ${miss.join('/')}`);
+    // R14：deferred 行必须带 deferred_since（首挂日）——否则「是否二次延期」无从判定。
+    else if (obj.status === 'deferred' && !('deferred_since' in obj)) parseProblems.push(`:${i + 1} deferred 行缺 deferred_since`);
     rows.push({ line: i + 1, obj });
   });
   add(
     'D1',
     parseProblems.length ? 'FAIL' : 'PASS',
-    parseProblems.length ? `${parseProblems.length} 行结构不合规（${rows.length} 条可解析）` : `${rows.length} 条 / 九字段齐`,
+    parseProblems.length
+      ? `${parseProblems.length} 行结构不合规（${rows.length} 条可解析）`
+      : `${rows.length} 条 / 九字段齐（deferred 行另带 deferred_since）`,
     parseProblems.slice(0, 10).join(' | '),
   );
 }
@@ -156,26 +169,28 @@ if (clauses) {
   );
 }
 
-// ── D5 到期未复核 ──────────────────────────────────────────
-const overdue = rows.filter(
-  (r) =>
-    ['open', 'deferred'].includes(r.obj.status) &&
-    typeof r.obj.recheck_date === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(r.obj.recheck_date) &&
-    r.obj.recheck_date < TODAY,
-);
-const badDate = rows.filter(
-  (r) =>
-    ['open', 'deferred'].includes(r.obj.status) &&
-    !(typeof r.obj.recheck_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.obj.recheck_date)),
-);
+// ── D5 到期与语义（open=当天必须处理 / deferred=授权延期但计入负债；口径见 lib/defect-liability.mjs）
+const badDate = [];
+for (const r of rows.filter((x) => ['open', 'deferred'].includes(x.obj.status))) {
+  const d = r.obj.recheck_date;
+  if (!(typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))) badDate.push(`:${r.line} ${r.obj.id} 无到期日`);
+}
+const overdue = [];
+const semProblems = [];
+for (const r of rows) {
+  for (const p of checkRowSemantics(r.obj, TODAY)) {
+    // 到期未改判与二次延期都算"到期纪律"红；缺首挂日 / open 写未来日算"语义"红。分类靠 code，不靠正则猜。
+    if (p.code === 'expired' || p.code === 'defer-span') overdue.push({ id: r.obj.id, msg: p.msg });
+    else semProblems.push(p.msg);
+  }
+}
 add(
   'D5',
-  overdue.length || badDate.length ? 'FAIL' : 'PASS',
-  overdue.length || badDate.length
-    ? `${overdue.length} 条到期未复核 + ${badDate.length} 条缺 recheck_date（today=${TODAY}）`
-    : `0 条到期未复核（today=${TODAY}，open/deferred 共 ${rows.filter((r) => ['open', 'deferred'].includes(r.obj.status)).length} 条均未到期）`,
-  [...overdue.map((r) => `:${r.line} ${r.obj.id} 到期 ${r.obj.recheck_date}`), ...badDate.map((r) => `:${r.line} ${r.obj.id} 无到期日`)].join(' | '),
+  overdue.length || badDate.length || semProblems.length ? 'FAIL' : 'PASS',
+  overdue.length || badDate.length || semProblems.length
+    ? `${overdue.length} 条到期未复核或二次延期 + ${semProblems.length} 条语义不合规 + ${badDate.length} 条缺到期日（today=${TODAY}）`
+    : `0 条到期未复核（含二次延期）、0 条语义不合规（today=${TODAY}；open/deferred 共 ${rows.filter((r) => ['open', 'deferred'].includes(r.obj.status)).length} 条，open=当天必须处理，deferred 授权窗口 ≤${WINDOW_DAYS}+${WINDOW_TOLERANCE} 天）`,
+  [...overdue.map((o) => o.msg), ...semProblems, ...badDate].slice(0, 8).join(' | '),
 );
 
 // ── D6 修必修得实 ──────────────────────────────────────────
@@ -222,6 +237,18 @@ add(
 // ── D8 反假绿 ──────────────────────────────────────────────
 add('D8', rows.length ? 'PASS' : 'FAIL', rows.length ? `台账非空：${rows.length} 条（空台账不算通过）` : '台账 0 条 —— 空台账不算通过（反假绿）');
 
+// ── D10 分摊闸（R14：到期悬崖）── 曾 35 条压两天 = 今天不可能红
+const repart = checkRepartition(rows.map((r) => r.obj), TODAY);
+const liability = repart.liability;
+add(
+  'D10',
+  repart.ok ? 'PASS' : 'FAIL',
+  repart.ok
+    ? `分摊合规：负债 ${liability.total} 条落在 ${liability.distinctDates} 个到期日（单日峰值 ${liability.maxPerDate} ≤ ${8}；全部 ∈ (${TODAY}, ${liability.windowEnd}]）`
+    : `${repart.problems.length} 处分摊不合规（同日期上限 8 / 至少 3 个日期 / 窗口内）`,
+  repart.problems.slice(0, 8).join(' | '),
+);
+
 const statusCount = {};
 for (const r of rows) statusCount[r.obj.status] = (statusCount[r.obj.status] ?? 0) + 1;
 
@@ -237,7 +264,17 @@ function report() {
           checks: results,
           total: rows.length,
           statusCount,
-          overdue: overdue.map((r) => r.obj.id),
+          overdue: overdue.map((o) => o.id),
+          liability: {
+            open: liability.open,
+            deferred: liability.deferred,
+            total: liability.total,
+            dueWithin30: liability.dueWithin30,
+            byDate: liability.byDate,
+            maxPerDate: liability.maxPerDate,
+            distinctDates: liability.distinctDates,
+            windowEnd: liability.windowEnd,
+          },
           today: TODAY,
         },
         null,
@@ -250,6 +287,12 @@ function report() {
       if (r.detail && r.status !== 'PASS') console.log(`        ${r.detail}`);
     }
     console.log(`\n状态分布：${Object.entries(statusCount).map(([k, v]) => `${k}×${v}`).join(' / ') || '（空）'}`);
+    // 负债必须显式读数（R14）：光看 "open 0" 等于没看 —— 真负债是 open+deferred。
+    console.log(
+      `负债 = open+deferred 共 ${liability.total} 条（其中到期 ≤${WINDOW_DAYS} 天 ${liability.dueWithin30} 条；"≤${WINDOW_DAYS} 天"是近 30 天读数口径，分摊窗上限为 ${WINDOW_DAYS}+${WINDOW_TOLERANCE} 天）；` +
+        `到期日 ${liability.distinctDates} 个 / 单日峰值 ${liability.maxPerDate} 条：` +
+        (liability.byDate.map((b) => `${b.date}(${b.count})`).join(' ') || '（无）'),
+    );
     console.log(`\n${fails.length === 0 ? 'PASS' : 'FAIL'}：${results.length - fails.length}/${results.length} 项通过`);
   }
   process.exit(fails.length === 0 ? 0 : 1);

@@ -7,7 +7,7 @@
  *   于是 v4 §8 的「登记即承诺」在缺陷面上是空的：A-1 / B-3 / rsi-contract C6-C8 这类残差
  *   写进了 CHANGELOG 散文，却没有任何机器会在 2027-01-24 那天把它们翻出来。
  *
- * 本判据钉住 6 项（D1 结构 / D2 主键 / D3 枚举 / D4 条款登记 / D5 到期未复核 / D6 修必修得实），
+ * 本判据钉住 D1–D10 十项（结构 / 主键 / 枚举 / 条款登记 / 到期与语义 / 修必修得实 / 证伪口径 / 反假绿 / 条款镜像 / 分摊闸）。
  * 并用夹具证明：到期未复核 → exit 1；fixed 缺 fixed_in+evidence → exit 1；id 重复 → exit 1；
  * fixed_in 指向不存在的 tag → exit 1；合规台账 → exit 0。
  */
@@ -42,6 +42,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   fixed_in: 'v0.1.0',
   refutation: null,
   recheck_date: null,
+  deferred_since: null,
   evidence: 'docs/review/d2/v0.1.0.md §4',
   ...over,
 });
@@ -82,27 +83,37 @@ describe('check:defects · 缺陷与证伪台账', () => {
   //   + 10 条 deferred（C3 ②-1 / C4 ③-K3 半落 / C5 ③-K5 退回 / C6 ③-K7 / C7 ②-6 / C8 ③-K1 / C9 ③-N2 / C10 ⑤-1 / C1 G4 / C2 G5）→ **59 条**。
   // 这里是**精确计数**而非下限：数量变化必须与本文件同步改，避免"悄悄多/少几条"也能过。
   // 2026-12-26（R13 复评 · v2.88.2）：主裁决关 R13-M-C5（fixed）+ 新增 R13-M-C6（e2e deferred）/
-  //   C7（期望值事实更新 fixed）/ C8（占位词表→结构式 + F7 变异反证 fixed）→ **67 条**（fixed 34 / deferred 33）。
-  it('仓库当前 PASS：69 条（21 条 R8 存量 + 23 条 R9 + 15 条 R12 + 10 条 R13）/ 0 条到期未复核', () => {
+  //   C7（期望值事实更新 fixed）/ C8（占位词表→结构式 + F7 变异反证 fixed）→ 67 条（fixed 34 / deferred 33）。
+  // 2026-12-26（R14 · v2.88.3）：登记四项 R14-M-C1（agent 主循环拆分，挂起）/ C2（Minis 吞错）/
+  //   C3（存量超限清单）/ C4（A5 降级无机器可读产物，D2 H14）→ **73 条**（fixed 34 / deferred 39 / open 0），
+  //   并新增 D10 分摊闸。
+  it('仓库当前 PASS：73 条 / 0 条到期未改判 / 负债构成合规（D10）', () => {
     const r = run([]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toMatch(/PASS：\d+\/\d+ 项通过/);
-    expect(r.stdout).toMatch(/D1[\s\S]*69 条/);
-    expect(r.stdout).toMatch(/D5[\s\S]*0 条/);
+    expect(r.stdout).toMatch(/D1[\s\S]*73 条/);
+    // 不再断言"open 0"这种一眼就过的读法：断**负债构成**（R14 用户要求"宁断构成不断 0"）。
+    expect(r.stdout).toMatch(/D5[\s\S]*0 条到期未复核（含二次延期）、0 条语义不合规/);
+    expect(r.stdout).toMatch(/D10[\s\S]*分摊合规：负债 39 条落在 5 个到期日/);
+    expect(r.stdout).toMatch(/负债 = open\+deferred 共 39 条（其中到期 ≤30 天 39 条；/);
     expect(r.stdout).not.toContain('[FAIL]');
   });
 
   // W5（v2.86.6）：22 条 R9 缺陷处置后分布变为 fixed 26 / deferred 17 / open 0。
   // 期望随**事实**更新（open 从 ≥18 改为 == 0 是收紧不是放宽：本轮目标就是把 R9 的 open 清空）。
-  it('--json：ok=true、total=69、fixed≥34、open==0、deferred 与 refutation 计数自洽', () => {
+  it('--json：ok=true、total=73、fixed≥34、负债构成自洽（deferred 与 refutation 计数一致）', () => {
     const r = run(['--json']);
     expect(r.status).toBe(0);
     const out = JSON.parse(r.stdout);
     expect(out.ok).toBe(true);
-    expect(out.total).toBe(69);
+    expect(out.total).toBe(73);
     expect(out.statusCount.fixed).toBeGreaterThanOrEqual(34);
-    expect(out.statusCount.deferred).toBeGreaterThanOrEqual(35);
-    expect(out.statusCount.open ?? 0).toBe(0);
+    expect(out.statusCount.deferred).toBeGreaterThanOrEqual(39);
+    // 负债构成的断言（而不是"open == 0"）：总负债 = open + deferred，且全部落在 ≥3 个到期日、单日 ≤8。
+    expect(out.liability.total).toBe((out.statusCount.open ?? 0) + (out.statusCount.deferred ?? 0));
+    expect(out.liability.distinctDates).toBeGreaterThanOrEqual(3);
+    expect(out.liability.maxPerDate).toBeLessThanOrEqual(8);
+    expect(out.liability.byDate.every((b: { count: number }) => b.count <= 8)).toBe(true);
     const jsonl = readFileSync(path.join(repoRoot, 'docs/review/defects.jsonl'), 'utf8').trim().split('\n');
     expect(jsonl.filter((l) => l.includes('"refutation"')).length).toBe(out.total);
     expect(jsonl.filter((l) => /"refutation":\s*"/.test(l)).length).toBe((out.statusCount.deferred ?? 0) + (out.statusCount.open ?? 0));
@@ -116,6 +127,7 @@ describe('check:defects · 缺陷与证伪台账', () => {
         fixed_in: null,
         refutation: '若出现真实越界用例即修；窗口 30 自然日',
         recheck_date: '2026-01-01',
+        deferred_since: '2026-01-01',
         evidence: '无',
       }),
     ]);
@@ -160,6 +172,7 @@ describe('check:defects · 缺陷与证伪台账', () => {
         fixed_in: null,
         refutation: '以后再看',
         recheck_date: '2099-01-01',
+        deferred_since: '2026-12-25',
         evidence: '无',
       }),
     ]);

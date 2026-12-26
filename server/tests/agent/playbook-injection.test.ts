@@ -132,7 +132,7 @@ describe('R11 手册注入 · C4 非法值与缺文件', () => {
 });
 
 describe('R11 手册注入 · 正常路径与 env 映射', () => {
-  it('正常路径：仓库默认手册 summary 注入，版本 v4.1，指纹 fbd972902907', () => {
+  it('正常路径：仓库默认手册 summary 注入，版本 v4.1，指纹 929c5bddd52b（R14 加放行判据分工行后事实更新）', () => {
     const res = buildPlaybookInjection({
       rawMode: 'summary',
       maxTokens: 900,
@@ -144,7 +144,7 @@ describe('R11 手册注入 · 正常路径与 env 映射', () => {
     expect(res.chars).toBeGreaterThan(0);
     expect(res.estTokens).toBeLessThanOrEqual(900);
     expect(res.version).toBe('v4.1');
-    expect(res.sha12).toBe('fbd972902907');
+    expect(res.sha12).toBe('929c5bddd52b');
   });
 
   it('resolvePlaybookMode：off/summary/full 合法；garbage 回落 summary 且标 invalid', () => {

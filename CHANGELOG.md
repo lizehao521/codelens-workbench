@@ -6,6 +6,25 @@
 
 ## [Unreleased]
 
+## [2.88.3] - 2026-12-26
+
+### 修复（R14 维修 · 用户裁决 5 条口径落地：open 收紧 + 分摊闸 + A5 接 push + 3 项只登记）
+
+用户对 R13 复评暴露的 5 条代码逻辑/口径问题逐条裁决，本轮**只落判据与登记，不动被裁决为"不动"的代码**。
+
+- **`open` 定义收紧（"那需要改 open 的定义"）**：`open` = **当天必须处理的显式负债**（`recheck_date` 必须 == today，写未来日期 = 把"今天必须做"偷改成延期 → FAIL）；`deferred` = **有授权到期日的延期，但计入负债读数**（`recheck_date` 必须 > today）。status 四档枚举**未新增**（不扩散 enum），语义判据落在新 lib `scripts/lib/defect-liability.mjs`，`check-defects.mjs` D5 与夹具共用一份口径。
+- **二次延期结构式判据**：延期是"原地改 `recheck_date`"而非新增行，靠行数查不出来，故 deferred 行新增必填 `deferred_since`（首挂日，**从 git 历史逐提交取真值**，非按窗口起点反推），判据 `recheck_date − deferred_since ≤ 30+3`（超一次授权窗口 = 二次延期 FAIL）；到期当天必须改判 `open`/`fixed`，不允许再延期。
+- **新增 D10 分摊闸（用户称 D8；D1–D9 编号已满，闸按规格落地、编号让位并在此显式说明）**：同一到期日负债 ≤ 8 条、负债到期日 ≥ 3 个不同日期、且全部落在 (today, today+30+3]。原因：35 条 deferred 曾全压在 `2027-01-24`(31) / `2027-01-25`(4) 两天，今天数学上不可能红 —— 平时全绿、峭壁那天一次性全红 = **红线被到期悬崖架空**。
+- **35 条 deferred 到期日重新分摊（同批，必然先红后绿）**：按 id 字典序切 5 桶各 7 条 → `2027-01-08/01-13/01-18/01-22/01-25`（距 2026-12-26 为 13/18/23/27/30 天，全在窗口内；单日峰值 8、5 个日期）。**只改到期日、不改条款、不改判据强度**；`refutation` 内嵌的旧到期日 token 随之精准替换（其余文字一字未动），evidence 写明"仅分摊到期日，无内容放宽"。**全部比原承诺 01-24 更早或持平 ⇒ 只会更紧，不可能放宽。**
+- **读数改"断构成"不再"断 0"**：D5/读数行显式输出 `负债 = open+deferred 共 N 条（其中到期 ≤30 天 M 条）`；`--json` 增 `liability`（total/dueWithin30/byDate/maxPerDate/distinctDates/windowEnd）。原断言 `open == 0` 一眼就过（open 全转 deferred 也照样绿），改为断言负债构成（≥3 日期、单日 ≤8、total = open+deferred）。
+- **红例常驻（真跑 `spawnSync`，不 grep 源码）**：同日期 9 条 → D10 FAIL；到期日只落 1 个 → D10 FAIL；`deferred_since` 跨 85 天 → D5 FAIL（二次延期）；另加 deferred 缺 `deferred_since`、open 写未来日、到期日超窗口三例。新文件 `server/tests/scripts/check-defects-liability.test.ts`（避开 `check-defects.test.ts` 的行数棘轮）。
+- **A5 判据先行接 push（"pr 也修改"）**：`ci.yml` 该步去掉 `if: pull_request`，改按事件取 base —— PR 用 `origin/${{ github.base_ref }}`；push 用 `${{ github.event.before }}`；`before` 全 0（首推/新建分支）与不可达（浅克隆缺 sha，按 sha fetch + `--deepen` 兜底后仍取不到）**显式降级并留 `[A5][DEGRADED] reason=…` 日志 + `::warning::`，不许静默跳过**；降级路径绝不退化成"不带 `--base` 直接跑"（那本身是假绿）。原因：仓库实际直推 main（`git log --merges` 仅 2 个），A5 从未执行过。`dependency-review` 的 PR-only 是刻意设计，未动。
+- **三项只登记不动手**：`R14-M-C1` agent 主循环拆分（另一台机器于远端推进同一批文件，本端并发改会分叉，待 `git pull --ff-only` 后核对）/ `R14-M-C2` Minis 吞错（`rsi-verify.controller.ts:231` 的 `.catch(() => {})` 不修：板块使用频次低、后续可能随文档演进整体 RSI 下线，不做局部加固）/ `R14-M-C3` 行数棘轮只防增长、存量超限清单单独立项。
+- **台账 69 → 72 条**（fixed 34 / deferred 38 / open 0）：新增 `R14-M-C1/C2/C3`。
+- **手册加一行分工**：`docs/agent/CODELENS-EVOLUTION-PLAYBOOK-v4.md` §11 增「放行判据分工」——分数在策略引擎侧定，仓库侧只认"有无未关闭阻断项"；「红队 <60 停」属策略引擎口径，不落进仓库闸。指纹随之更新 `fbd972902907 → 929c5bddd52b`（事实更新，非放宽）。
+- 独立性：D2（第四轮 · 独立实例 `s_000dUHQ7UUn`，复核人≠修改人；判据改动属最高风险面，只复验本轮改动点）——红队 63.7 / 蓝军 77.9（六维加权口径，三锚点 35.0/72.0/88.0 复算偏差 0），结论「**可推但带条件**」：六条规避路径（同日堆积 / 只落一日期 / 转 open / 删 fixed / 超窗远期 / 挪日期松绑）全被堵死，条件项只有 H-D1（`--json` 里 `overdue` 取 id 崩溃，本轮已修并加回归夹具）与 v2.88.3 书序红（打 tag 后关闭）；H14（A5 降级无机器可读产物）登记 `R14-M-C4` 到期 2027-01-22，H15（TODAY 取 UTC）本轮顺修、H16（窗口口径差 3 天）已在读数行注明。D2 一句话：**这轮没有放宽任何判据。**
+- **行数读数改诚实**：`check-file-size.mjs` 的 `0 越线` 明确标注为「**行数不增长**」，并显式报「存量豁免 99 件中 99 个文件当前实际超过 300 行」——不假装"全部达标"。棘轮本身未改成强制拆分（agent-loop 拆分风险大于收益且已由另一台机器推进）。
+
 ## [2.88.2] - 2026-12-26
 
 ### 修复（R13 复评 · 主裁决执行：1 条阻断级条件关闭 + 3 条残留条件结构式收口 + 1 条降级留证）
