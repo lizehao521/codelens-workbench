@@ -95,14 +95,14 @@ describe('check:review-independence · 评审独立性', () => {
     expect(r.stdout).not.toContain('[FAIL]');
   });
 
-  it('--json：ok=true、rounds=26、surfaceRounds=3、六张 D2 记录全合规', () => {
+  it('--json：ok=true、rounds=27、surfaceRounds=4、七张 D2 记录全合规（R58 融合轮并入 v2.88.4）', () => {
     const r = run(['--json']);
     expect(r.status).toBe(0);
     const out = JSON.parse(r.stdout);
     expect(out.ok).toBe(true);
-    expect(out.rounds).toBe(26);
-    expect(out.surfaceRounds).toBe(3);
-    expect(out.d2Records.sort()).toEqual(['v2.82.1', 'v2.83.0', 'v2.85.1', 'v2.88.1', 'v2.88.2', 'v2.88.3']);
+    expect(out.rounds).toBe(27);
+    expect(out.surfaceRounds).toBe(4);
+    expect(out.d2Records.sort()).toEqual(['v2.82.1', 'v2.83.0', 'v2.85.1', 'v2.88.1', 'v2.88.2', 'v2.88.3', 'v2.88.4']);
     for (const round of out.roundDetails) expect(round.declaration).toMatch(/^D(2|0s)/);
   });
 

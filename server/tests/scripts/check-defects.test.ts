@@ -89,16 +89,16 @@ describe('check:defects · 缺陷与证伪台账', () => {
   //   并新增 D10 分摊闸。
   // 2026-12-26（R58 融合轮 · 远端 2cbf0f9）：把远端 4 条新 schema 缺陷全量转译并入
   //   （R68-C1/C2、R69-C1/C2，到期日重分摊到 01-25/26/27/28）；+5 条融合轮自身修掉的退化记 fixed
-  //   （R58-M-C1…C5）→ **82 条**（fixed 39 / deferred 43 / open 0）。
-  it('仓库当前 PASS：82 条 / 0 条到期未改判 / 负债构成合规（D10）', () => {
+  //   （R58-M-C1…C5）→ **83 条**（fixed 39 / deferred 44 / open 0；C6 为 D6 可定位性增强 deferred）。
+  it('仓库当前 PASS：83 条 / 0 条到期未改判 / 负债构成合规（D10）', () => {
     const r = run([]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toMatch(/PASS：\d+\/\d+ 项通过/);
-    expect(r.stdout).toMatch(/D1[\s\S]*82 条/);
+    expect(r.stdout).toMatch(/D1[\s\S]*83 条/);
     // 不再断言"open 0"这种一眼就过的读法：断**负债构成**（R14 用户要求"宁断构成不断 0"）。
     expect(r.stdout).toMatch(/D5[\s\S]*0 条到期未复核（含二次延期）、0 条语义不合规/);
-    expect(r.stdout).toMatch(/D10[\s\S]*分摊合规：负债 43 条落在 8 个到期日/);
-    expect(r.stdout).toMatch(/负债 = open\+deferred 共 43 条（其中到期 ≤30 天 40 条；/);
+    expect(r.stdout).toMatch(/D10[\s\S]*分摊合规：负债 44 条落在 8 个到期日/);
+    expect(r.stdout).toMatch(/负债 = open\+deferred 共 44 条（其中到期 ≤30 天 40 条；/);
     expect(r.stdout).not.toContain('[FAIL]');
   });
 
@@ -109,9 +109,9 @@ describe('check:defects · 缺陷与证伪台账', () => {
     expect(r.status).toBe(0);
     const out = JSON.parse(r.stdout);
     expect(out.ok).toBe(true);
-    expect(out.total).toBe(82);
+    expect(out.total).toBe(83);
     expect(out.statusCount.fixed).toBeGreaterThanOrEqual(39);
-    expect(out.statusCount.deferred).toBeGreaterThanOrEqual(43);
+    expect(out.statusCount.deferred).toBeGreaterThanOrEqual(44);
     // 负债构成的断言（而不是"open == 0"）：总负债 = open + deferred，且全部落在 ≥3 个到期日、单日 ≤8。
     expect(out.liability.total).toBe((out.statusCount.open ?? 0) + (out.statusCount.deferred ?? 0));
     expect(out.liability.distinctDates).toBeGreaterThanOrEqual(3);

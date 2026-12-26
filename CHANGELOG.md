@@ -6,6 +6,15 @@
 
 ## [Unreleased]
 
+## [2.88.4] - 2026-12-26
+
+### 融合轮（远端 2cbf0f9 并入 · 独立红队 D2 审查）
+
+- 合并远端 2 提交（`14801bd` + `2cbf0f9`，R55–R69 判据塔与闸门拆模块），5 个冲突文件全部解决（`CAPABILITY-LEDGER.md` / `RSI-REVIEW-LOG-NEW.md` / `docs/review/defects.jsonl` / `package.json` / `agent-loop.service.ts`）。
+- 修掉远端带入的 6 处退化：`tool-forge create` 绕过 `writeDefinitionFile`（写范围锁失效）、checkpoint 两处 catch 丢 `reportCheckpointFailure`（失败静默）、write-intent 静态扫描只扫 `*.tool.ts`（拆模块后失效）、行数棘轮豁免混入 2 个已达标文件、`check-doc-refs` 被窄化为 3 项、`check-defects` 精确计数漂移。对应 defects `R58-M-C1…C5` 已记 fixed。
+- 全量单测：server **574 文件 / 4412 passed / 3 skipped / 0 failed**；client **70 文件 / 361 passed**。
+- 独立性：D2
+
 ## [2.88.3] - 2026-12-26
 
 ### 修复（R14 维修 · 用户裁决 5 条口径落地：open 收紧 + 分摊闸 + A5 接 push + 3 项只登记）

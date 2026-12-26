@@ -183,7 +183,6 @@ export async function runForgeRecycle(
   }
 
   await rm(file, { force: true });
-  await rm(file, { force: true });
   markForgedToolRecycled(ctx.sessionId, name);
   await appendEvent(ctx, 'tool_removed', { name });
   await appendEvent(ctx, 'lesson', { name, text: lesson.lesson });
