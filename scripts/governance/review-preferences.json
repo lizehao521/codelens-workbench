@@ -94,6 +94,51 @@
       "since": "R53"
     },
     {
+      "id": "review-repro-criteria-machine-readable",
+      "topic": "review",
+      "scope": [
+        "scripts/review/repro-test.mjs",
+        "scripts/review/lib/repro-spec.mjs",
+        "server/tests/scripts/repro-test.test.ts"
+      ],
+      "preference": "finding → 复现判据（先红后绿）：只对可机读 finding（rule + file + 正整数 line）生成；度量族阈值引用引擎 THRESHOLDS 同源常量（--check 防漂移）；项目级综合规则（X2L-cross-hotspot / Q2L-import-cycle）如实 unsupported-rule；复现判据不改 gate 口径、不删 finding。",
+      "source": "docs/review/round55-token-governance-repro-criteria.md",
+      "since": "R55"
+    },
+    {
+      "id": "scope-repro-out-dir",
+      "topic": "scope",
+      "scope": ["scripts/review/repro-test.mjs", "scripts/review/lib/repro-spec.mjs"],
+      "preference": "复现判据产物落 docs/review/repro（.repro.mjs + manifest.json）；out-dir 落 server/candidates 一律 exit 2 拒绝 —— 永不产 .spec.json，不污染 rsi-tick 候选计数。",
+      "source": "docs/review/round55-token-governance-repro-criteria.md",
+      "since": "R55"
+    },
+    {
+      "id": "review-repro-verify-readonly",
+      "topic": "review",
+      "scope": [
+        "scripts/review/repro-test.mjs",
+        "scripts/review/lib/repro-spec.mjs",
+        "server/tests/scripts/repro-verify.test.ts"
+      ],
+      "preference": "复现判据复检（R56-C1 · repro-test.mjs --verify）只读：读 manifest 逐条重跑 → 全仍红 exit 0 / 有 fixed exit 1（不自动销账，人工确认）/ manifest 缺 exit 2；不写 manifest、不改 .repro.mjs、不改 gate 口径。",
+      "source": "docs/review/round56-token-governance-gate-debt.md",
+      "since": "R56"
+    },
+    {
+      "id": "review-gate-debt-readonly",
+      "topic": "review",
+      "scope": [
+        "scripts/review/gate-debt.mjs",
+        "scripts/review/lib/gate-debt.mjs",
+        "server/tests/scripts/gate-debt.test.ts",
+        "docs/review/gate-debt.json"
+      ],
+      "preference": "gate 债务台账（R56-C2 · gate-debt.mjs）只读：按 gate 自己的口径 rule+file 聚簇 + 快照时间 + 轮次对账（added/grown/shrunk/cleared）；--out 指向 review-baseline.json → exit 2 拒绝 —— 台账绝不改基线、不改 gate 口径。",
+      "source": "docs/review/round56-token-governance-gate-debt.md",
+      "since": "R56"
+    },
+    {
       "id": "scope-line-ratchet",
       "topic": "scope",
       "scope": ["server/src/**", "server/tests/**", "server/scripts/**", "client/src/**", "client/tests/**"],
@@ -106,6 +151,116 @@
       "scope": ["server/src/**", "server/tests/**", "scripts/**", "docs/**", "CAPABILITY-LEDGER.md"],
       "preference": "写范围 = server/src、server/tests、server/scripts、scripts、docs、CAPABILITY-LEDGER.md、codelens-evolution-workbench、根配置；.self-upgrade/、.env*、codelens-run/ 禁写（回滚靠 codelens-run/backups 写前 .bak）。",
       "source": "docs/review/round53-token-governance-review-merge.md"
+    },
+    {
+      "id": "review-gate-debt-reconcile-readonly",
+      "topic": "review",
+      "scope": [
+        "scripts/review/gate-debt.mjs",
+        "scripts/review/lib/gate-debt.mjs",
+        "server/tests/scripts/gate-debt-reconcile.test.ts",
+        "docs/review/gate-debt.json"
+      ],
+      "preference": "gate 债务只读对账（R57-C1 · gate-debt.mjs --reconcile）：台账（上一份快照）vs 本轮 gate 读数 → 0/0/0/0 exit 0（无漂移）/ 有漂移 exit 1（要人看）/ 错 exit 2；只读不写台账（刷新快照走 --report --out），--ledger 指向 review-baseline.json → exit 2。",
+      "source": "docs/review/round57-token-governance-debt-reconcile.md",
+      "since": "R57"
+    },
+    {
+      "id": "review-repro-drift-not-fixed",
+      "topic": "review",
+      "scope": [
+        "scripts/review/repro-test.mjs",
+        "scripts/review/lib/repro-spec.mjs",
+        "server/tests/scripts/repro-drift.test.ts"
+      ],
+      "preference": "复检的「不再红」≠ 真修（R57-C2 · 差距 11）：rule-hit 判据该行不再命中、但同规则仍命中同文件其他行 → drifted（行号漂移，不销账，exit 1）；verify 的 counts.fixed 含 drifted（形状不变），drifted 数组单列。",
+      "source": "docs/review/round57-token-governance-debt-reconcile.md",
+      "since": "R57"
+    },
+    {
+      "id": "review-debt-repro-coverage-readonly",
+      "topic": "review",
+      "scope": [
+        "scripts/review/gate-debt.mjs",
+        "scripts/review/lib/gate-debt.mjs",
+        "server/tests/scripts/debt-repro-coverage.test.ts"
+      ],
+      "preference": "gate 债务 ↔ 复现判据覆盖度（R57-C3 · gate-debt.mjs --coverage）：blocking 条目按 rule+file 对 repro manifest 算覆盖（covered / uncovered / ratio / stale）；行级不要求（仍红 / 漂移看 --verify）；只读不写盘、不参与 gate。",
+      "source": "docs/review/round57-token-governance-debt-reconcile.md",
+      "since": "R57"
+    },
+    {
+      "id": "review-agent-prompt-readonly",
+      "topic": "review",
+      "scope": [
+        "scripts/review/repro-test.mjs",
+        "scripts/review/lib/repro-spec.mjs",
+        "server/tests/scripts/repro-agent-prompt.test.ts"
+      ],
+      "preference": "执行 agent 任务单（R57-C4 · repro-test.mjs --verify --prompt）：只读生成可粘贴给执行 agent 的 prompt（still-red 条目 + rule.fix 建议 + 复检命令）；不写盘、不改 manifest、不改码（诊断/修复分离）。",
+      "source": "docs/review/round57-token-governance-debt-reconcile.md",
+      "since": "R57"
+    },
+    {
+      "id": "review-gate-debt-history-readonly",
+      "topic": "review",
+      "scope": [
+        "scripts/review/gate-debt.mjs",
+        "scripts/review/lib/gate-debt.mjs",
+        "docs/review/gate-debt-history",
+        "server/tests/scripts/gate-debt-history.test.ts"
+      ],
+      "preference": "gate 债务历史快照（R58-C2 · 差距 19）：--snapshot 只追加（同 snapshotAt 已存在 → exit 2 拒绝覆写；不改台账 / 不改基线）；--history 只读纵向趋势（series + 逐快照差 + 首末 trend；1 份 → trend null）；--history-dir 指 scripts/review → exit 2。",
+      "source": "docs/review/round58-token-governance-history-and-scope.md",
+      "since": "R58"
+    },
+    {
+      "id": "review-debt-coverage-cap-unsupported",
+      "topic": "review",
+      "scope": [
+        "scripts/review/lib/gate-debt.mjs",
+        "scripts/review/gate-debt.mjs",
+        "server/tests/scripts/debt-coverage-cap.test.ts"
+      ],
+      "preference": "覆盖度可盖上限（R58-C3 · 差距 4 续）：blocking 里项目级综合规则（UNSUPPORTED_RULES 来自 repro-spec 单一事实源）单列 unsupportedBlocking / coverable / coverableCovered / coverableRatio，uncovered 项带 unsupportedRule；ratio 语义不变（covered/blocking）；项目级规则不生成复现判据 = 刻意设计（防假候选）。",
+      "source": "docs/review/round58-token-governance-history-and-scope.md",
+      "since": "R58"
+    },
+    {
+      "id": "review-agent-prompt-closure-meta",
+      "topic": "review",
+      "scope": [
+        "scripts/review/repro-test.mjs",
+        "scripts/review/lib/repro-spec.mjs",
+        "server/tests/scripts/repro-prompt-closure.test.ts"
+      ],
+      "preference": "任务单闭环元数据（R58-C4 · 差距 9 续）：--verify --prompt 的 prompt 增「闭环（复检元数据）」段（复检命令 / 消费方 / 关闭条件 / 当前读数 / readyToClose）；--verify JSON 带 closure 字段；readyToClose 只在 stillRed==0 && error==0 为真，fixed / drifted 仍须人工确认销账（不自动销账不变）。",
+      "source": "docs/review/round58-token-governance-history-and-scope.md",
+      "since": "R58"
+    },
+    {
+      "id": "review-review-files-scope",
+      "topic": "review",
+      "scope": [
+        "scripts/review/cross-review.mjs",
+        "server/tests/scripts/cross-review-files-scope.test.ts",
+        "server/tests/scripts/cross-review-changed-guard.test.ts"
+      ],
+      "preference": "改动文件范围过滤（R58-C5 / C6 · 差距 15）：cross-review.mjs --files <a,b> 只审显式改动文件（mode=scoped / scope / projectLevel=false，项目级规则跳过）；未知路径 exit 2；--files 与 --changed 互斥；--gate / --update-baseline + --files → exit 2 拒绝（门禁只认全量口径）；--changed 无 git diff → exit 2 fail-closed（不再静默退全量）。",
+      "source": "docs/review/round58-token-governance-history-and-scope.md",
+      "since": "R58"
+    },
+    {
+      "id": "review-gate-debt-not-reanchored",
+      "topic": "review",
+      "scope": [
+        "scripts/review/review-baseline.json",
+        "scripts/review/gate-debt.mjs",
+        "docs/review/round58-gate-baseline-debate.md"
+      ],
+      "preference": "gate 基线立场（R58-C1 · 差距 5 续）：不重锚（review-baseline.json 不因债务多而刷新）、不豁免（不照抄 DeepSource baseline 模式，既有债每轮可见）、清债另立单（blocking 优先，修完 --gate 复读 + --reconcile 对账确认下降）；辩论全文 docs/review/round58-gate-baseline-debate.md。",
+      "source": "docs/review/round58-gate-baseline-debate.md",
+      "since": "R58"
     }
   ]
 }

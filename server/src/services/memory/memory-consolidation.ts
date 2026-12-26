@@ -113,12 +113,10 @@ export function consolidate(
     }
 
     const members = indices.map((index) => records[index]!);
-    const earliest = members.reduce((acc, record) =>
-      record.createdAt < acc.createdAt ? record : acc,
-    );
-    const longest = members.reduce((acc, record) =>
-      record.content.length > acc.content.length ? record : acc,
-    );
+    const [head] = members;
+    if (!head) continue; // 不可能：indices.length > 1（保底守卫，同时给 reduce 提供初始值）
+    const earliest = members.reduce((acc, record) => (record.createdAt < acc.createdAt ? record : acc), head);
+    const longest = members.reduce((acc, record) => (record.content.length > acc.content.length ? record : acc), head);
     const maxTokens = members.reduce((max, record) => Math.max(max, record.tokens), 0);
     const maxTrust = members.reduce((max, record) => Math.max(max, record.trust), 0);
     const pinned = members.some((record) => Boolean(record.pinned));

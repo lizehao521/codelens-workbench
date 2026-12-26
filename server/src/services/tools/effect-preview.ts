@@ -202,8 +202,9 @@ export function buildEffectPreview(
             recoverable = false;
             recoveryNote = '目标路径已存在，重命名会覆盖且不在快照范围内，不可恢复';
           }
-        } catch {
+        } catch (err) {
           // target doesn't exist - fine
+          console.debug('[effect-preview] 目标路径 stat 失败（按不存在处理）:', err instanceof Error ? err.message : String(err));
         }
       }
     } else {
@@ -252,8 +253,9 @@ export function buildEffectPreview(
     try {
       const u = new URL(url);
       host = `${u.host}${u.pathname}`;
-    } catch {
+    } catch (err) {
       // 保留原字符串，SSRF 闸门会先拒绝非法 URL。
+      console.debug('[effect-preview] URL 解析失败，保留原字符串:', err instanceof Error ? err.message : String(err));
     }
     return {
       reversible: false,

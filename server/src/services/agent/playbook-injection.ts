@@ -270,3 +270,22 @@ export function playbookLogLine(r: PlaybookInjectionResult): string {
   }
   return '';
 }
+
+/** 注入阶段的留痕钩子：两个回调都由调用方注入，模块不反向依赖 agent-loop。 */
+export interface PlaybookStageHooks {
+  recordSpan?: (detail: string, degraded: boolean) => void;
+  playbookInjected?: (meta: { mode: string; version: string; sha12: string; summarySha12: string }) => void;
+}
+
+/**
+ * 装配 + 日志 + 留痕一步走（R11 注入段的唯一实现）。
+ * 抽到本模块的理由：`agent-loop.service.ts` 的行数棘轮"只许缩不许涨"，注入段直接写在主循环里会顶破上限。
+ */
+export function runPlaybookStage(input: PlaybookInjectionInput, hooks: PlaybookStageHooks = {}): string {
+  const r = buildPlaybookInjection(input);
+  const log = playbookLogLine(r);
+  if (log) console.warn(log);
+  hooks.recordSpan?.(`mode=${r.mode}; version=${r.version}; sha12=${r.sha12}; summarySha12=${r.summarySha12}; chars=${r.chars}; estTokens=${r.estTokens}`, r.degraded);
+  if (r.section) hooks.playbookInjected?.({ mode: r.mode, version: r.version, sha12: r.sha12, summarySha12: r.summarySha12 });
+  return r.section;
+}

@@ -1,0 +1,105 @@
+{
+  "schema": "codelens-repro-manifest/v1",
+  "generatedAt": "2026-12-26T13:21:11.451Z",
+  "report": "/tmp/cr_gate.json",
+  "outDir": "docs/review/repro",
+  "counts": {
+    "findings": 1262,
+    "machineReadable": 1262,
+    "notMachineReadable": 0,
+    "eligible": 1251,
+    "skipped": 11,
+    "selected": 5,
+    "red": 0,
+    "green": 0,
+    "error": 0,
+    "notRun": 5
+  },
+  "entries": [
+    {
+      "slug": "L2Q-empty-catch__sse-idle-watchdog.ts__76_e44c187e",
+      "file": "docs/review/repro/L2Q-empty-catch__sse-idle-watchdog.ts__76_e44c187e.repro.mjs",
+      "state": "not-run",
+      "detail": "",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/services/sse-idle-watchdog.ts",
+        "line": 76,
+        "symbol": "<anonymous>",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/services/sse-idle-watchdog.ts:76（<anonymous>）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__stream.ts__91_a0f73a7f",
+      "file": "docs/review/repro/L2Q-empty-catch__stream.ts__91_a0f73a7f.repro.mjs",
+      "state": "not-run",
+      "detail": "",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/services/stream.ts",
+        "line": 91,
+        "symbol": "parseAgentSSE",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/services/stream.ts:91（parseAgentSSE）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__orchestrationStore.ts__75_36490f59",
+      "file": "docs/review/repro/L2Q-empty-catch__orchestrationStore.ts__75_36490f59.repro.mjs",
+      "state": "not-run",
+      "detail": "",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/stores/orchestrationStore.ts",
+        "line": 75,
+        "symbol": "load",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/stores/orchestrationStore.ts:75（load）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__orchestrationStore.ts__97_b461da99",
+      "file": "docs/review/repro/L2Q-empty-catch__orchestrationStore.ts__97_b461da99.repro.mjs",
+      "state": "not-run",
+      "detail": "",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/stores/orchestrationStore.ts",
+        "line": 97,
+        "symbol": "persist",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/stores/orchestrationStore.ts:97（persist）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__orchestrationStore.ts__100_2d394b7c",
+      "file": "docs/review/repro/L2Q-empty-catch__orchestrationStore.ts__100_2d394b7c.repro.mjs",
+      "state": "not-run",
+      "detail": "",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/stores/orchestrationStore.ts",
+        "line": 100,
+        "symbol": "persist",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/stores/orchestrationStore.ts:100（persist）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    }
+  ]
+}

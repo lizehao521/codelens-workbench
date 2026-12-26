@@ -37,7 +37,16 @@
     "check:service-writes": "node scripts/check-service-writes.mjs",
     "check:doc-figures": "node scripts/check-doc-figures.mjs",
     "check:value": "node scripts/check-value.mjs",
-    "check:value:metrics": "node scripts/check-value.mjs --metrics"
+    "check:value:metrics": "node scripts/check-value.mjs --metrics",
+    "review:repro": "node scripts/review/repro-test.mjs",
+    "review:repro:verify": "node scripts/review/repro-test.mjs --verify",
+    "review:repro:prompt": "node scripts/review/repro-test.mjs --verify --prompt",
+    "review:debt": "node scripts/review/gate-debt.mjs",
+    "review:debt:reconcile": "node scripts/review/gate-debt.mjs --reconcile",
+    "review:debt:coverage": "node scripts/review/gate-debt.mjs --coverage",
+    "review:debt:snapshot": "node scripts/review/gate-debt.mjs --snapshot",
+    "review:debt:history": "node scripts/review/gate-debt.mjs --history",
+    "review:scoped": "node scripts/review/cross-review.mjs --files"
   },
   "engines": {
     "node": ">=22.5.0"

@@ -75,7 +75,7 @@ export function demoSignPort(hash: HashPort, key: string): SignPort {
  * 用定长分隔，避免拼接歧义（audience/onBehalfOf 含分隔符时也不混淆）。
  */
 export function canonicalPayload(c: PermissionContract): string {
-  const arr = (v: readonly string[]) => [...v].sort().map(s => encodeURIComponent(s)).join(',');
+  const arr = (v: readonly string[]) => [...v].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map(s => encodeURIComponent(s)).join(',');
   const rc = c.constraints;
   return [
     c.id, arr(c.capabilities),
@@ -190,7 +190,7 @@ function mergeConstraints(
   const union = (a: readonly string[], b: readonly string[] | undefined): string[] => {
     const set = new Set(Array.isArray(a) ? a : []);
     if (Array.isArray(b)) for (const x of b) if (typeof x === 'string') set.add(x);
-    return [...set].sort();
+    return [...set].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   };
   // R15-C3（P-05）：allow 收窄从「精确串」升级为「段级包含」（与 decision-audit 的
   // segmentMatch / hostMatch / cmdMatch 同口径）——父 ['**'] 可收窄为 ['src.**']；
@@ -202,7 +202,7 @@ function mergeConstraints(
   ): string[] => {
     const c = Array.isArray(child) ? child : p;
     return c.every((x) => typeof x === 'string' && p.some((pp) => within(x, pp)))
-      ? [...new Set(c)].sort() : [];
+      ? [...new Set(c)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) : [];
   };
   const allowPaths = subset(requested.allowPaths, parent.allowPaths, pathPatternSubset);
   const allowHosts = subset(requested.allowHosts, parent.allowHosts, hostPatternSubset);
@@ -245,7 +245,7 @@ export function delegate(
   if (expiresAt <= now) return null;
   const child: PermissionContract = {
     id: spec.childId,
-    capabilities: [...new Set(spec.capabilities)].sort() as Capability[],
+    capabilities: [...new Set(spec.capabilities)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) as Capability[],
     constraints,
     audience: spec.audience,
     issuedAt: now,

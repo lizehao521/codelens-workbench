@@ -77,7 +77,7 @@ export async function runToolSupportProbe(
     transport.post(params, transport.buildBody(params, PROBE_TOOL, maxTokens, toolChoice), signal);
 
   const readChoice = async (response: Response): Promise<ProbeChoice | null> => {
-    const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    const payload = (await response.json().catch((err) => { console.debug('[probe-tool-support] 探测响应非 JSON，按空响应处理:', String(err)); return null; })) as Record<string, unknown> | null;
     const choices = payload?.choices;
     if (!Array.isArray(choices) || choices.length === 0) return null;
     const choice = choices[0] as Record<string, unknown>;

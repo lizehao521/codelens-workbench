@@ -93,9 +93,7 @@ export function ToolApprovalBar({ approval, onSettled }: ToolApprovalBarProps) {
           useApprovalStore.getState().refresh(approval.callId, r.approvalToken, r.expiresAt);
           setRenotice(true);
         })
-        .catch(() => {
-          /* 续期失败（如服务端已过期）则交给定时器自然过期，不重复重试 */
-        });
+        .catch((err) => console.debug('[approval] 续期失败（交给定时器自然过期，不重试）:', err));
     }
   }, [now, approval.expiresAt, approval.token, expired, locked, awaitingNextStep, busy]);
 

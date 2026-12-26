@@ -181,7 +181,7 @@ export class McpManagerService {
       return { status: 'connected', tools };
     } catch (err) {
       if (transport) {
-        try { await transport.close(); } catch { /* best-effort */ }
+        try { await transport.close(); } catch (err) { console.debug('[mcp] transport 关闭失败（best-effort）:', String(err)); }
       }
       this.registry.unregisterByMcpServer(serverId);
       const message = err instanceof Error ? err.message : String(err); this.lastErrors.set(serverId, message.slice(0, 300));
@@ -253,7 +253,7 @@ export class McpManagerService {
     this.#stopHeartbeat(serverId);
     if (!live) { this.registry.unregisterByMcpServer(serverId); return; }
     this.live.delete(serverId); this.registry.unregisterByMcpServer(serverId);
-    try { await live.client.close(); } catch { /* best-effort */ }
+    try { await live.client.close(); } catch (err) { console.debug('[mcp] client 关闭失败（best-effort）:', String(err)); }
   }
 
   /** Schedules a reconnect with exponential backoff（不依赖 live 是否存在）。 */

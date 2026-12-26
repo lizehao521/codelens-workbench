@@ -24,8 +24,9 @@ export default function App() {
       if (deepLinkSession) {
         try {
           await useServerSessionStore.getState().selectSession(deepLinkSession);
-        } catch {
-          // 会话详情可能因设备令牌不匹配而取不到，RSI 面板仍可用
+        } catch (err) {
+          // 会话详情可能因设备令牌不匹配而取不到，RSI 面板仍可用；留痕便于定位直链失败。
+          console.warn('[app] 会话直链选中失败（RSI 面板仍可按 URL 独立取数）:', err instanceof Error ? err.message : err);
         }
       }
     })();

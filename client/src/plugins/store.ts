@@ -32,8 +32,9 @@ function load(): Persisted {
 function persist(state: Persisted): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* 存储不可用不影响当前会话 */
+  } catch (err) {
+    // 存储不可用/配额满：不影响当前会话（内存态继续），留痕便于排查。
+    console.warn('[plugins] 插件状态持久化失败（本次会话内存态继续）:', err instanceof Error ? err.message : err);
   }
 }
 

@@ -53,8 +53,9 @@ function parseCaseList(raw: unknown): EvalProposal['publicCases'] {
       try {
         const parsed = JSON.parse(item) as EvalProposal['publicCases'][number];
         if (parsed && typeof parsed === 'object') out.push(parsed);
-      } catch {
+      } catch (err) {
         /* 坏 JSON 直接丢弃，由验证器判红 */
+        console.debug('[eval-propose] 用例字符串不是合法 JSON，已丢弃:', String(err));
       }
       continue;
     }
@@ -152,8 +153,9 @@ export const evalProposeTool: ToolDefinition = {
         `${JSON.stringify({ ...proposal, validation, at: new Date().toISOString() }, null, 2)}\n`,
         'utf8',
       );
-    } catch {
+    } catch (err) {
       /* 审计写失败不影响验证结论 */
+      console.debug('[eval-propose] 审计落盘失败（不影响验证结论）:', String(err));
     }
 
     let staged: { implPath: string; stagedPath: string } | null = null;
@@ -166,7 +168,7 @@ export const evalProposeTool: ToolDefinition = {
 
     const failed = validation.checks.filter((c) => !c.ok);
     const summary = validation.accepted
-      ? `提案通过，已生成待审候选：${proposal.id}（变异杀死率 ${(validation.mutation.score * 100).toFixed(0)}%，待修实现 ${staged!.implPath}）。需人工 promote 才能进入测量集。`
+      ? `提案通过，已生成待审候选：${proposal.id}（变异杀死率 ${(validation.mutation.score * 100).toFixed(0)}%，待修实现 ${staged?.implPath ?? '(未生成)'}）。需人工 promote 才能进入测量集。`
       : `提案未通过：${failed.map((c) => `${c.name}（${c.detail}）`).join('；')}`;
 
     return {

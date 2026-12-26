@@ -13,6 +13,7 @@
  *   node scripts/review/cross-review.mjs                      # 全量扫描 + 控制台摘要
  *   node scripts/review/cross-review.mjs --md review-report/cross-review.md --json review-report/cross-review.json
  *   node scripts/review/cross-review.mjs --changed --base origin/main   # PR 模式：只看变更行
+ *   node scripts/review/cross-review.mjs --files a.ts,b.ts    # 范围模式：只审指定文件（R58-C5）
  *   node scripts/review/cross-review.mjs --gate               # 与基线比，新增 P0/P1 即失败（exit 1）
  *   node scripts/review/cross-review.mjs --update-baseline    # 刷新基线（人工动作）
  *
@@ -26,6 +27,7 @@ import { loadTypeScript, buildFileContext, computeMetrics } from './lib/ast.mjs'
 import { RULES as RULES_A } from './rules/logic-to-quality.mjs';
 import { RULES as RULES_B, analyzeImportCycles } from './rules/quality-to-logic.mjs';
 import { mergeFindings } from './lib/merge-findings.mjs';
+import { toSarif } from './lib/sarif.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(HERE, '..', '..');
@@ -43,6 +45,7 @@ function parseArgs(argv) {
     json: null,
     sarif: null,
     changed: false,
+    files: null,
     base: process.env.GITHUB_BASE_REF || 'origin/main',
     gate: false,
     baseline: null,
@@ -58,6 +61,7 @@ function parseArgs(argv) {
     else if (s === '--json') a.json = resolve(argv[++i]);
     else if (s === '--sarif') a.sarif = resolve(argv[++i]);
     else if (s === '--changed') a.changed = true;
+    else if (s === '--files') a.files = argv[++i];
     else if (s === '--base') a.base = argv[++i];
     else if (s === '--gate') a.gate = true;
     else if (s === '--baseline') a.baseline = resolve(argv[++i]);
@@ -66,7 +70,7 @@ function parseArgs(argv) {
     else if (s === '--top') a.top = Number(argv[++i]);
     else if (s === '--quiet') a.quiet = true;
     else if (s === '--help' || s === '-h') {
-      console.log('用法: node scripts/review/cross-review.mjs [--changed --base ref] [--gate] [--md out.md] [--json out.json] [--sarif out.sarif]');
+      console.log('用法: node scripts/review/cross-review.mjs [--changed --base ref] [--files <a,b,...>] [--gate] [--md out.md] [--json out.json] [--sarif out.sarif]');
       process.exit(0);
     } else {
       console.error(`未知参数: ${s}`);
@@ -100,7 +104,7 @@ function listFiles() {
   return out.sort((a, b) => a.rel.localeCompare(b.rel));
 }
 
-/** 解析 git diff 的「新文件行号区间」。失败时返回 null（调用方退回全量）。 */
+/** 解析 git diff 的「新文件行号区间」。失败时返回 null（调用方按 R58-C6 fail-closed）。 */
 function changedLinesFromGit() {
   try {
     const raw = execFileSync(
@@ -139,11 +143,51 @@ function gitMeta() {
   return { commit: run(['rev-parse', '--short', 'HEAD']), branch: run(['rev-parse', '--abbrev-ref', 'HEAD']) };
 }
 
+
+function parseScopedList(raw) {
+  const list = String(raw).split(',').map((s) => s.trim()).filter(Boolean);
+  if (list.length === 0) {
+    console.error('[拒绝] --files <a,b,...> 需要至少一个仓库相对文件路径');
+    process.exit(2);
+  }
+  return list;
+}
+
 function main() {
+
+  const scopedList = ARGS.files ? parseScopedList(ARGS.files) : null;
+  if (scopedList && ARGS.changed) {
+    console.error('[拒绝] --files 与 --changed 互斥：--files 走指定范围模式，--changed 走 git diff 模式，不能同时用');
+    process.exit(2);
+  }
+  if (scopedList && (ARGS.gate || ARGS.updateBaseline)) {
+    console.error('[拒绝] --gate / --update-baseline 需要全量口径：范围扫描把未扫文件当 0 命中 = 静默洗绿基线');
+    process.exit(2);
+  }
+
   const ts = loadTypeScript(ROOT);
   const allFiles = listFiles();
+  if (scopedList) {
+    // 未知路径（含目录）→ exit 2，不静默忽略（静默 = 漏审）。
+    const known = new Set(allFiles.map((f) => f.rel));
+    const missing = scopedList.filter((f) => !known.has(f));
+    if (missing.length > 0) {
+      console.error(`[拒绝] --files 含不在扫描范围的路径: ${missing.join(', ')}；--files <a,b,...> 只收仓库相对文件路径（扫描范围 ${SCAN_SCOPES.join(', ')}）`);
+      process.exit(2);
+    }
+  }
+
+  // R58-C6：--changed 且 diff 不可得 → fail-closed，绝不静默退全量。
   const changedMap = ARGS.changed ? changedLinesFromGit() : null;
-  const files = changedMap ? allFiles.filter((f) => changedMap.has(f.rel)) : allFiles;
+  if (ARGS.changed && !changedMap) {
+    console.error('[拒绝] --changed 需要 git diff（拒绝静默退全量）；无 git 环境请用 --files <a,b,...> 指定本轮改动文件');
+    process.exit(2);
+  }
+  const files = changedMap
+    ? allFiles.filter((f) => changedMap.has(f.rel))
+    : scopedList
+      ? allFiles.filter((f) => scopedList.includes(f.rel))
+      : allFiles;
 
   const contexts = [];
   for (const f of files) {
@@ -192,8 +236,8 @@ function main() {
   for (const r of RULES_A) addFrom(r, 'logic->quality');
   for (const r of RULES_B) addFrom(r, 'quality->logic');
 
-  // 项目级：循环依赖（只在全量模式跑，PR 模式跳过避免噪声）
-  if (!changedMap) {
+  // 项目级：循环依赖（只在全量模式跑；changed/scoped 模式跳过避免噪声与范围外误报）
+  if (!changedMap && !scopedList) {
     for (const f of analyzeImportCycles(contexts)) findings.push(f);
   }
 
@@ -268,8 +312,12 @@ function main() {
     generatedAt: new Date().toISOString(),
     commit: meta.commit,
     branch: meta.branch,
-    mode: changedMap ? 'changed' : 'full',
+    mode: scopedList ? 'scoped' : changedMap ? 'changed' : 'full',
     base: changedMap ? ARGS.base : null,
+    projectLevel: !changedMap && !scopedList,
+    scope: scopedList
+      ? { requested: scopedList.length, matched: files.length, files: scopedList.filter((f) => files.some((x) => x.rel === f)) }
+      : null,
     scopes: SCAN_SCOPES,
     filesScanned: contexts.length,
     summary: {
@@ -421,56 +469,8 @@ function runGate(findings, byRule, args) {
   return { passed: blocking.length === 0, failOn: args.failOn, regressions, blockingCount: blocking.length };
 }
 
-function toSarif(report) {
-  const ruleMap = new Map();
-  for (const [id, v] of Object.entries(report.summary.byRule)) {
-    ruleMap.set(id, {
-      id,
-      name: id,
-      shortDescription: { text: v.title || id },
-      defaultConfiguration: { level: sevToLevel(v.severity) },
-      properties: { severity: v.severity, direction: v.direction },
-    });
-  }
-  return {
-    $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
-    version: '2.1.0',
-    runs: [
-      {
-        tool: {
-          driver: {
-            name: 'codelens-cross-review',
-            informationUri: 'https://github.com/lizehao521/codelens-workbench',
-            version: '1.0.0',
-            rules: [...ruleMap.values()],
-          },
-        },
-        results: report.findings.map((f) => ({
-          ruleId: f.rule,
-          level: sevToLevel(f.severity),
-          message: { text: `[${f.severity}] ${f.title}｜${f.why}｜建议: ${f.suggestion}｜证据: ${f.evidence}` },
-          locations: [
-            {
-              physicalLocation: {
-                artifactLocation: { uri: f.file, uriBaseId: '%SRCROOT%' },
-                region: { startLine: f.line, startColumn: f.column || 1 },
-              },
-            },
-          ],
-          properties: { severity: f.severity, direction: f.direction, symbol: f.symbol },
-        })),
-      },
-    ],
-  };
-}
 
-function sevToLevel(s) {
-  return s === 'P0' || s === 'P1' ? 'error' : s === 'P2' ? 'warning' : 'note';
-}
-
-function esc(s) {
-  return String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
-}
+function esc(s) { return String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' '); }
 
 function toMarkdown(report, args) {
   const s = report.summary;

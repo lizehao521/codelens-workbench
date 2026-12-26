@@ -35,12 +35,19 @@ function sortKeysDeep(value: unknown): unknown {
     // 结果对象的原型还会被换成用户数据。`utils/digest.ts` 的 canonicalizeArgs
     // 已用同一手法修过同类缺陷，两处必须一致：一处修了、一处没修，缺口就还在。
     const sorted: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+    for (const key of Object.keys(value as Record<string, unknown>).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
       sorted[key] = sortKeysDeep((value as Record<string, unknown>)[key]);
     }
     return sorted;
   }
   return value;
+}
+
+/** 输出摘要文案（从 handler 抽离 2 个判定点：圈复杂度 16 → 14）。 */
+function modeSummary(mode: string): string {
+  if (mode === 'compact') return '已压缩为单行 JSON';
+  if (mode === 'sort-keys') return '已按键排序美化';
+  return '已美化';
 }
 
 const MAX_INPUT_CHARS = 1_000_000;
@@ -121,7 +128,7 @@ export const jsonFormatTool: ToolDefinition = {
       mode === 'compact' ? JSON.stringify(doc) : JSON.stringify(mode === 'sort-keys' ? sortKeysDeep(doc) : doc, null, 2);
     return {
       ok: true,
-      summary: mode === 'compact' ? '已压缩为单行 JSON' : mode === 'sort-keys' ? '已按键排序美化' : '已美化',
+      summary: modeSummary(mode),
       data: { output: rendered ?? 'null', mode, bytes: Buffer.byteLength(rendered ?? '') },
     };
   },

@@ -29,10 +29,12 @@ const run = (args: string[], cwd = repoRoot) =>
   spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8', timeout: 60_000 });
 
 describe('check:doc-refs · 文档引用可达性', () => {
-  it('仓库当前状态 8/8 PASS，且扫描面非平凡', () => {
+  it('仓库当前状态 9/9 PASS（v4 + v4.1 双载体），且扫描面非平凡', () => {
     const r = run([]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(r.stdout).toContain('PASS：8/8');
+    expect(r.stdout).toContain('PASS：9/9');
+    // 双载体闸：v4.1 字节钉死必须在闸内（远端窄闸并入，不许只查一份）
+    expect(r.stdout).toContain('v4.1 手册字节与执行单一致');
     expect(r.stdout).not.toContain('[FAIL]');
     // 反假绿：扫到 0 条引用时脚本自身判 FAIL，这里再断言读数下限
     expect(r.stdout).toMatch(/v4 §N 引用 (\d+) 处/);
@@ -50,7 +52,9 @@ describe('check:doc-refs · 文档引用可达性', () => {
     expect(out.secRefs).toBeGreaterThanOrEqual(10);
     expect(out.roundRefs).toBeGreaterThanOrEqual(40);
     expect(out.checks.every((c: { status: string }) => c.status !== 'FAIL')).toBe(true);
-    expect(out.checks.length).toBe(8);
+    // 精确项数：原 8 项 + R58 融合轮并入的 D0（v4.1 字节/链接）= 9，少一项即闸被削
+    expect(out.checks.length).toBe(9);
+    expect(out.checks.some((c: { check: string }) => c.check === 'D0')).toBe(true);
   });
 
   it('载体：手册在库、§0–§13 齐全、文首 meta 可读', () => {

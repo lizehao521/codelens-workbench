@@ -247,8 +247,9 @@ export function createMonotonicApplyHookFromJudgeRepo(policy: {
     if (mode === 'enforce' && policy.reconcileCrossGenerationRollback && env?.rsi) {
       try {
         policy.reconcileCrossGenerationRollback((id) => env.rsi!.verdictForRun(id));
-      } catch {
+      } catch (err) {
         // 对账是旁路能力：失败不拖垮判决/更新主链路
+        console.warn('[monotonic-gate] 跨代对账失败（旁路，不阻断主链路）:', err instanceof Error ? err.message : String(err));
       }
     }
     const before = policy.currentVersion();

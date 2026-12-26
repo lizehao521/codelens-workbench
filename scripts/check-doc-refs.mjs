@@ -17,9 +17,13 @@
  *
  * 反假绿：D2 若扫到的引用数为 0，直接判 FAIL（"什么都没扫到"不算通过）。
  *
+ * D0（2026-12-26 R58 融合轮）—— 远端 2cbf0f9 的「手册 v4.1 字节 + 附录链接」窄闸并入本闸，
+ *   两份手册载体（docs/agent/…-v4.md / docs/prompt-book/…-v4.1.md）必须同时可解析，任一漂移即红。
+ *
  * 退出码：0 = 全 PASS（允许 WARN）；1 = 存在 FAIL。
  * 用法：node scripts/check-doc-refs.mjs [--json] [--root=<dir>]
  */
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -64,6 +68,27 @@ const tracked = () => {
     return out;
   }
 };
+
+// ── D0：手册 v4.1 字节钉死 + 附录链接（远端 R68-C1 窄闸并入，双载体同时受闸）────────
+const V41 = 'docs/prompt-book/CODELENS-EVOLUTION-PLAYBOOK-v4.1.md';
+const V41_SHA = '9fbd5615497df707b80034b4c9f656635cb4f2ee7c9d348ed9d7cfe2d8e47066';
+const V41_BYTES = 34071;
+if (!existsSync(path.join(ROOT, V41))) {
+  add('D0', 'FAIL', `v4.1 手册未入库：${V41}（账本引用了载体但文件不在 = 引用悬空）`);
+} else {
+  const buf = readFileSync(path.join(ROOT, V41));
+  const sha = createHash('sha256').update(buf).digest('hex');
+  const bytesOk = buf.length === V41_BYTES && sha === V41_SHA;
+  const links = [...buf.toString('utf8').matchAll(/\]\((\.[^)]+)\)/g)].map((m) => m[1]);
+  const broken = links.filter((l) => !existsSync(path.join(ROOT, path.posix.normalize(path.posix.join('docs/prompt-book', l)))));
+  add(
+    'D0',
+    bytesOk && !broken.length ? 'PASS' : 'FAIL',
+    bytesOk && !broken.length
+      ? `v4.1 手册字节与执行单一致（${V41_BYTES}B），附录下游引用 ${links.length} 条全部可解析`
+      : `v4.1 手册不达标：bytes=${buf.length} sha256=${sha} 断链=${broken.join(',') || '无'}`,
+  );
+}
 
 // ── D1：载体完整 ──────────────────────────────────────────────
 if (!existsSync(path.join(ROOT, PLAYBOOK))) {

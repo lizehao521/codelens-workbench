@@ -19,6 +19,7 @@ import { CheckpointService } from '../tx/checkpoint.service.js';
 import { gitExecutableSurfaceRejection } from '../../tools/builtin/fs-write.tool.js';
 import type { AdaptConfig } from './config.js';
 import type {
+  AdaptPlan,
   MergeAdaptRequest,
   AdaptMergeResult,
   AdaptMergeStatus,
@@ -80,10 +81,8 @@ export class AdaptMergeService {
     private readonly checkpointService: CheckpointService,
   ) {}
 
-  /** 执行适配合并：原子写入多文件到原工程。 */
-  async merge(request: MergeAdaptRequest, ctx: MergeExecutionContext): Promise<AdaptMergeResult> {
-    ctx.reportProgress('merge', '查找适配方案');
-    const plan = await this.repo.getAdaptPlan(request.adaptPlanId);
+  /** 合并前置校验：方案存在 / 状态待确认 / confirm=true（抛错顺序与文案逐字保持）。 */
+  private requireMergeablePlan(plan: AdaptPlan | null, request: MergeAdaptRequest): AdaptPlan {
     if (!plan) throw new AppError('NOT_FOUND', `NOT_FOUND: 适配方案不存在 ${request.adaptPlanId}`, 404);
     if (plan.status !== '待确认') {
       throw new AppError('VALIDATION_ERROR', `INVALID_STATE: 状态非待确认 ${plan.status}`, 400);
@@ -91,9 +90,68 @@ export class AdaptMergeService {
     if (!request.confirm) {
       throw new AppError('VALIDATION_ERROR', 'INVALID_STATE: 须 confirm=true 方可合并', 400);
     }
-    // 确认超时判定（confirmTimeoutMs 默认 30 分钟，spec.md §5.3.3.3）
+    return plan;
+  }
+
+  /** 确认超时判定（confirmTimeoutMs 默认 30 分钟，spec.md §5.3.3.3）。 */
+  private isConfirmationExpired(plan: AdaptPlan): boolean {
     const adaptedAt = Date.parse(plan.adaptedAt);
-    if (Number.isNaN(adaptedAt) || Date.now() - adaptedAt > this.config.confirmTimeoutMs) {
+    return Number.isNaN(adaptedAt) || Date.now() - adaptedAt > this.config.confirmTimeoutMs;
+  }
+
+  /** 捕获 checkpoint 供 rollback 复用；未启用/失败只留痕，不影响合并。 */
+  private async captureMergeCheckpoint(plan: AdaptPlan): Promise<void> {
+    try {
+      const cp = await this.checkpointService.capture(`merge-${plan.planId}`, { files: [plan.scope] });
+      if (cp.id) this.checkpoints.set(plan.planId, cp.id);
+    } catch (err) {
+      // checkpoint 未启用 → rollback 走 NOT_FOUND，不影响合并（留痕不改变控制流）。
+      console.debug('[adapt-merge] checkpoint 捕获跳过:', err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  /** 原子写入阶段：逐条路径校验 → git 执行面拒绝 → .json 护栏 → 写入。 */
+  private async writeMergeEntries(entries: { path: string; content: string }[], ctx: MergeExecutionContext): Promise<void> {
+    for (const entry of entries) {
+      const targetJail = await resolveInSandboxAsync(ctx.sandboxRoot, entry.path, true, undefined, ctx.allowedDirs ? [...ctx.allowedDirs] : undefined);
+      if (!targetJail.ok) throw new AppError('SECURITY_DENIED', `TOOL_SECURITY_DENIED: ${targetJail.message}`, 403);
+      const rej = gitExecutableSurfaceRejection(targetJail.absolutePath);
+      if (rej) throw new AppError('SECURITY_DENIED', `TOOL_SECURITY_DENIED: ${rej}`, 403);
+      // R20-C2：已存在的 .json 目标不得被非 JSON 内容覆盖（不合法即抛 → 快照恢复 → 已回滚）。
+      assertJsonTargetContent(entry.path, entry.content, await existsAt(targetJail.absolutePath));
+      await writeFile(targetJail.absolutePath, entry.content, 'utf8');
+    }
+  }
+
+  /** 写入完整性校验：读回比对内容与 sha256（与历史判定逐字一致）。 */
+  private async verifyMergeEntries(entries: { path: string; content: string }[], ctx: MergeExecutionContext): Promise<void> {
+    for (const entry of entries) {
+      const targetJail = await resolveInSandboxAsync(ctx.sandboxRoot, entry.path, false, undefined, ctx.allowedDirs ? [...ctx.allowedDirs] : undefined);
+      if (!targetJail.ok) throw new Error(`校验路径不可解析: ${entry.path}`);
+      const written = await readFile(targetJail.absolutePath, 'utf8');
+      if (written !== entry.content || sha256(written) !== sha256(entry.content)) {
+        throw new Error(`校验失败: ${entry.path}`);
+      }
+    }
+  }
+
+  /** 失败恢复（写入/校验两处共用，消 duplicate-block）：快照恢复 → 状态已回滚 → 进度留痕 → 返回结果。 */
+  private async rollbackFailedMerge(
+    plan: AdaptPlan, snapshots: Awaited<ReturnType<typeof collectWriteSnapshots>>, ctx: MergeExecutionContext,
+    diffView: DiffView, failure: { error: unknown; stage: '校验失败' | '写入失败' },
+  ): Promise<AdaptMergeResult> {
+    await restoreWriteSnapshots(snapshots);
+    await this.repo.updateAdaptPlanStatus(plan.planId, '已回滚');
+    const m = failure.error instanceof Error ? failure.error.message : String(failure.error);
+    ctx.reportProgress('merge', `${failure.stage}已回滚: ${m}`);
+    return this.toResult(plan, '已回滚', diffView);
+  }
+
+  /** 执行适配合并：原子写入多文件到原工程。 */
+  async merge(request: MergeAdaptRequest, ctx: MergeExecutionContext): Promise<AdaptMergeResult> {
+    ctx.reportProgress('merge', '查找适配方案');
+    const plan = this.requireMergeablePlan(await this.repo.getAdaptPlan(request.adaptPlanId), request);
+    if (this.isConfirmationExpired(plan)) {
       await this.repo.updateAdaptPlanStatus(plan.planId, '已超时');
       ctx.reportProgress('merge', '确认超时 CONFIRMATION_TIMEOUT');
       return this.toResult(plan, '已超时');
@@ -109,13 +167,7 @@ export class AdaptMergeService {
     if (!jail.ok) throw new AppError('SECURITY_DENIED', `TOOL_SECURITY_DENIED: ${jail.message}`, 403);
     const gitRej = gitExecutableSurfaceRejection(jail.absolutePath);
     if (gitRej) throw new AppError('SECURITY_DENIED', `TOOL_SECURITY_DENIED: ${gitRej}`, 403);
-    // 捕获 checkpoint 供 rollback 复用 CheckpointService 回滚入口
-    try {
-      const cp = await this.checkpointService.capture(`merge-${plan.planId}`, { files: [plan.scope] });
-      if (cp.id) this.checkpoints.set(plan.planId, cp.id);
-    } catch {
-      // checkpoint 未启用 → rollback 走 NOT_FOUND，不影响合并
-    }
+    await this.captureMergeCheckpoint(plan);
     // 写前快照（Buffer 级）
     ctx.reportProgress('merge', '写前快照');
     const snapshots = await collectWriteSnapshots(
@@ -128,41 +180,16 @@ export class AdaptMergeService {
     ctx.reportProgress('merge', '原子写入');
     const entries = this.collectWriteEntries(plan);
     try {
-      for (const entry of entries) {
-        const targetJail = await resolveInSandboxAsync(ctx.sandboxRoot, entry.path, true, undefined, ctx.allowedDirs ? [...ctx.allowedDirs] : undefined);
-        if (!targetJail.ok) throw new AppError('SECURITY_DENIED', `TOOL_SECURITY_DENIED: ${targetJail.message}`, 403);
-        const rej = gitExecutableSurfaceRejection(targetJail.absolutePath);
-        if (rej) throw new AppError('SECURITY_DENIED', `TOOL_SECURITY_DENIED: ${rej}`, 403);
-        // R20-C2：已存在的 .json 目标不得被非 JSON 内容覆盖（不合法即抛 → 快照恢复 → 已回滚）。
-        assertJsonTargetContent(entry.path, entry.content, await existsAt(targetJail.absolutePath));
-        await writeFile(targetJail.absolutePath, entry.content, 'utf8');
-      }
+      await this.writeMergeEntries(entries, ctx);
     } catch (e) {
-      // 校验失败 → 从快照恢复 → 已回滚
-      await restoreWriteSnapshots(snapshots);
-      await this.repo.updateAdaptPlanStatus(plan.planId, '已回滚');
-      const m = e instanceof Error ? e.message : String(e);
-      ctx.reportProgress('merge', `校验失败已回滚: ${m}`);
-      return this.toResult(plan, '已回滚', diffView);
+      return this.rollbackFailedMerge(plan, snapshots, ctx, diffView, { error: e, stage: '校验失败' });
     }
     // 写入完整性校验：读回比对内容与 sha256
     ctx.reportProgress('merge', '写入校验');
     try {
-      for (const entry of entries) {
-        const targetJail = await resolveInSandboxAsync(ctx.sandboxRoot, entry.path, false, undefined, ctx.allowedDirs ? [...ctx.allowedDirs] : undefined);
-        if (!targetJail.ok) throw new Error(`校验路径不可解析: ${entry.path}`);
-        const written = await readFile(targetJail.absolutePath, 'utf8');
-        if (written !== entry.content || sha256(written) !== sha256(entry.content)) {
-          throw new Error(`校验失败: ${entry.path}`);
-        }
-      }
+      await this.verifyMergeEntries(entries, ctx);
     } catch (e) {
-      // 写入失败 → 从快照恢复 → 已回滚
-      await restoreWriteSnapshots(snapshots);
-      await this.repo.updateAdaptPlanStatus(plan.planId, '已回滚');
-      const m = e instanceof Error ? e.message : String(e);
-      ctx.reportProgress('merge', `写入失败已回滚: ${m}`);
-      return this.toResult(plan, '已回滚', diffView);
+      return this.rollbackFailedMerge(plan, snapshots, ctx, diffView, { error: e, stage: '写入失败' });
     }
     await this.repo.updateAdaptPlanStatus(plan.planId, '已合并');
     const result = this.toResult(plan, '已合并', diffView);

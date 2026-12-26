@@ -71,14 +71,19 @@ async function resolves(link: string, realpathFn: RealpathFn): Promise<boolean> 
   }
 }
 
+/** 沿缺失链上溯一层：到沙箱根 / 盘根（cursor === stop 或父 === 自身）返回 null（停止），否则返回父目录。 */
+function stepUp(cursor: string, stop: string): string | null {
+  const parent = path.dirname(cursor);
+  return cursor === stop || parent === cursor ? null : parent;
+}
+
 /** 从 target 沿缺失链向上判「悬空软链」；命中返回拒绝判决，否则 null。 */
 export function danglingLinkRejectionSync(target: string, stopAt: string): JailVerdict | null {
   const stop = path.resolve(stopAt);
   let cursor = target;
   for (;;) {
-    const parent = path.dirname(cursor);
-    // 到了沙箱根 / 盘根：剩余段都在根外，不在本闸职责内（越界判决已先跑过）。
-    if (cursor === stop || parent === cursor) return null;
+    const parent = stepUp(cursor, stop);
+    if (parent === null) return null; // 到了沙箱根 / 盘根：剩余段都在根外，不归本闸（越界判决已先跑过）
     let stat: LstatLike;
     try {
       stat = lstatSync(cursor);
@@ -104,8 +109,8 @@ export async function danglingLinkRejection(
   const stop = path.resolve(stopAt);
   let cursor = target;
   for (;;) {
-    const parent = path.dirname(cursor);
-    if (cursor === stop || parent === cursor) return null;
+    const parent = stepUp(cursor, stop);
+    if (parent === null) return null;
     let stat: LstatLike;
     try {
       stat = await lstatFn(cursor);

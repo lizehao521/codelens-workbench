@@ -43,7 +43,7 @@ async function readPrefix(absPath: string, size: number, length: number): Promis
     const { bytesRead } = await handle.read(buf, 0, len, 0);
     return bytesRead === len ? buf : buf.subarray(0, bytesRead);
   } finally {
-    await handle.close().catch(() => {});
+    await handle.close().catch((err) => { console.debug('[fs-read] 句柄关闭失败（忽略）:', String(err)); });
   }
 }
 
@@ -145,7 +145,7 @@ export const fsReadTool: ToolDefinition = {
           if ((re === null || re.test(entry.name)) && names.length < 200) names.push(entry.name);
         }
       } finally {
-        await dirHandle.close().catch(() => {});
+        await dirHandle.close().catch((err) => { console.debug('[fs-read] 目录句柄关闭失败（忽略）:', String(err)); });
       }
       return {
         ok: true,

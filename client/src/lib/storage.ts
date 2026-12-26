@@ -38,8 +38,9 @@ export function sanitizeSettings(parsed: unknown): Settings {
       if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
         out.customBaseUrl = raw.customBaseUrl;
       }
-    } catch {
-      // 不是合法 URL：丢弃，保持 DEFAULT_SETTINGS.customBaseUrl（空串）。
+    } catch (err) {
+      // 不是合法 URL：丢弃，保持 DEFAULT_SETTINGS.customBaseUrl（空串）；留痕不静默。
+      console.warn('[storage] customBaseUrl 不是合法 URL，已丢弃:', err instanceof Error ? err.message : err);
     }
   }
   if (typeof raw.channelMode === 'string' && CHANNEL_MODES.includes(raw.channelMode)) {
@@ -78,7 +79,9 @@ export function clearStoredApiKey(): void {
     parsed.apiKey = '';
     parsed.rememberApiKey = false;
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(parsed));
-  } catch { /* 忽略：无持久化时无需清除 */ }
+  } catch (err) {
+    console.warn('[storage] 清除已存 API Key 失败（忽略，无持久化场景）:', err instanceof Error ? err.message : err);
+  }
 }
 
 /** 多标签同步：设置变更（主题等）以磁盘为准 */

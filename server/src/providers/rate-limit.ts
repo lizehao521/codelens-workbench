@@ -111,6 +111,20 @@ function writeTs(host: string, ts: number[]): void {
   }
 }
 
+/** 锁目录残留判定：持锁进程崩溃会留下锁目录，超过 STALE_MS 视为可抢断（抢断即删除并返回 true）。 */
+function breakStaleLock(lock: string): boolean {
+  try {
+    if (!existsSync(join(lock, 't'))) return false;
+    const age = Date.now() - Number(readFileSync(join(lock, 't'), 'utf8') || 0);
+    if (age <= STALE_MS) return false;
+    rmSync(lock, { recursive: true, force: true });
+    return true;
+  } catch {
+    /* 读不到时间就按「活着」处理 */
+    return false;
+  }
+}
+
 /**
  * 在锁内执行 fn，确保同一 host 同一时刻只有一个调用方在改状态。
  * 锁用目录表示；若拿到锁的进程崩溃，锁目录会残留，按 STALE_MS 抢断重来。
@@ -124,17 +138,7 @@ async function withLock<T>(host: string, fn: () => Promise<T>): Promise<T> {
       break;
     } catch {
       // 锁被占用：先看是不是残留。
-      try {
-        if (existsSync(join(lock, 't'))) {
-          const age = Date.now() - Number(readFileSync(join(lock, 't'), 'utf8') || 0);
-          if (age > STALE_MS) {
-            rmSync(lock, { recursive: true, force: true });
-            continue;
-          }
-        }
-      } catch {
-        /* 读不到时间就按「活着」处理 */
-      }
+      if (breakStaleLock(lock)) continue;
       if (Date.now() > deadline) throw new Error(`rate-limit 锁超时（host=${host}）`);
       await sleep(20);
     }

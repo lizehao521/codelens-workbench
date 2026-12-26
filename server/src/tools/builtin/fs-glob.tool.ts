@@ -127,7 +127,7 @@ export const fsGlobTool: ToolDefinition = {
     }
 
     if (ctx.signal.aborted) aborted = true; // walk 自己停了（生成器结束不会再进循环体）也算早退
-    matches.sort();
+    matches.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
     const depthTruncated = (pattern.includes('**') || pattern.includes('/')) && depthState.truncated;
     return {

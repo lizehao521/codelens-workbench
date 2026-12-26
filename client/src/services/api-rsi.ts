@@ -487,7 +487,7 @@ export async function planRsiDomain(input: { files: string[]; trigger?: string; 
   }
   if (!res.ok) throw new ApiError('RSI_PLAN_FAILED', `域申请失败（HTTP ${res.status}）`, res.status);
   // FIX(M-19): 运行时形状校验（同 getRsiIterations 口径），半截下发/非 JSON 均按 BAD_RESPONSE 拒绝。
-  const plan = (await res.json().catch(() => null)) as Partial<RsiDomainPlan> | null;
+  const plan = (await res.json().catch((err) => { console.debug('[rsi] 域申请响应非 JSON，按空响应拒绝:', err); return null; })) as Partial<RsiDomainPlan> | null;
   if (!plan?.ok || typeof plan.domain !== 'string' || !Array.isArray(plan.reasons) || !plan.limits || typeof plan.limits.maxFiles !== 'number' || typeof plan.limits.fileCount !== 'number') throw new ApiError('BAD_RESPONSE', '域申请接口返回格式异常：缺少必要字段。', res.status);
   return plan as RsiDomainPlan;
 }

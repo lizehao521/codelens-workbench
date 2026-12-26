@@ -67,7 +67,10 @@ export async function executeBatchGuarded(
         data: null, truncated: false, durationMs: deadline, resultId: '',
         error: { code: 'TOOL_TIMEOUT', kind: 'timeout', message, retryable: false },
       });
-    } catch { /* 客户端可能已断开：收口不受影响 */ }
+    } catch (err) {
+      // 客户端可能已断开：收口不受影响；留痕记录硬闸触发的推送失败。
+      console.warn(`[executor] 硬闸收口推送 tool_result 失败（callId=${toolCall.call_id}）:`, err instanceof Error ? err.message : err);
+    }
     outcomes.set(toolCall.call_id, {
       callId: toolCall.call_id, toolCallId: toolCall.id, toolName: toolCall.tool_name,
       status: 'timeout', summary: message,

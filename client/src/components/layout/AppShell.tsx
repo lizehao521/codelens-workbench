@@ -79,8 +79,9 @@ export function AppShell() {
           variant: 'success',
         });
       })
-      .catch(() => {
+      .catch((err) => {
         // 本地配置不可用不是致命错误：留在设置页手动配置即可，不打扰用户。
+        console.debug('[app-shell] 本地中转配置不可用（留在设置页手动配置）:', err);
       });
     return () => {
       alive = false;

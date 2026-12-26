@@ -86,18 +86,21 @@ export function buildReactSystemPrompt(catalogue: string, baseSystem?: string): 
     .replace(/TOOL_CALL_OPEN/g, String.fromCharCode(60) + 'tool_call' + String.fromCharCode(62))
     .replace(/TOOL_CALL_CLOSE/g, String.fromCharCode(60) + '/tool_call' + String.fromCharCode(62));
 }
-export async function runReactTurn(ctx: ReactTurnContext): Promise<TurnIR> {
+/** 合成 ReAct 上游消息：system 覆盖为本通道协议提示词，其余原样保留。 */
+function buildReactMessages(ctx: ReactTurnContext): UpstreamMessage[] {
   const catalogue = renderToolCatalogue(ctx.tools);
   const baseSystem = ctx.messages.find((message) => message.role === 'system')?.content;
   const reactSystem = buildReactSystemPrompt(catalogue, baseSystem);
-  const messages: UpstreamMessage[] = [
+  return [
     { role: 'system', content: reactSystem },
     ...ctx.messages.filter((message) => message.role !== 'system'),
   ];
+}
 
+/** 流式消费上游事件：正文/推理直通 SSE，done 收 usage；首 token 只回调一次。 */
+async function streamReactTurn(ctx: ReactTurnContext, messages: UpstreamMessage[]): Promise<{ text: string; usage: Usage }> {
   let text = '';
   let usage: Usage = { promptTokens: 0, completionTokens: 0 };
-  const warnings: string[] = [];
   let firstTokenFired = false;
   const markFirstToken = (kind: 'reasoning' | 'content'): void => {
     if (!firstTokenFired) {
@@ -105,47 +108,41 @@ export async function runReactTurn(ctx: ReactTurnContext): Promise<TurnIR> {
       ctx.onFirstToken?.(kind);
     }
   };
-
   const stream = ctx.adapter.stream(
     {
-      baseUrl: ctx.baseUrl,
-      apiKey: ctx.apiKey,
-      model: ctx.model,
-      messages,
-      temperature: ctx.temperature,
-      maxTokens: ctx.maxTokens,
-      stream: true,
-      onResponseStart: ctx.onResponseStart,
-      thinkingLevel: ctx.thinkingLevel,
+      baseUrl: ctx.baseUrl, apiKey: ctx.apiKey, model: ctx.model, messages,
+      temperature: ctx.temperature, maxTokens: ctx.maxTokens, stream: true,
+      onResponseStart: ctx.onResponseStart, thinkingLevel: ctx.thinkingLevel,
     },
-    ctx.providerId,
-    ctx.capabilities,
-    ctx.signal,
+    ctx.providerId, ctx.capabilities, ctx.signal,
   );
-
   for await (const event of stream) {
+    // event.type 单一取值 → 三个条件互斥；独立 if 与原 else-if 链逐字等价。
     if (event.type === 'delta') {
       markFirstToken('content');
       text += event.text;
       ctx.sse.emit('delta', { text: event.text });
-    } else if (event.type === 'reasoning') {
+    }
+    if (event.type === 'reasoning') {
       markFirstToken('reasoning');
       ctx.sse.emit('reasoning', { text: event.text });
-    } else if (event.type === 'done') {
+    }
+    if (event.type === 'done') {
       usage = event.usage;
     }
   }
+  return { text, usage };
+}
 
+/** 解析正文 → TurnIR（calls / invalid / plain 三路，逐字保持原语义）。 */
+function buildReactTurnResult(text: string, usage: Usage, warnings: string[]): TurnIR {
   const parsed = parseReactOutput(text);
   const toolCalls: TurnIR['toolCalls'] = [];
   if (parsed.kind === 'calls') {
     for (const call of parsed.toolCalls) {
       toolCalls.push({
-        id: call.id,
-        name: call.name,
-        arguments: call.arguments,
-        rawArguments: call.rawArguments,
-        channel: 'react',
+        id: call.id, name: call.name, arguments: call.arguments,
+        rawArguments: call.rawArguments, channel: 'react',
       });
     }
     warnings.push(...parsed.warnings);
@@ -156,29 +153,25 @@ export async function runReactTurn(ctx: ReactTurnContext): Promise<TurnIR> {
     return {
       text,
       reasoning: '',
-      toolCalls: [
-        {
-          id: `call_react_invalid_${Date.now().toString(36)}`,
-          name: '__invalid__',
-          arguments: {},
-          rawArguments: '',
-          channel: 'react',
-          parseError: 'INVALID_JSON',
-        },
-      ],
+      toolCalls: [{
+        id: `call_react_invalid_${Date.now().toString(36)}`,
+        name: '__invalid__', arguments: {}, rawArguments: '',
+        channel: 'react', parseError: 'INVALID_JSON',
+      }],
       finishReason: 'tool_calls',
       warnings,
       usage,
     };
   }
-
   const finishReason: TurnIR['finishReason'] = toolCalls.length > 0 ? 'tool_calls' : 'stop';
   return {
     text: parsed.kind === 'calls' ? parsed.text : text,
-    reasoning: '',
-    toolCalls,
-    finishReason,
-    warnings,
-    usage,
+    reasoning: '', toolCalls, finishReason, warnings, usage,
   };
+}
+
+export async function runReactTurn(ctx: ReactTurnContext): Promise<TurnIR> {
+  const messages = buildReactMessages(ctx);
+  const { text, usage } = await streamReactTurn(ctx, messages);
+  return buildReactTurnResult(text, usage, []);
 }

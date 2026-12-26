@@ -139,6 +139,103 @@ export function isOutsideSandboxRelative(file: string): boolean {
   return file === '..' || /^\.\.[/\\]/.test(file) || path.isAbsolute(file);
 }
 
+/** walkFiles 的遍历上下文（原闭包变量 → 显式对象，便于拆 helper）。 */
+interface WalkCtx {
+  realSandbox: string;
+  depthLimit: number;
+  depthState: { truncated: boolean };
+  userMaxDepth: number | undefined;
+  skipDirs: readonly string[];
+  glob: RegExp | undefined;
+  maxFileSize: number;
+  followSymlinks: boolean;
+  skipBinaryAndLarge: boolean;
+  signal: AbortSignal | undefined;
+}
+
+/** 相对沙箱根的 POSIX 风格路径（与原实现逐字一致）。 */
+function relToSandbox(realSandbox: string, p: string): string {
+  return path.relative(realSandbox, p).replace(/\\/g, '/');
+}
+
+/** 普通文件项：glob 过滤 →（可选）跳过二进制/超限 → yield 沙箱相对路径。 */
+async function* yieldRegularFile(ctx: WalkCtx, fullPath: string, entryName: string): AsyncGenerator<WalkFileResult> {
+  if (ctx.glob && !ctx.glob.test(entryName)) return;
+  if (ctx.skipBinaryAndLarge) {
+    const skipCheck = await shouldSkipFile(fullPath, ctx.maxFileSize);
+    if (skipCheck.skipped) {
+      yield { file: relToSandbox(ctx.realSandbox, fullPath), absolutePath: fullPath, skipped: true, skipReason: skipCheck.reason, size: skipCheck.size };
+      return;
+    }
+  }
+  yield { file: relToSandbox(ctx.realSandbox, fullPath), absolutePath: fullPath };
+}
+
+/** 符号链接项：不跟随则跳过；跟随则校验沙箱内，再按目标类型（目录递归 / 文件）产出。 */
+async function* yieldSymlinkEntry(ctx: WalkCtx, fullPath: string, entryName: string, depth: number): AsyncGenerator<WalkFileResult> {
+  if (!ctx.followSymlinks) return; // Skip symlinks entirely when not following
+  let targetPath: string;
+  try {
+    targetPath = await realpath(fullPath);
+  } catch {
+    return; // Skip unresolvable symlinks
+  }
+  // Check if target is within sandbox
+  const relativeToSandbox = path.relative(ctx.realSandbox, targetPath);
+  if (relativeToSandbox === '..' || /^\.\.[/\\]/.test(relativeToSandbox) || path.isAbsolute(relativeToSandbox)) return;
+  // Compute the symlink's relative path (what we'll yield)
+  const symlinkRelativePath = relToSandbox(ctx.realSandbox, fullPath);
+  let targetStat;
+  try {
+    targetStat = await stat(targetPath);
+  } catch {
+    return;
+  }
+  if (targetStat.isDirectory()) {
+    if (!ctx.skipDirs.includes(entryName)) yield* walkDir(ctx, targetPath, depth + 1);
+    return;
+  }
+  if (!targetStat.isFile()) return;
+  if (ctx.glob && !ctx.glob.test(entryName)) return; // glob matches symlink name
+  // Check file size and binary on target
+  const skipCheck = await shouldSkipFile(targetPath, ctx.maxFileSize);
+  if (skipCheck.skipped) {
+    yield { file: symlinkRelativePath, absolutePath: fullPath, skipped: true, skipReason: skipCheck.reason, size: skipCheck.size };
+    return;
+  }
+  // Yield the symlink's path, not the target's path
+  yield { file: symlinkRelativePath, absolutePath: fullPath };
+}
+
+/** 递归遍历：逐 dirent 分派（软链/目录/普通文件）；depth 超限置位 truncated。 */
+async function* walkDir(ctx: WalkCtx, currentDir: string, depth: number): AsyncGenerator<WalkFileResult> {
+  if (ctx.signal?.aborted) return; // 已取消：不再展开（超时后不许继续跑长尾）
+  if (depth > ctx.depthLimit) {
+    // 触达深度上限：不再展开。例外：用户显式 maxDepth=0（不想要递归）时 depth=1 属预期，不视为截断。
+    if (ctx.userMaxDepth === undefined || ctx.userMaxDepth > 0) ctx.depthState.truncated = true;
+    return;
+  }
+  let entries;
+  try {
+    entries = await readdir(currentDir, { withFileTypes: true });
+  } catch {
+    return; // Skip unreadable directories
+  }
+  for (const entry of entries) {
+    if (ctx.signal?.aborted) return; // 逐条判：一次 readdir 可能返回上千项
+    const fullPath = path.join(currentDir, entry.name);
+    if (entry.isSymbolicLink()) {
+      yield* yieldSymlinkEntry(ctx, fullPath, entry.name, depth);
+      continue;
+    }
+    if (entry.isDirectory()) {
+      if (!ctx.skipDirs.includes(entry.name)) yield* walkDir(ctx, fullPath, depth + 1);
+      continue;
+    }
+    if (entry.isFile()) yield* yieldRegularFile(ctx, fullPath, entry.name);
+  }
+}
+
 export async function* walkFiles(
   rootDir: string,
   sandboxRoot: string,
@@ -174,99 +271,9 @@ export async function* walkFiles(
   const realRoot = await realpath(rootDir).catch(() => path.resolve(rootDir));
   const realSandbox = await realpath(sandboxRoot).catch(() => path.resolve(sandboxRoot));
 
-  async function* walk(currentDir: string, depth: number): AsyncGenerator<WalkFileResult> {
-    if (signal?.aborted) return; // 已取消：不再展开（超时后不许继续跑长尾）
-    if (depth > depthLimit) {
-      // 触达深度上限：不再展开。
-      // 置位 depthTruncated 表示「可能有更深的结果被截断」。
-      // 例外：如果用户显式指定 maxDepth=0（不想要递归），触达 depth=1 属于预期行为，不视为截断。
-      const userMaxDepth = options.maxDepth;
-      if (userMaxDepth === undefined || userMaxDepth > 0) {
-        depthState.truncated = true;
-      }
-      return;
-    }
-
-    let entries;
-    try {
-      entries = await readdir(currentDir, { withFileTypes: true });
-    } catch {
-      return; // Skip unreadable directories
-    }
-
-    for (const entry of entries) {
-      if (signal?.aborted) return; // 逐条判：一次 readdir 可能返回上千项
-      const fullPath = path.join(currentDir, entry.name);
-
-      // Handle symlinks
-      if (entry.isSymbolicLink()) {
-        if (!followSymlinks) {
-          continue; // Skip symlinks entirely when not following
-        }
-        // Resolve symlink target
-        let targetPath: string;
-        try {
-          targetPath = await realpath(fullPath);
-        } catch {
-          continue; // Skip unresolvable symlinks
-        }
-        // Check if target is within sandbox
-        const relativeToSandbox = path.relative(realSandbox, targetPath);
-        if (relativeToSandbox === '..' || /^\.\.[/\\]/.test(relativeToSandbox) || path.isAbsolute(relativeToSandbox)) {
-          continue; // Skip symlinks that escape sandbox
-        }
-        // Compute the symlink's relative path (what we'll yield)
-        const symlinkRelativePath = path.relative(realSandbox, fullPath).replace(/\\/g, '/');
-        // Re-check if target is file or directory
-        let targetStat;
-        try {
-          targetStat = await stat(targetPath);
-        } catch {
-          continue;
-        }
-        if (targetStat.isDirectory()) {
-          if (skipDirs.includes(entry.name)) continue;
-          yield* walk(targetPath, depth + 1);
-        } else if (targetStat.isFile()) {
-          // Check glob pattern against basename (use symlink name for glob matching)
-          if (glob && !glob.test(entry.name)) continue;
-          // Check file size and binary on target
-          const skipCheck = await shouldSkipFile(targetPath, maxFileSize);
-          if (skipCheck.skipped) {
-            yield { file: symlinkRelativePath, absolutePath: fullPath, skipped: true, skipReason: skipCheck.reason, size: skipCheck.size };
-            continue;
-          }
-          // Yield the symlink's path, not the target's path
-          yield { file: symlinkRelativePath, absolutePath: fullPath };
-        }
-        continue;
-      }
-
-      if (entry.isDirectory()) {
-        if (skipDirs.includes(entry.name)) {
-          continue;
-        }
-        yield* walk(fullPath, depth + 1);
-      } else if (entry.isFile()) {
-        // Check glob pattern against basename (for code.search)
-        if (glob && !glob.test(entry.name)) {
-          continue;
-        }
-        // Check file size and binary only if skipBinaryAndLarge is true (for code.search)
-        if (skipBinaryAndLarge) {
-          const skipCheck = await shouldSkipFile(fullPath, maxFileSize);
-          if (skipCheck.skipped) {
-            const relativePath = path.relative(realSandbox, fullPath).replace(/\\/g, '/');
-            yield { file: relativePath, absolutePath: fullPath, skipped: true, skipReason: skipCheck.reason, size: skipCheck.size };
-            continue;
-          }
-        }
-        // Return path relative to sandbox root
-        const relativePath = path.relative(realSandbox, fullPath).replace(/\\/g, '/');
-        yield { file: relativePath, absolutePath: fullPath };
-      }
-    }
-  }
-
-  yield* walk(realRoot, 0);
+  const ctx: WalkCtx = {
+    realSandbox, depthLimit, depthState, userMaxDepth: options.maxDepth,
+    skipDirs, glob, maxFileSize, followSymlinks, skipBinaryAndLarge, signal,
+  };
+  yield* walkDir(ctx, realRoot, 0);
 }

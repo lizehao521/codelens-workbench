@@ -24,11 +24,11 @@ function loadMapping(): Record<string, string> {
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
       if (isTokenMap(parsed)) return parsed;
-      // 形状不对：丢弃脏数据，落到下面的迁移/空表分支，绝不让非对象进入调用方。
-      localStorage.removeItem(SESSION_TOKENS_KEY);
+      // 形状不对：丢弃脏数据，落到下面的迁移/空表分支，绝不让非对象进入调用方。      localStorage.removeItem(SESSION_TOKENS_KEY);
     }
-  } catch {
-    /* 解析失败同样走迁移分支 */
+  } catch (err) {
+    // 解析失败同样走迁移分支；只记错误摘要（绝不打印令牌值）。
+    console.warn('[device-store] 读取设备令牌映射失败，改走迁移/空表兜底:', err instanceof Error ? err.message : err);
   }
   // 迁移：旧的单令牌若存在，作为兜底令牌保留（不指定 sessionId 时使用）
   try {
@@ -38,8 +38,8 @@ function loadMapping(): Record<string, string> {
       localStorage.setItem(SESSION_TOKENS_KEY, JSON.stringify(mapping));
       return mapping;
     }
-  } catch {
-    /* 忽略 */
+  } catch (err) {
+    console.warn('[device-store] legacy 令牌迁移失败（忽略）:', err instanceof Error ? err.message : err);
   }
   return {};
 }
@@ -47,8 +47,9 @@ function loadMapping(): Record<string, string> {
 function saveMapping(mapping: Record<string, string>): void {
   try {
     localStorage.setItem(SESSION_TOKENS_KEY, JSON.stringify(mapping));
-  } catch {
-    /* 无痕模式等：内存态仍可用 */
+  } catch (err) {
+    // 无痕模式/配额满：内存态仍可用，留痕不阻断。
+    console.warn('[device-store] 写入设备令牌映射失败（内存态继续）:', err instanceof Error ? err.message : err);
   }
 }
 
@@ -95,8 +96,8 @@ export function clearDeviceTokens(): void {
   try {
     localStorage.removeItem(SESSION_TOKENS_KEY);
     localStorage.removeItem(LEGACY_DEVICE_TOKEN_KEY);
-  } catch {
-    /* 忽略 */
+  } catch (err) {
+    console.warn('[device-store] 清除设备令牌失败（忽略）:', err instanceof Error ? err.message : err);
   }
 }
 
@@ -112,7 +113,7 @@ export function saveActiveSessionId(id: string | null): void {
   try {
     if (id) localStorage.setItem(ACTIVE_SESSION_KEY, id);
     else localStorage.removeItem(ACTIVE_SESSION_KEY);
-  } catch {
-    /* 忽略 */
+  } catch (err) {
+    console.warn('[device-store] 记录当前会话 id 失败（忽略）:', err instanceof Error ? err.message : err);
   }
 }

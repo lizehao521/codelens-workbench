@@ -94,7 +94,7 @@ describe('context-manager · buildView fail-closed on fidelity failure (H-P2)', 
       resolveContextWindow: vi.fn(() => 30), // tiny window → occupancy >> 75%
       sse: { emit: vi.fn() },
       // degenerate summary: no section headings → fidelity fails
-      summarize: vi.fn(async () => '只是随便写了一段话，没有任何九段式小标题。'),
+      summarize: vi.fn(() => '只是随便写了一段话，没有任何九段式小标题。'),
     };
   });
 
@@ -120,7 +120,7 @@ describe('context-manager · buildView success path', () => {
       messages: { listBySession: vi.fn(() => manyRows(30)), insertAt: vi.fn() },
       resolveContextWindow: vi.fn(() => 30),
       sse: { emit: vi.fn() },
-      summarize: vi.fn(async () => NINE_SECTION_SUMMARY),
+      summarize: vi.fn(() => NINE_SECTION_SUMMARY),
     };
   });
 
@@ -144,7 +144,7 @@ describe('context-manager · buildView no compaction when occupancy is low', () 
       messages: { listBySession: vi.fn(() => [row(1, 'user', 'hi')]), insertAt: vi.fn() },
       resolveContextWindow: vi.fn(() => 200_000), // huge window → never crosses 75%
       sse: { emit: vi.fn() },
-      summarize: vi.fn(async () => NINE_SECTION_SUMMARY),
+      summarize: vi.fn(() => NINE_SECTION_SUMMARY),
     };
     const cm = new ContextManager(deps);
     const view = await cm.buildView('s1', 'p', 'm', 'sys');

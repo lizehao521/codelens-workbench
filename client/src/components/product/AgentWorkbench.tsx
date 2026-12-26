@@ -210,7 +210,7 @@ export function AgentWorkbench() {
     // 显式 POST /agent/abort 不等 TCP 关闭传播，跨标签页时也是唯一入口。
     // best-effort：失败不影响本地已完成的收尾。
     const sessionId = useServerSessionStore.getState().activeSessionId;
-    if (sessionId) void abortAgentRun(sessionId).catch(() => undefined);
+    if (sessionId) void abortAgentRun(sessionId).catch((err) => { console.debug('[workbench] 服务端中止请求失败（本地已 abort）:', err); });
     // BUG-4：中止后刷新侧栏消息计数（服务端已落盘 messageCount）
     void useServerSessionStore.getState().loadList();
   }, [abort, resetApprovals]);

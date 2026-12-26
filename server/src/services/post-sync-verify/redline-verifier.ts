@@ -36,8 +36,9 @@ export function checkRedline(sandboxRoot: string): VerificationRecord {
         baselinePath = baselinePathCandidate;
         protectedHashes = parsed.protected as Record<string, string>;
       }
-    } catch {
+    } catch (err) {
       // 基线损坏按「拿不到基线」处理，下面如实降级为待验证
+      console.debug('[redline-verifier] 基线读取失败，按拿不到基线处理:', err instanceof Error ? err.message : String(err));
     }
   }
 

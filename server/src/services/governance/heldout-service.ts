@@ -1,16 +1,11 @@
 /**
  * π′ 独立评估 · HeldoutService（P1 观测阶段，方案 codelens-pi-heldout-integration-plan.md）。
- *
- * 职责：对「π 基线快照 vs π′」在固定探针集上打分（与单调门内核同构的 HeldoutScores）并落库；
- * P1 只观测（shadowEvaluate 不拦截），P2 才把 reject 接到 rollbackTo。
- *
- * undecidable fail-open 细则见 codelens-pi-heldout-p1-tasks.md §A：
- * 评估能力缺失（U1~U6）时保留 π′ + 落 undecidable 行 + 可观测回调，绝不误回滚。
+ * 职责：对「π 基线快照 vs π′」在固定探针集上打分（HeldoutScores）并落库；P1 只观测（shadowEvaluate 不拦截）。
+ * undecidable fail-open 见 codelens-pi-heldout-p1-tasks.md §A：能力缺失（U1~U6）保留 π′ + 落 undecidable 行，绝不误回滚。
  */
 import type { HeldoutScores } from './monotonic-accept.js';
 
 // ===== P1-2：类型与 DDL（DDL 自管，不动 schema.ts——行数尺子 670/670 已满） =====
-
 export interface ProbeTask {
   id: string;
   taskKind: 'search' | 'write' | 'analyze' | 'chat';
@@ -107,7 +102,6 @@ export class HeldoutRepository {
 }
 
 // ===== P1-3：打分器（纯函数） =====
-
 export const HELDOUT_CRITERIA = ['tool.success_rate', 'task.terminal', 'semantic.completion', 'budget.efficiency'] as const;
 function execScores(e: ProbeExecution): Record<string, number> {
   const clamp = (x: number): number => Math.max(0, Math.min(1, x));
@@ -120,11 +114,13 @@ function execScores(e: ProbeExecution): Record<string, number> {
   };
 }
 
+/** 有限数守卫（U4/U5 共用）：缺失（null）/非数/NaN/Inf 一律 false。 */
+function isFiniteNumber(x: unknown): x is number {
+  return typeof x === 'number' && Number.isFinite(x);
+}
+
 /** 两侧探针结果 → HeldoutScores：逐判据取探针均值，键集对齐、缺键补 0（内核⑤要求）。 */
-export function scoreProbeExecutions(
-  base: ProbeExecution[],
-  candidate: ProbeExecution[],
-): HeldoutScores {
+export function scoreProbeExecutions(base: ProbeExecution[], candidate: ProbeExecution[]): HeldoutScores {
   const agg = (runs: ProbeExecution[]): Record<string, number> => {
     const out: Record<string, number> = {};
     for (const c of HELDOUT_CRITERIA) {
@@ -137,7 +133,6 @@ export function scoreProbeExecutions(
 }
 
 // ===== P1-4：服务（evaluate = 打分判定；shadowEvaluate = 只记录） =====
-
 export type UndecidableReason =
   | 'HELDOUT_U1_PROBE_ERROR' | 'HELDOUT_U2_BUDGET' | 'HELDOUT_U3_INCOMPLETE'
   | 'HELDOUT_U4_ASSESSOR' | 'HELDOUT_U5_KEYSET' | 'HELDOUT_U6_INFRA';
@@ -206,64 +201,68 @@ export class HeldoutService {
     return this.evaluate(input);
   }
 
-  private async evaluateInner(judgeRunId: number, candidateVersion: number, baseVersion: number): Promise<HeldoutRunRecord> {
-    const tasks = typeof this.deps.tasks === 'function' ? this.deps.tasks(candidateVersion) : this.deps.tasks;
-    if (tasks.length === 0) {
-      return this.undecidable(judgeRunId, candidateVersion, baseVersion, 'HELDOUT_U3_INCOMPLETE:no-probes');
+  /** 探针任务集：数组或按候选版本生成的函数（G3 轮换）。 */
+  private resolveTasks(candidateVersion: number): ProbeTask[] {
+    return typeof this.deps.tasks === 'function' ? this.deps.tasks(candidateVersion) : this.deps.tasks;
+  }
+
+  /** 探针循环（预算/错误/评分器不可用判定）；失败返回 undecidable 原因（与内联逐字等价）。 */
+  private async collectProbeRuns(tasks: ProbeTask[], budget: number, timeout: number, baseVersion: number, candidateVersion: number): Promise<
+    { baseRuns: ProbeExecution[]; candRuns: ProbeExecution[] } | { reason: string }
+  > {
+    const baseRuns: ProbeExecution[] = []; const candRuns: ProbeExecution[] = []; let spent = 0;
+    for (const task of tasks) {
+      if (spent > budget) return { reason: 'HELDOUT_U2_BUDGET' }; // F-5b 预查
+      const [b, c] = await Promise.all([this.runProbe(task, baseVersion, timeout), this.runProbe(task, candidateVersion, timeout)]);
+      if ('error' in b || 'error' in c) return { reason: 'HELDOUT_U1_PROBE_ERROR' };
+      spent += b.tokensUsed + c.tokensUsed;
+      if (spent > budget) return { reason: 'HELDOUT_U2_BUDGET' };
+      // U4（F-10 收紧）：semanticScore 缺失或非有限数（NaN/Inf）→ 评估器不可用，不得按 0 分计入。
+      if (!isFiniteNumber(b.semanticScore) || !isFiniteNumber(c.semanticScore)) return { reason: 'HELDOUT_U4_ASSESSOR' };
+      baseRuns.push(b); candRuns.push(c);
     }
+    return { baseRuns, candRuns };
+  }
+
+  /** U5 断言级保险：键集必须完全对齐且分数有限；不合格返回原因。 */
+  private keysetReason(scores: HeldoutScores, keys: Set<string>): string | null {
+    for (const k of keys) {
+      if (!isFiniteNumber(scores.base[k]) || !isFiniteNumber(scores.candidate[k])) return 'HELDOUT_U5_KEYSET';
+    }
+    return null;
+  }
+
+  /** 判定（F-8：只有 critical 回归才 reject；无回归即 accept）。 */
+  private decideVerdict(critical: Set<string>, scores: HeldoutScores, keys: Set<string>): { verdict: HeldoutVerdict; reason: string } {
+    const total = (m: Record<string, number>): number => [...keys].reduce((a, k) => a + (m[k] ?? 0), 0);
+    const regressions = [...critical].filter((k) => (scores.candidate[k] ?? 0) + 1e-9 < (scores.base[k] ?? 0));
+    const verdict: HeldoutVerdict = regressions.length > 0 ? 'reject' : 'accept';
+    const reason = regressions.length > 0 ? `CRITICAL_REGRESSION:${regressions.join(',')}`
+      : total(scores.candidate) > total(scores.base) ? 'MONOTONIC_IMPROVEMENT' : 'ACCEPT_NO_CRITICAL_REGRESSION';
+    return { verdict, reason };
+  }
+
+  private async evaluateInner(judgeRunId: number, candidateVersion: number, baseVersion: number): Promise<HeldoutRunRecord> {
+    const tasks = this.resolveTasks(candidateVersion);
+    if (tasks.length === 0) return this.undecidable(judgeRunId, candidateVersion, baseVersion, 'HELDOUT_U3_INCOMPLETE:no-probes');
     const budget = this.deps.budgetTokens ?? 2000;
     const timeout = this.deps.probeTimeoutMs ?? 30_000;
-    const baseRuns: ProbeExecution[] = [];
-    const candRuns: ProbeExecution[] = [];
-    let spent = 0;
-    for (const task of tasks) {
-      if (spent > budget) return this.undecidable(judgeRunId, candidateVersion, baseVersion, 'HELDOUT_U2_BUDGET'); // F-5b 预查
-      const pair = await Promise.all([
-        this.runProbe(task, baseVersion, timeout),
-        this.runProbe(task, candidateVersion, timeout),
-      ]);
-      const [b, c] = pair;
-      if ('error' in b || 'error' in c) {
-        return this.undecidable(judgeRunId, candidateVersion, baseVersion, 'HELDOUT_U1_PROBE_ERROR');
-      }
-      spent += b.tokensUsed + c.tokensUsed;
-      if (spent > budget) return this.undecidable(judgeRunId, candidateVersion, baseVersion, 'HELDOUT_U2_BUDGET');
-      // U4（F-10 收紧）：semanticScore 缺失**或非有限数**（NaN/Inf）→ 评估器不可用，
-      // 不得按 0 分计入（否则「评估器坏了」会被误判成「候选差」→ 误回滚）。
-      const badScore = (x: number | null): boolean => x === null || typeof x !== 'number' || !Number.isFinite(x);
-      if (badScore(b.semanticScore) || badScore(c.semanticScore)) {
-        return this.undecidable(judgeRunId, candidateVersion, baseVersion, 'HELDOUT_U4_ASSESSOR');
-      }
-      baseRuns.push(b);
-      candRuns.push(c);
-    }
-    if (baseRuns.length !== candRuns.length) {
-      return this.undecidable(judgeRunId, candidateVersion, baseVersion, 'HELDOUT_U3_INCOMPLETE');
-    }
+    const runs = await this.collectProbeRuns(tasks, budget, timeout, baseVersion, candidateVersion);
+    if ('reason' in runs) return this.undecidable(judgeRunId, candidateVersion, baseVersion, runs.reason);
+    const { baseRuns, candRuns } = runs;
+    if (baseRuns.length !== candRuns.length) return this.undecidable(judgeRunId, candidateVersion, baseVersion, 'HELDOUT_U3_INCOMPLETE');
     const scores = scoreProbeExecutions(baseRuns, candRuns);
     // U5 断言级保险：键集必须完全对齐且分数有限
     const keys = new Set([...Object.keys(scores.base), ...Object.keys(scores.candidate)]);
-    for (const k of keys) {
-      const b = scores.base[k]; const c = scores.candidate[k];
-      if (typeof b !== 'number' || typeof c !== 'number' || !Number.isFinite(b) || !Number.isFinite(c)) {
-        return this.undecidable(judgeRunId, candidateVersion, baseVersion, 'HELDOUT_U5_KEYSET');
-      }
-    }
-    // 判定（F-8 修正）：**只有 critical 回归才 reject**；无回归即 accept——
-    // 中性 π′（持平）不得被回滚（P2-3 对 reject 执行回滚，误伤中性候选）。
-    // 总分严格提升的内核语义留给真 heldout 影子跑（方案 §3-L3）。
-    const critical = new Set(tasks.flatMap((t) => t.criticalCriteria));
+    const keysetReason = this.keysetReason(scores, keys);
+    if (keysetReason) return this.undecidable(judgeRunId, candidateVersion, baseVersion, keysetReason);
     // F-7：critical 判据必须落在打分键集内——静默 ??0 会让关键判据门形同虚设
+    const critical = new Set(tasks.flatMap((t) => t.criticalCriteria));
     const unscored = [...critical].filter((k) => !(k in scores.base) || !(k in scores.candidate));
     if (unscored.length > 0) {
       return this.undecidable(judgeRunId, candidateVersion, baseVersion, `HELDOUT_U5_KEYSET:unscored-critical:${unscored.join(',')}`);
     }
-    const regressions = [...critical].filter((k) => (scores.candidate[k] ?? 0) + 1e-9 < (scores.base[k] ?? 0));
-    const total = (m: Record<string, number>): number => [...keys].reduce((a, k) => a + (m[k] ?? 0), 0);
-    const verdict: HeldoutVerdict = regressions.length > 0 ? 'reject' : 'accept';
-    const reason = regressions.length > 0
-      ? `CRITICAL_REGRESSION:${regressions.join(',')}`
-      : total(scores.candidate) > total(scores.base) ? 'MONOTONIC_IMPROVEMENT' : 'ACCEPT_NO_CRITICAL_REGRESSION';
+    const { verdict, reason } = this.decideVerdict(critical, scores, keys);
     return { judgeRunId, candidateVersion, baseVersion, scores, verdict, reason, createdAt: Date.now() };
   }
 

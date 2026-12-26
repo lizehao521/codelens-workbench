@@ -34,12 +34,24 @@ describe('R4-B · 写意图登记完整性', () => {
   it('源码里出现写 API 的工具都必须登记（compute 类漏网即红）', () => {
     const builtinDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/tools/builtin');
     const writeApi = /\b(writeFile|appendFile|mkdir|copyFile|rename|rm)(Sync)?\s*\(/;
+    // 扫描面须覆盖「拆模块后的兄弟实现文件」（X-ops.ts / X-shared.ts …）：
+    // 只扫 *.tool.ts 时，tool_forge 把 writeFile 挪进 tool-forge-ops.ts 后本条会假绿/误红（R58 融合轮修）。
+    const allTs = readdirSync(builtinDir).filter((n) => n.endsWith('.ts'));
+    const wireByFile = new Map<string, string>();
+    for (const f of allTs) {
+      const wire = /wireName:\s*'([a-z_]+)'/.exec(readFileSync(path.join(builtinDir, f), 'utf8'))?.[1];
+      if (f.endsWith('.tool.ts') && wire) wireByFile.set(f, wire);
+    }
     const scanned: string[] = [];
-    for (const f of readdirSync(builtinDir).filter((n) => n.endsWith('.tool.ts'))) {
+    for (const f of allTs) {
       const src = readFileSync(path.join(builtinDir, f), 'utf8');
       if (!writeApi.test(src)) continue;
-      const wire = /wireName:\s*'([a-z_]+)'/.exec(src)?.[1];
-      if (wire) scanned.push(wire);
+      let wire = wireByFile.get(f);
+      if (!wire && !f.endsWith('.tool.ts')) {
+        const owner = `${f.replace(/\.ts$/, '').replace(/-[a-z]+$/, '')}.tool.ts`;
+        wire = wireByFile.get(owner);
+      }
+      if (wire && !scanned.includes(wire)) scanned.push(wire);
     }
     // 反假绿：扫描本身至少要命中这几个已知写盘工具，否则是正则失效而非"没人写盘"
     expect(scanned).toEqual(expect.arrayContaining(['fs_write', 'tool_forge', 'eval_propose']));

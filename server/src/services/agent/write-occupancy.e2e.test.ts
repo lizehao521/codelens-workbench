@@ -67,7 +67,11 @@ afterEach(async () => {
   await new Promise<void>((resolve) => { fake.close(() => resolve()); fake.closeAllConnections(); });
   await runtime.close();
   if (existsSync(target)) rmSync(target); // this test alone owns the UUID path
-  try { rmSync(tmp, { recursive: true, force: true }); } catch { /* disposable QA DB */ }
+  try {
+    rmSync(tmp, { recursive: true, force: true });
+  } catch (err) {
+    console.warn('[qa] 清理临时目录失败（忽略）:', err instanceof Error ? err.message : err);
+  }
 });
 
 async function runWrite(billedPromptTokens: number) {

@@ -183,10 +183,6 @@
       "ceiling": 488
     },
     {
-      "file": "server/src/services/agent/call-resolver.ts",
-      "ceiling": 450
-    },
-    {
       "file": "server/src/services/agent/react-parser.ts",
       "ceiling": 366,
       "attribution": "human",
@@ -303,10 +299,6 @@
     {
       "file": "server/src/tools/builtin/sys-exec.policy.ts",
       "ceiling": 620
-    },
-    {
-      "file": "server/src/tools/builtin/tool-forge.tool.ts",
-      "ceiling": 364
     },
     {
       "file": "server/tests/accounting-integrity.test.ts",

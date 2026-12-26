@@ -42,8 +42,9 @@ function loadPrefs(): Prefs | null {
 function savePrefs(prefs: Prefs): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
-  } catch {
-    // 存储不可用（隐私模式等）时静默降级，不影响功能。
+  } catch (err) {
+    // 存储不可用（隐私模式/配额满）时降级为内存态，不影响当前会话；留痕便于排查。
+    console.warn('[composer] 偏好持久化失败（本次会话仅内存生效）:', err instanceof Error ? err.message : err);
   }
 }
 

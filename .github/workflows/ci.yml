@@ -181,6 +181,15 @@ jobs:
           # 红例（2026-12-25 实测）：把 MANUAL:291 改成 2.85.1 → exit 1；升版 2.86.0→2.86.1 时本闸真红过一次。
           npm run --silent check:manual-drift
 
+      - name: 判据塔自检（gate-debt / repro 模板，R58 融合轮）
+        run: |
+          # 融合轮（2026-12-26）：远端 2cbf0f9 把 gate-debt / repro 判据塔入了库，但 workflows 零引用
+          # → 入库即空转。这里接成阻断：只跑两家的 --check（纯静态、无产物依赖、秒级）。
+          # 反假绿：--check 在 R58-C5 维修前是恒真自检（只打印 [OK] 就 return），本步跑的是修后版本：
+          # 验 schema 命名/互异、lib 导出面、只读护栏判定结果，任一不符 exit 2。
+          npm run --silent review:debt -- --check
+          npm run --silent review:repro -- --check
+
       - name: 文档引用可达性（v4 手册载体 + `v4 §N` / `v4 第 K 轮` 引用）
         run: |
           # R1-C3：手册正文入库后，任何 §/轮号引用都必须还能解析到真实章节与轮次记录。

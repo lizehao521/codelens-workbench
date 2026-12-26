@@ -41,8 +41,9 @@ export function repairJson(raw: string): RepairResult {
       return { ok: true, value: parsed, repaired: false };
     }
     return { ok: false, repaired: false, error: 'Top-level must be object or array' };
-  } catch {
+  } catch (err) {
     // 先落到修复 pass；这里不为「解析失败」本身回执 —— 下一步可能救回来。
+    console.debug('[json-repair] 首次解析失败，进入修复 pass:', String(err));
   }
 
   let repaired = trimmed;
@@ -104,8 +105,9 @@ export function repairJson(raw: string): RepairResult {
         if (Array.isArray(parsed)) {
           return { ok: true, value: parsed, repaired: true };
         }
-      } catch {
+      } catch (err) {
         // 截断候选本身仍不合法：落到下面的失败分支，不谎报 repaired。
+        console.debug('[json-repair] 截断候选仍非合法 JSON:', String(err));
       }
     }
     return { ok: false, repaired: false, error: `Repair failed: ${e instanceof Error ? e.message : 'Unknown error'}` };
