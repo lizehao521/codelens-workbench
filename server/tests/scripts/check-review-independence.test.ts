@@ -86,12 +86,12 @@ const D2_OK = (surface: string) => `# D2 记录 · v0.1.0
 `;
 
 describe('check:review-independence · 评审独立性', () => {
-  it('仓库当前 PASS：26 轮 / 3 个权限面轮 / 26 条独立性声明', () => {
+  it('仓库当前 PASS：27 轮 / 4 个权限面轮 / 27 条独立性声明', () => {
     const r = run([]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toMatch(/PASS：\d+\/\d+ 项通过/);
-    expect(r.stdout).toMatch(/R1 轮次发现[\s\S]*26 轮/);
-    expect(r.stdout).toMatch(/R2 权限面派生[\s\S]*3 个权限面轮/);
+    expect(r.stdout).toMatch(/R1 轮次发现[\s\S]*27 轮/);
+    expect(r.stdout).toMatch(/R2 权限面派生[\s\S]*4 个权限面轮/);
     expect(r.stdout).not.toContain('[FAIL]');
   });
 
