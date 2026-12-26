@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+/**
+ * gate-debt.mjs — gate 债务只读台账 · 轮 56 · R56-C2（对标差距 5）。
+ *
+ * 用法（cwd=仓库根）：
+ *   node scripts/review/cross-review.mjs --gate --json docs/review/round56-gate-probe.json
+ *   node scripts/review/gate-debt.mjs --report docs/review/round56-gate-probe.json --out docs/review/gate-debt.json
+ *   node scripts/review/gate-debt.mjs --report <报告.json> --compare <上一份台账.json> --json
+ *   node scripts/review/gate-debt.mjs --reconcile --report <本轮 probe.json> [--ledger docs/review/gate-debt.json] [--json]   # 只读对账（R57-C1）
+ *   node scripts/review/gate-debt.mjs --coverage [--manifest docs/review/repro/manifest.json] [--json]                        # 覆盖度（R57-C3）
+ *   node scripts/review/gate-debt.mjs --check      # 自检（schema / 只读口径）
+ *
+ * 口径：
+ *   - **只读**：台账不写 `scripts/review/review-baseline.json`
+ *     （改基线 = 把存量回归合法化，须单独立辩论文档）；`--out` / `--ledger` 指向基线 → 拒绝（exit 2）。
+ *   - **聚簇 = gate 自己的口径（rule+file）**：blocking 按 failOn（默认 P0,P1）标记；
+ *     items 逐条保留（不丢、不折叠）。
+ *   - **自动对账**：`--out` 已存在（或 `--compare` 指定）→ 与上一份快照算
+ *     added / grown / shrunk / cleared；首次快照 → `compare.first = true`。
+ *   - **只读对账（R57-C1）**：`--reconcile` 把台账与本轮读数比 → 0/0/0/0 = exit 0（无漂移）·
+ *     有漂移 = exit 1（要人看）· 错 = exit 2；**不写台账**（刷新快照走 `--report --out`）。
+ *   - **不改 gate 口径**：本工具消费报告，不参与 `cross-review --gate` 的通过/失败判定。
+ *
+ * 结构（行数棘轮 R9-RA-C8）：--reconcile / --coverage / --history / --snapshot 四个
+ * 子命令分支在 `./lib/gate-debt-cli.mjs`；纯函数（schema / 构建 / 对账 / 覆盖度 / 历史）
+ * 在 `./lib/gate-debt.mjs`；本文件只留参数解析 + 分发 + 默认「建台账」流程。
+ *
+ * 退出码：0 成功 / 1 对账有漂移（--reconcile） / 2 用法、读取错误或护栏拒绝
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  DEBT_SCHEMA,
+  compareDebt,
+  buildGateDebt,
+} from './lib/gate-debt.mjs';
+import { handleReconcile, handleCoverage, handleHistory, handleSnapshot } from './lib/gate-debt-cli.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, '..', '..');
+const BASELINE_PATH = resolve(ROOT, 'scripts', 'review', 'review-baseline.json');
+
+function parseArgs(argv) {
+  const a = { report: null, out: 'docs/review/gate-debt.json', compare: null, json: false, check: false, reconcile: false, ledger: null, manifest: null, coverage: false, snapshot: false, history: false, historyDir: null, help: false };
+  for (let i = 0; i < argv.length; i++) {
+    const s = argv[i];
+    if (s === '--report') a.report = argv[++i];
+    else if (s === '--out') a.out = argv[++i];
+    else if (s === '--compare') a.compare = argv[++i];
+    else if (s === '--json') a.json = true;
+    else if (s === '--check') a.check = true;
+    else if (s === '--reconcile') a.reconcile = true;
+    else if (s === '--ledger') a.ledger = argv[++i];
+    else if (s === '--manifest') a.manifest = argv[++i];
+    else if (s === '--coverage') a.coverage = true;
+    else if (s === '--snapshot') a.snapshot = true;
+    else if (s === '--history') a.history = true;
+    else if (s === '--history-dir') a.historyDir = argv[++i];
+    else if (s === '--help' || s === '-h') a.help = true;
+    else {
+      console.error(`未知参数: ${s}`);
+      process.exit(2);
+    }
+  }
+  return a;
+}
+
+function abs(p) {
+  return isAbsolute(p) ? resolve(p) : resolve(ROOT, p);
+}
+
+/** 仓库相对显示路径（出仓 → 原样绝对路径）。 */
+function displayPath(p) {
+  const rel = relative(ROOT, p).replace(/\\/g, '/');
+  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return p;
+  return rel;
+}
+
+function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help) {
+    console.log('用法: node scripts/review/gate-debt.mjs --report <cross-review --gate --json 报告> [--out docs/review/gate-debt.json] [--compare <上一份台账>] [--json] | --reconcile --report <本轮 probe> [--ledger docs/review/gate-debt.json] [--json] | --coverage [--manifest docs/review/repro/manifest.json] [--ledger docs/review/gate-debt.json] [--json] | --snapshot --report <本轮 probe> [--history-dir docs/review/gate-debt-history] | --history [--history-dir docs/review/gate-debt-history] [--json] | --check');
+    return;
+  }
+  if (args.check) {
+    console.log(`[OK] gate 债务台账：schema ${DEBT_SCHEMA} / 对账 · 覆盖度 · 历史（见 lib/gate-debt.mjs）· 只读（不写 review-baseline.json）`);
+    return;
+  }
+  // 子命令分发：流程编排与渲染在 lib/gate-debt-cli.mjs（ctx 注入路径工具）。
+  const cliCtx = { abs, displayPath, BASELINE_PATH };
+  if (args.reconcile) return handleReconcile(args, cliCtx);
+  if (args.coverage) return handleCoverage(args, cliCtx);
+  if (args.history) return handleHistory(args, cliCtx);
+  if (args.snapshot) return handleSnapshot(args, cliCtx);
+
+  // ── 默认流程：本轮 probe → 债务台账 → 与上一份快照自动对账 → 写 --out ─────
+  if (!args.report) {
+    console.error('缺少 --report <cross-review --gate --json 的报告>（或 --check / --help）');
+    process.exit(2);
+  }
+  let report;
+  try {
+    report = JSON.parse(readFileSync(abs(args.report), 'utf8'));
+  } catch (err) {
+    console.error(`[ERR] 读取报告失败 ${args.report}: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(2);
+  }
+  const built = buildGateDebt(report);
+  if (!built.ok) {
+    console.error(`[ERR] 报告里没有 gate 结果（缺 gate.regressions · ${built.reason}）—— 先跑 cross-review.mjs --gate --json <报告>`);
+    process.exit(2);
+  }
+
+  const outAbs = abs(args.out);
+  if (outAbs === BASELINE_PATH) {
+    console.error('[拒绝] --out 指向 review-baseline.json：台账只读，绝不改基线（改基线 = 把存量回归合法化，须单独立辩论文档）');
+    process.exit(2);
+  }
+  if (args.compare && abs(args.compare) === BASELINE_PATH) {
+    console.error('[拒绝] --compare 指向 review-baseline.json：基线不是债务台账');
+    process.exit(2);
+  }
+
+  const prevPath = args.compare ? abs(args.compare) : existsSync(outAbs) ? outAbs : null;
+  let compare = { prev: null, first: true };
+  if (prevPath && existsSync(prevPath)) {
+    try {
+      const prev = JSON.parse(readFileSync(prevPath, 'utf8'));
+      const c = compareDebt(prev, built.debt);
+      compare = c.ok
+        ? { prev: displayPath(prevPath), counts: c.counts, added: c.added, grown: c.grown, shrunk: c.shrunk, cleared: c.cleared }
+        : { prev: displayPath(prevPath), error: c.reason };
+    } catch {
+      compare = { prev: displayPath(prevPath), error: 'read-failed' };
+    }
+  }
+  const debt = { ...built.debt, compare };
+
+  mkdirSync(dirname(outAbs), { recursive: true });
+  writeFileSync(outAbs, JSON.stringify(debt, null, 2) + '\n');
+
+  if (args.json) {
+    console.log(JSON.stringify(debt, null, 2));
+    return;
+  }
+  const sev = Object.entries(debt.totals.bySeverity).map(([k, v]) => `${k} ${v}`).join(' / ');
+  console.log(`gate 债务台账：${debt.totals.regressions} 条回归 / ${debt.totals.blocking} 阻断（${sev || '无'}）→ ${displayPath(outAbs)}`);
+  for (const r of debt.byRule.slice(0, 8)) {
+    console.log(`  ${r.blocking > 0 ? '[阻断]' : '      '} ${r.rule.padEnd(26)} ${String(r.count).padStart(3)} 条  +${r.delta}`);
+  }
+  if (compare.first) console.log('（首次快照：无上一份可对账）');
+  else if (compare.counts) {
+    const c = compare.counts;
+    console.log(`对账（上一份 ${compare.prev}）：新增 ${c.added} / 增长 ${c.grown} / 缩小 ${c.shrunk} / 清零 ${c.cleared}`);
+  } else console.log(`对账：上一份不可用（${compare.error || 'unknown'}）`);
+  console.log('（只读台账：不改 gate 口径、不写 review-baseline.json）');
+}
+
+main();
