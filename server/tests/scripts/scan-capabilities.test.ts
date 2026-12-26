@@ -66,7 +66,7 @@ describe('R21-C1 · 能力扫描器（账本取证工具）', () => {
 describe('R21-C1 · 能力账本（CAPABILITY-LEDGER.md）', () => {
   it('账本存在且含 v4 表头、四档状态与扫描器引用', () => {
     const ledger = readFileSync(path.join(repoRoot, 'CAPABILITY-LEDGER.md'), 'utf8');
-    expect(ledger).toContain('| 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 状态 |');
+    expect(ledger).toContain('| 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 30 天调用次数 | 替代成本 | 状态 |'); // R58-e8：账本已升八列（§8.1），断言随事实收紧
     for (const status of ['自用中', '已写未接线', '仅库内', '废弃']) {
       expect(ledger).toContain(status);
     }

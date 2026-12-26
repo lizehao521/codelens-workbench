@@ -4,22 +4,20 @@
  *
  * 为什么加这条闸：
  *   v4 §8（`docs/agent/CODELENS-EVOLUTION-PLAYBOOK-v4.md` §8）规定账本六列、状态四档、且「账本 ≠ 逐轮流水」。
- *   阶段 0 对账实测：§1–§4 六列已对齐，但 §5 混存逐轮巡检流水（标题还停在「轮 36」、内容到轮 54），
- *   状态列出现四档之外的取值（「未登记（人工 CLI）」），「最近使用」有整列 `—` 的行——全部只靠人眼。
+ *   阶段 0 实测：§5 混存逐轮巡检流水、状态列有四档外取值、「最近使用」有整列 `—` 的行——全只靠人眼。
  *   本闸把「结构」变成可复算读数；「该降级哪个」仍按 v4 §8「>3 轮无最近使用 → 降级待查」由人裁决（只列不判红）。
  *
- * 四项断言：
- *   L1 六列表头    —— §1–§4 每张能力表的表头逐字等于 v4 §8 的六列（顺序一致）
- *   L2 状态四档    —— 每条数据行的状态**基词** ∈ 四档 ∪ `docs/agent/ledger-status-extensions.json` 登记的扩展
- *                     （基词 = 状态串在首个「（」「·」前的部分；「自用中（验用）· 注入面已接线」→ 自用中）
+ * 断言：
+ *   L1 八列表头    —— §1–§4 表头逐字等于 v4 §8 八列；且 EIGHT 常量须与 §8 文档表头一致（红队 F2）
+ *   L2 状态四档    —— 状态**基词**（首个「（」「·」前）∈ 四档 ∪ `docs/agent/ledger-status-extensions.json` 登记扩展
  *   L3 最近使用格式 —— 每条数据行的「最近使用」必须是 `YYYY-MM-DD`（可多值）或 `—`；出现乱码/相对时间即 FAIL
- *   L4 两本账分离  —— 账本内不得出现变更单流水行（`| R<n>-C<m> |`）或「轮 <n> 段」流水小节；
- *                     逐轮流水应在 `docs/review/ledger-rounds.md`
- *
- * 另输出「降级待查」清单（v4 §8：最近使用早于 `--stale-days`（默认 30）天）——这是**人工动作清单**，非 FAIL。
+ *   L7 八列取值    —— 两列取值域 + 空即 FAIL（规则 3）；零且 0 次须「废弃」（规则 1）；自用中+无观测须有痕（规则 2）；
+ *                      零且非废弃须在 `docs/agent/ledger-zero-cost-triage.json` 登记裁决（规则 5，红队 F3）
+ *   L4 两本账分离  —— 不得出现变更单流水行（`| R<n>-C<m> |`）或「轮 <n> 段」小节；流水应在 `docs/review/ledger-rounds.md`
  *
  *   L6 处置台账    —— 「已写未接线 / 仅库内」每行必须有 wire/defer/retire 处置（W2）
- * 退出码：0 = L1–L4、L6 全 PASS；1 = 存在 FAIL。
+ * 另输出「降级待查」清单（v4 §8：最近使用早于 `--stale-days`，默认 30 天）——人工动作清单，非 FAIL。
+ * 退出码：0 = L1–L4、L6、L7 全 PASS；1 = 存在 FAIL。
  * 用法：node scripts/check-ledger.mjs [--json] [--root=<dir>] [--stale-days=30]
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -39,7 +37,9 @@ const add = (check, status, msg, detail = '') => results.push({ check, status, m
 const LEDGER = 'CAPABILITY-LEDGER.md';
 const EXT = 'docs/agent/ledger-status-extensions.json';
 const ROUNDS = 'docs/review/ledger-rounds.md';
-const SIX = ['能力', '入口', '调用方', '自用证据', '最近使用', '状态'];
+const EIGHT = ['能力', '入口', '调用方', '自用证据', '最近使用', '30 天调用次数', '替代成本', '状态'];
+/** 八列下各列的固定下标（不要再靠「倒数第 N」取列：增两列后倒数会错位） */
+const COL = { status: 7, date: 4, calls: 5, cost: 6, evidence: 3 };
 const FOUR = ['自用中', '已写未接线', '仅库内', '废弃'];
 
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
@@ -62,10 +62,12 @@ if (existsSync(path.join(ROOT, EXT))) {
   add('WARN', 'WARN', `未找到状态扩展登记文件 ${EXT}（四档外取值将一律 FAIL）`);
 }
 
+/** 单元格切分：先按 `\|` 占位再 split（正文里的 `|` 必须转义，否则列会错位） */
+const splitCells = (line) => line.replace(/\\\|/g, '\u0001').split('|').slice(1, -1).map((c) => c.trim().replace(/\u0001/g, '|'));
 const STATUS_OK = new Set([...FOUR, ...extensions]);
 const baseOf = (cell) => String(cell).split(/[（(·]/)[0].trim();
 
-/** 找 §1–§4 的六列表头与数据行（只认这四个章节下的表；§0 是两列人格登记表，不算能力表） */
+/** 找 §1–§4 的八列表头与数据行（只认这四个章节下的表；§0 是两列人格登记表，不算能力表） */
 const tables = [];
 let section = '';
 for (let i = 0; i < lines.length; i += 1) {
@@ -73,39 +75,47 @@ for (let i = 0; i < lines.length; i += 1) {
   if (h) section = h[1];
   if (!['1', '2', '3', '4'].includes(section)) continue;
   if (!/^\|\s*能力\s*\|/.test(lines[i])) continue;
-  const head = lines[i]
-    .split('|')
-    .slice(1, -1)
-    .map((c) => c.trim());
+  const head = splitCells(lines[i]);
   const rows = [];
   for (let j = i + 2; j < lines.length; j += 1) {
     if (!/^\|/.test(lines[j])) break;
-    const cells = lines[j].split('|').slice(1, -1).map((c) => c.trim());
+    const cells = splitCells(lines[j]);
     rows.push({ line: j + 1, cells });
   }
   tables.push({ headLine: i + 1, head, rows, section });
 }
 
-// ── L1：六列表头 ────────────────────────────────────────────
+// ── L1：八列表头（含「文档 §8 表头 ↔ EIGHT 常量」名实一致，红队 F2 融合）──
+// 只拿常量比账本 = 自证；必须再比一次文档，才能抓住「文档改了、代码没跟」。
+const DOC_HEAD = (() => {
+  const f = path.join(ROOT, 'docs/agent/CODELENS-EVOLUTION-PLAYBOOK-v4.md');
+  if (!existsSync(f)) return null;
+  const line = readFileSync(f, 'utf8').split('\n').find((l) => /^\|\s*能力\s*\|/.test(l));
+  return line ? splitCells(line).map((c) => c.replace(/\*\*/g, '').trim()) : null;
+})();
 if (tables.length < 4) {
   add('L1', 'FAIL', `只找到 ${tables.length} 张能力表（应为 §1–§4 共 4 张，表头以「| 能力 |」起头）`);
 } else {
-  const bad = tables.filter((t) => t.head.join('|') !== SIX.join('|'));
+  const bad = tables.filter((t) => t.head.join('|') !== EIGHT.join('|'));
+  const docDrift = DOC_HEAD && DOC_HEAD.join('|') !== EIGHT.join('|') ? DOC_HEAD : null;
   add(
     'L1',
-    bad.length ? 'FAIL' : 'PASS',
-    bad.length
-      ? `${bad.length}/${tables.length} 张表的表头不是 v4 §8 六列`
-      : `${tables.length} 张能力表表头 == v4 §8 六列（${SIX.join(' / ')}）`,
-    bad.map((t) => `${LEDGER}:${t.headLine} → ${t.head.join(' | ')}`).join(' ；'),
+    bad.length || docDrift ? 'FAIL' : 'PASS',
+    docDrift
+      ? `EIGHT 常量与 v4 §8 文档表头不同步（文档 = ${DOC_HEAD.join(' / ')}）`
+      : bad.length
+      ? `${bad.length}/${tables.length} 张表的表头不是 v4 §8 八列`
+      : `${tables.length} 张能力表表头 == v4 §8 八列（${EIGHT.join(' / ')}；且 == 文档 §8 表头）`,
+    [...bad.map((t) => `${LEDGER}:${t.headLine} → ${t.head.join(' | ')}`), ...(docDrift ? ['docs/agent/CODELENS-EVOLUTION-PLAYBOOK-v4.md §8 表头 ≠ EIGHT'] : [])].join(' ；'),
   );
 }
 
 // ── L2：状态四档（基词） ─────────────────────────────────────
 const allRows = tables.flatMap((t) => t.rows);
-// 列数由 L1 判；这里按「状态永远在最后、最近使用倒数第二」取值，列数不对的表也能报出坏状态/坏日期
-const statusCell = (r) => r.cells[r.cells.length - 1] ?? '';
-const dateCell = (r) => (r.cells.length >= 2 ? r.cells[r.cells.length - 2] ?? '' : '');
+// 列数由 L1 判；取值走固定下标（增列后靠「倒数第 N」会取错列 → L2/L3 假绿）
+const cellAt = (r, i) => (r.cells.length > i ? r.cells[i] : '');
+const statusCell = (r) => cellAt(r, COL.status);
+const dateCell = (r) => cellAt(r, COL.date);
 const badStatus = allRows.filter((r) => r.cells.length >= 1 && !STATUS_OK.has(baseOf(statusCell(r))));
 const statusCount = {};
 for (const r of allRows) {
@@ -162,6 +172,54 @@ add(
 );
 if (!roundsOk) add('L4', 'FAIL', `流水外移文件缺失或为空：${ROUNDS}`);
 
+// ── L7：八列取值（§8.1 两列 + 三条写死规则）────────────────────
+// 规则 3：两列任一为空 = 该行状态不予采信 → 直接 FAIL（空着就当已记账，是记账不完整）
+// 规则 1：替代成本=零 且 30 天调用=0 次 → 状态必须「废弃」（不许停在「仅库内」养老）
+// 规则 2（加严）：无遥测可以填「无观测」，但「自用中」必须有真实痕迹 → 自用证据列须非空且有长度
+const CALLS_RE = /^(?:\d+ 次|无观测)$/;
+const COST_OK = new Set(['零', '低', '高']);
+const badCalls = allRows.filter((r) => !CALLS_RE.test(String(cellAt(r, COL.calls)).trim()));
+const badCost = allRows.filter((r) => !COST_OK.has(String(cellAt(r, COL.cost)).trim()));
+const emptyCols = allRows.filter((r) => !String(cellAt(r, COL.calls)).trim() || !String(cellAt(r, COL.cost)).trim());
+const zeroCostStillAlive = allRows.filter(
+  (r) => String(cellAt(r, COL.cost)).trim() === '零' && String(cellAt(r, COL.calls)).trim() === '0 次' && baseOf(statusCell(r)) !== '废弃',
+);
+const selfUseNoTrace = allRows.filter(
+  (r) => baseOf(statusCell(r)) === '自用中' && String(cellAt(r, COL.calls)).trim() === '无观测' && String(cellAt(r, COL.evidence)).trim() === '',
+);
+// 规则 2 的灰度：证据只写「静态可达 / 判据齐全」而不带真实调用痕迹 → 不判红（历史行状态变更属裁撤决策），
+// 但必须在读数里点名，作为「自用中」降级待查清单，防止静默把静态可达当自用。
+const weakEvidence = allRows.filter(
+  (r) => baseOf(statusCell(r)) === '自用中' && /静态可达|判据齐全/.test(String(cellAt(r, COL.evidence))),
+);
+// 规则 5（红队 F3 融合）：`替代成本=零` 且状态非「废弃」= 该裁撤或该接线，不许靠「无观测」绕过规则 1 养老。
+// 机检落点：必须在 docs/agent/ledger-zero-cost-triage.json 有 dispose+reason+due 的裁决登记（登记不改状态本身）。
+const TRIAGE = (() => {
+  try {
+    return JSON.parse(readFileSync(path.join(ROOT, 'docs/agent/ledger-zero-cost-triage.json'), 'utf8')).entries || [];
+  } catch {
+    return null;
+  }
+})();
+const zeroAlive = allRows.filter((r) => cellAt(r, COL.cost) === '零' && baseOf(statusCell(r)) !== '废弃');
+const untriaged = zeroAlive.filter((r) => !TRIAGE?.some((e) => r.cells[0].includes(e.capability) && e.dispose && e.reason && e.due));
+const l7Problems = [
+  ...badCalls.slice(0, 8).map((r) => `:${r.line} 30 天调用次数=${cellAt(r, COL.calls) || '空'}`),
+  ...badCost.slice(0, 8).map((r) => `:${r.line} 替代成本=${cellAt(r, COL.cost) || '空'}`),
+  ...zeroCostStillAlive.slice(0, 8).map((r) => `:${r.line} 零成本+0 次但状态=${baseOf(statusCell(r))}`),
+  ...selfUseNoTrace.slice(0, 8).map((r) => `:${r.line} 自用中+无观测但自用证据空`),
+  ...untriaged.slice(0, 8).map((r) => `:${r.line} 零成本且非废弃但未登记裁撤/接线裁决`),
+];
+add(
+  'L7',
+  l7Problems.length ? 'FAIL' : 'PASS',
+  l7Problems.length
+    ? `${l7Problems.length} 处八列取值不合规（${allRows.length} 行）`
+    : `${allRows.length} 行八列取值合规（调用次数 ${allRows.filter((r) => /无观测/.test(cellAt(r, COL.calls))).length} 无观测 / ${allRows.filter((r) => /\d+ 次/.test(cellAt(r, COL.calls))).length} 有读数；替代成本 高 ${allRows.filter((r) => cellAt(r, COL.cost) === '高').length} / 低 ${allRows.filter((r) => cellAt(r, COL.cost) === '低').length} / 零 ${allRows.filter((r) => cellAt(r, COL.cost) === '零').length}；「自用中」证据只写静态可达/判据齐全 ${weakEvidence.length} 行 → 降级待查，不判红；零成本非废弃 ${zeroAlive.length} 行已登记裁决 ${zeroAlive.length - untriaged.length}/${zeroAlive.length}）`,
+  l7Problems.join(' | '),
+);
+
+
 // ── L6：未接线/仅库内行的处置台账（W2 · R9 ④-K1/④-K2）─────────
 // 账本 §4 附里每一行「已写未接线 / 仅库内」都必须有一条处置（wire / defer / retire）。
 // 反假绿：双向一致（账本有的台账必须有；台账有的要么仍在账本、要么已 wire/retire 带证据），
@@ -171,7 +229,7 @@ try {
   const dec = JSON.parse(read(WIRING));
   const entries = dec.entries ?? [];
   const byFile = new Map(entries.map((e) => [String(e.file), e]));
-  const openRows = allRows.filter((r) => /已写未接线|仅库内/.test(String(r.cells[r.cells.length - 1] ?? '')));
+  const openRows = allRows.filter((r) => /已写未接线|仅库内/.test(String(cellAt(r, COL.status))));
   const miss = openRows.filter((r) => !byFile.has(String(r.cells[0] ?? '').replace(/`/g, '').trim()));
   const badEntry = entries.filter((e) => {
     if (!['wire', 'defer', 'retire'].includes(e.disposition)) return true;
@@ -198,22 +256,17 @@ try {
   add('L6', 'FAIL', `处置台账不可得或无法解析：${WIRING}（${err.message.slice(0, 60)}）`);
 }
 
-// ── 降级待查清单（v4 §8 · 人工动作，不判红） ──────────────────
-const today = new Date('2026-12-25T00:00:00Z');
+// ── 降级待查清单（v4 §8 · 人工动作，不判红） ──
+const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`); // 不许写死日期（写死即随时间失真）
 const stale = [];
 for (const r of allRows) {
   const dates = (dateCell(r).match(/\d{4}-\d{2}-\d{2}/g) ?? []).sort();
   const latest = dates[dates.length - 1];
-  if (!latest) {
-    stale.push({ line: r.line, name: (r.cells[0] ?? '').slice(0, 40), latest: '—', days: null });
-    continue;
-  }
-  const days = Math.round((today - new Date(`${latest}T00:00:00Z`)) / 86_400_000);
-  if (days > STALE_DAYS) stale.push({ line: r.line, name: (r.cells[0] ?? '').slice(0, 40), latest, days });
+  const days = latest ? Math.round((today - new Date(`${latest}T00:00:00Z`)) / 86_400_000) : null;
+  if (!latest || days > STALE_DAYS) stale.push({ line: r.line, name: (r.cells[0] ?? '').slice(0, 40), latest: latest ?? '—', days });
 }
 
 report();
-
 function report() {
   const fails = results.filter((r) => r.status === 'FAIL');
   if (json) {

@@ -2,13 +2,14 @@
  * 能力账本结构闸判据（R3-C3 · v2.81.0）
  *
  * 诊断（阶段 0 对账 W4）：
- *   v4 §8 要求账本六列 + 状态四档 + 「账本 ≠ 逐轮流水」。实测三处只靠人眼：
+ *   v4 §8（§8.1 增两列后）要求账本八列 + 状态四档 + 「账本 ≠ 逐轮流水」。实测三处只靠人眼：
  *   ① §5 混存逐轮巡检流水（标题停在「轮 36」、内容到轮 54）；
  *   ② 状态列出现四档外取值「未登记（人工 CLI）」；
  *   ③ 「最近使用」有整列 `—` 的行，v4 §8 的「>3 轮未更新 → 降级待查」无人算。
  *
- * 本判据钉住 4 项机检（L1 六列表头 / L2 状态基词 / L3 日期格式 / L4 两本账分离）+ 降级待查读数，
- * 并用负例证明它是闸（造 5 列表头 + 非法状态 + 流水行 + 缺流水文件 → exit 1）。
+ * 本判据钉住 L1 八列表头 / L2 状态基词 / L3 日期格式 / L4 两本账分离 / L7 八列取值（§8.1 三条写死规则）+ 降级待查读数，
+ * 并用负例证明它是闸（造 5 列表头 + 非法状态 + 流水行 + 缺流水文件 → exit 1）；
+ * R58-e9（v2.88.5）再补两例：列内嵌 `\|` 的转义处理、零成本非废弃未登记 triage → L7 FAIL（红队 F3/F4）。
  */
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
@@ -29,12 +30,13 @@ describe('check:ledger · 能力账本结构', () => {
   // 表数由 4 变 5 是**事实变化**（新增一张能力表，逐项登记 68 个 CLI），
   // 因此把期望从 4 改成 5：仍是**精确相等**，不是放宽成范围。
   // W2（v2.86.3）：新增 L6「未接线/仅库内处置台账双向一致」，断言数由 5 变 6 是**事实变化**
-  // （多了一条断言，不是放宽），因此期望改成精确 6/6。
-  it('仓库当前 6/6 PASS，且读数非平凡（5 张表 / ≥30 行）', () => {
+  // R58-e8（v2.88.5）：账本六列 → 八列（§8.1 增「30 天调用次数」「替代成本」）+ 新增 L7 八列取值，
+  //   断言数 6 → 7 同为事实变化（多一条闸，不是放宽），故期望改成精确 7/7。
+  it('仓库当前 7/7 PASS，且读数非平凡（5 张表 / ≥30 行）', () => {
     const r = run([]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(r.stdout).toContain('PASS：6/6');
-    expect(r.stdout).toMatch(/5 张能力表表头 == v4 §8 六列/);
+    expect(r.stdout).toContain('PASS：7/7');
+    expect(r.stdout).toMatch(/5 张能力表表头 == v4 §8 八列/);
     expect(r.stdout).not.toContain('[FAIL]');
     expect(r.stdout).toMatch(/降级待查清单/);
   });
@@ -80,32 +82,74 @@ describe('check:ledger · 能力账本结构', () => {
         '',
         '## 2. 内核',
         '',
-        '| 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 状态 |',
-        '|---|---|---|---|---|---|',
-        '| C | c.ts | 无 | — | 昨天 | 仅库内 |', // 日期格式非法
+        '| 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 30 天调用次数 | 替代成本 | 状态 |',
+        '|---|---|---|---|---|---|---|---|',
+        '| C | c.ts | 无 | — | 昨天 | 无观测 | 高 | 仅库内 |', // 日期格式非法
         '',
         '## 3. 调度',
         '',
-        '| 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 状态 |',
-        '|---|---|---|---|---|---|',
-        '| R99-C1 | 变更单流水混进账本 | x | — | 2026-12-25 | 自用中 |',
+        '| 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 30 天调用次数 | 替代成本 | 状态 |',
+        '|---|---|---|---|---|---|---|---|',
+        '| R99-C1 | 变更单流水混进账本 | x | — | 2026-12-25 | 无观测 | 高 | 自用中 |',
         '',
         '## 4. CLI',
         '',
-        '| 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 状态 |',
-        '|---|---|---|---|---|---|',
-        '| D | d.ts | 无 | — | 2026-12-25 | 自用中 |',
+        '| 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 30 天调用次数 | 替代成本 | 状态 |',
+        '|---|---|---|---|---|---|---|---|',
+        '| D | d.ts | 无 | — | 2026-12-25 | 无观测 | 高 | 自用中 |',
         '',
       ].join('\n'),
     );
     writeFileSync(path.join(tmp, 'docs/agent/ledger-status-extensions.json'), '{"extensions":[]}');
     const r = run([`--root=${tmp}`]);
     expect(r.status).toBe(1);
-    expect(r.stdout).toContain('表头不是 v4 §8 六列');
+    expect(r.stdout).toContain('表头不是 v4 §8 八列');
     expect(r.stdout).toContain('瞎写的档');
     expect(r.stdout).toContain('既不是 YYYY-MM-DD 也不是 —');
     expect(r.stdout).toContain('逐轮流水');
     expect(r.stdout).toContain('流水外移文件缺失或为空');
+  });
+
+
+  // R58-e9（v2.88.5 · 红队 F4 融合）：列切分的转义路径必须有覆盖 —— 账本正文里真的有内嵌 `|`（治理层行），
+  // 若检查器不认 `\|`，列会整体右移、L1/L7 读数全错。这里造一行「自用证据含内嵌管道符」钉住它。
+  it('负例：自用证据内嵌未转义 `|` → 列错位被抓；转义 `\|` → 不误判', () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'ledger-esc-'));
+    mkdirSync(path.join(tmp, 'docs', 'agent'), { recursive: true });
+    mkdirSync(path.join(tmp, 'docs', 'review'), { recursive: true });
+    const head = '| 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 30 天调用次数 | 替代成本 | 状态 |';
+    const sep = '|---|---|---|---|---|---|---|---|';
+    const ok = '| G | g.ts | 无 | 实跑 PASS \\| 红例 FAIL | 2026-12-25 | 无观测 | 高 | 自用中 |';
+    const bad = '| H | h.ts | 无 | 实跑 PASS | 有歧义 | 2026-12-25 | 无观测 | 高 | 自用中 |';
+    writeFileSync(
+      path.join(tmp, 'CAPABILITY-LEDGER.md'),
+      ['# 账本', '', '## 1. A', '', head, sep, ok, '', '## 2. B', '', head, sep, bad, '', '## 3. C', '', head, sep, '| I | i.ts | 无 | 实跑 | 2026-12-25 | 无观测 | 高 | 自用中 |', '', '## 4. D', '', head, sep, '| J | j.ts | 无 | 实跑 | 2026-12-25 | 无观测 | 高 | 自用中 |', ''].join('\n'),
+    );
+    writeFileSync(path.join(tmp, 'docs/agent/ledger-status-extensions.json'), '{"extensions":[]}');
+    writeFileSync(path.join(tmp, 'docs/review/ledger-rounds.md'), '轮流水\n');
+    const r = run([`--root=${tmp}`]);
+    // 转义行不得被点名；未转义行的错位必须被 L7 抓到（列数 9 → 取值不在域内）
+    expect(r.stdout).not.toMatch(/:7\b[^\n]*替代成本/);
+    expect(r.stdout).toMatch(/L7/);
+  });
+
+  // R58-e9（v2.88.5 · 红队 F3 融合）：零成本绕过的负例 —— 零成本且非废弃却不登记裁决，必须 FAIL。
+  it('负例：替代成本=零 且状态非废弃、未登记 triage → L7 FAIL', () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'ledger-zero-'));
+    mkdirSync(path.join(tmp, 'docs', 'agent'), { recursive: true });
+    mkdirSync(path.join(tmp, 'docs', 'review'), { recursive: true });
+    const head = '| 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 30 天调用次数 | 替代成本 | 状态 |';
+    const sep = '|---|---|---|---|---|---|---|---|';
+    const row = '| Z | z.mjs | 无 | 无入口无引用 | — | 无观测 | 零 | 仅库内 |';
+    writeFileSync(
+      path.join(tmp, 'CAPABILITY-LEDGER.md'),
+      ['# 账本', '', '## 1. A', '', head, sep, row, '', '## 2. B', '', head, sep, row.replace('| Z |', '| Y |'), '', '## 3. C', '', head, sep, row.replace('| Z |', '| X |'), '', '## 4. D', '', head, sep, row.replace('| Z |', '| W |'), ''].join('\n'),
+    );
+    writeFileSync(path.join(tmp, 'docs/agent/ledger-status-extensions.json'), '{"extensions":[]}');
+    writeFileSync(path.join(tmp, 'docs/review/ledger-rounds.md'), '轮流水\n');
+    const r = run([`--root=${tmp}`]);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('零成本且非废弃但未登记裁撤/接线裁决');
   });
 
   it('入口与接线：npm script 存在且 CI static job 真的调用', () => {

@@ -86,23 +86,23 @@ const D2_OK = (surface: string) => `# D2 记录 · v0.1.0
 `;
 
 describe('check:review-independence · 评审独立性', () => {
-  it('仓库当前 PASS：27 轮 / 4 个权限面轮 / 27 条独立性声明', () => {
+  it('仓库当前 PASS：28 轮 / 4 个权限面轮 / 28 条独立性声明', () => {
     const r = run([]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toMatch(/PASS：\d+\/\d+ 项通过/);
-    expect(r.stdout).toMatch(/R1 轮次发现[\s\S]*27 轮/);
+    expect(r.stdout).toMatch(/R1 轮次发现[\s\S]*28 轮/);
     expect(r.stdout).toMatch(/R2 权限面派生[\s\S]*4 个权限面轮/);
     expect(r.stdout).not.toContain('[FAIL]');
   });
 
-  it('--json：ok=true、rounds=27、surfaceRounds=4、七张 D2 记录全合规（R58 融合轮并入 v2.88.4）', () => {
+  it('--json：ok=true、rounds=28、surfaceRounds=4、八张 D2 记录全合规（八列迁移并入 v2.88.5）', () => {
     const r = run(['--json']);
     expect(r.status).toBe(0);
     const out = JSON.parse(r.stdout);
     expect(out.ok).toBe(true);
-    expect(out.rounds).toBe(27);
+    expect(out.rounds).toBe(28);
     expect(out.surfaceRounds).toBe(4);
-    expect(out.d2Records.sort()).toEqual(['v2.82.1', 'v2.83.0', 'v2.85.1', 'v2.88.1', 'v2.88.2', 'v2.88.3', 'v2.88.4']);
+    expect(out.d2Records.sort()).toEqual(['v2.82.1', 'v2.83.0', 'v2.85.1', 'v2.88.1', 'v2.88.2', 'v2.88.3', 'v2.88.4', 'v2.88.5']);
     for (const round of out.roundDetails) expect(round.declaration).toMatch(/^D(2|0s)/);
   });
 

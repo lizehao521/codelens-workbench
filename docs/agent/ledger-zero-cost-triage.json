@@ -1,0 +1,47 @@
+{
+  "rule": "§8.1 规则 1 延伸（R58-e9）：`替代成本=零` 且状态非「废弃」的行，必须在此登记裁撤/接线裁决（dispose + reason + due），否则 check-ledger L7 FAIL。登记不改状态本身——状态变更属裁撤决策，由人在下一轮执行。",
+  "entries": [
+    {
+      "capability": "scripts/check-a12-candidate.mjs",
+      "line": 119,
+      "dispose": "wire",
+      "reason": "被 server/scripts/check-a12-candidate.mjs shim import（有活引用）：建议删掉 server shim、给 root 版接一个 npm 入口（或并入 check:a12）",
+      "due": "2027-01-25"
+    },
+    {
+      "capability": "scripts/demo-model-sync.mjs",
+      "line": 139,
+      "dispose": "retire",
+      "reason": "无入口无引用，demo 用途已被 docs 示例取代",
+      "due": "2027-01-25"
+    },
+    {
+      "capability": "scripts/install-dsh-preset.mjs",
+      "line": 142,
+      "dispose": "retire",
+      "reason": "无入口无引用，一次装机脚本，装机步骤已写进 MANUAL",
+      "due": "2027-01-25"
+    },
+    {
+      "capability": "scripts/review/summarize-vitest.mjs",
+      "line": 164,
+      "dispose": "retire",
+      "reason": "无入口无引用，vitest 自身 reporter 已给摘要，冗余",
+      "due": "2027-01-25"
+    },
+    {
+      "capability": "server/scripts/check-a12-candidate.mjs",
+      "line": 171,
+      "dispose": "retire",
+      "reason": "与 root 版 check-a12-candidate.mjs 语义重复且双份漂移，保留 root 版即可",
+      "due": "2027-01-25"
+    },
+    {
+      "capability": "server/scripts/failure-stats.mjs",
+      "line": 177,
+      "dispose": "retire",
+      "reason": "无入口无引用，失败统计已由 check:defects D1–D10 与 vitest 报告覆盖",
+      "due": "2027-01-25"
+    }
+  ]
+}
