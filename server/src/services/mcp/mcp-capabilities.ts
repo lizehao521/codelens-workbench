@@ -16,18 +16,25 @@ export async function detectCapabilities(client: Client): Promise<McpCapabilitie
   try {
     await client.listTools();
     caps.tools = true;
-  } catch { /* ignore */ }
+  } catch (err) {
+    // 单类能力探测失败只把该项记 false，不影响其余项与连接本身；留痕说明探测失败原因。
+    console.warn('[mcp] 能力探测 tools 失败，按不可用处理:', err instanceof Error ? err.message : err);
+  }
   if (advertised?.resources !== undefined) {
     try {
       await client.listResources();
       caps.resources = true;
-    } catch { /* ignore */ }
+    } catch (err) {
+      console.warn('[mcp] 能力探测 resources 失败，按不可用处理:', err instanceof Error ? err.message : err);
+    }
   }
   if (advertised?.prompts !== undefined) {
     try {
       await client.listPrompts();
       caps.prompts = true;
-    } catch { /* ignore */ }
+    } catch (err) {
+      console.warn('[mcp] 能力探测 prompts 失败，按不可用处理:', err instanceof Error ? err.message : err);
+    }
   }
   return caps;
 }

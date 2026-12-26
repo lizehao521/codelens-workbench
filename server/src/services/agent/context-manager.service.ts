@@ -247,7 +247,7 @@ export class ContextManager {
 
     // Chain the previous anchor into the transcript so the new summary subsumes
     // it — otherwise dropping the old anchor from the view would lose its content.
-    const previousAnchor = anchorIdx >= 0 ? rows[anchorIdx]!.content : null;
+    const previousAnchor = rows[anchorIdx]?.content ?? null;
     const transcript =
       (previousAnchor ? `【此前的压缩摘要】\n${previousAnchor}\n\n` : '') +
       head.map((row) => `[${row.role}] ${row.content.slice(0, 600)}`).join('\n');
@@ -279,7 +279,13 @@ export class ContextManager {
         // AC-09 promises to retain. Seating it at `boundarySeq` keeps history order
         // truthful: below it everything is covered by the summary, above it still live.
         const boundarySeq = live[keepFromAligned]?.seq ?? (live[live.length - 1]?.seq ?? 0) + 1;
-        const summaryTokens = estimateTextTokens(summary); this.deps.messages.insertAt({ sessionId, role: 'user', content: summaryMessage.content, isSummary: true, tokens: summaryTokens }, boundarySeq); this.deps.bumpCounters?.(1, summaryTokens); // R35-C4：摘要行也计入 sessions 计数（此前只落 messages 表）
+        const summaryTokens = estimateTextTokens(summary);
+        this.deps.messages.insertAt(
+          { sessionId, role: 'user', content: summaryMessage.content, isSummary: true, tokens: summaryTokens },
+          boundarySeq,
+        );
+        // R35-C4：摘要行也计入 sessions 计数（此前只落 messages 表）
+        this.deps.bumpCounters?.(1, summaryTokens);
         return { ok: true, summaryMessage, tail, removedCount: head.length, before };
       }
       // Fidelity failed — capture missing sections for retry (attempt 0 only)

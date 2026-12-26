@@ -46,8 +46,9 @@ export async function copyToClipboard(text: string): Promise<boolean> {
       await navigator.clipboard.writeText(text);
       return true;
     }
-  } catch {
-    /* 降级到 execCommand */
+  } catch (err) {
+    // Clipboard API 不可用/被拒（权限策略/非安全上下文）→ 降级到 execCommand；留痕不静默。
+    console.warn('[format] Clipboard API 写入失败，降级到 execCommand:', err instanceof Error ? err.message : err);
   }
   try {
     const textarea = document.createElement('textarea');

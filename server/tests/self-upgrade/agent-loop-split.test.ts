@@ -72,6 +72,15 @@ describe('run() 接线', () => {
     'utf8',
   );
 
+  // 取「方法体」：从签名行到下一个 private 方法（结构判据只认方法内事实，防拆分回退）。
+  const methodBody = (signature: string): string => {
+    const lines = src.split(/\r?\n/);
+    const start = lines.findIndex((l) => l.includes(signature));
+    expect(start).toBeGreaterThan(0);
+    const end = lines.findIndex((l, i) => i > start && /^  private /.test(l));
+    return lines.slice(start, end).join('\n');
+  };
+
   it('run() 里不再自己拼 affectedPaths，而是调用 buildReviewFacts', () => {
     expect(src).toContain('buildReviewFacts(');
     expect(src).not.toContain('affectedPaths: effect.items');
@@ -95,18 +104,31 @@ describe('run() 接线', () => {
     expect(body).not.toContain('contextManager.buildView(');
   });
 
-  it('runLoop() 保留终止、压缩、单轮、最终答案与工具分发', () => {
-    const lines = src.split(/\r?\n/);
-    const start = lines.findIndex((l) => l.includes('private async runLoop('));
-    expect(start).toBeGreaterThan(0);
-    const end = lines.findIndex((l, i) => i > start && /^  private /.test(l));
-    const body = lines.slice(start, end).join('\n');
-    expect(body).toContain('checkTermination(');
-    expect(body).toContain('contextManager.buildView(');
-    expect(body).toContain('view.compactionFailed');
-    expect(body).toContain('this.runTurn({');
-    expect(body).toContain('this.finishWithFinalAnswer(');
-    expect(body).toContain('this.executeToolRound({');
+  it('runLoop() 只做编排；prepareTurn/dispatchTurn 承载终止、压缩、单轮、最终答案与工具分发', () => {
+    // C3 拆分后：runLoop → runTurnLoop → prepareTurn（终止/压缩）→ dispatchTurn（单轮/最终答案/工具轮）。
+    const loopBody = methodBody('private async runLoop(');
+    expect(loopBody).toContain('this.runTurnLoop(');
+    // runLoop 只编排：终止判定/压缩/单轮不再内联回 runLoop（防拆分回退）。
+    expect(loopBody).not.toContain('checkTermination(');
+    expect(loopBody).not.toContain('contextManager.buildView(');
+    expect(loopBody).not.toContain('this.runTurn({');
+    expect(loopBody).not.toContain('this.finishWithFinalAnswer(');
+    expect(loopBody).not.toContain('this.executeToolRound({');
+
+    const turnLoopBody = methodBody('private async runTurnLoop(');
+    expect(turnLoopBody).toContain('this.prepareTurn(');
+    expect(turnLoopBody).toContain('this.dispatchTurn(');
+
+    const prepBody = methodBody('private async prepareTurn(');
+    expect(prepBody).toContain('checkTermination(');
+    expect(prepBody).toContain('contextManager.buildView(');
+    expect(prepBody).toContain('view.compactionFailed');
+    expect(prepBody).toContain('view.overBudget');
+
+    const dispatchBody = methodBody('private async dispatchTurn(');
+    expect(dispatchBody).toContain('this.runTurn({');
+    expect(dispatchBody).toContain('this.finishWithFinalAnswer(');
+    expect(dispatchBody).toContain('this.executeToolRound({');
   });
 
   it('executeToolRound 已落地并保留熔断/循环/收敛三个提前收尾', () => {
@@ -124,19 +146,15 @@ describe('run() 接线', () => {
 
   it('runTurn 已落地：native/react、降级与空响应重试都在方法内', () => {
     expect(src).toContain('private async runTurn(');
-    const lines = src.split(/\r?\n/);
-    const runStart = lines.findIndex((l) => l.includes('private async runLoop('));
-    const runEnd = lines.findIndex((l, i) => i > runStart && /^  private /.test(l));
-    const runBody = lines.slice(runStart, runEnd).join('\n');
-    expect(runBody).toContain('this.runTurn({');
-    expect(runBody).not.toContain('runNativeTurn(');
-    expect(runBody).not.toContain('runReactTurn(');
-    expect(runBody).not.toContain('ChannelRouter.shouldDegrade');
-    expect(runBody).not.toContain('adaptOutputBudget');
+    // C3 拆分后 dispatchTurn 只分发（调 this.runTurn），渠道实现不外泄到分发层。
+    const dispatchBody = methodBody('private async dispatchTurn(');
+    expect(dispatchBody).toContain('this.runTurn({');
+    expect(dispatchBody).not.toContain('runNativeTurn(');
+    expect(dispatchBody).not.toContain('runReactTurn(');
+    expect(dispatchBody).not.toContain('ChannelRouter.shouldDegrade');
+    expect(dispatchBody).not.toContain('adaptOutputBudget');
 
-    const turnStart = lines.findIndex((l) => l.includes('private async runTurn('));
-    const turnEnd = lines.findIndex((l, i) => i > turnStart && /^  private /.test(l));
-    const turnBody = lines.slice(turnStart, turnEnd).join('\n');
+    const turnBody = methodBody('private async runTurn(');
     expect(turnBody).toContain('runNativeTurn({');
     expect(turnBody).toContain('runReactTurn({');
     expect(turnBody).toContain('ChannelRouter.shouldDegrade(err)');

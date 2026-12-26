@@ -10,16 +10,25 @@ import { absolutePathSegments } from './exec-path.js';
 /** cmd 元字符：出现即拒绝（否则 "/c" 行可被注入）。 */
 const CMD_META = /["%&|<>^()\r\n]/;
 
+/** candidate 是普通文件才命中；不存在（ENOENT）是搜索常态，其他错误（权限等）留痕后再继续。 */
+function isShimFile(candidate: string): boolean {
+  try {
+    return statSync(candidate).isFile();
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | null)?.code;
+    if (code !== 'ENOENT') {
+      console.warn(`[exec-cmd-shim] 探查垫片失败（继续找）: ${candidate}`, err instanceof Error ? err.message : err);
+    }
+    return false;
+  }
+}
+
 export function resolveCmdShim(command: string, source: NodeJS.ProcessEnv = process.env): string | null {
   if (process.platform !== 'win32') return null;
   for (const dir of absolutePathSegments(source.PATH ?? source.Path ?? '')) {
     for (const ext of ['.cmd', '.bat']) {
       const candidate = path.join(dir, command + ext);
-      try {
-        if (statSync(candidate).isFile()) return candidate;
-      } catch {
-        // 不存在/无权限：继续找
-      }
+      if (isShimFile(candidate)) return candidate;
     }
   }
   return null;

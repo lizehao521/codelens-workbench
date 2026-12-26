@@ -66,7 +66,7 @@ export async function checkSecurityPattern(file: ScannedFile, config: ReviewConf
   const issues: QualityIssue[] = [];
   const isDefinition = SENSITIVE_PATTERN_DEFINITION.test(file.relativePath);
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
+    const line = lines[i] ?? '';
     for (const rule of RULES) {
       if (rule.pattern.test(line)) {
         issues.push(issue(file, i + 1, rule.name, rule.message));
@@ -76,7 +76,7 @@ export async function checkSecurityPattern(file: ScannedFile, config: ReviewConf
     // 黑名单定义文件跳过——那是数据源，不是泄漏点。
     if (isDefinition) continue;
     for (const m of line.matchAll(STRING_LITERAL_RE)) {
-      const literal = m[0]!.slice(1, -1);
+      const literal = (m[0] ?? '').slice(1, -1);
       if (isSensitivePath(literal)) {
         issues.push(issue(file, i + 1, '敏感路径', `硬编码敏感路径字面量 '${literal}'`));
       }

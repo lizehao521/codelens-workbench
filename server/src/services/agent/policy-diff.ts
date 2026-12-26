@@ -37,7 +37,7 @@ export function diffPolicyVersions(prev: Policy | null, next: Policy): PolicyDif
   const nextThresholds = next.thresholds ?? {};
   const keys = new Set([...Object.keys(prevThresholds), ...Object.keys(nextThresholds)]);
   const thresholdChanges: ThresholdChange[] = [];
-  for (const key of [...keys].sort()) {
+  for (const key of [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
     const from = typeof prevThresholds[key] === 'number' ? prevThresholds[key]! : null;
     const to = typeof nextThresholds[key] === 'number' ? nextThresholds[key]! : null;
     if (from !== to) thresholdChanges.push({ key, from, to });

@@ -221,7 +221,7 @@ export function ProviderZone() {
         controller.signal,
       );
       if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        const data = (await res.json().catch((err) => { console.debug('[provider-zone] 探测响应非 JSON，按无错误体处理:', err); return null; })) as { error?: { message?: string } } | null;
         setProbe('error');
         setProbeNote(data?.error?.message ?? `探测失败（HTTP ${res.status}）`);
         return;

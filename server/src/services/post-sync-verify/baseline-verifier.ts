@@ -124,8 +124,9 @@ function checkTypecheck(sandboxRoot: string): VerificationRecord {
         try {
           const content = readFileSync(full, 'utf-8');
           if (content.includes('typecheck')) ciHasTypecheck = true;
-        } catch {
+        } catch (err) {
           // 读失败跳过
+          console.debug('[baseline-verifier] 读取 CI 配置失败，跳过:', err instanceof Error ? err.message : String(err));
         }
       }
     }

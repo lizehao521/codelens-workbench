@@ -17,7 +17,15 @@ import { spawn } from 'node:child_process';
 import { buildCleanEnv } from './spawn-env.js';
 import { killProcessTree } from './process-tree.js';
 import type { ToolDefinition, ToolOutcome } from '../../types/tool.js';
-import { formatVerifyFailure, packageNameOf, refuseSpawn, resolvePackageDir, type VerifyPackage } from './verify-package-dir.js';
+import { refuseSpawn, resolvePackageDir, type VerifyPackage } from './verify-package-dir.js';
+import {
+  buildVerifyOutcome,
+  invalidPackageOutcome,
+  noVerifyPlanOutcome,
+  packageJsonInvalidOutcome,
+  packageNotFoundOutcome,
+  selectVerifyEntries,
+} from './agent-verify-outcome.js';
 
 // 包目录解析已抽到 verify-package-dir.ts（行数棘轮：本文件 ≤300 行），
 // re-export 保持既有 import 面不变：tests/self-upgrade/agent-verify.test.ts 直接 import 本文件。
@@ -182,109 +190,31 @@ export const agentVerifyTool: ToolDefinition = {
   enabled: () => true,
   handler: async (args, ctx): Promise<ToolOutcome> => {
     const pkg = String(args.package ?? 'server') as VerifyPackage;
-    if (pkg !== 'server' && pkg !== 'client' && pkg !== 'root') {
-      return {
-        ok: false,
-        summary: `未知 package：${pkg}`,
-        error: { code: 'INVALID_PACKAGE', kind: 'invalid_args', message: 'package 只能是 server / client / root' },
-      };
-    }
+    if (pkg !== 'server' && pkg !== 'client' && pkg !== 'root') return invalidPackageOutcome(pkg);
     const timeoutMs = Math.min(Math.max(Number(args.timeoutMs ?? 300_000), 1000), 600_000);
     const dir = resolvePackageDir(pkg, ctx.sandboxRoot);
     const pkgFile = path.join(dir, 'package.json');
-    if (!existsSync(pkgFile)) {
-      return {
-        ok: false,
-        summary: `找不到 ${pkg} 的 package.json`,
-        error: { code: 'PACKAGE_NOT_FOUND', kind: 'not_found', message: pkgFile },
-      };
-    }
+    if (!existsSync(pkgFile)) return packageNotFoundOutcome(pkg, pkgFile);
 
     let parsed: unknown;
     try {
       parsed = JSON.parse(readFileSync(pkgFile, 'utf8'));
     } catch (err) {
-      return {
-        ok: false,
-        summary: 'package.json 解析失败',
-        error: {
-          code: 'PACKAGE_JSON_INVALID',
-          kind: 'invalid_args',
-          message: err instanceof Error ? err.message : String(err),
-        },
-      };
+      return packageJsonInvalidOutcome(err);
     }
 
     const plan = parseVerifyPlan(parsed);
-    if (plan.error) {
-      return {
-        ok: false,
-        summary: plan.error,
-        error: {
-          code: 'NO_VERIFY_PLAN',
-          kind: 'invalid_args',
-          message: plan.error,
-          suggestion: '在 package.json 增加 "verify": ["typecheck","test"]（脚本必须真实存在于 scripts）',
-        },
-      };
-    }
+    if (plan.error) return noVerifyPlanOutcome(plan.error);
 
-    let selected = plan.entries;
-    if (Array.isArray(args.checks) && args.checks.length > 0) {
-      const wanted = args.checks.map(String);
-      const known = new Set(plan.entries.map((e) => e.name));
-      const unknown = wanted.filter((n) => !known.has(n));
-      if (unknown.length > 0) {
-        return {
-          ok: false,
-          summary: `未声明的验证脚本：${unknown.join('、')}`,
-          error: {
-            code: 'CHECK_NOT_DECLARED',
-            kind: 'invalid_args',
-            message: `可用：${[...known].join('、')}`,
-          },
-        };
-      }
-      selected = plan.entries.filter((e) => wanted.includes(e.name));
-    }
+    const selection = selectVerifyEntries(plan.entries, args.checks);
+    if ('outcome' in selection) return selection.outcome;
 
     const results: VerifyCheckResult[] = [];
-    for (const entry of selected) {
+    for (const entry of selection.entries) {
       ctx.reportProgress('verify', `运行 ${entry.name}…`);
       results.push(await runOne(entry, dir, timeoutMs));
     }
-    const sum = summarizeResults(results);
-    const data = {
-      package: pkg,
-      // 证据链：回执必须能回答「跑的是哪份 package.json、它声明了什么」。
-      // 少了这两个字段，「解析错包」只能靠人比对源码才发现（见文件头 resolvePackageDir 注释）。
-      packageName: packageNameOf(dir),
-      directory: dir,
-      verify: plan.entries.map((e) => e.name),
-      passed: sum.passed, failed: sum.failed, skipped: sum.skipped, total: sum.total, skippedChecks: sum.skippedChecks,
-      checks: results,
-    };
-    if (sum.ok) {
-      return {
-        ok: true,
-        summary: `验证通过 ${sum.passed}/${sum.total}${sum.skipped ? `（跳过 ${sum.skipped}：${sum.skippedChecks.join('、')}）` : ''}（${results.map((r) => `${r.name} ${r.durationMs}ms`).join('，')}）`,
-        data,
-      };
-    }
-    const failedNames = sum.failedChecks.join('、');
-    const skippedNames = sum.skippedChecks.join('、');
-    const skippedOnly = sum.failed === 0 && sum.skipped > 0;
-    return {
-      ok: false,
-      summary: skippedOnly ? `验证跳过 ${sum.skipped}/${sum.total}：${skippedNames}` : `验证失败 ${sum.failed}/${sum.total}：${failedNames}${sum.skipped ? `（跳过 ${sum.skipped}：${skippedNames}）` : ''}`,
-      error: {
-        code: skippedOnly ? 'VERIFY_SKIPPED' : 'VERIFY_FAILED',
-        kind: 'internal',
-        message: skippedOnly ? `全部 ${sum.skipped} 个验证脚本因环境不可用被跳过` : formatVerifyFailure(sum.failedChecks, results),
-        retryable: false,
-      },
-      data,
-    };
+    return buildVerifyOutcome({ pkg, dir, planEntries: plan.entries, results, sum: summarizeResults(results) });
   },
 };
 /*

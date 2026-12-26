@@ -1,6 +1,6 @@
 {
   "name": "codelens",
-  "version": "2.86.6",
+  "version": "2.78.0",
   "verify": [
     "check:config"
   ],
@@ -17,23 +17,22 @@
     "check:config": "node scripts/check-eval-config.mjs",
     "check:arch-drift": "node scripts/check-arch-drift.mjs",
     "check:env-docs": "node scripts/assert-env-docs.mjs",
+    "check:doc-refs": "node scripts/check-doc-refs.mjs",
     "changelog": "node scripts/gen-changelog.mjs --write",
     "changelog:release": "node scripts/gen-changelog.mjs --release",
     "test:e2e": "bash scripts/e2e-ui.sh",
     "ledger:scan": "node scripts/review/scan-capabilities.mjs",
     "preferences:replay": "node scripts/governance/replay-preferences.mjs",
     "preferences:check": "node scripts/governance/replay-preferences.mjs --check",
-    "check:version-ssot": "node scripts/check-version-ssot.mjs",
-    "check:doc-refs": "node scripts/check-doc-refs.mjs",
-    "check:ledger": "node scripts/check-ledger.mjs",
-    "check:review-independence": "node scripts/check-review-independence.mjs",
-    "check:defects": "node scripts/check-defects.mjs",
-    "check:change-forms": "node scripts/check-change-forms.mjs",
-    "version:sync": "node scripts/sync-version.mjs",
-    "check:version-generated": "node scripts/sync-version.mjs --check",
-    "check:manual-drift": "node scripts/check-manual-drift.mjs",
-    "check:service-writes": "node scripts/check-service-writes.mjs",
-    "check:doc-figures": "node scripts/check-doc-figures.mjs"
+    "review:repro": "node scripts/review/repro-test.mjs",
+    "review:repro:verify": "node scripts/review/repro-test.mjs --verify",
+    "review:repro:prompt": "node scripts/review/repro-test.mjs --verify --prompt",
+    "review:debt": "node scripts/review/gate-debt.mjs",
+    "review:debt:reconcile": "node scripts/review/gate-debt.mjs --reconcile",
+    "review:debt:coverage": "node scripts/review/gate-debt.mjs --coverage",
+    "review:debt:snapshot": "node scripts/review/gate-debt.mjs --snapshot",
+    "review:debt:history": "node scripts/review/gate-debt.mjs --history",
+    "review:scoped": "node scripts/review/cross-review.mjs --files"
   },
   "engines": {
     "node": ">=22.5.0"

@@ -111,13 +111,14 @@ export function finishRun(
       .catch((err) => console.warn(`[agent-finish] finish 落库/汇报卡生成失败 runId=${runId}:`, err));
     // 保留策略：按 20 run / 200 MB 先到先淘汰；失败不阻断。
     if (deps.checkpoint) {
-      void deps.checkpoint.prune().catch(() => {
+      void deps.checkpoint.prune().catch((err) => {
         /* 淘汰失败不影响主流程 */
+        console.warn('[agent-finish] checkpoint.prune 失败（不影响主流程）:', String(err));
       });
     }
     // ── 片8：缺陷登记闸（fire-and-forget，不阻断主流程）─────────────────
     // run 收尾自动扫描「系统没拦住的问题」，登记成内循环新题候选。
-    void (async () => {
+    void (() => {
       try {
         const runState = deps.runState?.get(runId);
         if (!runState) return;

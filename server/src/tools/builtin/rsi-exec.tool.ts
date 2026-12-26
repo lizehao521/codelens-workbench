@@ -60,6 +60,6 @@ export const rsiExecTool: ToolDefinition = {
       };
     }
     // 3) 其余（path-jail / 不经 shell / 杀进程树）复用 sys.exec 的安全 handler。
-    return sysExecTool.handler!(args, ctx);
+    return sysExecTool.handler(args, ctx);
   },
 };

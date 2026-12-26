@@ -33,7 +33,7 @@ export class RsiReflectionController {
   constructor(private readonly db: Db) {}
 
   // GET /api/v1/rsi/reflection - 最近 N 条 RSI 反思报告
-  async getReflection(req: Request, res: Response): Promise<void> {
+  getReflection(req: Request, res: Response): void {
     const parse = ReflectionQuerySchema.safeParse(req.query);
     if (!parse.success) {
       res.status(400).json({ error: { code: ErrorCode.VALIDATION_ERROR, message: 'limit 必须是 1-100 的整数' } });
@@ -77,7 +77,7 @@ export class RsiReflectionController {
   }
 
   // GET /api/v1/rsi/failed-runs - 最近 N 条失败 run 摘要（基于 judge_runs）
-  async getFailedRuns(req: Request, res: Response): Promise<void> {
+  getFailedRuns(req: Request, res: Response): void {
     const parse = ReflectionQuerySchema.safeParse(req.query);
     if (!parse.success) {
       res.status(400).json({ error: { code: ErrorCode.VALIDATION_ERROR, message: 'limit 必须是 1-100 的整数' } });

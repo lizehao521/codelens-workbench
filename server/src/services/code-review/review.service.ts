@@ -50,6 +50,11 @@ function inferDisputeDimension(associatedItem: string, fallback: ReviewDimension
   return fallback;
 }
 
+/** 错误摘要（从 review 的 catch 里抽出的三元：降嵌套深度 4 → 3，语义逐字不变）。 */
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 type Checker = (f: ScannedFile, c: ReviewConfig) => Promise<QualityIssue[]>;
 
 const CHECKERS: Record<ReviewDimension, Checker> = {
@@ -99,11 +104,11 @@ export class ReviewService {
       for (const dim of DIMENSIONS) {
         if (!request.dimensions[dim]) continue;
         try {
-          allIssues.push(...await CHECKERS[dim]!(file, this.config));
+          allIssues.push(...await CHECKERS[dim](file, this.config));
         } catch (err) {
           // H：checker 异常必须留痕。旧实现 catch{} 静默跳过 → 无 issue →
           // computeCoverage 把该维度收口成「通过」，等于用「没测」换绿灯。
-          const reason = err instanceof Error ? err.message : String(err);
+          const reason = errorMessage(err);
           const message = `${file.relativePath} · ${dim}：${reason}`;
           checkErrors.push(message);
           // 同一维度多文件失败只留首条，避免 coverage 被占位问题刷屏。

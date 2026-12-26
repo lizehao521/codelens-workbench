@@ -225,8 +225,8 @@ export const testRunTool: ToolDefinition = {
         error: { code: 'REPORT_READ_FAILED', kind: 'internal', message: '无法读取测试报告' },
       };
     } finally {
-      try { await unlink(outputFile); } catch { /* 临时报告清理失败不影响已判读的结果 */ }
-      try { await unlink(tmpDir); } catch { /* 临时目录清理失败同上：只有磁盘垃圾，没有判定泄漏 */ }
+      try { await unlink(outputFile); } catch (err) { console.debug('[test-run] 临时报告清理失败（不影响判读）:', err instanceof Error ? err.message : String(err)); }
+      try { await unlink(tmpDir); } catch (err) { console.debug('[test-run] 临时目录清理失败（不影响判读）:', err instanceof Error ? err.message : String(err)); }
     }
 
     const testResults = report?.testResults ?? [];

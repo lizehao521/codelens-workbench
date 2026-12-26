@@ -258,7 +258,7 @@ export class RsiApplyController {
             console.warn(`[baseline-audit] 补丁触碰 protected 文件（防假绿检查通过）: ${touched.join(', ')}`);
           }
         }
-      } catch { /* 基线检查失败不阻断主流程 */ }
+      } catch (err) { console.warn('[rsi-apply] 基线检查异常（不阻断主流程）:', err instanceof Error ? err.message : String(err)); }
     }
 
     res.json({ applied: true, filesChanged });

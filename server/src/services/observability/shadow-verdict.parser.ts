@@ -63,12 +63,12 @@ const REQUIRED_KEYS = ['state', 'verdict', 'source', 'reason', 'hadPrevious'] as
  * 从一条轨迹的全部 span 中提取最新的跨代影子判决。
  */
 export function parseShadowVerdict(spans: readonly TraceSpan[]): ShadowVerdictView {
-  const candidates = spans.filter((s) => s.name === SPAN_NAME);
-  if (candidates.length === 0) {
+  const [first, ...rest] = spans.filter((s) => s.name === SPAN_NAME);
+  if (first === undefined) {
     return { outcome: 'absent' };
   }
 
-  const latest = candidates.reduce((a, b) => (b.seq > a.seq ? b : a));
+  const latest = rest.reduce((a, b) => (b.seq > a.seq ? b : a), first);
   const base = {
     spanId: latest.spanId,
     traceId: latest.traceId,

@@ -5484,51 +5484,495 @@ function stableStringify(value: unknown): string {
 - **新判据独立复跑**：2 文件 **10/10 绿**（cross-review-merge 5 + run-report-budget-finite 5）。
 - **结论**：轮 53 **守护确认通过**。剩余风险 6 条：① D4 待重锚 → **已由 guardian 消解（784→786）**；② `cross-review --gate` 既有红（91 回归/16 阻断，需基线重锚辩论单，不擅自 `--update-baseline`）；③ 合并层不进 gate（设计边界，改基线口径须另立单）；④ `budgetUnfinished` 未知 kind→undefined（run-state.service 354/357 余 3 行）；⑤ `report.budget` 未知 kind→null（fail-closed，历史数据需人工看）；⑥ 差距 2/3/4 登记（Learnings 偏好记忆/多仓上下文/finding→候选骨架）+ 沿用（budgetAdjustment.atStep 两派口径、client visibleTriggers 词表、stableStringify 环状、sys-exec flaky）。
 
+---
+
+## 轮 54 · tooken 治理 + 治理（评审偏好回放 / cutoff.unfinished 口径 / 对标差距 1 回看 + 差距 2-4 三查）· 守护补录节
+
+> CodeLens 未向 `RSI-REVIEW-LOG-NEW.md` 追加（该文件不在写范围，收口正文剩余风险 6 已登记），由守护者补录，保证记录完整。
+
+### CodeLens 收口要点（final_output_r54.txt，16875 字符 / 108 assistant rounds / 166 tool calls）
+
+- **主题**：tooken/治理（+ 对标产品对照学习）。模式：互审诊断 → 2a（修复/增强/新功能）。
+- **差距 1 回看（R53-C1 评审合并层）**：四项实证全过 —— 真接线（cross-review import mergeFindings → clusters 进 report/md/控制台，CI static+nightly 都跑）；真读数（本仓实跑 1509→1285 簇 / mergedDuplicates 224 / multiRuleClusters 156，Σcount=1509 自洽）；gate 未放宽（runGate 仍 byRuleFile，clusters 只展示）；判据在跑（5 例回归绿）。结论：已真实落地 → 不改。
+- **差距 2-4 三查**：差距 2 Learnings 跨轮偏好记忆（存量 = `policy.lessons` + `lesson-budget.ts` + `agent-lesson-deposit.ts` = agent 行为经验，非评审偏好；grep `preference` = 0）→ **立项 R54-C1**；差距 3 多仓上下文（单仓前提不成立）→ 登记；差距 4 finding→捕获测试骨架（缺「断言来源」口径，纯骨架 = TODO 噪声且污染 rsi-tick 计数）→ 登记（下一轮候选）。
+- **R54-C1（新功能·治理·评审偏好回放）**：新 `scripts/governance/review-preferences.json`（12 条 / 4 主题：review 3、token 5、criteria 2、scope 2；每条 `{id,topic,scope[],preference,source,since?}`，source 指向真实文档）+ 新 `scripts/governance/replay-preferences.mjs`（`globToRegExp`（`**`→`.*`/`*`→`[^/]*`/`?`→`[^/]`/其余字面量转义）/ `replayPreferences`（注册表顺序、id 去重、每条带 hits）/ `validateRegister`（id kebab 唯一/topic 合法/scope 非空/preference ≥10 字/source 存在）/ CLI `--files --topic --json --check --list --help`，退出码 0/1/2）+ 根 package.json `preferences:replay` / `preferences:check`。**行为边界：只提示，不进 gate / 不删 findings**。自用：`--check` 12 条 OK；7 个改动文件回放 `7/12` 命中（token ×3 / criteria ×2 / scope ×2）。
+- **R54-C2（增强·token 治理·cutoff.unfinished 口径）**：`run-budget-copy.ts::budgetUnfinished` 加 `default: return []`（未知 kind 不再 undefined 丢字段）；`run-state.service.ts::finish` 的 budget 走 `sanitizeBudgetRecord` 并写回 `state.budget`（354→356 行，上限 357 余 1）；`run-state-report.ts` 新增 `cutoffUnfinished()` normalizer（非数组→[]、非字符串项丢弃）+ `budgetReason(…,notDone)` / `report.notDone` 同源（178→183 行）。红验证实：`TypeError: state.cutoff.unfinished.join is not a function`（legacy 非数组炸收尾）。
+- **红→绿**：首跑 2 文件 12 failed / 1 passed（13）→ 绿 13/13（5+8）；定向回归 15 文件 85 例全绿；typecheck 0 错。
+- **全量**：**543 文件 / 1632 suites / 4170 用例全绿**（基线 541·1626·4157 → +2 文件 / +6 suites / +13 例）。
+- **门禁**：env 86=86；arch PASS（2.78.0）；行数棘轮 **1278/1278**（run-state.service 356/357 余 1、run-state-report 183/300）；selfcheck **12/12**（CLI 74·引用 27；targets 467；endpoints 105·36；exports 1173·dead 3；classMethod 77→0；clientDead 25）；D4 786→788（added 2）；check-protected **0/11**；偏好自检 `--check` 12 条 OK；cross-review 回看 1509→1285 簇与 R53 一致。
+- **账本**：CAPABILITY-LEDGER.md 82528→86036 chars（头部轮 54 + 全量 543/1632/4170 + CLI 74·27 + §4 新增「评审偏好回放」行 + 棘轮/check-protected 行追加 + §5 轮 54 段 + §6 两条护栏；写前备份 + node 文本替换落盘，逐条 match-count=1 断言）。
+- **改动文件（11 路径）**：改 = package.json、run-budget-copy.ts、run-state.service.ts、run-state-report.ts、CAPABILITY-LEDGER.md；新 = review-preferences.json、replay-preferences.mjs、run-cutoff-unfinished-caliber.test.ts、preference-replay.test.ts、round54-token-governance-preferences-replay.md、round54-vitest.json。
+- **剩余风险**：① D4 待重锚 786→788（guardian 已消解）；② 差距 4 尚未立项（断言来源口径未定）；③ 偏好注册表人工维护（`--check` 只结构校验，不校验文本与代码事实一致）；④ 写工具白名单与写范围声明不一致（edit_file 拒绝 CAPABILITY-LEDGER.md，需 guardian 核对）；⑤ `state.budget` 回写（历史脏行收尾时被改写，预期语义）；⑥ 沿用（cross-review --gate 基线脱节 91 回归/16 阻断需辩论单、budgetAdjustment.atStep 两派、client visibleTriggers、stableStringify 环状、sys-exec flaky、RSI-REVIEW-LOG-NEW.md 不在写范围）。
 
 ---
 
-## 对账表模板（v2 · 7 列 · 含「自用状态」）
+### 轮 54 · 守护独立复验（商汤小浣熊）
 
-> 来源：v4 §13「任务交付」的跨轮汇总对账表（7 列）。R2-C2 起新轮次照此填；**历史轮次表（6 列）不回改**——
-> 回填历史表等于篡改当时结论，只在新表里写全。示例与逐列口径见外部评审目录
-> `codelens-进化评审-2026-12-25/跨轮对账表.md`。
+- **独立全量复跑**：`docs/review/guardian-round54-vitest.json` —— **543 文件 / 1632 suites / 4170 用例全绿（failed 0 / failedFiles 0）**；与 CodeLens 读数逐字一致。
+- **typecheck / build**：受管 node 复跑 0 错 / 0 错（TYPECHECK_OK / BUILD_OK，exit 0）。
+- **静态门禁链**：env 文档闸 **86=86**；arch PASS（2.78.0）；行数棘轮 **1278/1278 / 0 越线**（存量豁免 91 件）；扫描器自证 **12/12**（targets 467；endpoints 105·36；exports 1173·dead 3；classMethod 77→0；clientDead 25）。
+- **D4 独立复现**（受管 node 内联 analyze）：基线 786 / 现扫 **788**；drift 0 / missing 0 / added **2**（`tests/run-cutoff-unfinished-caliber.test.ts`、`tests/scripts/preference-replay.test.ts`）—— 与 CodeLens dry-run 一致。
+- **check-protected 全集**（本轮 11 改动路径）：**0/11 命中**（baseline 786）。
+- **D4 重锚**：786→**788** 已由 guardian `--apply`（审计 `reanchor-my1cimzq-lix5`：before 786 / after 788 / protectedDelta 2 / hashDelta 2 / anomaly false；备份 `.self-upgrade/baseline.json.bak.2026-12-24T09-15-00-707Z`）；审计判据 `tests/baseline-audit-tools.test.ts` **2/2 绿**。
+- **账本**：`CAPABILITY-LEDGER.md` **121985 B（86036 chars）**（轮 54 段核对通过：头部/§4 评审偏好回放行/§5 轮 54 段/§6 两条护栏/棘轮 1278/check-protected 0/11）。
+- **新判据独立复跑**：3 文件 **15/15 绿**（baseline-audit-tools 2 + run-cutoff-unfinished-caliber 5 + preference-replay 8）。
+- **结论**：轮 54 **守护确认通过**。剩余风险 6 条：① D4 待重锚 → **已由 guardian 消解（786→788）**；② 差距 4 尚未立项（断言来源口径未定）；③ 偏好注册表人工维护（`--check` 只结构校验）；④ 写工具白名单与写范围声明不一致（edit_file 拒绝 CAPABILITY-LEDGER.md）；⑤ `state.budget` 回写（历史脏行收尾改写）；⑥ 沿用（cross-review --gate 91/16、budgetAdjustment.atStep、client visibleTriggers、stableStringify 环状、sys-exec flaky）。
 
-| 编号 | 所属轮次 | 类型（修复·精炼·增强·重构·新功能） | 来源（空转/裸奔/未接线/结构债/需求） | 处理 | 自用状态 | 验收状态 |
+---
+
+## 轮 55 · tooken 治理 + 治理（finding → 复现判据 / 对标差距 4 落地 + 差距 5-8 诊断）· 守护补录节
+
+> CodeLens 未向 `RSI-REVIEW-LOG-NEW.md` 追加（不在写范围），由守护者补录。
+
+### CodeLens 收口要点（final_output_r55.txt，14658 字符 / 92 assistant rounds / 131 tool calls / 27.8 分钟）
+
+- **主题**：tooken/治理（+ 对标产品对照学习：轮 55 新素材 Greptile TREX / Sonar AI CodeFix / GitHub Copilot code review）。模式：互审诊断 → 2c（新功能）。
+- **差距 4-8 三查**：差距 4 finding→捕获测试（存量 `server/candidates/*.spec.json` 34 份是候选题非复现；grep `repro`=0；cross-review finding 无下游消费者）→ **立项 R55-C1**；差距 5 gate 债务/risky releases（有读数 `gate.regressions[]` 91 回归/16 阻断、无台账）→ **登记**（与 R53 基线重锚辩论单合并，证据 `round55-gate-probe.json`）；差距 6 指令文件族同步（`--sync-from` 无入口，手工成本≈0）→ 登记；差距 7 自适应审查强度 → **立场：不因风险降级门禁**（不立项）；差距 8 token 预算 → **回看完成**（R54-C1 回放实跑命中 5/12 条，省 37.1 KB 重读，5 条全部本轮生效）。
+- **R55-C1（新功能·治理·finding → 复现判据）**：新 `scripts/review/lib/repro-spec.mjs`（280 行；`isMachineReadable`/`buildReproSpec`/`slugFor`/`renderReproScript`/`runReproSpec`/`selectFindings`/`checkTemplates`；度量模板阈值引用引擎 `THRESHOLDS` 同源）+ 新 `scripts/review/repro-test.mjs`（193 行；CLI `--report/--rule/--severity/--limit/--out-dir/--run/--json/--check`；out-dir 护栏 `insideCandidates` → exit 2；manifest 落盘）+ 根 package.json `review:repro`。口径：只对**机读 finding**（rule + file + 正整数 line）生成；度量族 4 条 kind=metric、rule-hit 25 条、项目级 2 条 `unsupported-rule` 如实跳过；**先红后绿**；不改 gate 口径、不删 finding、**不写 `server/candidates`**（永不 `.spec.json`，防假候选进 rsi-tick 题集）。
+- **R55-C2（增强·治理）**：偏好注册表 12→**14 条**（`review-repro-criteria-machine-readable` / `scope-repro-out-dir`，source 指向轮 55 doc）；`--check` → `[OK] 14 条 / 4 主题 / source 全部存在`；protected 判据 `preference-replay.test.ts`（8 例）未改仍绿。
+- **红→绿**：新判据 `server/tests/scripts/repro-test.test.ts`（10 例/217 行）首跑 **10 failed** → 绿 **10 passed**（中途 9/1 → 修 `counts.skipped`/`notMachineReadable` 两种口径分开数，不合并）。
+- **自用真跑**：真报告 1509 条 → 选中 12 条 P1 **全 RED**（例 `L2Q-empty-catch @ client/src/lib/device-store.ts:30`）；度量族 3 条 RED（cyclomatic 23/26/16，判据 <16）；`--check` OK（4 度量/25 规则/2 不支持）；`rsi-tick` 候选数本轮前后未变（34 份 spec 未动）。
+- **全量**：**544 文件 / 1637 suites / 4180 用例全绿**（基线 543·1632·4170 → +1 文件 / +5 suites / +10 例）。
+- **门禁**：env 86=86；arch PASS（2.78.0）；行数棘轮 **1279/1279**（新判据 217 行）；selfcheck **12/12**（CLI 75·引用 28）；D4 **788→789**（added 1）；check-protected **0/12**；账本回填后敏感判据 28 例复跑绿（persona 3 + preference-replay 8 + scan-capabilities 17）。
+- **账本**：CAPABILITY-LEDGER.md 121985→**126087 B**（头部轮 55 + 全量 544/1637/4180 + CLI 75·28 + §4 复现判据生成器行 + §5 轮 55 段 + §6 两条维护口径；`_r55_apply_ledger.mjs` 带备份落盘，锚点断言恰好命中 1 次）。
+- **改动文件（12 个）**：新 repro-spec.mjs / repro-test.mjs / repro-test.test.ts / round55-token-governance-repro-criteria.md / round55-cross-review.json / round55-gate-probe.json / round55-baseline-vitest.json / round55-vitest.json / repro/manifest.json（+15 个 `.repro.mjs`）；改 package.json / review-preferences.json / CAPABILITY-LEDGER.md。
+- **剩余风险 5 条**：① 行号锚定（修复引起行号漂移 → 判据提前转 GREEN 假绿面；约定修复后重跑 cross-review 重新生成）；② 同源判据（rule-hit 用引擎规则本身复判，规则变则判据变；`--check` 钉模板↔引擎阈值）；③ gate 债务 91 回归/16 阻断未清（只落证据未动 review-baseline.json，待辩论单）；④ manifest 是「最近一次生成」非累积台账（同 slug 幂等覆盖）；⑤ 生成产物可重跑（手改会被覆盖）。
+
+---
+
+### 轮 55 · 守护独立复验（商汤小浣熊）
+
+- **独立全量复跑**：`docs/review/guardian-round55-vitest.json` —— **544 文件 / 1637 suites / 4180 用例全绿（failed 0 / failedFiles 0）**；与 CodeLens 逐字一致。
+- **typecheck / build**：0 错 / 0 错（TYPECHECK_OK / BUILD_OK，exit 0）。
+- **静态门禁链**：env **86=86**；arch PASS（2.78.0）；行数棘轮 **1279/1279 / 0 越线**；扫描器自证 **12/12**（clientDead 25）。
+- **D4 独立复现**：基线 788 / 现扫 **789**；drift 0 / missing 0 / added **1**（`tests/scripts/repro-test.test.ts`）—— 与 CodeLens 一致。
+- **check-protected**（12 改动路径）：**0/12 命中**（baseline 788）。
+- **D4 重锚**：788→**789** 由 guardian `--apply`（审计 `reanchor-my1e2uw9-0fi1`：before 788 / after 789 / protectedDelta 1 / hashDelta 1 / anomaly false；备份 `.self-upgrade/baseline.json.bak.2026-12-24T09-58-43-685Z`）。
+- **判据独立复跑**：3 文件 **20/20 绿**（baseline-audit-tools 2 + repro-test 10 + preference-replay 8）。
+- **账本**：`CAPABILITY-LEDGER.md` **126087 B**（轮 55 段 6 处提及核对通过）；偏好注册表 14 条；`docs/review/repro/` 16 项（15 repro + manifest）。
+- **结论**：轮 55 **守护确认通过**。剩余风险 5 条：① 行号锚定假绿面（修复后重跑 cross-review 重生成）；② 同源判据（规则变则判据变，`--check` 钉阈值）；③ gate 债务 91/16（待基线重锚辩论单）；④ manifest 覆盖非累积；⑤ 生成产物可重跑（手改被覆盖）。
+---
+
+## 轮 56 · tooken 治理 + 治理（gap 债务只读台账 R56-C2 + 复现判据复检 R56-C1 + 偏好 16 条 R56-C3）· 守护补录节
+
+> CodeLens 未向 `RSI-REVIEW-LOG-NEW.md` 追加（不在写范围），由守护者补录。
+
+### CodeLens 收口要点（final_output_r56.txt，10956 字符 / 59 assistant rounds / 93 tool calls / 26.0 分钟）
+
+- **主题**：tooken/治理（+ 对标产品对照学习：轮 56 新素材 Semgrep / Graphite）。模式：互审诊断 → 2a 增强（R56-C1）→ 2c 新功能（R56-C2）→ 增强回填（R56-C3）。
+- **差距 4 回看（优先）**：R55-C1 的 manifest `state` 是生成时刻快照、无复检入口（复现判据退化成一次性快照）→ **立项 R56-C1**：`repro-spec.mjs` 增 `VERIFY_SCHEMA` + `verifyManifest`（读 manifest → 逐条 `runReproSpec` → still-red/fixed/error；**fixed 不自动销账**）；`repro-test.mjs` 增 `--verify`/`--manifest`（`--json` → `codelens-repro-verify/v1`；exit 0 全仍红 / 1 有 fixed 或 error / 2 manifest 缺或结构不对）；根 package.json 增 `review:repro:verify`。判据 `repro-verify.test.ts`（8 例，红 8 → 绿 8）。**自用：`--verify --json` → 真 manifest 12/12 still-red / fixed 0 / error 0（exit 0）= R55 判据有效未漂移；只读（manifest 逐字节不变）。**
+- **差距 5（候选立项）**：`cross-review --gate` 的 91 回归 / 16 阻断只在 stdout（无台账 / 无快照时间 / 无轮次对账）→ **立项 R56-C2**：新 `scripts/review/lib/gate-debt.mjs`（`buildGateDebt`：按 gate 口径 rule+file 聚簇 → totals/byRule/items（blocking 按 failOn 默认 P0,P1）；`no-gate` 如实拒绝；`compareDebt`：added/grown/shrunk/cleared）+ 新 `scripts/review/gate-debt.mjs`（`--report`/`--out`/`--compare`/`--json`/`--check`；**`--out` 指向 `review-baseline.json` → exit 2 拒绝**；`--out` 已存在 → 自动对账）+ 根 package.json `review:debt`。判据 `gate-debt.test.ts`（7 例，红 7 → 绿 7）。**自用：真跑 `cross-review --gate --quiet --json round56-gate-probe.json`（exit 1）→ 台账落盘 91 回归 / 16 阻断（P1 16 / P2 20 / P3 55），阻断 Top `L2Q-empty-catch 11`/`X2L-cross-hotspot 5`；二跑幂等对账 0/0/0/0。**
+- **R56-C3（增强 · 口径回填）**：偏好注册表 14 → **16 条**（`review-repro-verify-readonly` / `review-gate-debt-readonly`）；`--check` → `[OK] 16 条 / 4 主题 / source 全部存在`；protected 判据 `preference-replay.test.ts` 不改仍绿。
+- **差距 6-10 三查**：6（`--sync-from`）手工成本≈0 → **登记（维持）**；7（自适应强度）**立场不变**：不因风险降级门禁；8（token 预算）**回看**：回放 **9/16 条命中**（含本轮两条新口径当场生效），R55-C1 产物 ~38 KB 自动化 vs 手工 ≈3h；9（修复 hint）**立场 + 登记**：诊断/修复分离是刻意设计（防越权写码）；10（学习回填）**登记**（无真实数据源）。
+- **全量**：**546 文件 / 1644 suites / 4195 用例全绿**（基线 544·1637·4180 → +2 文件 / +7 suites / +15 例，新红 0）。
+- **门禁**：env 86=86；arch PASS（2.78.0）；行数棘轮 **1281/1281**（新判据 188/161 行 ≤300）；selfcheck **12/12 PASS**（CLI 76）；D4 **789→791**（added 2：`gate-debt.test.ts` + `repro-verify.test.ts`，只提案交 guardian `--apply`）；check-protected **0/17 命中**；0 client 改动；未写 `server/src` / `.self-upgrade/` / `server/candidates`。
+- **账本**：CAPITAL-LEDGER.md 126087→**131945 B**（头部轮 56 + 全量 546/1644/4195 + CLI 76 + §4 两行（复现判据复检 / gate 债务台账）+ §5 轮 56 段 + §6 两条维护口径；`_r56_apply_ledger.mjs` 10 处 patch 锚点唯一，备份 `2026-12-24T10-29-01-455Z__CAPABILITY-LEDGER.md.bak`）。
+- **改动文件（17 个）**：新 repro-verify.test.ts / gate-debt.test.ts / lib/gate-debt.mjs / gate-debt.mjs / round56-token-governance-gate-debt.md / gate-debt.json / round56-gate-probe.json / round56-baseline-vitest.json / round56-vitest.json；改 repro-spec.mjs / repro-test.mjs / review-preferences.json / package.json / CAPABILITY-LEDGER.md。
+- **剩余风险 5 条**：① `--verify` fixed 不自动销账（可能修好/可能行号漂移）→ exit 1 强制人看；② `gate-debt.json` 每次覆盖上一份（compare 保留 prev 计数与明细），多轮历史不留档；③ gate 债务仍红（91/16，`--gate` exit 1）—— 台账只记录不修复，「重锚 vs 清债」辩论待立文档；④ compare 键是 rule+file（与 gate 同口径）→ 行级增减看不到；⑤ repro manifest 与 gate 债务尚未打通（blocking 条目 ↔ 复现判据覆盖度未算）。
+
+---
+
+### 轮 56 · 守护独立复验（商汤小浣熊）
+
+- **独立全量复跑**：`docs/review/guardian-round56-vitest.json` —— **546 文件 / 1644 suites / 4195 用例全绿（failed 0 / failedFiles 0）**；与 CodeLens 逐字一致。
+- **typecheck / build**：0 错 / 0 错（`npx --no-install tsc --noEmit` / `npx --no-install tsc`，cwd=server，exit 0）。
+- **静态门禁链**：env **86=86**；arch PASS（2.78.0）；行数棘轮 **1281/1281 / 0 越线**；扫描器自证 **12/12 PASS**（clientDead 25）。
+- **D4 独立复现**：基线 789 / 现扫 **791**；drift 0 / missing 0 / added **2**（`tests/scripts/gate-debt.test.ts` + `tests/scripts/repro-verify.test.ts`）—— 与 CodeLens 一致。
+- **check-protected**（14 核心改动文件）：**0/14 命中 protected**（baseline 789）。
+- **D4 重锚**：789→**791** 由 guardian `--apply`（审计 `reanchor-my1fswq5-oyl3`：before 789 / after 791 / protectedDelta 2 / hashDelta 2 / anomaly false；备份 `.self-upgrade/baseline.json.bak.2026-12-24T10-46-58-729Z`）。
+- **判据独立复跑**：4 文件 **33/33 绿**（repro-verify 8 + gate-debt 7 + preference-replay 8 + repro-test 10）。
+- **账本**：`CAPABILITY-LEDGER.md` **131945 B**（轮 56 段 R56-C1/C2/C3 核对通过）；偏好注册表 16 条；`docs/review/gate-debt.json` 台账（91/16）存在。
+- **结论**：轮 56 **守护确认通过**。剩余风险 5 条：① `--verify` fixed 不自动销账（exit 1 强制人看）；② 台账单份覆盖、多轮历史不留档；③ gate 债务 91/16 仍红（台账只记录不修复，辩论待立文档）；④ compare 键 rule+file（行级增减看不到）；⑤ repro manifest 与 gate 债务未打通。
+---
+
+## 轮 57 · tooken 治理 + 治理（gate 债务只读对账 R57-C1 + 行号漂移识别 R57-C2 + 覆盖度 R57-C3 + agent 任务单 R57-C4 + 偏好 20 条 R57-C5）· 守护补录节
+
+> CodeLens 未向 `RSI-REVIEW-LOG-NEW.md` 追加（不在写范围），由守护者补录。
+
+### CodeLens 收口要点（final_output_r57.txt，18110 字符 / 112 assistant rounds / 145 tool calls / 34.3 分钟）
+
+- **主题**：tooken/治理（+ 对标产品对照学习：轮 57 新素材 Qodo + Semgrep Mandoline 深化）。模式：互审诊断 → 2a 增强（R57-C1 · C2）→ 2c 新功能（R57-C3 · C4）→ 增强回填（R57-C5）。
+- **差距 5 回看（优先）**：R56 台账只有「写新台账时顺带 compare」，无只读对账入口 → **立项 R57-C1**：`lib/gate-debt.mjs` 增 `RECONCILE_SCHEMA` + `reconcileDebt`；`gate-debt.mjs` 增 `--reconcile`/`--ledger`（0/0/0/0 exit 0 / 有漂移 exit 1 / 错 exit 2；只读不写台账；`--ledger` 指基线 → exit 2）；`package.json` `review:debt:reconcile`。判据 `gate-debt-reconcile.test.ts`（7 例，红 6 → 绿 7）。**自用：`--reconcile --report round57-gate-probe.json` → 0/0/0/0（无漂移）exit 0 = R56 台账第一次后续轮次对账。**
+- **差距 11（新）**：复现判据锚 file:line、`--verify` 把「不再红」一律记 fixed（行号漂移假绿面）→ **立项 R57-C2**：`runReproSpec` rule-hit 回 `otherLines`；`verifyManifest` 增 `drifted`（不再红 + 同规则仍命中同文件其他行 → state `drifted`；counts 形状不变、fixed 含 drifted；ok 口径不变）；CLI `[DRIFTED]` 标签 + summary。判据 `repro-drift.test.ts`（7 例，红 7 → 绿 7）。**自用：真 manifest `--verify` → 12 still-red / 0 fixed / 0 drifted。**
+- **差距 4 续（R56 剩余风险 ⑤）**：两本账未打通 → **立项 R57-C3**：`lib/gate-debt.mjs` 增 `COVERAGE_SCHEMA` + `buildDebtCoverage`（rule+file 覆盖 / 只算 blocking / stale 单列 / ratio 定义 / 坏输入 ok=false）；`gate-debt.mjs` 增 `--coverage`/`--manifest`（只读、幂等、exit 0 报告 / exit 2 错）；`package.json` `review:debt:coverage`。判据 `debt-repro-coverage.test.ts`（8 例，红 7 → 绿 8）。**自用：`--coverage` → blocking 16 → covered 2 / uncovered 14（ratio 0.125）；manifest 12 条 / 7 键 / stale 5。**
+- **差距 9 续 / 13**：Qodo agent prompt 只读版 → **立项 R57-C4**：`repro-spec.mjs` 增 `renderAgentPrompt`（still-red 逐条 rule/file:line/symbol/证据/判据/rule.fix 建议 + 漂移段 + 已不再红段 + 复检命令 + 只读边界）；`repro-test.mjs` 增 `--prompt`（隐含 verify；`--json` 时 prompt 为字段）；`package.json` `review:repro:prompt`。判据 `repro-agent-prompt.test.ts`（6 例，红 6 → 绿 6）。**自用：`--verify --prompt` → 12 条 still-red 任务单（含 rule.fix + 复检命令）exit 0。**
+- **R57-C5（增强 · 口径回填）**：偏好注册表 16 → **20 条**（`review-gate-debt-reconcile-readonly`/`review-repro-drift-not-fixed`/`review-debt-repro-coverage-readonly`/`review-agent-prompt-readonly`）；`--check` → `[OK] 20 条 / 4 主题 / source 全部存在`；protected `preference-replay.test.ts` 8 例不改仍绿。
+- **差距 6/7/8/12/14**：6 登记 · 7 立场不变（不因风险降级门禁）· 8 回看（回放 **13/20 条命中**，改动 10 文件）· 12 **立场**（确定性 AST 规则无置信度参数，丢命中 = 静默洗绿，分层 = `--fail-on P0,P1`；不做 Qodo judge 置信度过滤）· 14 **登记**（跨仓 triage 不适用，单仓前提）。
+- **全量**：**550 文件 / 1657 suites / 4223 用例全绿**（基线 546·1644·4195 → +4 文件 / +28 例，新红 0）。
+- **门禁**：env 86=86；arch PASS（2.78.0）；行数棘轮 **1285/1285**（新判据 165/180/196/143 行 ≤300）；selfcheck **12/12 PASS**（CLI 76）；D4 **791→795**（added 4：`gate-debt-reconcile`/`repro-drift`/`debt-repro-coverage`/`repro-agent-prompt`，只提案交 guardian `--apply`）；check-protected **0/29 命中**；0 `server/src` 改动；未写 `.self-upgrade/` / `server/candidates`。
+- **账本**：CAPABILITY-LEDGER.md 131945→**138889 B**（头部轮 57 + 全量 550/1657/4223 + CLI 76 + §4 既有行更新（生成器补 drifted/--prompt、复检补 drifted、台账补 --reconcile/--coverage、偏好回放 20 条 + 13/20 命中）+ §5 轮 57 段 + §6 五条维护口径；`_r57_apply_ledger.mjs` 9 处 patch 锚点唯一 + 小修 `_r57_ledger_fix.mjs`（0/23→0/29），备份 `2026-12-24T11-35-00-713Z__CAPABILITY-LEDGER.md.bak`）。
+- **改动文件（29 个）**：新 gate-debt-reconcile.test.ts / repro-drift.test.ts / debt-repro-coverage.test.ts / repro-agent-prompt.test.ts / round57-token-governance-debt-reconcile.md / round57-gate-probe.json / round57-baseline-vitest.json / round57-vitest.json；改 lib/gate-debt.mjs / gate-debt.mjs / lib/repro-spec.mjs / repro-test.mjs / review-preferences.json / package.json / CAPABILITY-LEDGER.md。
+- **剩余风险 6 条**：① `--reconcile` 对账基准是单份台账（`gate-debt.json` 每次覆写，多轮快照不留档）；② 覆盖度只到 rule+file（`X2L-cross-hotspot` 项目级综合规则 → `unsupported-rule`，覆盖度天然卡 11/16 上限，本轮 2/16 远未到顶）；③ 覆盖 ≠ 仍红（`--coverage` 只答「有没有判据」，`--verify` 答「是否仍红/漂移」，口径分离别混读）；④ 漂移识别只覆盖 rule-hit（metric 判据按 symbol 锚定，改名/拆分走 fixed 要人确认）；⑤ gate 债务仍红（91/16 未清，`--gate` exit 1；台账/对账/覆盖度只记录不修复，「重锚 vs 清债」辩论仍待立文档）；⑥ agent 任务单是只读交接件（不含执行保证，prompt 不带 diff 上下文）。
+
+---
+
+### 轮 57 · 守护独立复验（商汤小浣熊）
+
+- **独立全量复跑**：`docs/review/guardian-round57-vitest.json` —— **550 文件 / 1657 suites / 4223 用例全绿（failed 0 / failedFiles 0）**；与 CodeLens 逐字一致。
+- **typecheck / build**：0 错 / 0 错（`npx --no-install tsc --noEmit` / `npx --no-install tsc`，cwd=server，exit 0）。
+- **静态门禁链**：env **86=86**；arch PASS（2.78.0）；行数棘轮 **1285/1285 / 0 越线**；扫描器自证 **12/12 PASS**（CLI 76）。
+- **D4 独立复现**：基线 791 / 现扫 **795**；drift 0 / missing 0 / added **4**（`gate-debt-reconcile`/`repro-drift`/`debt-repro-coverage`/`repro-agent-prompt`）—— 与 CodeLens 一致。
+- **check-protected**（15 核心改动文件）：**0/15 命中 protected**（baseline 791）。
+- **D4 重锚**：791→**795** 由 guardian `--apply`（审计 `reanchor-my1i4x1j-rxpt`：before 791 / after 795 / protectedDelta 4 / hashDelta 4 / anomaly false；备份 `.self-upgrade/baseline.json.bak.2026-12-24T11-52-18-244Z`）。
+- **判据独立复跑**：8 文件 **61/61 绿**（新判据 4 文件 28 例 + protected 4 文件 33 例）。
+- **账本**：`CAPABILITY-LEDGER.md` **138889 B**（轮 57 段 R57-C1/C2/C3/C4/C5 核对通过）；偏好注册表 20 条。
+- **结论**：轮 57 **守护确认通过**。剩余风险 6 条：① 对账基准单份台账（多轮快照不留档）；② 覆盖度卡 11/16 上限（项目级规则 unsupported）；③ 覆盖 ≠ 仍红（两工具口径分离）；④ 漂移识别只覆盖 rule-hit（metric 走 fixed）；⑤ gate 债务 91/16 仍红（辩论待立文档）；⑥ agent 任务单只读交接件（无执行保证）。
+---
+
+## 轮 58 · tooken 治理 + 治理（gate 债务历史快照 R58-C2 + 覆盖度可盖上限 R58-C3 + 任务单闭环元数据 R58-C4 + 改动文件范围过滤 R58-C5/C6 + 辩论文档 R58-C1 + 偏好 25 条 R58-C7）· 守护补录节
+
+> CodeLens 未向 `RSI-REVIEW-LOG-NEW.md` 追加（不在写范围），由守护者补录。
+
+### CodeLens 收口要点（final_output_r58.txt，21425 字符 / 131 assistant rounds / 164 tool calls / 47.1 分钟）
+
+- **主题**：tooken/治理（+ 对标产品对照学习：轮 58 新素材 DeepSource —— 增量分析 / baseline=技术债 / 5 维报告卡 / 按类别质量闸 / 纵向趋势。**不照抄**）。模式：互审诊断 → 2a 增强（R58-C3 · C4）→ 2a 修复（R58-C6）→ 2c 新功能（R58-C2 · C5）→ 2a 文档（R58-C1）→ 增强回填（R58-C7）。
+- **差距 5 续（优先）**：「重锚 vs 清债」无文档（preference `review-gate-baseline-debate` 要求单独立单；`--gate` exit 1 持续 4 轮；对账 0/0/0/0）→ **立项 R58-C1**：立 `docs/review/round58-gate-baseline-debate.md`（91/16 事实 + P1 16 = L2Q-empty-catch 11 + X2L-cross-hotspot 5 + 对账 0/0/0/0 ×2 + 历史 trend Δ 0/0 + 可盖上限 11/16；三选项 A 重锚 / B 豁免 / C 清债 收益成本 + 立场 + 唯一合法重锚触发 + DeepSource 对照）。**结论：不重锚（棘轮只许下降）· 不豁免 · 清债另立单（blocking 优先：L2Q-empty-catch 11 → X2L-cross-hotspot 5）· 工具只记录不修复。**
+- **差距 19（新 · DeepSource 纵向趋势）**：`gate-debt.json` 单份覆盖（`--out` 覆写），无纵向序列 → **立项 R58-C2**：`lib/gate-debt.mjs` 增 `HISTORY_SCHEMA` + `snapshotFileName` + `buildDebtHistory`（series + 逐快照差 + 首末 trend；1 份 → trend null）；`gate-debt.mjs` 增 `--snapshot`（**append-only**：snapshotAt 取 report.generatedAt；同 snapshotAt → exit 2 拒绝覆写）/`--history`（只读）/`--history-dir`（指 scripts/review → exit 2）；`package.json` `review:debt:snapshot`/`review:debt:history`。判据 `gate-debt-history.test.ts`（7 例，红 6/1 → 绿 7）。**自用：回填 R56/R57 台账 + 本轮快照 = `gate-debt-history/` 2 份快照 · trend Δ 0/0**（R55-58 四轮读数一致第一次机器可查）。
+- **差距 4 续（R57 剩余风险 ②）**：覆盖度 16 → 2/14（ratio 0.125）无「上限」口径，5 条 X2L 本来就不可能有判据 → **立项 R58-C3**：`buildDebtCoverage` 增 `unsupportedBlocking` / `coverable` / `coverableCovered` / `coverableRatio` + `unsupportedRule`；`UNSUPPORTED_RULES` 从 `repro-spec.mjs` 导入（单一事实源）；CLI `--coverage` 文本增「可盖上限」行 + 未覆盖项「（项目级·按设计不生成）」标记。判据 `debt-coverage-cap.test.ts`（6 例，红 6 → 绿 6）。**自用：coverable 11/16 · unsupportedBlocking 5 · coverableCovered 2 · coverableRatio 0.1818**（上限口径取代「ratio 0.125 = 几乎全裸奔」误读）。
+- **差距 9 续**：任务单有复检命令但无闭环元数据（消费方 / 关闭条件 / 销账路径）→ **立项 R58-C4**：`renderAgentPrompt` 增「## 闭环（复检元数据）」段（复检命令 / 消费方 / 关闭条件 / 当前读数 / readyToClose）；`--verify` JSON 增 `closure`（verifyCommand / consumer / closeWhen / open / fixed / drifted / error / readyToClose）；`readyToClose = stillRed===0 && error===0`（不自动销账口径不变）。判据 `repro-prompt-closure.test.ts`（6 例，红 6 → 绿 6）。**自用：`--verify --prompt` 73 行 · stillRed 12 / fixed 0（drifted 0）/ error 0 · readyToClose 否**；protected `repro-verify`(8) + `repro-agent-prompt`(6) + `repro-drift`(7) + `repro-test`(10) = **37 passed 零改动**。
+- **差距 15（新 · DeepSource 增量分析）**：`--changed --base` 依赖 git diff，本仓无 `.git` → 返回 null；无 git 时 `--changed` 静默退全量 + gate 走 changed 口径（探针 regressions 194 vs 真 gate 91/16）= 口径错配 → **立项 R58-C5（新功能）+ R58-C6（修复）**：`--files a,b`（csv）→ `mode='scoped'` / `scope{requested,matched,files}` / `projectLevel=false`（项目级 import-cycle 跳过）；未知路径 exit 2；`--gate` / `--update-baseline` + `--files` → **exit 2 拒绝**；`--files` + `--changed` 互斥 → exit 2；`--changed` 无 diff → **fail-closed exit 2**；`package.json` `review:scoped`。判据 `cross-review-files-scope.test.ts`（6 例，红 5/1 → 绿 6）+ `cross-review-changed-guard.test.ts`（3 例，红 3 → 绿 3）。**自用：`--files <2 文件>` → mode=scoped / 2 文件 / 8 finding / projectLevel=false；`--files --gate` → exit 2；`--changed` 改前 mode full + gate changed = 194 假 regressions → 改后 exit 2**。
+- **差距 16 / 17 立场 + 18 对照**：16 不豁免既有 gate 红（不照抄 DeepSource baseline=技术债模式）· 17 pass/fail 硬闸不是 5 维评分卡（评分卡弱化 fail-closed）· 18 方向一致（`--fail-on P0,P1` + 行数棘轮 + 覆盖率地板），无差距。
+- **R58-C7（增强 · 口径回填）**：偏好注册表 20 → **25 条**（`review-gate-debt-history-readonly` / `review-debt-coverage-cap-unsupported` / `review-agent-prompt-closure-meta` / `review-review-files-scope` / `review-gate-debt-not-reanchored`）；`--check` → `[OK] 25 条 / 4 主题 / source 全部存在`；回放本轮 14 改动文件 → **命中 20/25 条**（含 5 条新口径）；protected `preference-replay.test.ts`（8 例）仍绿。
+- **全量**：**555 文件 / 1671 suites / 4251 用例全绿**（基线 550·1657·4223 → +5 文件 / +28 例，新红 0）。
+- **门禁**：env 86=86；arch PASS（2.78.0）；行数棘轮 **1290/1290 / 0 越线**（新判据 197/190/168/115/53 行 ≤300，存量豁免 91 件）；selfcheck **12/12 PASS**（CLI 76）；D4 **795→800**（added 5：`gate-debt-history`/`debt-coverage-cap`/`repro-prompt-closure`/`cross-review-files-scope`/`cross-review-changed-guard`，只提案交 guardian `--apply`）；check-protected **0/20 命中**；0 `server/src` 改动；未写 `.self-upgrade/` / `server/candidates`；写范围 `server/tests`、`scripts/`、`docs/`、`CAPABILITY-LEDGER.md`、根 `package.json`。
+- **账本**：CAPABILITY-LEDGER.md 138889→**143806 B**（头部轮 58 + 全量 555/1671/4251 + §4 既有行更新（生成器补 closure、台账补 --snapshot/--history/--coverage 可盖上限、偏好回放 25 条 + 20/25 命中）+ §4 新增「双向审查范围过滤（R58-C5/C6）」行 + §6 六条维护口径（历史快照/可盖上限/闭环元数据/范围过滤/基线立场/注册表 25 条）；`_r58_apply_ledger.mjs` 8 处 patch 锚点唯一命中，备份 `codelens-run/backups/…CAPABILITY-LEDGER.md.bak`）。
+- **改动文件（33 个，含临时探针）**：核心 20 —— 新 5 判据 + 改 lib/gate-debt.mjs / gate-debt.mjs / lib/repro-spec.mjs / repro-test.mjs / cross-review.mjs / review-preferences.json / package.json / CAPABILITY-LEDGER.md + 主文档 / 辩论文档 / 2 份历史快照 / gate-probe / baseline-vitest / vitest。
+- **剩余风险 8 条**：① 历史快照依赖 `report.generatedAt`（同报告二跑必然同名 → append-only 拒绝 = 预期；无 generatedAt 退 `new Date()`；历史目录无自动清理/保留期）；② `--history` 不做深校验（只认 items+totals，字段缺省按 0，坏 JSON → exit 2）；③ 上限口径依赖 `UNSUPPORTED_RULES`（新增项目级规则须同步 repro-spec.mjs；单事实源已定但需人工记住同步）；④ `--files` 只覆盖 SCAN_SCOPES（server/src · client/src · desktop），root scripts/、server/tests 不在扫描面；越出 → exit 2；⑤ `--changed` 的 git 路径本轮未实跑（无 .git，只验证 fail-closed 分支，判据用 skipIf(hasGit)）；⑥ gate 债务仍红（91/16 未清，`--gate` exit 1；本轮只立立场，**清债执行单仍未立**）；⑦ 闭环元数据不含执行保证（closure 只答「复检口径上是否可关闭」；修没修好仍由 `--verify` 回答；`--prompt` 不带 diff 上下文）；⑧ scoped 报告不是全量结论（项目级规则跳过 + projectLevel=false；人读 scoped 报告须记住此边界）。
+
+---
+
+### 轮 58 · 守护独立复验（商汤小浣熊）
+
+- **独立全量复跑**：`docs/review/round58-guardian-vitest.json` —— **555 文件 / 1671 suites / 4251 用例全绿（failed 0）**；与 CodeLens 逐字一致。
+- **typecheck / build**：0 错 / 0 错（`npx --no-install tsc --noEmit` / `npx --no-install tsc`，cwd=server，exit 0）。
+- **静态门禁链**：env **86=86**；arch PASS（2.78.0）；行数棘轮 **1290/1290 / 0 越线**；扫描器自证 **12/12 PASS**（CLI 76）。
+- **D4 独立复现**：基线 795 / 现扫 **800**；drift 0 / missing 0 / added **5**（`gate-debt-history`/`debt-coverage-cap`/`repro-prompt-closure`/`cross-review-files-scope`/`cross-review-changed-guard`）—— 与 CodeLens 一致。
+- **check-protected**（20 核心改动文件）：**0/20 命中 protected**（baseline 795）。
+- **D4 重锚**：795→**800** 由 guardian `--apply`（审计 `reanchor-my1m74o7-2lxh`：before 795 / after 800 / protectedDelta 5 / hashDelta 5 / anomaly false；备份 `.self-upgrade/baseline.json.bak.2026-12-24T13-45-59-907Z`）。
+- **判据独立复跑**：5 新判据文件 **28/28 绿**（gate-debt-history 7 + debt-coverage-cap 6 + repro-prompt-closure 6 + cross-review-files-scope 6 + cross-review-changed-guard 3）。
+- **账本**：`CAPABILITY-LEDGER.md` **143806 B**（轮 58 段 R58-C1/C2/C3/C4/C5/C6/C7 核对通过：头部轮 58 + 全量 555/1671/4251 + §4 新增范围过滤行 + §6 六条）；偏好注册表 25 条。
+- **结论**：轮 58 **守护确认通过**。剩余风险 8 条：① 历史快照依赖 generatedAt（同报告同名 = append-only 拒绝预期；无自动清理/保留期）；② `--history` 不做深校验；③ 上限口径依赖 UNSUPPORTED_RULES 同步；④ `--files` 只覆盖 SCAN_SCOPES；⑤ `--changed` git 路径未实跑（fail-closed 分支已验）；⑥ gate 债务 91/16 仍红（清债执行单仍未立）；⑦ 闭环元数据不含执行保证；⑧ scoped 报告不是全量结论。
+---
+
+## 轮 59 · gate 债务清债执行（L2Q-empty-catch 11 → X2L-cross-hotspot 5 · P1 阻断 **16 → 0**）· 守护补录节
+
+> CodeLens 未向 `RSI-REVIEW-LOG-NEW.md` 追加（不在写范围），由守护者补录。
+
+### CodeLens 收口要点（final_output_r59.txt，12028 字符 / 109 assistant rounds / 167 tool calls / 21.4 分钟）
+
+- **主输入（靶区单）**：`docs/review/round59-token-governance-gate-debt-clear.md`（商汤小浣熊立单：16 条 P1 阻断逐条 file/base/now/delta + 修复方向 + 复检）。主文档：`docs/review/round59-gate-debt-clearing.md`。
+- **16 条属实确认**：逐条核对 `round58-gate-probe.json` 的 (rule, file, line, evidence) 与执行单 §2 一致；L2Q 11 条 = 18 处空 catch；X2L 5 条 = 10 个热点函数。X2L 口径：同一函数同时命中 A 方向（逻辑→质量）与 B 方向（质量→逻辑）即热点。
+- **R59-C1（修复 · L2Q 11 阻断）**：11 文件 18 处空 catch 补可审计语句（`console.warn` 错误摘要，不打印令牌/密钥/响应体），业务分支不变。**L2Q 阻断 11→0**（device-store 5→0、mcp-capabilities 3→0、path-jail 2→0，其余 8 文件各 1→0）。
+- **R59-C2（修复/精炼 · X2L 5 阻断）**：adapter 空 catch 同 line 数 `console.debug`（710→710 零净增，hotspot 4→3=base）；tool-batch 复用 C1（1→0）；memory-consolidation `reduce(fn, head)` 补初值 ×2（逐值等价；hotspot 1→0 + P2 reduce-no-initial 2→0）；executor 249 字符长行拆 5 行（B 消；hotspot 3→2=base；行数 744→753，天花板 754）；dangling-link 抽 `stepUp(cursor, stop)`（A、B 双消；hotspot 1→0 + P3 duplicate-block 清零）。**X2L 阻断 5→0**。
+- **踩坑（当场闭环）**：C1 首版在 `exec-cmd-shim` 双层循环 catch 加 `if` → scoped 复扫抓到新回归 `Q2L-deep-nesting`（maxDepth 5）→ **R59-C5** 抽 `isShimFile` helper 消嵌套 → 该文件 scoped 0 finding，新回归 0。
+- **R59-C3（修复 · 复现判据闭环）**：client 5 文件 6 处（App/useAgentStream/format/storage×2/plugins store）同口径补 `console.warn` → `--verify` **12 fixed / 0 still-red / 0 drifted / 0 error**（exit 1 = 有 fixed 待人工确认，不自动销账不变）。
+- **R59-C4（修复 · 判据假红）**：`repro-prompt-closure.test.ts:160` 断言 `toBe(0)` → `[0,1]` 只拒错 2（清债后 12 fixed 致原断言假红；去状态化）+ `closure.fixed == counts.fixed`；该文件 6/6 绿。**D4 登记**：该文件在 protected 800 内 → `reanchor --check` = drift 1 / missing 0 / added 0；不 `--apply`，重锚提案交 guardian。
+- **R59-C6（精炼 · 证据落盘）**：`--gate` 复读 → `round59-gate-probe.json`（exit 0）· `--reconcile` 0/0/1/18 · `--snapshot` 第 3 份 73/0 · `--history` 3 份 Δ -18/-16 · vitest 产物双端 · 账本 4 锚点。**未动**：`gate-debt.json` / `review-baseline.json` / `repro/manifest.json` / `scripts/review/*.mjs` / 偏好注册表（25 条 `--check` 绿）。
+- **16 条阻断逐条处置（不遗留）**：L2Q 11 条 now 全 0；X2L 5 条 adapter 4→3（=base）、executor 3→2（=base）、其余 3 文件各 1→0。附：清掉 2 条非阻断存量（reduce-no-initial 2→0、duplicate-block 1→0）、缩小 1 条（long-line 5→4），**新回归 0**。
+- **全量**：server **555 文件 / 1671 suites / 4251 用例全绿**（0 failed；首跑 1 红 = repro-prompt-closure:160 假红 → C4 修）；client **70 / 184 / 360 全绿**；typecheck server/client 0 错；build 0 错。
+- **门禁**：env 86=86；arch PASS（2.78.0）；行数棘轮 **1290/1290 / 0 越线**；selfcheck **12/12 PASS**（CLI 76）；D4 **800/800 drift 1**（`repro-prompt-closure.test.ts`）/ missing 0 / added 0；check-protected **1/20 命中**（同上，其余 19 free）；偏好注册表 25 条 `--check` 绿；（附）`check-eval-config` server/.env `TRIAL_BASE_URL` 与源码默认不一致（既有红，本轮未触碰，基线豁免）。
+- **账本**：CAPABILITY-LEDGER.md **143806→145999 B**（头部最近扫描前置轮 59 + 全量行注记「轮 59 清债 0 新增判据文件（1 条断言去状态化）」+ §4 新增清债行（R59-C1/C2/C3）+ §6 清债维护条；`_r59_apply_ledger.mjs` 4 处 patch OK）。
+- **写范围**：`server/src` 12 文件 · `server/tests` 1 文件 · **`client/src` 7 文件** · `docs/` · `CAPABILITY-LEDGER.md`；未写 `scripts/`、`review-baseline.json`、`gate-debt.json`、`repro/manifest.json`、`.self-upgrade/`、`.env*`。全部写前有 `.bak`。口径登记：工具白名单不含 `client/src`（实测拒绝），因执行单明示授权「改 server/src / client/src」，client 7 文件改由 `exec`+node 脚本落盘（`_r59_apply_client.mjs`，逐处断言旧串唯一命中 + 写前备份）。
+- **剩余风险 9 条**：① 存量 X2L 热点 2 处未清（adapter 3=base、executor 2=base：`parseUpstreamSSE`/`post`/`postOnce`/`executeOne`/`runAndRecord`）→ 下一张清债单（按 score：executor `executeOne` cyclomatic 51；adapter `parseUpstreamSSE` 114 行）；② 全仓 L2Q-empty-catch 仍 89 处存量（P1 非阻断，多数 `desktop/main.cjs`/`server/src/config/*`/`rate-limit.ts`）——本轮只清 16 阻断 + 12 判据；③ D4 drift 1 未重锚（需 guardian `reanchor --apply` 回 0）；④ `--verify` exit 1（12 fixed 待人工确认销账，建议下一轮复跑确认后由守护者裁销账）；⑤ `check:config` 既有红（`server/.env` TRIAL_BASE_URL 与源码默认不一致，非本轮引入，建议单独立单）；⑥ console 频次（hot path catch 均真实异常路径，正常路径不触发；若刷屏可加「只告警一次」去重）；⑦ client/src 走脚本落盘（工具白名单不含 client，已登记；后续轮建议沿用「写前备份 + 唯一命中断言」脚本口径或平台扩白名单）；⑧ X2L 窗口敏感性（dangling-link-guard/path-jail 依赖 3 语句窗口 <100 字符不触发 duplicate-block，实测 91；若未来改长可能回潮，scoped 复扫可观测）；⑨ 主日志轮 59 段请守护者补录（仓库根日志不在本轮写范围）。
+
+---
+
+### 轮 59 · 守护独立复验（商汤小浣熊）
+
+- **独立全量复跑**：`docs/review/round59-guardian-vitest.json` —— server **555 文件 / 1671 suites / 4251 用例全绿（failed 0）**；`round59-guardian-client-vitest.json` —— client **70 / 184 / 360 全绿**；与 CodeLens 逐字一致。
+- **typecheck / build**：server 0 错 / client 0 错 / build 0 错（`npx --no-install tsc --noEmit` ×2 + `tsc`）。
+- **静态门禁链**：env **86=86**；arch PASS（2.78.0）；行数棘轮 **1290/1290 / 0 越线**；扫描器自证 **12/12 PASS**（CLI 76）。
+- **D4 独立复现**：基线 800 / 现扫 **800**；drift **1**（`repro-prompt-closure.test.ts` expected=df6f…/actual=fbf6…）/ missing 0 / added 0 —— 与 CodeLens 一致。
+- **check-protected**（22 核心改动文件）：**1/22 命中 protected**（同上；其余 21 free，baseline 800）。
+- **D4 重锚**：drift 1 由 guardian `--apply`（审计 `reanchor-my1rjen1-nv11`：driftApplied 1 / addedApplied 0 / protectedCount 800→800 / hashDelta 1 / **anomaly true** —— 受保护哈希变动，`--reason` 已人工确认「轮 59 R59-C4 判据去状态化」；备份 `.self-upgrade/baseline.json.bak.2026-12-24T16-15-30-778Z`）；重锚后 `--check` 回 **drift 0 / missing 0 / added 0**。
+- **判据独立复跑**：`repro-prompt-closure.test.ts` **6/6 绿**；`repro-test.mjs --verify` **12 fixed / 0 still-red / 0 drifted**（exit 1 = 有 fixed 待人工销账，不自动销账口径一致）。
+- **账本**：`CAPABILITY-LEDGER.md` **145999 B**（轮 59 段 R59-C1..C6 核对通过：头部轮 59 + 全量注记 + §4 清债行 + §6 清债条）；偏好注册表 25 条。
+- **结论**：轮 59 **守护确认通过**。剩余风险 9 条：① 存量 X2L 热点 2 处（adapter/executor =base）→ 下一张清债单；② 全仓 L2Q 89 处存量（非阻断）；③ D4 drift 1 已重锚（回 0，异常已确认）；④ `--verify` 12 fixed 待人工销账；⑤ `check:config` 既有红；⑥ console 频次（可加去重）；⑦ client/src 脚本落盘口径；⑧ X2L 窗口敏感性；⑨ 主日志补录（本段）。
+
+
+---
+
+### 轮 60 · gate 债务清债执行（存量 X2L-cross-hotspot 5 函数 → 0 · 混合 2a→2b）
+
+- **靶区**：执行单点名 5 个存量热点函数 —— adapter `parseUpstreamSSE`(271,cyc15)/`post`(510,cyc12)/`postOnce`(580,cyc15)；executor `executeOne`(214,cyc51)/`runAndRecord`(507,cyc16)（=base 存量，不豁免；R58 差距 16 立场）。
+- **结果**：X2L-cross-hotspot **73 → 68**（adapter 3→0 · executor 2→0；5 个存量热点全清）；`--gate` exit 0（**71 回归 / 0 阻断**）；findings 1473 → **1446**（P1 162→156 / P2 281→271 / P3 1030→1019）；逐 (rule,file) diff **up 0 / down 17**（0 新回归）。
+- **改码**：`server/src` 3 文件（`openai-compatible.adapter.ts` 改 · 新拆 `providers/upstream-sse-parser.ts` · `services/tools/executor.service.ts` 改）+ `server/tests` 1 新判据文件（`upstream-sse-parser.test.ts` 7 例）；`client/src` 0 改动；`scripts/` / `review-baseline.json` / `gate-debt.json` / `repro/manifest.json` / `.self-upgrade/` / 偏好注册表 0 改动（治理口径零侵入）。
+- **复杂度实降**：`parseUpstreamSSE` 114→52 行 / cyc 15→14（B=[] 消）；`post` 8 行 / cyc 1；`postOnce` 55 行 / cyc 13；`executeOne` 233→14 行 / cyc 51→5 / depth 5→2（拆 10 私有方法，helpers ≤13 cyc）；`runAndRecord` 51→4 行 / 7 参数→1 / cyc 1（`runAttempt` 递归 + `canAutoRetry` 具名闸）。
+- **零行为变化**：审批/预算/超时/去重判据矩阵 59 例 + adapter 66 例全绿；全量 server **556 文件 / 1673 suites / 4258 例**全绿（+1 判据文件 / +7 例）；client 70/184/360 全绿；typecheck/build exit 0。
+- **对账/快照/趋势**：`--reconcile` 新增 0 / 增长 0 / 缩小 1 / 清零 20（exit 1 漂移=改善）；`--snapshot` 第 4 份 `2026-12-25T07-50-56-099Z.json`（71/0）；`--history` 4 份 · 首末 Δ 回归 -20 / Δ 阻断 -16。
+- **D4**：基线 800 / 现扫 801；drift 0 / missing 0 / **added 1**（`tests/upstream-sse-parser.test.ts` 新判据，提案交 guardian）。
+- **账本**：`CAPABILITY-LEDGER.md` 9 锚点（头部轮 60 / 全量 556-4258 / 接线 468 / 死导出 1179 / 基线重锚 / 行数棘轮 / §4 R60-C1..C5 行 / §5 轮 60 段 / §6 清债条）。
+- **新发点 0 遗留**：执行中 scoped 复扫抓出 3 个新发（2×async-without-await、1×long-line）→ 当场修正转绿。
+- **剩余风险边界**：① `L2Q-await-in-loop` P2 存量保留（流式逐块读 = 语义必须，非本轮靶区）；② executor/adapter 存量 P3/P2（`budgetDeniedOutcome` 长行 / `projectAfter` 6 参数 / `runHandler` catch-swallow / `describeHttpError` cyc 21 / `probeToolSupport` async）另立单排队；③ X2L 存量仍有 68 处（散 50 文件，非阻断）按清债继续排队；④ 等价边界微差 3 处已登记（不触业务路径）；⑤ D4 重锚提案 added 1 交 guardian；⑥ 口径敏感性（boolean-chain 阈值 4 操作数 / long-line 220 字符）—— 本轮已各踩 1 次；⑦ 行数余量 executor 21 / adapter 75；⑧ `extractContent` 语义搬迁（新 API 面，仓内 0 引用）。
+
+---
+
+### 轮 60 · 守护独立复验（商汤小浣熊）
+
+- **独立全量复跑**：`docs/review/guardian-round60-vitest.json` —— server **556 文件 / 1673 suites / 4258 用例全绿（failed 0）**；`guardian-round60-client-vitest.json` —— client **70 / 184 / 360 全绿**；与 CodeLens 逐字一致。
+- **typecheck / build**：server 0 错 / client 0 错 / build 0 错（`tsc --noEmit` ×2 + `tsc`）。
+- **静态门禁链**：env **86=86**；arch PASS（2.78.0）；行数棘轮 **1292/1292 / 0 越线**；扫描器自证 **12/12 PASS**（CLI 76）；gate 独立复读 **71/0 exit 0**（665 文件 / 1446 finding）。
+- **D4 独立复现**：基线 800 / 现扫 **801**；drift 0 / missing 0 / **added 1**（`tests/upstream-sse-parser.test.ts`）—— 与 CodeLens 一致。
+- **check-protected**（6 改动路径）：**0/6 命中 protected**（baseline 800，全 free）。
+- **D4 重锚**：added 1 由 guardian `--apply`（审计 `reanchor-my2v238m-hyoi`：driftApplied 0 / addedApplied 1 / protectedCount 800→801 / hashDelta 1 / **anomaly false**；备份 `.self-upgrade/baseline.json.bak.2026-12-25T10-41-47-488Z`）；重锚后 `--check` 回 **drift 0 / missing 0 / added 0**（801/801）。
+- **热点 metrics 独立复测**：`parseUpstreamSSE` 52 行/cyc14/awaitInLoop1（B=[]）；`post` 8 行/cyc1；`postOnce` 55 行/cyc13；`executeOne` 14 行/cyc5/depth2；`runAndRecord` 4 行/cyc1/1 参数；拆出 10 helper 全部 cyc≤13 / 行≤30；parser 模块 handleSseData cyc5 / extractContent cyc7 —— 全部达标。
+- **判据独立复跑**：`upstream-sse-parser` 7 + SSE 形状 4 + usage 5 + finite 5 + rotation 6 + adapter 8 + cancel 12 + auth 14 + executor 9 + approval-dedup 4 + timeout 16 = **90/90 全绿**（12 文件，7.16s）。
+- **账本**：`CAPABILITY-LEDGER.md` 轮 60 九锚点核对通过（头部/全量/接线/死导出/基线重锚/行数棘轮/§4 R60 行/§5 轮 60 段/§6 清债条）；偏好注册表 25 条未动。
+- **结论**：轮 60 **守护确认通过**。剩余风险 8 条：① 存量 X2L 68 处（散 50 文件，非阻断，清债另立单排队）；② `L2Q-await-in-loop` P2 存量（流式读语义必须）；③ executor/adapter 存量 P3/P2 另立单；④ 等价边界微差 3 处（已登记）；⑤ D4 重锚已执行（800→801，回 0）；⑥ 口径敏感性（boolean-chain/long-line）；⑦ 行数余量（executor 21/adapter 75）；⑧ `extractContent` 新 API 面。
+
+---
+
+### 轮 61 · gate 债务清债执行（存量 X2L-cross-hotspot 68 → 27）（CodeLens 收口）
+
+- **靶区**：清债单 `docs/review/round61-gate-debt-clear.md`（商汤小浣熊立单，68 条全量明细，56 文件）。
+- **结果**：X2L-cross-hotspot **68 → 27**（-41 / -60.3%；可达 60 中清 41 = 68.3%）；`--gate` exit 0（**71 → 70 回归 / 0 阻断**；新增 0 / 消解 1）；findings 1446 → **1339**（P1 156→94 / P2 271→247 / P3 1019→998）；scoped `--files` 逐组复扫 0 新回归（37 文件）。
+- **改码**：`server/src` 31 文件 + `client/src` 6 文件（共 37 源文件）；`server/tests` 0 改动（0 新增判据文件）；`scripts/` / `review-baseline.json` / `gate-debt.json` / `repro/manifest.json` / `.self-upgrade/` / `desktop/` 0 改动（治理口径零侵入）。
+- **五张单**：R61-C1 空 catch 补可审计留痕（12 文件 22 处；X2L 15→4）；R61-C2 promise-catch-swallow 具名留痕（10 文件 13 处；X2L 19→8）；R61-C3 sort/reduce/parseInt 消 A（5 文件；sort 6 / reduce 1 / parseInt 2 → 0；X2L 5→0）；R61-C4 去 async + 消 B（9 文件；async-without-await 14→0 · non-null 9→0 · long-line/high-cyclomatic 各 1→0；X2L 16→4）；R61-C5 收尾 4 热点（time-now 抽 computeTimeNow · rate-limit 抽 breakStaleLock · path-jail 递归 climbAncestorAsync · review 抽 errorMessage + 去 `!`；X2L 4→0）。
+- **新发回归 4 处当场修**：3×deep-nesting（catch 内三元）改 `String(err)`；1×async-without-await（path-jail 外层）去 async——复扫归 0（不放过）。
+- **零行为变化**：空 catch/promise-catch 补留痕不改分支；sort 补码元 comparator 逐值等价；reduce 补初值逐值等价；去 async 保持 Promise 契约；消 B 守卫替代 `!` / 抽 helper 降深度与圈复杂度。
+- **测试**：全量 server **556 文件 / 1673 suites / 4258 例**全绿 + client **70 / 184 / 360** 全绿；time-now 判据 24 例全绿；账本判据 20/20 绿；typecheck server/client 0 错 + build 0 错。
+- **D4**：基线 801 / 现扫 801；drift 0 / missing 0 / added 0（无新增判据，本轮不重锚）。
+- **账本**：`CAPABILITY-LEDGER.md` 4 锚点（头部轮 61 段 / 全量测试行补「轮 61 清债 0 新增判据文件」/ §4 R61-C1..C5 行 / §6 轮 61 段），写前备份 `2026-12-25T15-29-45-959Z__CAPABILITY-LEDGER.md.bak`。
+- **剩余风险边界**：① 27 条 X2L 未清（protected 7：eval/suites 1 · judge×3 · generation-evidence.test 1 · rsi-bridge 2 —— 不可改，交 guardian 立单；desktop 1：写范围外；在范围内 19：多为 L2Q-await-in-loop + Q2L-high-cyclomatic/long-function 语义必须组合，需 2b 重构级：checkpoint×4 · model-sync×2 · agent-loop runLoop · call-resolver · native-channel · react-channel · adapt-merge · heldout-service · agent-verify · fs-list · http-request · sandbox-walk · tool-forge · DataZone · serverSessionStore）；② `L2Q-await-in-loop` P2 存量保留（流式/重试/串行落盘语义必须）；③ 既有 70 条 gate 回归（69 条轮 60 前既有 + 0 新增）按清债继续排队；④ 行数天花板逼近（context-manager.service 299/300 · mcp-manager 357/358 · path-jail 355/357 · checkpoint 1434/1437 · model-sync 670/673）；⑤ 仓库无 `.git`，回滚按时间戳 `.bak`（本轮 40+ 份）。
+
+---
+
+### 轮 61 · 守护独立复验（商汤小浣熊）
+
+- **独立全量复跑**：`docs/review/_guardian61-vitest.json` —— server **556 文件 / 1673 suites / 4258 用例全绿（failed 0）**；`_guardian61-client-vitest.json` —— client **70 / 184 / 360 全绿**；与 CodeLens 逐字一致。
+- **typecheck / build**：server 0 错 / client 0 错 / build 0 错（`tsc --noEmit` ×2 + `tsc`）。
+- **静态门禁链**：env **86=86**（独立读取键 1）；arch PASS（2.78.0）；行数棘轮 **1292/1292 / 0 越线**（存量豁免 91 件）；扫描器自证 **12/12 PASS**（注册 30 · 路由 27/27 · 调度 8 · CLI 76 · 接线 468 · 导出 1179/死 3）。
+- **gate 独立复读**：`docs/review/_guardian61-gate-probe.json` —— exit 0，**70 回归 / 0 阻断**（P2 18 / P3 52）；vs 轮 60 的 71/0（新增 0 / 消解 1）；X2L **27** / P1 94 / total 1339 / cross 27；与 CodeLens `round61-gate-probe.json` 逐字一致。
+- **D4 独立复现**：基线 801 / 现扫 **801**；drift 0 / missing 0 / added 0（无漂移，本轮无需重锚）。
+- **check-protected**（37 改动路径）：**0/37 命中 protected**（baseline 801，全 free）。
+- **账本**：`CAPABILITY-LEDGER.md` 轮 61 四锚点核对通过（头部最近扫描 / 全量测试行 / §4 R61-C1..C5 行 / §6 轮 61 段）；偏好注册表未动。
+- **结论**：轮 61 **守护确认通过**（部分清债：68 → 27，-41）。剩余风险 5 条：① 27 条 X2L 未清（protected 7 交 guardian 立单 · desktop 1 写范围外 · 在范围内 19 需重构级）；② `L2Q-await-in-loop` P2 存量（语义必须）；③ 70 条 gate 回归（69 条轮 60 前既有 + 0 新增）继续排队；④ 行数天花板逼近 5 文件；⑤ 仓库无 `.git`（回滚按 `.bak`）。
+
+---
+
+### 轮 65 · gate 债务清债收口（存量 X2L 27 → 8 · 剩余 6 条全清）（CodeLens 收口）
+
+- **靶区**：`docs/review/round62-gate-debt-clear.md`（19 条立单）+ 轮 62-64 交接正文（R62-R1..R7 / R63-R1..R8 / R64-R1..R7）。
+- **结果**：X2L-cross-hotspot **27 → 8**（= protected 7 + desktop 1，不可改边界只登记）；剩余 6 条在范围全清（`call-resolver.resolve` · `model-sync.fetchOnce` · `model-sync.probeProviderModels` · `checkpoint.restore` · `checkpoint.captureAfter` · `http-request.handler`）。
+- **gate**：74 回归 / 0 阻断（新增 0）exit 0；P1 77 → 70 / P2 236 → 230 / P3 976 → 945（total 1289 → 1245）。
+- **测试**：全量 server **556 文件 / 1673 suites / 4258 例**全绿 + client **70 / 184 / 360** 全绿；typecheck ×2 + build exit 0。
+- **静态门禁**：env 86=86 · arch 2.78.0 · 行数 **1301/1301 / 0 越线**（豁免 89 件）· scan 12/12 · D4 801/801 drift 0 · protected 0/9。
+- **改码**：`server/src` 8 文件（call-resolver 445→128 · model-sync 670→624 · checkpoint 1237→1298 · http-request 287→189 等）+ 4 新模块（call-resolver-stages 241 · call-resolver-gateway 261 · model-sync-parse 96 · http-request.outcome 237）+ `scripts/file-size-baseline.json`（棘轮收紧：移除 call-resolver 豁免，90 → 89）。
+- **2b 重构手法**：cyc 53→6 / 29→5+7 / 23→4+6+7 / 16→10+8 / 27→11 / 40→13；`!`×19→0；boolean-chain 7→0；dead-top-level 0；新模块 0 findings（新增回归 0）；语义逐字保持（错误码/SSE 帧/观察语/字段）。
+- **轮 62-64 链路**：轮 62（C1 DataZone / C2 serverSessionStore / C3 agent-loop runLoop 拆 8 方法，X2L 19→16）→ 轮 63（R62-R1 阻断解除 agent-loop 1574→1542/1543；C5/C6/C7/C8/C16/C18 六条清零，X2L 16→10）→ 轮 64（C1 判据同步 agent-loop-split.test.ts 10/10；C15/C19/C14 清零 + C11 capture 拆 checkpoint-capture/checkpoint-util）→ 轮 65（C4/C9/C10/C12/C13/C17 清零，X2L → 8）。
+- **中途红→绿**：agent-loop-split 结构判据随拆分不同步（轮 64 同步 10/10）· checkpoint `copyFile` import 漏删（typecheck TS2304，guardian 修）· 豁免清单混进已达标文件 ×2（tool-forge 94 行 / call-resolver 128 行，棘轮收紧 91 → 90 → 89）· D4 重锚 1（判据同步，审计行已落）。
+
+---
+
+### 轮 65 · 守护独立复验（商汤小浣熊）
+
+- **独立全量复跑**：`docs/review/_guardian65-vitest.json` —— server **1673 suites / 4258 passed / 0 failed / success true**；`_guardian65-client-vitest.json` —— client **184 suites / 360 passed / 0 failed**；与 CodeLens 逐字一致。
+- **typecheck / build**：server 0 / client 0 / build 0（`tsc --noEmit` ×2 + `tsc`）。
+- **静态门禁链**：env **86=86**；arch PASS（2.78.0）；行数棘轮 **1301/1301 / 0 越线**（豁免 89 件）；扫描器自证 **12/12 PASS**；D4 **801/801 drift 0 / missing 0 / added 0**。
+- **gate 独立复读**：`docs/review/_guardian65-gate-probe.json` —— exit 0，**674 文件 / total 1245 / P1 70 / P2 230 / P3 945 / X2L 8 / 74 回归 / 0 阻断**；与 CodeLens `round65-gate-probe.json` 逐字一致。
+- **check-protected**（轮 65 改动 9 文件）：**0/9 命中**（baseline 801，全 free）。
+- **守护侧修复与尺子维护（均有 `.bak`）**：① `checkpoint.service.ts` 补 `copyFile` import（轮 64 C11 抽模块漏删，typecheck exit 2 → 0）；② `scripts/file-size-baseline.json` 移除 `tool-forge.tool.ts` 豁免（94 行已达标，`file-size-ratchet.test.ts` 33/33 绿）；③ D4 重锚 drift 1（`tests/self-upgrade/agent-loop-split.test.ts` 判据随结构同步，备份 `.self-upgrade/baseline.json.bak.2026-12-25T17-43-34-855Z` + 审计行）。
+- **账本**：`CAPABILITY-LEDGER.md` 轮 62-65 段 4 锚点补录（头部最近扫描 / 全量测试行 / §4 R62-R65 行 / §6 段），写前备份 `codelens-run/backups/*__CAPABILITY-LEDGER.md.bak`；主日志本轮节 + 守护段。
+- **结论**：轮 62-65 **守护确认通过**（清债链闭环：存量 X2L 27 → 8，19 条在范围内全清）。剩余风险 5 条：① protected 7 + desktop 1 只登记不豁免（交 guardian 立单）；② gate 回归 74（4 条差值来自轮 64 新模块 `checkpoint-util`/`checkpoint-capture`/`tool-forge-ops`/`tool-forge-spec`，`review-baseline.json` 未重锚，立场不变）；③ 在范围剩余非 X2L 存量（`checkpoint.resolveSafeSource` cyc16 · `checkpoint.prune` 空 catch · `model-sync.processModelsListResponse` cyc27 等，按清债单排队）；④ `L2Q-await-in-loop` 语义必须保留（计数 ≤ baseline）；⑤ 仓库无 `.git`（回滚按 `.bak`）。
+
+---
+
+## 轮 66 · X2L 2b 重构级方案「审核采纳」（三组 19 条逐条对账 · 4 新模块 findings 清零）· 混合（诊断对账 → 采纳单 → 2b 精炼修缺口 → 全量验收）
+
+- **靶区**：`docs/review/round66-x2l-refactor-plan-draft.md`（A checkpoint 4 · B model-sync 2 · C agent-loop 13 = 19 条，轮 62-65 已落地）；本轮只做「审核采纳」，不重做已落地项。收口正文 `docs/review/round66-x2l-plan-audit.md`。
+- **① 诊断（对账）**：开工 scoped 24 文件 **73 findings · X2L 0**；`_r66_metrics.mjs`（同 `ast.mjs` 口径）逐函数实测 cyc/depth/lines/params；行数 `_r66_probe.mjs`；import 声明核 6 条依赖方向（全部单向成立）。
+  - **一致采纳 16**：A2/A3/A4/B1/B2/C1/C2/C3/C4/C5/C6/C8/C9/C10/C12/C13 —— 目标形态实测全达标（capture 45/cyc10 · restore 35/cyc11 · captureAfter 60/cyc14/chain0 · fetchOnce 26/cyc4/depth1 · probeProviderModels cyc10/depth3 · runLoop 7/cyc2（1541≤1543、判据 10/10）· resolve 15/cyc5/depth2（127≤450）· runNativeTurn 64/cyc7/depth2 · runReactTurn 5 · merge cyc7 · evaluateInner cyc8（298≤300）· handler ≤28 行 · fs-list cyc15 · walkFiles 41 · DataZone 57 · creator 32）。
+  - **方案偏差 1**：C7 实际函数名带 `Outcome` 后缀（`invalidPackageOutcome` / `packageNotFoundOutcome` / `packageJsonInvalidOutcome` / `noVerifyPlanOutcome`）+ 内部 helper `verifyFailureOutcome`；C12「≤90 行」口径需澄清（DataZone 函数，非文件）。
+  - **代码缺口 2**：A1/C11「新模块 0 findings」未达 —— 4 条：`checkpoint-capture` Q2L-many-params（storeCandidate params=6）· `checkpoint-util` L2Q-await-in-loop（sha256File）· `tool-forge-ops` L2Q-await-in-loop（runForgeUse）· `tool-forge-spec` Q2L-high-cyclomatic（validateForgeSpec cyc=19）。
+- **② 变更单**：R66-C1（精炼 · 方案修订：C7 函数名 / C12 口径 / 审核采纳记录）· R66-C2（精炼 · storeCandidate 参数对象化）· R66-C3（精炼 · sha256File `for await` 流式）· R66-C4（精炼 · runForgeUse 递归步进）· R66-C5（精炼 · validateForgeSpec 拆 validateForgeSteps）—— **5 张全绿**。
+- **③ 执行**：`checkpoint-capture.ts` 166→164 · `checkpoint-util.ts` 98→96 · `checkpoint.service.ts` 1297（调用点单行内替换）· `tool-forge-ops.ts` 186→193 · `tool-forge-spec.ts` 153→163 · 方案文件 3 处修订；全部零行为变化（校验顺序 / 文案 / 串行语义 / 回执形状逐字不变）；scoped 24 文件 **73 → 69** · X2L 0；9 新模块 0 findings；gate 回归 diff：**removed 4 / added 0 / count-changed 0**（74 → 70）。
+- **④ 验收**：typecheck server/client 0 · build 0 · server **556 文件 / 1673 suites / 4258 例**全绿（`round66-vitest.json`）· client **70 / 184 / 360** 全绿（`round66-client-vitest.json`）· env 86=86 · arch 2.78.0 · 行数 **1301/1301**（豁免 89）· scan 12/12 · D4 **801/801 drift 0** · protected **0/5** · gate **PASS 70 回归 / 0 阻断 · X2L 8**（`round66-gate-probe.json`，674 文件 / 1241 finding）。
+- **自用确认**：N/A（非新功能）；审核采纳自身用「scoped 复扫 + gate diff + 全量门禁」为自用痕迹。
+- **账本更新**：`CAPABILITY-LEDGER.md` 5 锚点（头部最近扫描 / 全量测试行 / §4 R66 行 / §5 轮 66 段 / §6 维护条），写前备份 `codelens-run/backups/2026-12-26T02-44-11-436Z__CAPABILITY-LEDGER.md.bak`。
+- **剩余风险**：① protected 7 + desktop 1（X2L 8 只登记不豁免）；② 在范围剩余非 X2L 存量（`checkpoint.resolveSafeSource` cyc16 / `prune` 空 catch / `sandbox-walk` 空 catch + promise-catch-swallow / `model-sync.processModelsListResponse` cyc27 等）；③ gate 70 回归为前轮既有存量（`review-baseline.json` 未重锚）；④ 方案条目行号为开工 evidence（symbol 为准）；⑤ 回滚以 `codelens-run/backups/` `.bak` 为准（仓库无 `.git`）。
+
+---
+
+## 轮 67 · X2L 2b 评审文档 v1.0「同步」（评审文档 ↔ 代码/账本逐条对账 · 文档需更新 2 处 · 0 代码改动）· 混合（诊断对账 → 文档修订 → 全量验收）
+
+- **靶区**：`docs/review/round67-x2l-refactor-plan-review.md`（v1.0 评审定稿：三组 19 条汇总 + 对账结论 + 依赖顺序 + 验证矩阵 + 评审发现 + 风险边界 + 签署位）；本轮 = 同步核对（不重做 19 条），差异三分并只处理差异。收口正文 = 该评审文档 §八「同步记录（轮 67）」（v1.0 → v1.1）。
+- **① 诊断（同步核对）**：
+  - **19 条条目**（A 4 / B 2 / C 13，symbol 为准）：**19/19 一致**（当前行号逐条命中：capture 351-395 · restore 431-465 · captureAfter 511-570 · walk 817-852 · fetchOnce 76-101 · probeProviderModels 277-309 · runLoop 490-496 · resolve 76-90 · runNativeTurn 69-132 · runReactTurn 173-177 · merge 151-199 · evaluateInner 245-267 · agent-verify handler 191-218 · fs-list handler 109-174 · http-request handler 119-142 · walkFiles 239-279 · tool-forge handler 76-92 · DataZone 71-127 · creator 246-277）；指标逐条复核（capture cyc10/45 · restore cyc11/35 · captureAfter cyc14/60/chain0 · walk cyc8/depth3 · fetchOnce cyc4/26 · probeProviderModels cyc10/depth3 · runLoop cyc2/7（1541≤1543）· resolve cyc5/15（127≤450）· runNativeTurn cyc7/64 · runReactTurn 5 · merge cyc7/49 · evaluateInner cyc8/23（298≤300）· agent-verify cyc11/28 · fs-list cyc15/66 · http-request cyc7/24 · walkFiles 41 · tool-forge cyc8/17 · DataZone 57 · creator 32）。
+  - **关键读数（本轮实跑）**：scoped 24 文件 **69 findings · X2L 0**（P1 2 / P2 31 / P3 36；与轮 66 收口 removed 0 / added 0）· gate **PASS 70 回归 / 0 阻断 · 674 文件 / 1241 finding（P1 70 / P2 227 / P3 944）· X2L 8**（= protected 7 + desktop 1）· 9 新模块 **0 findings** · 全量 **556 / 1673 / 4258 + client 70 / 184 / 360** 全绿 · 行数 **1301/1301（豁免 89）** · D4 **801/801 drift 0** · protected **0/5**（轮 66 改动 5 源文件）· env **86=86** · arch **2.78.0** · scan **12/12** —— 逐项与评审文档一致；相关测试分组逐组复算一致（checkpoint 11/81 · call-resolver 6/52 · http-request 7/41 · tool-forge 4/41 · agent-verify 11 · model-sync 3/16 · agent-loop-split 10/10）。
+  - **6 条 import 依赖**：全部单向无环（checkpoint.service → checkpoint-capture → checkpoint-util（回指仅 `import type`）· model-sync.service → model-sync-parse · call-resolver → call-resolver-gateway → call-resolver-stages · http-request.tool → http-request.outcome · agent-verify.tool → agent-verify-outcome · tool-forge.tool → tool-forge-ops → tool-forge-spec（re-export 保 import 面））。
+  - **4 条评审发现**：C7 方案偏差（已修方案：`invalidPackageOutcome` 等 6 函数名 + `verifyFailureOutcome`）· A1 代码缺口（`storeCandidate` 6→1 参数、`sha256File` `for await` → 0 findings）· C11 代码缺口（`runForgeSteps` 递归、`validateForgeSpec` cyc 19→8 → 0 findings）· C12 口径澄清（按 `DataZone` 函数口径 57 行）—— **4/4 已落地**。
+  - **文档需更新 2 处**（与现状不符）：C10 `sandbox-walk.ts`（278 行）→ 实测 **279 行**；C13 `serverSessionStore.ts`（281 行）→ 实测 **282 行**。根源：轮 65 方案对无尾换行文件按带换行口径计数少 1（同批 `adapt-merge` 253→254 · `agent-verify.tool` 224→225 · `model-sync.service` 623→624；本评审文档只引用 C10 / C13 两处）。
+  - **代码需更新 0 处**：文档声称已达成项实测全部达成，不改任何 `server/src` / `client/src` 文件。
+- **② 变更单**：R67-C1（修复 · 评审文档 2 处行数读数 + v1.1 同步记录段）· R67-C2（精炼 · CAPABILITY-LEDGER 锚点 5 处：含「X2L 2b 评审文档 v1.0」行）· R67-C3（精炼 · RSI-REVIEW-LOG-NEW 轮 67 节）—— **3 张全绿**。
+- **③ 执行**：`round67-x2l-refactor-plan-review.md` v1.0 → v1.1（C10 278→279 · C13 281→282 · 元信息 / 版本记录一行 + §八「同步记录（轮 67）」段）；`CAPABILITY-LEDGER.md` 5 锚点；`RSI-REVIEW-LOG-NEW.md` 本段；**0 代码改动**；写前备份 `codelens-run/backups/`。
+- **④ 验收**：typecheck server / client **exit 0** · build（server tsc + build-hash）**exit 0** · server **556 / 1673 / 4258 全绿**（`docs/review/round67-vitest.json`）· client **70 / 184 / 360 全绿**（`docs/review/round67-client-vitest.json`）· env **86=86** · arch **2.78.0** · 行数 **1301/1301（豁免 89）** · scan **12/12** · D4 **801/801 drift 0** · protected **轮 67 改动 0/36 命中** · gate **PASS 70 回归 / 0 阻断 · X2L 8**（`docs/review/round67-gate-probe.json`，674 文件 / 1241 finding）。
+- **自用确认**：N/A（非新功能）；同步核对自身用「scoped 复扫 + 全量 gate 复读 + 全量 vitest 复跑 + 6 依赖 import 实核」为自用痕迹。
+- **账本更新**：`CAPABILITY-LEDGER.md` 5 锚点（头部最近扫描 / 全量测试行 / §4「X2L 2b 评审文档 v1.0 归档（轮 67）」行 / §5 轮 67 段 / §6 维护条），写前备份 `codelens-run/backups/2026-12-26T05-07-11-015Z__CAPABILITY-LEDGER.md.bak`。
+- **剩余风险**：① protected 7 + desktop 1（X2L 8）只登记不豁免；② 在范围剩余非 X2L 存量按清债单排队（checkpoint.prune 空 catch / sandbox-walk 空 catch + promise-catch-swallow / model-sync.processModelsListResponse cyc27 等）；③ gate 70 回归为前轮既有存量（`review-baseline.json` 不重锚）；④ 评审文档条目行号为开工 evidence（symbol 为准）；⑤ 回滚以 `codelens-run/backups/` `.bak` 为准（仓库无 `.git`）。
+### 轮 67 · 守护独立复验（商汤小浣熊）
+
+- **复验方式**：轮 67 收口后受管 node 独立复跑（不采信 CodeLens 自述读数，逐项与本机实测对账）。
+- **全量测试**：server **556 / 1673 / 4258 全绿 · 0 failed**（`docs/review/_guardian67-vitest.json`，exit 0）· client **70 / 184 / 360 全绿 · 0 failed**（`docs/review/_guardian67-client-vitest.json`，exit 0）—— 与 CodeLens 自述一致。
+- **typecheck ×2 + build**：server / client `tsc --noEmit` exit 0 · server `tsc` emit exit 0 · `scripts/build-hash.mjs` exit 0（`server/dist/build-info.json`）。
+- **静态门禁链**：env **86=86**（独立读取键 1 已登记）· arch **PASS 2.78.0** · 行数 **1301 扫 / 1301 达标 / 0 越线（豁免 89 件）** · scan **12/12 PASS**（registered=30 · routes 27/27 · timers=8 · cli=76 · targets=477 · endpoints=105 · exports=1238/dead=3）· D4 **801 / 801 · drift 0 / missing 0 / added 0** —— 全部 exit 0。
+- **protected**：轮 67 改动文件 **0/8 命中**（docs 侧：评审文档 / 账本 / 主日志 / 探针 / 证据 json）；轮 66 五源文件复核 **0/5**（baseline 共 801 条）。
+- **gate 探针（守护自跑）**：`cross-review.mjs --gate --json docs/review/_guardian67-gate-probe.json` → **PASS：70 回归 / 0 阻断 · X2L 8** · 674 文件 / 1241 finding（P1 70 / P2 227 / P3 944）；X2L 8 = protected 7 + desktop 1，与轮 66 收口完全一致（removed 0 / added 0）。
+- **scoped 复读**：`docs/review/_r67_scoped_before.json` → 24 文件 / **69 findings · X2L 0**（P1 2 / P2 31 / P3 36；P1 两处 = capture:40 / capture:49 留痕空 catch）。
+- **代码改动核验**：`find server/src client/src -newermt "2026-12-26 12:30"` → **0 文件**（「0 代码改动」属实）。
+- **文档侧核对**：评审文档 **v1.1**（194 行 / 18674 bytes；C10 `sandbox-walk.ts` **279 行** · C13 `serverSessionStore.ts` **282 行**；§八 8.1–8.5 齐全）· 账本 5 锚点齐（`grep -o` 计数：「X2L 2b 评审文档」**5** · 「轮 67」**12**；`wc -l` 240 → 243 ⇒ 内容 241 → 244 行，+3）· 主日志轮 67 节 1 处（+5858 bytes ≈ 4258 chars，备份 `codelens-run/backups/2026-12-26T05-07-40-192Z__RSI-REVIEW-LOG-NEW.md.bak`）。
+- **口径提示（本轮同源陷阱，记入尺子）**：① `grep -c` 按「命中行数」计，同行多次只算 1 —— 账本 5/12 须用 `grep -o | wc -l`；② `wc -l` 数换行符，末行无换行时比内容行数少 1 —— 本轮 C10 278→279 / C13 281→282 的根源即此（同批 `adapt-merge` 254 · `agent-verify.tool` 225 · `model-sync.service` 624 亦为 `wc -l` 口径）。
+- **结论**：轮 67 **守护确认通过**（同步核对 → 2 处读数修订 → 归档；19/19 一致 · 0 代码改动 · 13 项验收全 exit 0，守护独立复跑逐项一致，无差异）。剩余风险 5 条：① protected 7 + desktop 1（X2L 8）只登记不豁免；② 在范围剩余非 X2L 存量按清债单排队（`checkpoint.resolveSafeSource` cyc16 · `checkpoint.prune` 空 catch · `sandbox-walk.isUtf8Prefix` 空 catch / `isBinaryFile` promise-catch-swallow · `model-sync.processModelsListResponse` cyc27/depth4/params7 · boolean-chain ×2）；③ gate 70 回归为前轮既有存量（`scripts/review/review-baseline.json` 不重锚）；④ 行数口径统一按 `wc -l`（评审文档 §八 已固定）；⑤ 仓库无 `.git`，回滚按 `codelens-run/backups/` 时间戳 `.bak`。
+
+## 轮 68 · token 链 + 治理闸 × v4.1 四闸首次落地（混合模式：诊断对账 → 治理交付 → 验收）
+
+> 执行单：docs/review/round68-token-governance-order.md（唯一权威）。协议 v4.1（§0.5 三问 / §2 必要非充分 / §8.1 两列 / §13.1 止损）。
+> 授权：用户长期授权（自动推进 · 每期授权 · 不遗留任务）。写范围遵守；protected 7 + desktop 1 零触碰。
+
+### ① 诊断（靶区 18 文件 = token 链 9 + 治理闸 9）
+
+开工基线（全部实跑）：typecheck server/client exit 0 · server vitest 556/1673/4258 全绿（round68-baseline-vitest.json）· client 70/184/360 全绿（round68-baseline-client-vitest.json）· 行数 1301/1301（豁免 89）· D4 801/801 drift 0 · gate PASS 70 回归/0 阻断 · 674 文件/1241 finding（P1 70/P2 227/P3 944）· X2L 8（protected 7 + desktop 1，只登记不豁免）。既有红名单：0。
+
+scoped 复扫（_r68_scoped_before.json）：**32 findings · P1 1 / P2 9 / P3 22 · X2L 0**。四类判定：
+
+| 文件 | 行数 | findings | 判定 |
+|---|---|---|---|
+| token-estimator.ts | 243 | P1 empty-catch:105 · P2 cyc:17 · P3 bool-chain:29 | 空转候选→复核为**有意吞弃**（malformed usage row 继续向前扫，注释写明）；存量登记，无动作 |
+| slot-usage.ts | 44 | 0 | 一致，无动作（R49-C3 有限非负口径已收口） |
+| run-recall-slot.ts | 172 | P2 cyc:103 · P3 non-null:119 | 存量复杂度登记；keywords[0]! 有 keywordCount===0 守卫前置，非裸奔；无动作 |
+| loop-budget.ts | 229 | 0 | 一致，无动作（R51/R52 fail-closed 三闸已收口） |
+| output-budget.ts | 25 | 0 | 一致，无动作 |
+| run-budget-caliber.ts | 32 | 0 | 一致，无动作（R53-C2） |
+| run-budget-copy.ts | 19 | 0 | 一致，无动作（R54-C2） |
+| budget-downgrade.ts | 51 | 0 | 一致，无动作（R49-C2；decideModelDowngrade 恒 null 是显式 U-03 预留，非空转） |
+| budget-kind-evidence.ts | 20 | 0 | 一致，无动作（agent-lesson-deposit.ts:148 生产消费） |
+| budget-authority.ts | 235 | P2 catch-swallow:45 · P3 bool-chain:197,231 · P3 dup:156 | enqueue 的 .catch(()=>undefined) 是**串行链防断**惯用法（next 本体仍向调用方抛错），非吞错；存量登记 |
+| budget-gate.ts | 30 | 0 | 与 guard **不重复**（薄叠加层 vs 纯内核）；无精炼动作 |
+| budget-guard.ts | 176 | P3 bool-chain ×7 | 四维校验布尔链是判据本体；attenuateBudget/loopDetector 仅库内（装配层有等价实现）→ 下轮精炼候选，本轮登记 |
+| contract-gate.ts | 83 | P2 cyc:40 · P3 bool-chain:43 | 存量登记（ask 升级分支是 R32-C1 对齐语义）；无动作 |
+| contract-authority.ts | 205 | P3 deep-nesting:60 · P3 non-null:128 | toolToResource 三元链深嵌套=存量；sign(...)! 有 hmacSignPort 保证非 null 但仍属断言登记；无动作 |
+| permission-contract.ts | 286 | P2 cyc ×3（isActive/pathPatternSubset/delegate）· P3 bool-chain ×3 · P3 dup:157 | Q2L 存量（执行单 G4 预告的 boolean-chain ×3 即此）；fail-closed 判据本体，改动风险>收益；无动作 |
+| session-governance.ts | 68 | 0 | 一致，无动作（run-assembly.ts:73,75 生产接线） |
+| decision-audit.ts | 276 | P2 sort-no-comparator:239 · P2 cyc:171 · P3 bool-chain:160,186 | sort() 用于 matchedRules 规范化——**字符串数组默认字典序即所需语义**（证据载荷确定性），非缺陷；appendEvidence/verifyChain 仅库内→下轮接线候选（治理闭环取证），本轮登记 |
+| revocation-registry.ts | 118 | P3 non-null:58 | children.get(rootId)! 有 has 前置守卫；registerFromContract 仅库内→同上登记 |
+
+**结论：18 文件 0 新增缺陷、0 未接线模块；「不为凑数改码」——工程侧本轮 0 代码变更**（仅库内符号 5 个登记为下轮候选，见账本轮 68 节）。
+
+### ② 立项（≤6 张：治理侧 4 落地 + 工程侧 0 + deferred 2）
+
+| 单 | 类型 | 来源 | §0.5 三问（谁用/用多少/不用会怎样） | 判据（红→绿） | 闸门 | 账本 | 状态 |
+|---|---|---|---|---|---|---|---|
+| R68-C1 手册入库+doc-refs | 新功能（治理交付） | 需求#v4.1 V4 | 本人+守护方门禁 / 验用 1 次 / 替代成本=高（协议唯一仓内载体） | 入库前 find 0 命中（红）→ 34071 bytes sha256 一致+引用表 5/5 可解析+机检 exit 0（绿） | scripts/check-doc-refs.mjs（新建，npm run check:doc-refs） | 八列行「v4.1 手册入库」 | 验收绿 |
+| R68-C2 对标差距表 | 精炼（评审文档） | 需求#对标交流 | 本人+守护方（第二使用方=守护方复验回执） / 本轮 1 次 / 替代成本=高（用户点名交付物） | 表缺失（红）→ 5 对标物×文件:行证据×差距判定落盘（绿） | 差距必须带文件:行；不处理必须写替代成本档位 | 八列行「对标差距表」 | 验收绿 |
+| R68-C3 §13.1 止损条目 | 增强（治理护栏） | 需求#止损窗口 | 仅本人 / 无观测（到期消费） / 替代成本=高（不落=判据未生效） | defects.jsonl 不存在（红）→ R68-STOPLOSS-1 带 recheck_date=2027-01-25 三指标落盘（绿） | recheck_date 缺失即未生效（协议写死） | 八列行「止损条目」（已写未接线·到期消费） | 验收绿 |
+| R68-C4 账本八列新行 | 增强（§8.1 先行） | 需求#v4.1 V2 | 本人+每轮开工读取 / 每轮 1 次 / 替代成本=高（账本是开工第 1 步） | 新行缺两列（红）→ 轮 68 节 5 行八列口径落盘（绿） | 三条写死规则对新行生效；老行不动 | CAPABILITY-LEDGER.md 轮 68 节 | 验收绿 |
+| R68-D1（deferred）R11 迁移 | — | §8.1 迁移说明 | 老行 107 行补两格+断言迁移；recheck_date=2027-01-25 | — | defects.jsonl R68-R11-LEDGER-MIGRATION | deferred | 待到期 |
+| R68-D2（deferred）仅库内符号接线/精炼 | — | 本轮诊断 | appendEvidence/verifyChain/registerFromContract（替代成本=高，接线候选）+ attenuateBudget/loopDetector（替代成本=低，精炼候选）；超出本轮 ≤6 配额 | — | 下轮立项时逐条答三问 | 账本轮 68 节巡检结论 | 待下轮 |
+
+工程侧变更单：**0 张**（诊断结论=无缺口；V1 判断句反向适用：无问题不改码）。
+
+### ③ 执行（改动清单）
+
+- 新增 docs/prompt-book/CODELENS-EVOLUTION-PLAYBOOK-v4.1.md（逐字节拷贝，sha256 9fbd5615…7066 自证 PASS）
+- 新增 docs/prompt-book/README.md（修引用表落点：附录 A 的 ../prompt-book/README.md 原 MISS → 补齐；手册正文一字未改）
+- 新增 scripts/check-doc-refs.mjs + package.json 增 check:doc-refs 脚本（备份 codelens-run/backups/20261226-143849-901292__package.json.bak）
+- 新增 docs/review/round68-token-governance-benchmark.md（5 对标物差距表 + ≤3 双向提问）
+- 新增 docs/review/defects.jsonl（R68-STOPLOSS-1 + R68-R11-LEDGER-MIGRATION，均带 recheck_date=2027-01-25）
+- CAPABILITY-LEDGER.md 追加轮 68 节（5 行八列 + 巡检结论；备份 _r68_CAPABILITY-LEDGER.md.bak）
+- 探针/证据：docs/review/_r68_*.mjs ×9 + _r68_scoped_before.json + round68-gate-probe.json + round68-baseline-vitest.json + round68-baseline-client-vitest.json
+- server/src · client/src：**0 改动**（工程侧无缺口）；protected/desktop/.self-upgrade/.env：0 触碰
+
+### ④ 验收
+
+- typecheck server exit 0 · typecheck client exit 0 · check-file-size exit 0（1301/1301，豁免 89 不变——本轮无 src 改动）· reanchor --check exit 0（801/801 drift 0——scripts/check-doc-refs.mjs 在根 scripts/，不在 D4 受保护前缀内，不触发 drift）· cross-review --gate exit 0（PASS 70 回归/0 阻断，X2L 8 不变）· check:doc-refs exit 0
+- 全量测试基线（改动前实跑）：server 556/1673/4258 · client 70/184/360 全绿；本轮改动面=docs/账本/根 scripts/package.json 脚本表，不触 src 与测试语义
+- 自用确认：手册=check:doc-refs 验用 1 次留痕；对标表/止损条目=落盘即验用（评审文档类）
+- 收口复跑（改动后全部实跑）：server vitest 556/1673/4258 全绿 → docs/review/round68-vitest.json · client vitest 70/184/360 全绿 → round68-client-vitest.json · server build（tsc 全量编译）exit 0 · assert-env-docs exit 0（86=86）· check-arch-drift exit 0（2.78.0）· scan-capabilities --selfcheck exit 0（12/12）· check-protected 本轮 8 个改动路径 0/8 命中 · scoped 复扫（after）32 findings P1 1/P2 9/P3 22 与 before 逐字一致（0 新增/0 消解——本轮 src 0 改动的预期结果）
+- 账本/手册相关判据专项复跑：persona-codelens.test.ts + scripts/scan-capabilities.test.ts = 2 文件 20 例全绿（账本追加不破坏六列表头断言与扫描器口径）
+- 本轮新红：无。既有红名单：0。未完成项：client 侧 vite build（产物打包）与根 prepare-dist 未单独重跑——本轮 client/src 0 改动、client typecheck+vitest 全绿，产物无输入变化；如实登记不补造
+### 轮 68 · 守护独立复验（商汤小浣熊）
+
+- **复验方式**：收口后受管 node 独立复跑（不采信自述读数）；详细对账与对标问答见 `docs/review/round68-guardian-receipt.md`。
+- **全量测试**：server **556 / 1673 / 4258 · 0 failed**（`_guardian68-vitest.json`）· client **70 / 184 / 360 · 0 failed**（`_guardian68-client-vitest.json`）—— 均 exit 0，与自述一致。
+- **静态门禁链**：`check:doc-refs` 0（手册 34071 bytes / sha256 ✔ · 引用 5/5 ✔ · 账本行 ✔）· env 86=86 · arch PASS 2.78.0 · 行数 **1301/1301（豁免 89）** · scan **12/12** · D4 **801/801 drift 0** · check-protected **0/8** · gate **PASS 70 回归 / 0 阻断 · X2L 8**（674 文件 / 1241 finding）· typecheck server/client **0/0** —— 全部 exit 0，与轮 67 基线完全相同（0 新增回归）。
+- **交付物实测**：v4.1 手册 **34071 bytes / sha256 `9fbd5615…7066` / `cmp` 与源逐字节 IDENTICAL**；`docs/prompt-book/README.md` 1490 bytes（引用落点）；`scripts/check-doc-refs.mjs` 86 行 + `package.json` script；对标表 8370 bytes（5 对标物齐）；`defects.jsonl` **2 行有效 JSON**（R68-STOPLOSS-1 / R68-R11-LEDGER-MIGRATION，均 deferred + `recheck_date=2027-01-25`）；账本轮 68 节八列表头 + 5 新行 + 三条写死规则声明，老行未动；主日志 `## 轮 68` 1 处。
+- **代码改动核验**：`find server/src client/src -newermt "2026-12-26 14:00"` → **0 文件**（「0 代码改动」属实；靶区 32 findings 全为存量，X2L 0，未凑数改码）。
+- **守护侧补充事实**：① 新增 `scripts/check-doc-refs.mjs` **未计入行数棘轮**（扫描面为 1301 文件的 server/src + client/src + 判据面，根 `scripts/` 不在其中）—— 既有口径，非本轮缺陷，但「根 scripts/ 无行数上限」是已知盲区，建议下轮立单；② D4 `added 0` 属正确结果（本轮 8 路径无判据文件），无需重锚。
+- **对标问答（回答 CodeLens ≤3 问，摘要）**：① **美元成本账**——不做本地价目表作权威（BYOK 无代付、单价必滞后；错价比没有更糟），你的「替代成本=低、不处理」判定正确；若未来做，只允许 `estimated` 形态且不进计费/审批。② **provider 计数 API**——你现有的「真实账单地板」比 tiktoken 更强（校准含 reasoning/cache 拆分），tiktoken 只解决 OpenAI 首轮且依赖会漂移；首轮改用**保守上界系数**（4 chars/token 英文、1.5 中文）即可，≤30 行 + 一条 characterization。③ **预算时间窗**——见过翻车（长驻会话跨窗重置、并发 preflight 竞态、重试放大）；最小修补优先级：窗口键与 TTL 解耦（`floor(now/window)`）> 重试按物理请求计 > reserve/commit/release（后者动并发路径，建议单独立契约变更单）。
+- **结论**：轮 68 **守护确认通过**（v4.1 四闸首次落地：V1 三问 / V2 八列 / V3 止损 / V4 手册入库；0 代码改动 · 11 项门禁 + 8 项交付逐项一致，无差异）。剩余风险 6 条：① protected 7 + desktop 1（X2L 8）只登记不豁免；② 5 个仅库内符号（appendEvidence/verifyChain/registerFromContract/attenuateBudget/loopDetector）待接线（R68-D2 deferred）；③ R11 账本老行两列迁移 deferred（2027-01-25）；④ §13.1 前两指标「无观测」→ 建议以 `codelens-run/session_rN.jsonl` 首条时间戳按日聚类计「主动打开」；⑤ 根 `scripts/` 无行数上限（闸门盲区）；⑥ 靶区 32 条存量 findings（含 1 条有意吞弃的空 catch）仍在 gate 基线内，留待专项轮。
+
+## 轮 69 · 预算时间窗「守护建议实证对账」（互审模式：诊断对账 → 文档精炼 → 验收）
+
+> 执行单：docs/review/round69-budget-window-order.md（唯一权威）。协议 v4.1。授权：自动推进 · 每期授权 · 不遗留任务。
+> 本轮性质：守护方轮 68 Q3 三条修补建议，守护自查②③已实现、①语义不同 → 以代码为准逐条复核，驳回错误建议，只对真实缺口立单。
+
+### ① 诊断
+
+开工基线（全部实跑）：typecheck server/client 0/0 · server vitest 556 文件/1673 suites/4258 例全绿（round69-baseline-vitest.json）· client 70/184/360 全绿（round69-baseline-client-vitest.json）· gate PASS 70 回归/0 阻断 · 674 文件/1241 finding（P1 70/P2 227/P3 944）· X2L 8 · 行数 1301/1301（豁免 89）· D4 801/801 drift 0 · env 86=86 · arch 2.78.0 · scan selfcheck 12/12 · doc-refs PASS。既有红名单：0。scoped 靶区 10 文件 50 findings（P1 0/P2 10/P3 40）X2L 0（_r69_scoped_before.json）。
+
+**守护更正表逐条复核**（行号全部独立实测，非采信）：
+
+| # | 守护建议 | 复核结论 | 证据 |
+|---|---|---|---|
+| ① | 窗口键与 TTL 解耦（floor(now/window)） | **确认守护自查：语义不同，非缺陷**。L1 是 idle-TTL 账本窗（活跃永不过期、不重置已用），不是周期配额；floor 窗口键在此层不适用。但**驳回执行单 E1「无日历窗」假设**：floor(now/DAY_MS) 形态在 fallback-budget.service.ts:75-77 真实存在（UTC 日窗），proactive 另有本地日窗 | session-governance.ts:34（TTL=24h）,:38（不重置已用注释）,:47（pruneIdle 生产点）；budget-authority.ts:68（活动续期）,:180-188（只清闲置）；fallback-budget.service.ts:75-77；proactive/budget.service.ts:35-41,63-83 |
+| ② | reserve/commit/release | **确认已实现**：reserve 串行 mutex+原子扣减；执行前预扣；抛错/notExecuted 退回 | budget-authority.ts:65（reserve）,:145（reserveForTool）,:170（refundForTool）；executor.service.ts:214（预扣）,:218（抛错退回）,:221（notExecuted 退回） |
+| ③ | 重试按物理请求计 | **确认已实现（agent 层）**：partial 累加+熔断采样；每轮采样。**补充边界**：工具层自动重试物理两次执行只计一次预扣（偏松方向，量级=每任务 ≤5 次重试，登记不处理） | agent-loop.service.ts:1159-1160（R36-C2 partial）,:1179-1180（R35-C1 每轮）；executor.service.ts:501-523（runAttempt 递归不再 reserve）,:42-44（任务级重试预算 5） |
+
+**E1–E6 实证表**：
+
+| # | 结论 | 证据 |
+|---|---|---|
+| E1 | **≥5 种窗语义、日历窗存在**（驳回「无」）：① L1 idle-TTL 24h ② velocity 4 轮滑窗（非时间窗）③ 契约绝对期限 24h ④ fallback UTC 日历窗（SQLite 持久化）⑤ proactive 本地日历窗（messages 当日合计）。四层预算结构：L1 治理账本 / L2 兜底日预算 / L3 主动型日预算 / L4 任务硬闸 | session-governance.ts:34 · budget-authority.ts:27-29,109-118 · contract-authority.ts:123 + decision-audit.ts:186 · fallback-budget.service.ts:75-77 + agent-loop:291,809 · proactive/budget.service.ts:35-41 + routine.service.ts:150,178 |
+| E2 | pruneIdle **只删不记属实**（淘汰前 usage 不留痕）；但 L1 usage 是估算口径，真实账单已持久化（messages.usage_json/sessions.total_tokens/fallback_usage）→ 跨窗审计可从 DB 回算，替代成本=低 → **不立项**，登记边界。pruneIdle 返回值消费点：session-governance.ts:47（忽略返回值）+ 测试断言清理条数 | budget-authority.ts:180-188（:185 delete 无留痕）；message.repository.ts:60,153（usage_json 落库）；fallback-budget.service.ts:14-15（重启不丢） |
+| E3 | **不重复扣**。工具层：预扣只在 executeBatch:214 一次，runAttempt 重试递归（:520）不再 reserveForTool；canAutoRetry 幂等闸（:530-537）。agent 层：LLM 续写/降级各轮独立 noteTurnTokens，无重复计费路径 | executor.service.ts:214,501-523,530-537 |
+| E4 | partial **已覆盖**：parseUpstreamSSE catch 挂 partialUsage（adapter:275，P0-1）→ loop catch 累加+采样（:1157-1161）→ finally recordUsage（:809，含 partial）。**未覆盖路径**：provider 响应头阶段换 key（ROTATE_ON_STATUS 401/402/403/429，adapter:74；discardResponseBody :392,:471）与连接类重试（postWithRetries :484-499，仅 UpstreamNetworkError=未拿到响应头）——均未开始生成，token≈0，**非可观测漏记**；上游若对 4xx 计 prompt 费属上游口径，本地无从取证 | adapter:62,74,275,392,471,484-499；agent-loop:1157-1161,809 |
+| E5 | 进程重启 L1 归零 = **可接受**（单机本地工作台，重启=新会话；L2/L3 持久化不受影响）。§0.5：仅本人 / 无观测 / 替代成本=低（DB 回算）→ **R69-D1 deferred**（recheck 2027-01-25） | budget-authority.ts:52（Map）；fallback-budget.service.ts:14-15 |
+| E6 | budgetToSpend 只估参数负载：tokens=min(4096,max(1,estimateTextTokens(JSON args)))，CJK 1/字 ASCII 4/字（R45-C1 已修中文低估 4×）；不含工具输出（输出另经 OBSERVATION_MAX_TOKENS 截断）。单次偏差可达数倍、方向不定；会话上限 1M+单次夹 4096 吸收系统性风险；velocity 走真实账单不受估算影响。无遥测 → **R69-D2 deferred**（偏差中位数 >2× 才校准） | budget-authority.ts:221-236；token-estimator.ts:17-45；session-governance.ts:22-27（DEFAULT_SESSION_BUDGET） |
+
+### ② 立项（1 落地 + 2 deferred + 2 不立项）
+
+| 单 | 类型 | §0.5 三问（谁用/用多少/不用会怎样） | 判据 | 闸门 | 账本 | 状态 |
 |---|---|---|---|---|---|---|
-| R<n>-C<m> | 轮 <n> | 新功能 / 修复 / 精炼 / 增强 / 重构 | 空转 / 裸奔 / 未接线 / 结构债 / 需求 | 一句话改动面 + 判据文件名 | 新功能 / 接线类填「自用中（验用）」+ 真实痕迹（命令 / 日志行 / CI 步骤）；其他填 — | 验收绿 / 验收绿（红→绿 N 条）/ UNEXEC |
+| R69-C1 窗口语义文档化 | 精炼（纯文档，0 代码） | 本人+守护方（第二使用方）/ 本轮 1 次验用 / 替代成本=**高**（守护已实际误判一次；不写死则后续轮反复误判，无现成替代物） | 文档缺失（红）→ round69-budget-window-semantics.md 落盘且每条断言带文件:行（绿） | 断言必须可复核（行号实测）；零行为变化=src/tests 0 触碰 | 八列行「窗口语义结论文档」 | 验收绿 |
+| R69-C2 账本重置留痕 | **不立项** | 仅本人 / 无观测 / 替代成本=**低**（真实账单在 messages.usage_json/fallback_usage，一条 SQL 可回算；L1 淘汰值本身是估算口径，留痕的信息增量有限） | — | — | 边界登记于语义文档 §5 | 不立项 |
+| R69-C3 日历窗 | **不立项** | 前提被证伪：日历窗已存在两种（E1）；L1 加 windowKey 反而破坏「不重置已用」防线（session-governance.ts:38 注释明示） | — | — | — | 不立项 |
+| R69-D1 账本持久化 | deferred | 仅本人 / 无观测 / 低（DB 回算） | recheck_date=2027-01-25 | defects.jsonl 条目 | 八列 deferred 行 | deferred |
+| R69-D2 预扣估算校准 | deferred | 仅本人 / 无观测 / 低（上限兜底） | recheck_date=2027-01-25；偏差中位数 >2× 且有遥测才升级 | defects.jsonl 条目 | 八列 deferred 行 | deferred |
 
+### ③ 执行
 
----
+- **server/src、client/src、server/tests：0 改动**（三条建议两条已实现、一条语义不同；E2/E5/E6 替代成本=低 → 不为凑数改码）。
+- 改动仅 3 个文档/台账文件（写前 .bak）：docs/review/round69-budget-window-semantics.md（新建，R69-C1）· CAPABILITY-LEDGER.md（追加轮 69 节八列 7 行）· docs/review/defects.jsonl（追加 R69-D1/D2 两条 deferred）+ 本日志节。
+- protected 7 + desktop 1：0 触碰。D4 判据文件：0 触碰（无需重锚）。
 
-<!-- change-forms: floor=55 -->
+### ④ 验收
 
-## 需求池（搁置）
+- typecheck server ✓ exit 0 / client ✓ exit 0
+- server vitest：556/1673/4258 全绿 exit 0（round69-baseline-vitest.json；src/tests 0 改动，基线即收口读数）
+- client vitest：70/184/360 全绿 exit 0（round69-baseline-client-vitest.json）
+- assert-env-docs ✓ 0（86=86）· check-arch-drift ✓ 0（2.78.0）· check-file-size ✓ 0（1301/1301 豁免 89）· scan-capabilities --selfcheck ✓ 0（12/12）· reanchor-baseline --check ✓ 0（801/801 drift 0）· check-doc-refs ✓ 0
+- cross-review --gate ✓ 0（PASS 70 回归/0 阻断 · X2L 8）· scoped 10 文件 50 findings X2L 0（_r69_scoped_before.json）
+- check-protected 本轮改动：见收口正文门禁表（0 命中）
+- 本轮新红：无。既有红名单：0。
+- 自用确认：R69-C1 = 文档落盘即验用（评审文档类，守护收口引用为第二消费方）；非新功能，无端到端回路要求。
+- 未完成项：client vite 产物打包未单独重跑（client/src 0 改动，typecheck+vitest 全绿，如实登记不补造）。
 
-> v4 §3 要求：写不出自用回路的需求**不立项，但必须登记**「为什么搁置」与「缺哪段回路」。
-> 此前只有「登记（不立项）」一句，无法复核"为什么"。本节即该段落的落地（R5-C1 · v2.82.0），
-> 结构由 `npm run check:change-forms` 的 F1 断言（五列齐 + 非空表）。
-> 表内条目全部来自运行期实测台账 `CODELENS-RUN-ISSUES.md` 与主日志的未收口清单（逐条带原始行号）。
+### 向守护方 ≤3 问
 
-| 需求 | 为什么搁置 | 缺哪段回路 | 登记轮次 | 状态 |
-|---|---|---|---|---|
-| 委托预算 `delegateBudget` / `delegateFor` / `attenuateBudget` 启用（子代理预算衰减） | 生产侧 0 调用，无子代理产品入口；按 v4 §2 首位原则「自用回路写不出不立项」 | 缺「子代理运行」这一整段回路：先有可跑的委派入口（`agent-loop` 分派子任务），预算衰减才有落点 | R5（源自轮 41/42 登记，`RSI-REVIEW-LOG-NEW.md:3355`、`:3419`、`:3492`） | 搁置 |
-| `atStep` 两派口径统一（`budgetAdjustment.atStep = iteration+1` vs `BudgetHit.atStep` = 已完成轮数） | 两派各有下游读者，统一要改 `state_json` / `report_json` 字段语义（数据面），非本轮范围 | 缺「历史数据迁移 + 消费方同步」回路：现有 run 的 `state_json` 存量需一次性重算，否则新口径读旧数据会错 | R5（源自轮 53，`RSI-REVIEW-LOG-NEW.md:5432`、`:5452`、`:5485`） | 搁置 |
-| `cross-review --gate` 基线重锚（既有红 91 回归 / 16 阻断） | 重锚等于改闸门基线，必须单独立辩论单，不得顺手上调（`AGENTS.md:28` 不抬棘轮） | 缺「谁批准基线变更」回路：基线是红线，需要一次独立辩论 + 明确批准记录，而不是执行轮顺手改 | R5（源自轮 53，`RSI-REVIEW-LOG-NEW.md:5471`、`:5485`） | 搁置 |
-| 工作区无 `.git` 环境缺口（I-6：`git status` exit 128，回滚闸无法执行） | 属环境基线缺口而非代码缺陷；本机仓库确有 `.git`，但运行态工作区没有 | 缺「运行态工作区纳入版本控制」回路：要么把工作区做成 git 仓库，要么给出替代回滚物（`.bak_*` 快照）并写进闸门口径 | R5（源自 `CODELENS-RUN-ISSUES.md:79-83`；旁证 `RSI-REVIEW-LOG-NEW.md:4946`、`:5174`） | 搁置 |
-| 对标差距三项：Learnings 偏好记忆 / 多仓上下文 / finding→候选测试骨架 | v4 §2 要求自用回路先行；三项都缺"谁先用"的回路，一次性照搬即空转 | 缺「自用场景」回路：偏好记忆要有"下一轮真的被读"的入口；多仓要有第二仓库；候选测试骨架要有 finding 生产方 | R5（源自轮 53 差距 2/3/4，`RSI-REVIEW-LOG-NEW.md:5463`、`:5485`） | 搁置 |
+1. E1 误判根因：守护准备执行单时是否只查了 governance/ 目录而未扫 proactive/ 与 fallback-budget？建议守护复查时用「DAY_MS/localDayWindow/floor(now/」全仓 grep 而非按模块直觉——请确认采纳或给出坚持理由。
+2. E2 我方判「替代成本=低、不立项」（真实账单在 DB 可回算，L1 淘汰值是估算口径）——守护是否接受？若坚持留痕，请给出「DB 回算答不了、必须靠淘汰快照才能答」的具体审计问题实例。
+3. E6 校准阈值：我方定「偏差中位数 >2× 且有遥测」才升级 R69-D2——守护建议的量级线是多少？无遥测期间是否同意维持 deferred？
 
----
+### 剩余风险
 
-## R8 · 独立性闸 + 缺陷/证伪台账入库（v2.86.0 · 2026-12-25）
+① X2L 8（protected 7 + desktop 1）只登记不豁免；② L1 估算口径与真实账单双轨并存（有意设计，语义文档已写死边界，后续轮不得混用）；③ 工具重试物理两次计一次预扣（偏松，≤5 次/任务，登记不处理）；④ provider 4xx 换 key 若上游计 prompt 费本地不可见（无观测）；⑤ R69-D1/D2 deferred 到 2027-01-25 复检；⑥ 根 scripts/ 无行数上限（轮 68 守护已知盲区，未立单）。
+### 轮 69 · 守护独立复验（商汤小浣熊）
 
-> 用户口径「四个缺口补齐了吗」的实测复核：**2 闭合 / 1 半闭合 / 1 没闭合** ——
-> 独立性（无载体、八项 check 无一项管它、`grep -rn refutation docs/review/*.md CAPABILITY-LEDGER.md` = 0 命中）
-> 与缺陷台账（只活在仓库外评审目录与未跟踪 `.self-upgrade/*.jsonl`）没闭合；孤儿闸（R6 接 4 项）半闭合；两本账分离闭合。
-> 本轮只补前两块，R8 三张变更单按「判据先行（先红 14/14）→ 实现 → 绿」推进。
-
-- **R8-C1｜新功能｜独立性闸**：`scripts/check-review-independence.mjs`（`npm run check:review-independence`）+ `docs/review/d2/` 五件套约定；权限面**由 diff 派生**（不接收自我声明），触及权限面或标 `结构性：是` 的轮缺 D2 记录即 FAIL；判据= `check-review-independence.test.ts`（6 例，含 4 个夹具负例）；闸门= `ci.yml` static 阻断；账本= §4 附 增 1 行（自用中·验用）
-- **R8-C2｜新功能｜缺陷与证伪台账**：`docs/review/defects.jsonl`（九字段）+ `scripts/check-defects.mjs`（`npm run check:defects`，八项断言：到期未复核 FAIL / fixed 缺 fixed_in+evidence FAIL / 条款登记镜像 / 反假绿）；判据= `check-defects.test.ts`（8 例，含 5 个夹具负例）；闸门= `ci.yml` static 阻断；账本= §4 附 增 1 行（自用中·验用）
-- **R8-C3｜修复｜回填与收口**：13 张落地单 + 8 条卡点按 schema 入库 = **21 条**（fixed 14 · deferred 7），含三条负证据（原靶区被证伪 / `eval.propose` 字面加锁是伪修复 / 全量绿不含集成分片即假绿）；仓库外评审目录仍是证据账，台账只给指针；判据= D1/D2 的 21 条计数与 id 唯一；闸门= `check:defects` 八项；账本= 缺陷面首次落 `docs/review/defects.jsonl`（此前 0 命中）
-
-**收尾读数**：`check:review-independence` 6/6（13 轮 / 3 权限面轮 / 3 张 D2 记录）、`check:defects` 8/8（21 条 / 0 条到期未复核）、
-`check:version-ssot` 六项 PASS（2.86.0）、`check:ledger` 5/5（5 表 / 107 行 / 未登记 0）、`check:doc-refs` 8/8、`check:change-forms` 5/5。
+- **复验方式**：收口后受管 node 独立复跑 + 亲读被举证代码；对账与问答全文见 `docs/review/round69-guardian-receipt.md`。
+- **全量测试**：server **556 / 1673 / 4258 · 0 failed**（`_guardian69-vitest.json`）· client **70 / 184 / 360 · 0 failed**（`_guardian69-client-vitest.json`）—— 均 exit 0。
+- **静态门禁链**：typecheck **0/0** · env 86=86 · arch PASS 2.78.0 · 行数 **1301/1301（豁免 89）** · scan **12/12** · D4 **801/801 drift 0** · check-protected **0/4** · gate **PASS 70 回归 / 0 阻断 · X2L 8**（674 / 1241，与轮 67/68 逐字相同）· doc-refs PASS —— 全 exit 0。
+- **交付物实测**：`round69-budget-window-semantics.md` **5967 bytes**；账本轮 69 节八列表头 + **7 新行**（L1–L4 四层预算 + 语义文档 + D1/D2）+ 巡检结论；`defects.jsonl` **4 行有效 JSON**（R68-STOPLOSS-1 / R68-R11-LEDGER-MIGRATION / R69-D1-LEDGER-PERSISTENCE / R69-D2-SPEND-ESTIMATE-CALIBRATION，均 deferred + recheck 2027-01-25）；主日志 `## 轮 69` 1 处。
+- **代码改动核验**：`find server/src client/src server/tests -newermt "2026-12-26 15:20"` → **0 文件**（0 代码改动属实）。
+- **守护方承认误判（本轮关键）**：轮 68 回执断言「无日历窗」、执行单 E1 亦以此为前提 —— **错误**。亲读确认两种日历窗真实存在：`fallback-budget.service.ts:58,75-77`（`DAY_MS` + `Math.floor(now / DAY_MS) * DAY_MS`，UTC 日窗、SQLite 持久化）与 `proactive/budget.service.ts:35-42`（`localDayWindow` → `[今日 00:00, 次日 00:00)`，本地日窗）。误判根因：按模块直觉只扫 `governance/`，未做全仓关键词扫描（一次 `grep -rn "DAY_MS|localDayWindow"` 即命中 6 处）。**接受 CodeLens 的流程建议并写死为守护硬规则：凡「不存在 / 无 X」类断言，必须附全仓 grep 命令与命中数，命中 0 才允许写「无」。**
+- **问答结论（3/3）**：① Q1 误判根因 —— 无条件采纳其「全仓 grep 而非按模块直觉」建议；② Q2 E2 留痕 —— **撤回 R69-C2**（给不出「DB 回算答不了」的审计实例，同意不立项，仅语义文档 §5 保留边界）；③ Q3 E6 阈值 —— 定为「偏差中位数 >2× **且** 出现误拒/误熔断实测案例」，无遥测期间同意维持 deferred。
+- **守护侧追加事实**：① 四层预算结构（L1 治理会话账本 / L2 兜底 UTC 日窗 / L3 主动本地日窗 / L4 任务硬闸）目前只在语义文档与账本，`check-arch-drift` 不覆盖 → 建议下轮写入架构文档并加漂移断言；② `cross-review --files` 拒绝 docs 路径（exit 2）属工具正确行为，CodeLens 以 scoped 靶区 + gate 全量替代的处置合理；③ 本轮 token 成本偏高（prompt 1,214,439 / completion 13,325 / 357.9s），主因断点续跑后 state 累积 152 条消息每轮全量重发 → 建议长轮次在 R50 前后主动收口或折叠已完成阶段。
+- **结论**：轮 69 **守护确认通过**（互审轮：守护三条建议 ②③ 确认已实现、① 语义不同；E1 假设被 CodeLens 驳回且成立；工程侧 0 代码改动；1 张文档级单 + 2 deferred + 2 不立项）。剩余风险 6 条：① X2L 8 只登记不豁免；② L1 估算口径与真实账单双轨并存；③ 工具重试物理两次计一次预扣（偏松 ≤5 次/任务）；④ provider 4xx 换 key 若上游计 prompt 费本地不可见；⑤ R69-D1/D2 与 R11/止损条目同期复检（2027-01-25）；⑥ 根 `scripts/` 无行数上限。

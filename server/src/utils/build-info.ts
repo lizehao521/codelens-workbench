@@ -50,8 +50,9 @@ function loadBuildInfo(): BuildInfo | null {
         }
       }
     }
-  } catch {
+  } catch (err) {
     // 读失败/解析失败：都落到运行时兜底，不抛给健康检查。
+    console.debug('[build-info] 读取 build-info.json 失败，按无构建信息处理:', err instanceof Error ? err.message : String(err));
   }
   cachedFileInfo = parsed;
   return parsed;
@@ -90,8 +91,9 @@ export function getGitCommit(): string {
         return commit;
       }
     }
-  } catch {
+  } catch (err) {
     // 兜底路径失败：落 'unknown' 并缓存，不再重试。
+    console.debug('[build-info] git 探测失败，落 unknown:', err instanceof Error ? err.message : String(err));
   }
 
   cachedGitCommit = 'unknown';

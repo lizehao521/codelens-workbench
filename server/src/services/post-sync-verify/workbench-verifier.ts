@@ -159,8 +159,9 @@ function checkBackend(root: string): VerificationRecord {
           }
         }
       }
-    } catch {
+    } catch (err) {
       // 读失败跳过
+      console.debug('[workbench-verifier] 读取目录/文件失败，跳过:', err instanceof Error ? err.message : String(err));
     }
   }
   const conclusion = dirExists && pkgOk && usesNodeSqlite ? '验证通过' : '待验证';
@@ -182,8 +183,9 @@ function checkViews(root: string): VerificationRecord {
       for (const vc of VIEW_COMPONENTS) {
         if (files.includes(vc)) present.add(vc);
       }
-    } catch {
+    } catch (err) {
       // 读失败跳过
+      console.debug('[workbench-verifier] 读取目录/文件失败，跳过:', err instanceof Error ? err.message : String(err));
     }
   }
   const found = present.size;

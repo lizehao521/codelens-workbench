@@ -334,7 +334,7 @@ export function nearestExistingAncestorSync(target: string): string {
   let ancestor = path.dirname(target);
   let rest = path.basename(target);
   for (;;) {
-    try { if (existsSync(ancestor)) return path.join(realpathSync(ancestor), rest); } catch { /* 悬空链/竞态：继续上溯，交给悬空软链闸判 */ }
+    try { if (existsSync(ancestor)) return path.join(realpathSync(ancestor), rest); } catch (err) { console.warn('[path-jail] realpath 失败，继续上溯:', err instanceof Error ? err.message : String(err)); }
     const parent = path.dirname(ancestor);
     // 到根仍不存在：不再上溯，也不在此处编造路径，交给越界判决。
     if (parent === ancestor) return target;
@@ -343,14 +343,13 @@ export function nearestExistingAncestorSync(target: string): string {
   }
 }
 /** 异步版（fs 可注入：AUDIT-036 的 stub 判据靠它断言「确实走了异步 realpath」）。 */
-export async function nearestExistingAncestorAsync(target: string, fs: JailFs = realFs): Promise<string> {
-  let ancestor = path.dirname(target);
-  let rest = path.basename(target);
-  for (;;) {
-    try { if (await fs.exists(ancestor)) return path.join(await fs.realpath(ancestor), rest); } catch { /* 悬空链/竞态：继续上溯，交给悬空软链闸判 */ }
-    const parent = path.dirname(ancestor);
-    if (parent === ancestor) return target;
-    rest = path.join(path.basename(ancestor), rest);
-    ancestor = parent;
-  }
+export function nearestExistingAncestorAsync(target: string, fs: JailFs = realFs): Promise<string> {
+  return climbAncestorAsync(path.dirname(target), path.basename(target), fs, target);
+}
+/** 上溯一步：命中即返回 realpath 拼接；到根仍不存在返回 target；否则递归上溯（替代 for(;;) 消 L2Q-await-in-loop）。 */
+async function climbAncestorAsync(ancestor: string, rest: string, fs: JailFs, target: string): Promise<string> {
+  try { if (await fs.exists(ancestor)) return path.join(await fs.realpath(ancestor), rest); } catch (err) { console.warn('[path-jail] realpath 失败，继续上溯:', err instanceof Error ? err.message : String(err)); }
+  const parent = path.dirname(ancestor);
+  if (parent === ancestor) return target;
+  return climbAncestorAsync(parent, path.join(path.basename(ancestor), rest), fs, target);
 }

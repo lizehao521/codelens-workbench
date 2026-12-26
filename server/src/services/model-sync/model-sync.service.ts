@@ -9,7 +9,8 @@
 
 import { existsSync, mkdirSync, appendFileSync } from 'node:fs';
 import path from 'node:path';
-import { ModelSourceSchema, type ModelSourceProvider } from '../../validators/model-source.schema.js';
+import type { ModelSourceProvider } from '../../validators/model-source.schema.js';
+import { parseSourcePayload, describeParseFailure } from './model-sync-parse.js';
 import { validateTarget, type UrlVerdict } from '../../utils/ssrf-guard.js';
 import { setSyncedProviders, getProvider, listProviders } from '../../providers/registry.js';
 import type { ProviderInfo, ProviderModel, EolDetectionRule, ProbeStatus } from '../../types/index.js';
@@ -96,61 +97,15 @@ export class ModelSyncService {
       return;
     }
 
+    await this.attemptFetchWithRetries(sourceUrl);
+  }
+
+  /** 重试循环（退避 2^(attempt-1)）；耗尽后只写日志文件，不冒泡。 */
+  private async attemptFetchWithRetries(sourceUrl: string): Promise<void> {
     let lastErr: unknown = null;
     for (let attempt = 1; attempt <= this.cfg.retryMaxAttempts; attempt++) {
       try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), this.cfg.timeoutMs || DEFAULT_TIMEOUT_MS);
-        const headers: Record<string, string> = {
-          'Accept': 'application/json',
-        };
-        if (this.cfg.apiKey) {
-          headers['Authorization'] = `Bearer ${this.cfg.apiKey}`;
-        }
-        const res = await this.fetchImpl(sourceUrl, {
-          signal: controller.signal,
-          headers,
-        } as RequestInit);
-        clearTimeout(timer);
-        if (!res.ok) throw new Error(`上游返回 HTTP ${res.status}`);
-        const raw = await res.json();
-        let parsed: ReturnType<typeof ModelSourceSchema.safeParse> | null = null;
-        if (this.cfg.format === 'openai') {
-          // 显式 OpenAI 兼容模式：直接按 /v1/models 列表解析
-          const adapted = normalizeOpenAiModels(raw, sourceUrl);
-          if (adapted) parsed = ModelSourceSchema.safeParse(adapted);
-        } else {
-          // 默认 native：先按 ModelSourceSchema 解析，失败再自动探测 OpenAI 列表（向后兼容）
-          parsed = ModelSourceSchema.safeParse(raw);
-          if (!parsed.success) {
-            const adapted = normalizeOpenAiModels(raw, sourceUrl);
-            if (adapted) parsed = ModelSourceSchema.safeParse(adapted);
-          }
-        }
-        if (!parsed || !parsed.success) {
-          const detail =
-            parsed && !parsed.success
-              ? parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
-              : '上游响应既不是 ModelSourceSchema，也不是 OpenAI 兼容的 /v1/models 列表';
-          throw new Error(`上游响应校验失败：${detail}`);
-        }
-        let providers = parsed.data.providers.map(normalizeProvider);
-
-        // 二次探测：检查模型是否仍在上游可用，标记 deprecated
-        if (this.cfg.format === 'openai' || this.cfg.sourceUrl.includes('/v1/models')) {
-          providers = await probeModelAvailability(providers, this.fetchImpl, this.cfg.apiKey, 10_000);
-        }
-
-        setSyncedProviders(providers);
-        this.providerRepo.replaceSnapshot(providers);
-        const modelCount = providers.reduce((n, p) => n + p.models.length, 0);
-        const deprecatedCount = providers.reduce((n, p) => n + p.models.filter((m) => m.deprecated).length, 0);
-        this.logRepo.insert({
-          occurredAt: Date.now(), status: 'success', attempt,
-          message: `同步成功：${providers.length} 个 provider / ${modelCount} 个模型${deprecatedCount ? `（${deprecatedCount} 已废弃）` : ''}`,
-          detail: { providerCount: providers.length, modelCount, deprecatedCount }, sourceUrl,
-        });
-        this.appendLogFile(`[success] attempt=${attempt} providers=${providers.length} models=${modelCount} deprecated=${deprecatedCount}`);
+        await this.attemptFetch(sourceUrl, attempt);
         return;
       } catch (err) {
         lastErr = err;
@@ -166,6 +121,46 @@ export class ModelSyncService {
     }
     const finalMsg = lastErr instanceof Error ? lastErr.message : String(lastErr);
     this.appendLogFile(`[error] ${finalMsg}`);
+  }
+
+  /** 单次尝试：fetch(超时) → 解析 → 可选二次探测 → 合并 registry → 落快照 → 记 success。 */
+  private async attemptFetch(sourceUrl: string, attempt: number): Promise<void> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.cfg.timeoutMs || DEFAULT_TIMEOUT_MS);
+    const headers: Record<string, string> = {
+      'Accept': 'application/json',
+    };
+    if (this.cfg.apiKey) {
+      headers['Authorization'] = `Bearer ${this.cfg.apiKey}`;
+    }
+    const res = await this.fetchImpl(sourceUrl, {
+      signal: controller.signal,
+      headers,
+    } as RequestInit);
+    clearTimeout(timer);
+    if (!res.ok) throw new Error(`上游返回 HTTP ${res.status}`);
+    const raw = await res.json();
+    const parsed = parseSourcePayload(raw, sourceUrl, this.cfg.format);
+    if (!parsed || !parsed.success) {
+      throw new Error(`上游响应校验失败：${describeParseFailure(parsed)}`);
+    }
+    let providers = parsed.data.providers.map(normalizeProvider);
+
+    // 二次探测：检查模型是否仍在上游可用，标记 deprecated
+    if (this.cfg.format === 'openai' || this.cfg.sourceUrl.includes('/v1/models')) {
+      providers = await probeModelAvailability(providers, this.fetchImpl, this.cfg.apiKey, 10_000);
+    }
+
+    setSyncedProviders(providers);
+    this.providerRepo.replaceSnapshot(providers);
+    const modelCount = providers.reduce((n, p) => n + p.models.length, 0);
+    const deprecatedCount = providers.reduce((n, p) => n + p.models.filter((m) => m.deprecated).length, 0);
+    this.logRepo.insert({
+      occurredAt: Date.now(), status: 'success', attempt,
+      message: `同步成功：${providers.length} 个 provider / ${modelCount} 个模型${deprecatedCount ? `（${deprecatedCount} 已废弃）` : ''}`,
+      detail: { providerCount: providers.length, modelCount, deprecatedCount }, sourceUrl,
+    });
+    this.appendLogFile(`[success] attempt=${attempt} providers=${providers.length} models=${modelCount} deprecated=${deprecatedCount}`);
   }
 
   /** 启动周期调度（仅当 sourceUrl 非空且间隔 > 0）。调用方应先 fetchOnce 一次。 */
@@ -241,65 +236,11 @@ export class ModelSyncService {
       const dir = path.dirname(this.cfg.logFilePath);
       if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
       appendFileSync(this.cfg.logFilePath, `[${new Date().toISOString()}] ${line}\n`, 'utf8');
-    } catch {
+    } catch (err) {
       /* 日志落盘失败不致命 */
+      console.debug('[model-sync] 日志落盘失败:', err instanceof Error ? err.message : String(err));
     }
   }
-}
-
-/**
- * 适配 OpenAI 兼容的 /v1/models 响应（{ object:'list', data:[{ id }] }）为 ModelSourceSchema。
- * 同时兼容 OpenRouter 等仅返回 { data: [...] } 无 object 字段的格式。
- * 这样常见的中继/网关（仅暴露 /v1/models）也能直接作为上游模型源。
- * 返回 null 表示不是该格式，交由主流程按校验错误上报。
- */
-function normalizeOpenAiModels(raw: unknown, sourceUrl: string): unknown | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const obj = raw as { object?: unknown; data?: unknown[] };
-  // 兼容两种格式：标准 OpenAI (object: 'list') 和 OpenRouter (无 object 字段，但有 data 数组)
-  const isOpenAiFormat = obj.object === 'list' && Array.isArray(obj.data);
-  const isOpenRouterFormat = obj.object === undefined && Array.isArray(obj.data);
-  if (!isOpenAiFormat && !isOpenRouterFormat) return null;
-
-  const data = obj.data as Array<{ id?: unknown; name?: unknown; deprecated?: unknown }>;
-  const models = data
-    .filter(
-      (m): m is { id: string; name?: string; deprecated?: boolean } =>
-        !!m && typeof m === 'object' && typeof m.id === 'string',
-    )
-    .map((m) => ({
-      id: m.id,
-      name: m.name ?? m.id,
-      deprecated: m.deprecated === true,
-    }));
-  if (models.length === 0) return null;
-
-  // baseUrl = 上游 URL 的 origin + 去掉末级路径（/v1/models → /v1）
-  let baseUrl = '';
-  try {
-    const u = new URL(sourceUrl);
-    const p = u.pathname.endsWith('/') ? u.pathname.slice(0, -1) : u.pathname;
-    const idx = p.lastIndexOf('/');
-    u.pathname = idx > 0 ? p.slice(0, idx) : '/';
-    u.search = '';
-    u.hash = '';
-    baseUrl = u.toString();
-  } catch {
-    return null;
-  }
-  if (!baseUrl) return null;
-
-  return {
-    providers: [
-      {
-        id: 'openai-compatible',
-        name: 'OpenAI 兼容上游',
-        baseUrl,
-        defaultModel: models[0]?.id ?? '',
-        models,
-      },
-    ],
-  };
 }
 
 /**
@@ -345,33 +286,11 @@ async function probeProviderModels(
   const customRules = provider.eolDetectionRules;
 
   // 方法 1: GET /v1/models (或自定义 probeEndpoint)
-  if (probeMethod === 'models' || (probeMethod === 'auto' && !probeEndpoint)) {
-    const modelsUrl = probeEndpoint ?? `${provider.baseUrl.replace(/\/+$/, '')}/models`;
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      const headers: Record<string, string> = { 'Accept': 'application/json' };
-      if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
-      const res = await fetchImpl(modelsUrl, { signal: controller.signal, headers });
-      clearTimeout(timer);
-
-      const modelResults = await processModelsListResponse(provider.id, res, provider.models, customRules, timeoutMs, fetchImpl, apiKey);
-      results.push(...modelResults);
-      return results; // 成功则不再尝试 chat 方法
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      // 网络错误不标记，记录 failed
-      for (const model of provider.models) {
-        if (model.deprecated) continue;
-        results.push({ providerId: provider.id, modelId: model.id, status: 'failed', detail: `models endpoint: ${detail}` });
-      }
-      // 如果是 auto 模式，回退尝试 chat 方法
-      if (probeMethod === 'auto') {
-        // fall through to chat method
-      } else {
-        return results;
-      }
-    }
+  const wantsModels = probeMethod === 'models' || (probeMethod === 'auto' && !probeEndpoint);
+  if (wantsModels) {
+    const modelsOutcome = await probeViaModelsEndpoint(provider, fetchImpl, apiKey, timeoutMs, customRules);
+    results.push(...modelsOutcome.results);
+    if (modelsOutcome.done) return results; // 成功或非 auto 模式失败：不再尝试 chat 方法
   }
 
   // 方法 2: POST /v1/chat/completions (探测单个模型是否可用)
@@ -387,6 +306,42 @@ async function probeProviderModels(
   }
 
   return results;
+}
+
+/**
+ * 方法 1：GET /v1/models（或自定义 probeEndpoint）。
+ * 成功 → done=true（不再尝试 chat）；失败 → 记录 failed，auto 模式返回 done=false 交回主流程回退 chat。
+ */
+async function probeViaModelsEndpoint(
+  provider: ProviderInfo,
+  fetchImpl: typeof fetch,
+  apiKey: string | undefined,
+  timeoutMs: number,
+  customRules: EolDetectionRule[] | undefined,
+): Promise<{ results: Array<{ providerId: string; modelId: string; status: ProbeStatus; detail: string; deprecatedAt?: number }>; done: boolean }> {
+  const results: Array<{ providerId: string; modelId: string; status: ProbeStatus; detail: string; deprecatedAt?: number }> = [];
+  const modelsUrl = provider.probeEndpoint ?? `${provider.baseUrl.replace(/\/+$/, '')}/models`;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const headers: Record<string, string> = { 'Accept': 'application/json' };
+    if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+    const res = await fetchImpl(modelsUrl, { signal: controller.signal, headers });
+    clearTimeout(timer);
+
+    const modelResults = await processModelsListResponse(provider.id, res, provider.models, customRules, timeoutMs, fetchImpl, apiKey);
+    results.push(...modelResults);
+    return { results, done: true }; // 成功则不再尝试 chat 方法
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    // 网络错误不标记，记录 failed
+    for (const model of provider.models) {
+      if (model.deprecated) continue;
+      results.push({ providerId: provider.id, modelId: model.id, status: 'failed', detail: `models endpoint: ${detail}` });
+    }
+    // 如果是 auto 模式，回退尝试 chat 方法；否则直接结束
+    return { results, done: (provider.probeMethod ?? 'auto') !== 'auto' };
+  }
 }
 
 /**
@@ -432,7 +387,7 @@ async function processModelsListResponse(
     return results;
   }
 
-  const data = await res.json().catch(() => null);
+  const data = await res.json().catch((err) => { console.debug('[model-sync] 模型列表响应非 JSON，按格式异常处理:', String(err)); return null; });
   if (!data || typeof data !== 'object') {
     for (const model of models) {
       if (model.deprecated) continue;
@@ -636,8 +591,9 @@ export async function probeModelAvailability(
             model.deprecated = true;
           }
         }
-      } catch {
+      } catch (err) {
         // 网络错误不标记，避免误伤
+        console.debug('[model-sync] 可用性探测失败（保留原标记）:', err instanceof Error ? err.message : String(err));
       }
     }),
   );

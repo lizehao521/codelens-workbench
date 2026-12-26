@@ -73,7 +73,10 @@ export function sweepStaleRuns(db: Db, opts: SweepOptions = {}): SweepResult {
       parsed.finishReason = 'stale_swept';
       parsed.endedAt = now;
       state = JSON.stringify(parsed);
-    } catch { /* state_json 损坏：保留原样，只改 status/ended_at 列 */ }
+    } catch (err) {
+      // state_json 损坏：保留原样，只改 status/ended_at 列；留痕便于追查坏行来源。
+      console.warn(`[stale-run-sweeper] run ${row.run_id} 的 state_json 损坏，保留原样:`, err instanceof Error ? err.message : err);
+    }
     runs += db.run(
       `UPDATE agent_runs SET status = 'aborted', ended_at = COALESCE(ended_at, ?), state_json = ? WHERE run_id = ? AND status = 'running'`,
       [now, state, row.run_id],

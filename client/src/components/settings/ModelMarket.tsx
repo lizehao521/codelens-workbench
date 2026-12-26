@@ -307,7 +307,7 @@ function FilterPanel({
                 type="number"
                 placeholder="最小"
                 value={filters.contextWindowRange[0] ?? ''}
-                onChange={(e) => updateFilter('contextWindowRange', [e.target.value ? parseInt(e.target.value) : null, filters.contextWindowRange[1]])}
+                onChange={(e) => updateFilter('contextWindowRange', [e.target.value ? parseInt(e.target.value, 10) : null, filters.contextWindowRange[1]])}
                 className="w-24 rounded-md border border-border bg-bg-primary px-2 py-1.5 text-base text-text-primary focus:border-accent"
               />
               <span className="text-text-tertiary">~</span>
@@ -315,7 +315,7 @@ function FilterPanel({
                 type="number"
                 placeholder="最大"
                 value={filters.contextWindowRange[1] ?? ''}
-                onChange={(e) => updateFilter('contextWindowRange', [filters.contextWindowRange[0], e.target.value ? parseInt(e.target.value) : null])}
+                onChange={(e) => updateFilter('contextWindowRange', [filters.contextWindowRange[0], e.target.value ? parseInt(e.target.value, 10) : null])}
                 className="w-24 rounded-md border border-border bg-bg-primary px-2 py-1.5 text-base text-text-primary focus:border-accent"
               />
             </div>

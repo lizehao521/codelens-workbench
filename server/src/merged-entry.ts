@@ -49,7 +49,10 @@ export function mountMergedEntries(app: Express, runtime: Runtime): void {
           res.redirect(302, `/rsi?session=${encodeURIComponent(latest.id)}`);
           return;
         }
-      } catch { /* 查询失败仍回落到静态页 */ }
+      } catch (err) {
+        // 查询失败仍回落到静态页；留痕便于定位 DB 异常（不阻断页面）。
+        console.warn('[merged-entry] 查询最近会话失败，回落到静态看板页:', err instanceof Error ? err.message : err);
+      }
     }
     const htmlPath = path.join(process.cwd(), 'public', 'rsi-dashboard.html');
     if (existsSync(htmlPath)) { res.sendFile(htmlPath); return; }

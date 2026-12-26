@@ -142,8 +142,9 @@ export function useAgentStream() {
             const data = (await res.json()) as { error?: { code?: string; message?: string } };
             if (data.error?.code) code = data.error.code;
             if (data.error?.message) message = data.error.message;
-          } catch {
-            /* 非 JSON 错误响应 */
+          } catch (err) {
+            // 非 JSON 错误响应：保留 HTTP_<status> 默认文案；留痕便于定位网关/代理异常页。
+            console.warn('[agent-stream] 错误响应体非 JSON，使用默认错误文案:', err instanceof Error ? err.message : err);
           }
           const payload = { code, message };
           setError(payload);

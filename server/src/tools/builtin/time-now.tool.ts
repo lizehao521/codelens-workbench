@@ -1,6 +1,6 @@
 /** time.now — current time with formatting, timezone shift and offset days. */
 
-import type { ToolDefinition } from '../../types/tool.js';
+import type { ToolDefinition, ToolOutcome } from '../../types/tool.js';
 
 const pad = (value: number, width = 2): string => String(Math.abs(value)).padStart(width, '0');
 
@@ -28,89 +28,92 @@ export const timeNowTool: ToolDefinition = {
   idempotent: true,
   maxResultChars: 2000,
   enabled: () => true,
-  handler: async (args) => {
-    const allowedKeys = new Set(['format', 'timezone', 'offsetDays', 'from']);
-    for (const key of Object.keys(args)) {
-      if (!allowedKeys.has(key)) {
-        return {
-          ok: false,
-          summary: `不支持的参数：${key}`,
-          error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: `不支持的参数：${key}` },
-        };
-      }
-    }
-    const zone = String(args.timezone ?? 'local').trim();
-    if (zone !== 'local' && zone.toUpperCase() !== 'UTC' && zone.toUpperCase() !== 'GMT') {
+  handler: (args) => Promise.resolve().then(() => computeTimeNow(args)),
+};
+
+/** time.now 的同步主体（handler 以 Promise 包装保持 Promise<ToolOutcome> 契约；抛错仍走 rejection）。 */
+function computeTimeNow(args: Record<string, unknown>): ToolOutcome {
+  const allowedKeys = new Set(['format', 'timezone', 'offsetDays', 'from']);
+  for (const key of Object.keys(args)) {
+    if (!allowedKeys.has(key)) {
       return {
         ok: false,
-        summary: 'timezone 只支持 "UTC" 或 "local"',
-        error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: 'timezone 只支持 "UTC" 或 "local"' },
+        summary: `不支持的参数：${key}`,
+        error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: `不支持的参数：${key}` },
       };
     }
-    const useUtc = zone.toUpperCase() === 'UTC' || zone.toUpperCase() === 'GMT';
-
-    let date = new Date();
-    if (args.from !== undefined) {
-      const parsed = new Date(String(args.from));
-      if (Number.isNaN(parsed.getTime())) {
-        return {
-          ok: false,
-          summary: 'from 不是合法的 ISO 8601 时间戳',
-          error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: 'from 不是合法的 ISO 8601 时间戳' },
-        };
-      }
-      date = parsed;
-    }
-    if (args.offsetDays !== undefined) {
-      const days = Number(args.offsetDays);
-      if (!Number.isFinite(days)) {
-        return {
-          ok: false,
-          summary: 'offsetDays 必须是数字',
-          error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: 'offsetDays 必须是数字' },
-        };
-      }
-      const shifted = new Date(date.getTime() + days * 86400000);
-      if (Number.isNaN(shifted.getTime())) {
-        return {
-          ok: false,
-          summary: '偏移后超出合法时间范围',
-          error: {
-            code: 'TOOL_INVALID_ARGS',
-            kind: 'invalid_args',
-            message: 'offsetDays 叠加后超出合法时间范围',
-          },
-        };
-      }
-      date = shifted;
-    }
-
-    const tokens = {
-      YYYY: pad(useUtc ? date.getUTCFullYear() : date.getFullYear(), 4),
-      MM: pad((useUtc ? date.getUTCMonth() : date.getMonth()) + 1),
-      DD: pad(useUtc ? date.getUTCDate() : date.getDate()),
-      HH: pad(useUtc ? date.getUTCHours() : date.getHours()),
-      mm: pad(useUtc ? date.getUTCMinutes() : date.getMinutes()),
-      ss: pad(useUtc ? date.getUTCSeconds() : date.getSeconds()),
-      SSS: pad(useUtc ? date.getUTCMilliseconds() : date.getMilliseconds(), 3),
-    };
-    const weekdayNames = ['日', '一', '二', '三', '四', '五', '六'];
-    const weekday = weekdayNames[useUtc ? date.getUTCDay() : date.getDay()]!;
-    const format = args.format === undefined ? null : String(args.format);
-    const formatted = format
-      ? format.replace(/YYYY|MM|DD|HH|mm|ss|SSS/g, (token) => tokens[token as keyof typeof tokens] ?? token)
-      : `${tokens.YYYY}-${tokens.MM}-${tokens.DD}T${tokens.HH}:${tokens.mm}:${tokens.ss}.${tokens.SSS}${useUtc ? 'Z' : ''}`;
-
+  }
+  const zone = String(args.timezone ?? 'local').trim();
+  if (zone !== 'local' && zone.toUpperCase() !== 'UTC' && zone.toUpperCase() !== 'GMT') {
     return {
-      ok: true,
-      summary: `${formatted}（星期${weekday}）`,
-      data: {
-        iso: date.toISOString(),
-        formatted,
-        timezone: useUtc ? 'UTC' : 'local',
-        epochMs: date.getTime(),
-        weekday,
-      },
+      ok: false,
+      summary: 'timezone 只支持 "UTC" 或 "local"',
+      error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: 'timezone 只支持 "UTC" 或 "local"' },
     };
-  },
-};
+  }
+  const useUtc = zone.toUpperCase() === 'UTC' || zone.toUpperCase() === 'GMT';
+
+  let date = new Date();
+  if (args.from !== undefined) {
+    const parsed = new Date(String(args.from));
+    if (Number.isNaN(parsed.getTime())) {
+      return {
+        ok: false,
+        summary: 'from 不是合法的 ISO 8601 时间戳',
+        error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: 'from 不是合法的 ISO 8601 时间戳' },
+      };
+    }
+    date = parsed;
+  }
+  if (args.offsetDays !== undefined) {
+    const days = Number(args.offsetDays);
+    if (!Number.isFinite(days)) {
+      return {
+        ok: false,
+        summary: 'offsetDays 必须是数字',
+        error: { code: 'TOOL_INVALID_ARGS', kind: 'invalid_args', message: 'offsetDays 必须是数字' },
+      };
+    }
+    const shifted = new Date(date.getTime() + days * 86400000);
+    if (Number.isNaN(shifted.getTime())) {
+      return {
+        ok: false,
+        summary: '偏移后超出合法时间范围',
+        error: {
+          code: 'TOOL_INVALID_ARGS',
+          kind: 'invalid_args',
+          message: 'offsetDays 叠加后超出合法时间范围',
+        },
+      };
+    }
+    date = shifted;
+  }
+
+  const tokens = {
+    YYYY: pad(useUtc ? date.getUTCFullYear() : date.getFullYear(), 4),
+    MM: pad((useUtc ? date.getUTCMonth() : date.getMonth()) + 1),
+    DD: pad(useUtc ? date.getUTCDate() : date.getDate()),
+    HH: pad(useUtc ? date.getUTCHours() : date.getHours()),
+    mm: pad(useUtc ? date.getUTCMinutes() : date.getMinutes()),
+    ss: pad(useUtc ? date.getUTCSeconds() : date.getSeconds()),
+    SSS: pad(useUtc ? date.getUTCMilliseconds() : date.getMilliseconds(), 3),
+  };
+  const weekdayNames = ['日', '一', '二', '三', '四', '五', '六'];
+  const weekday = weekdayNames[useUtc ? date.getUTCDay() : date.getDay()]!;
+  const format = args.format === undefined ? null : String(args.format);
+  const formatted = format
+    ? format.replace(/YYYY|MM|DD|HH|mm|ss|SSS/g, (token) => tokens[token as keyof typeof tokens] ?? token)
+    : `${tokens.YYYY}-${tokens.MM}-${tokens.DD}T${tokens.HH}:${tokens.mm}:${tokens.ss}.${tokens.SSS}${useUtc ? 'Z' : ''}`;
+
+  return {
+    ok: true,
+    summary: `${formatted}（星期${weekday}）`,
+    data: {
+      iso: date.toISOString(),
+      formatted,
+      timezone: useUtc ? 'UTC' : 'local',
+      epochMs: date.getTime(),
+      weekday,
+    },
+  };
+}

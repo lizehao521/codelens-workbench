@@ -57,7 +57,11 @@ afterEach(async () => {
   await new Promise<void>((resolve) => { app.close(() => resolve()); app.closeAllConnections(); });
   await new Promise<void>((resolve) => { fake.close(() => resolve()); fake.closeAllConnections(); });
   await runtime.close();
-  try { rmSync(dbDir, { recursive: true, force: true }); } catch { /* ephemeral QA directory */ }
+  try {
+    rmSync(dbDir, { recursive: true, force: true });
+  } catch (err) {
+    console.warn('[qa] 清理临时 DB 目录失败（忽略）:', err instanceof Error ? err.message : err);
+  }
 });
 
 async function runOnce(): Promise<{ name: string; data: Record<string, unknown> }[]> {

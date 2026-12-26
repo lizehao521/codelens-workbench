@@ -4,9 +4,9 @@
  * 按能力表条件发出；probeToolSupport() = AC-01 探测。
  */
 
-import { appendFileSync } from 'node:fs';
 import { Agent, EnvHttpProxyAgent, fetch as undiciFetch, type Dispatcher } from 'undici';
 import { acquireRateLimitRace } from './rate-limit.js'; import { flushSseTail } from './sse-tail.js'; import { finiteTokenCount } from './usage-number.js';
+import { createSseParseState, extractContent, extractToolCallDeltas, handleSseData, parseSseLine } from './upstream-sse-parser.js';
 import { runToolSupportProbe } from './probe-tool-support.js';
 import { AppError, ErrorCode } from '../utils/errors.js';
 import type {
@@ -17,12 +17,7 @@ import type {
   Usage,
 } from '../types/index.js';
 import type { ProviderCapabilities } from '../types/index.js';
-import {
-  accumulate,
-  createToolCallAccumulator,
-  finalize,
-  type ToolCallAccumulator,
-} from './tool-call-normalizer.js';
+import { accumulate, createToolCallAccumulator, finalize } from './tool-call-normalizer.js';
 import { createIdleWatchdog } from './stream-idle-watchdog.js';
 import { assertBufferWithinLimit, assertDataEventWithinLimit, idleWatchdogOptions } from './sse-oom-guard.js';
 
@@ -77,6 +72,13 @@ export interface AdapterOptions {
  * 不含 5xx —— 那是上游故障，换 key 无意义且会放大等待。
  */
 const ROTATE_ON_STATUS = new Set([401, 402, 403, 429]);
+
+/** R60：轮换尝试的进度（候选序列 + 当前下标 + 最近一次失败状态码）。递归传参，不共享可变状态。 */
+interface KeyRotation {
+  candidates: string[];
+  index: number;
+  lastStatus: number;
+}
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 // 长流式超时放宽：550B 等慢模型在思考期常长时间不吐 chunk，Node 内置 fetch（undici）默认
@@ -165,7 +167,7 @@ export function describeHttpError(status: number, raw: string, apiKey: string, b
     const err = json.error ?? json;
     parsed = { message: err.message, code: err.code, type: err.type };
   } catch {
-    // 非 JSON（HTML/纯文本）：走通用分支
+    console.debug('[openai-compatible] 错误响应体非 JSON，按通用文案处理'); // 非 JSON（HTML/纯文本）：走通用分支
   }
 
   if (status === 401 || status === 403) {
@@ -229,44 +231,6 @@ async function readErrorBody(response: Response, apiKey: string, baseUrl?: strin
   return describeHttpError(response.status, raw.slice(0, ERROR_BODY_MAX_CHARS), apiKey, baseUrl) + marker;
 }
 
-function extractContent(message: unknown): string {
-  if (typeof message === 'string') return message;
-  if (Array.isArray(message)) {
-    return message
-      .map((part) => {
-        if (part && typeof part === 'object' && 'text' in part && typeof (part as { text?: unknown }).text === 'string') {
-          return (part as { text: string }).text;
-        }
-        if (part && typeof part === 'object' && 'content' in part) {
-          return extractContent((part as { content?: unknown }).content);
-        }
-        return '';
-      })
-      .join('');
-  }
-  if (message && typeof message === 'object') {
-    const content = (message as { content?: unknown }).content;
-    if (typeof content === 'string') return content;
-    if (Array.isArray(content)) return extractContent(content);
-  }
-  return '';
-}
-
-/** Raw delta.tool_calls entries. Items without `index` are kept (folded into slot 0). */
-function extractToolCallDeltas(message: unknown): Array<{ index?: number; id?: string; function?: { name?: string; arguments?: unknown } }> {
-  if (!message || typeof message !== 'object') return [];
-  const toolCalls = (message as { tool_calls?: unknown }).tool_calls;
-  if (!Array.isArray(toolCalls)) return [];
-  const result: Array<{ index?: number; id?: string; function?: { name?: string; arguments?: unknown } }> = [];
-  for (const item of toolCalls) {
-    if (!item || typeof item !== 'object') continue;
-    const call = item as { index?: number; id?: string; function?: { name?: string; arguments?: unknown } };
-    if (call.function === undefined && call.id === undefined) continue;
-    result.push(call);
-  }
-  return result;
-}
-
 /** 上游 SSE 字节流 → 归一化事件（工具调用分片累积后一次性在 done 前发出；含无 [DONE] 的异常结束）。 */
 export async function* parseUpstreamSSE(
   body: ReadableStream<Uint8Array>,
@@ -275,75 +239,14 @@ export async function* parseUpstreamSSE(
   const reader = body.getReader();
   const watchdog = createIdleWatchdog(reader, idle?.idleTimeoutMs, idle?.onIdle);
   const decoder = new TextDecoder();
+  const state = createSseParseState();
   let buffer = '';
-  let finishReason = '';
-  let usage: Usage = { promptTokens: 0, completionTokens: 0 };
-  const acc: ToolCallAccumulator = createToolCallAccumulator();
-
-  const readUsage = (source: unknown): void => {
-    if (!source || typeof source !== 'object') return;
-    const u = source as Record<string, unknown>;
-    usage = { // R47-C2：口径 = 有限非负（脏数字当「没给」，与「非数字」同语义：保留已累计值）
-      promptTokens: finiteTokenCount(u.prompt_tokens, usage.promptTokens),
-      completionTokens: finiteTokenCount(u.completion_tokens, usage.completionTokens),
-    };
-  };
-
-  const handleData = (data: string): UpstreamEvent[] => {
-    // 诊断开关（默认关）：把上游原始 data 行落盘。只看归一化事件猜不出「计费 N token 但零 delta」。
-    const dump = process.env.RSI_UPSTREAM_DUMP;
-    if (dump) {
-      try {
-        appendFileSync(dump, data + '\n');
-      } catch {
-        /* 诊断失败不影响主流程 */
-      }
-    }
-    let payload: unknown;
-    try {
-      payload = JSON.parse(data);
-    } catch {
-      return [];
-    }
-    if (!payload || typeof payload !== 'object') return [];
-    const root = payload as Record<string, unknown>;
-    readUsage(root.usage);
-
-    const choices = root.choices;
-    if (!Array.isArray(choices) || choices.length === 0) return [];
-    const choice = choices[0] as Record<string, unknown>;
-    readUsage(choice.usage);
-    if (typeof choice.finish_reason === 'string' && choice.finish_reason.length > 0) {
-      finishReason = choice.finish_reason;
-    }
-    // 实测 Cloudflare Workers AI /ai/v1（长 prompt + tools）即使 stream:true 也回 message
-    // 而非 delta；只认 delta 会静默丢正文（计费 94 token、SSE 零 delta）。
-    const delta = (choice.delta ?? choice.message) as Record<string, unknown> | undefined;
-    if (!delta) return [];
-
-    const events: UpstreamEvent[] = [];
-    // Reasoning chains (DeepSeek/Kimi thinking mode) are a separate event.
-    if (typeof delta.reasoning_content === 'string' && delta.reasoning_content.length > 0) {
-      events.push({ type: 'reasoning', text: delta.reasoning_content });
-    }
-    if (typeof delta.content === 'string' && delta.content.length > 0) {
-      events.push({ type: 'delta', text: delta.content });
-    } else if (Array.isArray(delta.content)) {
-      const text = extractContent(delta.content);
-      if (text.length > 0) events.push({ type: 'delta', text });
-    }
-    // Tool-call fragments produce NO frontend events: accumulate silently.
-    const toolCalls = extractToolCallDeltas(delta);
-    if (toolCalls.length > 0) {
-      accumulate(acc, toolCalls as Parameters<typeof accumulate>[1]);
-    }
-    return events;
-  };
 
   const emitToolCalls = function* (): Generator<UpstreamEvent> {
-    const calls = finalize(acc);
+    const calls = finalize(state.acc);
     if (calls.length > 0) yield { type: 'tool_calls', calls };
   };
+  const handleData = (data: string): UpstreamEvent[] => handleSseData(state, data);
 
   try {
     for (;;) {
@@ -354,13 +257,12 @@ export async function* parseUpstreamSSE(
       const lines = buffer.split('\n');
       buffer = lines.pop() ?? '';
       for (const line of lines) {
-        const trimmed = line.trim();
-        if (trimmed.length === 0 || !trimmed.startsWith('data:')) continue;
-        const data = trimmed.slice(5).trim();
+        const data = parseSseLine(line);
+        if (data === null) continue;
         assertDataEventWithinLimit(data.length, idle?.onIdle);
         if (data === '[DONE]') {
           yield* emitToolCalls();
-          yield { type: 'done', finishReason: finishReason || 'stop', usage };
+          yield { type: 'done', finishReason: state.finishReason || 'stop', usage: state.usage };
           return;
         }
         for (const event of handleData(data)) yield event;
@@ -369,8 +271,8 @@ export async function* parseUpstreamSSE(
   } catch (err) {
     // P0-1：半途断流的上游已计费（prompt + 已到的 completion）。把累计 usage 挂到逃逸
     // 错误上，供 agent loop 记账，避免静默丢 token。
-    if (usage.promptTokens > 0 || usage.completionTokens > 0) {
-      (err as { partialUsage?: Usage }).partialUsage = usage;
+    if (state.usage.promptTokens > 0 || state.usage.completionTokens > 0) {
+      (err as { partialUsage?: Usage }).partialUsage = state.usage;
     }
     throw err;
   } finally {
@@ -378,9 +280,9 @@ export async function* parseUpstreamSSE(
     reader.releaseLock();
   }
   // 补齐 decoder 尾部与无换行残留帧，否则末段正文/usage/工具参数会静默丢失。
-  if (yield* flushSseTail(buffer, decoder, handleData, emitToolCalls, usage, finishReason, idle?.onIdle)) return;
+  if (yield* flushSseTail(buffer, decoder, handleData, emitToolCalls, state.usage, state.finishReason, idle?.onIdle)) return;
   // Abnormal ending (no [DONE]): still finalize so calls are never lost.
-  yield* emitToolCalls(); yield { type: 'done', finishReason: finishReason || 'stop', usage };
+  yield* emitToolCalls(); yield { type: 'done', finishReason: state.finishReason || 'stop', usage: state.usage };
 }
 
 /**
@@ -469,6 +371,32 @@ function describeTimeout(baseUrl: string, timeoutMs: number): string {
   return `上游（${host}）在 ${seconds}s 内没有响应（超时）。可稍后重试；若频繁超时请更换上游，或调大环境变量 UPSTREAM_TIMEOUT_MS。`;
 }
 
+/**
+ * 标记某个 Promise 的拒绝已由他处（Promise.race 主分支 / 主 await）消费：
+ * 只阻止「race 已 settle 后另一条腿晚到 reject」触发进程级 unhandledRejection，不吞业务错误。
+ */
+function markHandled(promise: Promise<unknown>): void {
+  void promise.then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
+/** 限速等待被中止 / 超时：按中止来源选错误码与文案（原 postOnce 内联三元）。 */
+function rateLimitDeniedError(baseUrl: string, timeoutMs: number, signal?: AbortSignal): AppError {
+  if (signal?.aborted) return new AppError(ErrorCode.UPSTREAM_ERROR, '任务已取消（连接已中止）');
+  return new AppError(ErrorCode.UPSTREAM_TIMEOUT, describeTimeout(baseUrl, timeoutMs));
+}
+
+/** 读掉并丢弃响应体（换 key / 汇总报错前释放连接）；取消失败只留痕，不打断轮换。 */
+async function discardResponseBody(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel();
+  } catch (err) {
+    console.debug(`[openai-compatible] 丢弃上游响应体失败: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 /** 连接类失败（可重试）：与「上游明确回了 4xx/5xx」区分开，只有前者值得再试。 */
 class UpstreamNetworkError extends AppError {
   constructor(message: string) {
@@ -507,53 +435,49 @@ export class OpenAICompatibleAdapter {
     return [...this.apiKeyPool.slice(start), ...this.apiKeyPool.slice(0, start)];
   }
 
-  private async post(
+  private post(
     params: ChatParams,
     body: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<Response> {
     const candidates = this.candidateKeys(params.apiKey);
-    let lastStatus = -1;
+    return this.tryCandidates(params, body, signal, { candidates, index: 0, lastStatus: -1 });
+  }
 
-    for (let ki = 0; ki < candidates.length; ki += 1) {
-      const key = candidates[ki]!;
-      const isLast = ki === candidates.length - 1;
-      const keyParams: ChatParams = { ...params, apiKey: key };
-      try {
-        const response = await this.postWithRetries(keyParams, body, signal);
-        const rotating = candidates.length > 1;
-        if (response.ok || !ROTATE_ON_STATUS.has(response.status) || signal?.aborted) {
-          return response;
-        }
-        if (isLast) {
-          // 轮换模式下最后一个 key 也失败：读掉错误体，落到下方汇总错误，
-          // 避免上层 readErrorBody 给出「去设置填 key」这种兜底场景下无意义的引导。
-          if (rotating) {
-            await response.body?.cancel().catch(() => {});
-            lastStatus = response.status;
-            break;
-          }
-          return response; // 单 key / BYOK：原样交上层报错，行为零变化。
-        }
-        // 认证/额度/限流失败且还有候选：读掉并丢弃本次错误体，换下一个 key。
-        await response.body?.cancel().catch(() => {});
-        lastStatus = response.status;
-      } catch (err) {
-        // 网络类错误已经由 postWithRetries 在单 key 内重试过；继续换 key 会重复等待，
-        // 因此非轮换状态下原样抛出。中止也直接抛出。
-        if (err instanceof AppError || signal?.aborted || candidates.length === 1) throw err;
-        lastStatus = 0;
-      }
+  /** 轮换池逐个候选 key 尝试（递归替代循环：串行语义不变，重试 / 换 key 出口一眼可见）。 */
+  private async tryCandidates(
+    params: ChatParams,
+    body: Record<string, unknown>,
+    signal: AbortSignal | undefined,
+    rot: KeyRotation,
+  ): Promise<Response> {
+    const key = rot.candidates[rot.index];
+    if (key === undefined) throw this.aggregateKeyError(rot.candidates.length, rot.lastStatus, params.apiKey);
+    let response: Response;
+    try {
+      response = await this.postWithRetries({ ...params, apiKey: key }, body, signal);
+    } catch (err) {
+      // 网络类错误已经由 postWithRetries 在单 key 内重试过；继续换 key 会重复等待，
+      // 因此非轮换状态下原样抛出。中止也直接抛出。
+      if (err instanceof AppError || signal?.aborted || rot.candidates.length === 1) throw err;
+      return this.tryCandidates(params, body, signal, { ...rot, index: rot.index + 1, lastStatus: 0 });
     }
-    // 所有候选都失败：抛出一个汇总错误（不泄露 key，maskKey 覆盖全池）。
+    if (response.ok || !ROTATE_ON_STATUS.has(response.status) || signal?.aborted) return response;
+    const rotating = rot.candidates.length > 1;
+    const isLast = rot.index === rot.candidates.length - 1;
+    // 单 key / BYOK：原样交上层报错，行为零变化。
+    if (isLast && !rotating) return response;
+    // 认证/额度/限流失败且还有候选（或轮换池最后一个也失败）：读掉并丢弃本次错误体。
+    await discardResponseBody(response);
+    const nextIndex = isLast ? rot.candidates.length : rot.index + 1;
+    return this.tryCandidates(params, body, signal, { ...rot, index: nextIndex, lastStatus: response.status });
+  }
+
+  /** 全部候选 key 失败：汇总错误（不泄露 key，maskKey 覆盖全池）。 */
+  private aggregateKeyError(count: number, lastStatus: number, apiKey: string): AppError {
     const status = lastStatus >= 0 ? `HTTP ${lastStatus}` : '未知错误';
-    throw new AppError(
-      ErrorCode.UPSTREAM_ERROR,
-      maskKey(
-        `全部 ${candidates.length} 个 API Key 均不可用（最后一个：${status}）。请检查兜底 Key 池是否有效，或在 设置 → Provider 填写自己的 API Key。`,
-        params.apiKey,
-      ),
-    );
+    const message = `全部 ${count} 个 API Key 均不可用（最后一个：${status}）。请检查兜底 Key 池是否有效，或在 设置 → Provider 填写自己的 API Key。`;
+    return new AppError(ErrorCode.UPSTREAM_ERROR, maskKey(message, apiKey));
   }
 
   /** 单 key 的连接类重试（原有语义，原样保留）。 */
@@ -598,11 +522,12 @@ export class OpenAICompatibleAdapter {
       }, this.timeoutMs);
       timeoutHandle.unref();
     });
-    timeoutPromise.catch(() => {});
+    markHandled(timeoutPromise);
 
     try {
       // 统一出网限速：NVIDIA 等端点按分钟限流，所有服务端 LLM 请求共用同一 host 计数闸门。
-      if (!(await acquireRateLimitRace(params.baseUrl, combined, timeoutPromise))) throw new AppError(signal?.aborted ? ErrorCode.UPSTREAM_ERROR : ErrorCode.UPSTREAM_TIMEOUT, signal?.aborted ? '任务已取消（连接已中止）' : describeTimeout(params.baseUrl, this.timeoutMs));
+      const acquired = await acquireRateLimitRace(params.baseUrl, combined, timeoutPromise);
+      if (!acquired) throw rateLimitDeniedError(params.baseUrl, this.timeoutMs, signal);
       const fetchPromise = this.fetchFn(`${params.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
@@ -612,7 +537,7 @@ export class OpenAICompatibleAdapter {
         body: JSON.stringify(body),
         signal: combined,
       });
-      fetchPromise.catch(() => {});
+      markHandled(fetchPromise);
       return await Promise.race([fetchPromise, timeoutPromise]);
     } catch (err) {
       // 外部取消优先：如果把用户中止误报成“超时”，用户会以为上游有问题。
@@ -660,7 +585,7 @@ export class OpenAICompatibleAdapter {
     };
     const toolCalls = extractToolCallDeltas(message);
     const acc = createToolCallAccumulator();
-    accumulate(acc, toolCalls as Parameters<typeof accumulate>[1]);
+    accumulate(acc, toolCalls);
     return { content, finishReason, usage, toolCalls: finalize(acc) };
   }
 
