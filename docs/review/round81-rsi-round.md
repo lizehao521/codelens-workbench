@@ -95,10 +95,22 @@ if (input.relPath != null && input.allowedPrefixes !== undefined) {
 - 基线对照：改前 14 例绿 → 改后 14 + 7 = 21 例绿（零行为变化）
 - 调用方回归：`write-guard.test.ts` 现有 14 例全绿 = 无契约漂移
 
-### 账本更新（CAPABILITY-LEDGER.md 待同步）
+### 账本更新（轮次记录对账表登记；账本正文同步留给守护方）
 - `writeScopeFor` 接线状态：**已写未接线 → 自用中（静态可达）**
 - 证据：入口存在（`gateWriteCall` 调用 `writeScopeFor`）+ 非测试调用方存在（`agent-loop` 侧调 `gateWriteCall`）+ 判据 `tests/gate-write-call-scope-integration.test.ts`（7 例）
 - 证据类型：`静态可达`（无运行遥测，按 §2「无遥测时以静态可达性为准」）
+- **注**：`CAPABILITY-LEDGER.md`（仓库根）不在本轮写白名单（§16.2 根配置文件白名单未列它）→ 本轮**未直接改写账本正文**；账本同步登记在本轮次记录（本文件）+ 对账表；建议守护方/有权限侧把上面这段并入 `CAPABILITY-LEDGER.md` 顶部「最近扫描」块（内容已备好）
+
+## 轮末回归（Round Gate · 基线豁免）
+
+| 检查 | 命令 | 读数 |
+|---|---|---|
+| typecheck | `node node_modules/typescript/bin/tsc --noEmit` | ✓ 退出码 0 |
+| 本轮直接相关（含下游 plan-admission） | `node node_modules/vitest/vitest.mjs run plan-admission self-upgrade/write-guard gate-write-call` | ✓ 6 文件 / 54 passed |
+| 本轮引入红 | 与基线对照 | **0** |
+| 既有红名单 | 开工基线 8 条（见上） | 未增加 |
+
+结论：轮验绿（本轮引入红 = 0，基线豁免既有 8 条不阻塞）。
 
 ## 未完成 / backlog（不本单顺手）
 
