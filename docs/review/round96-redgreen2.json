@@ -1,0 +1,19 @@
+{
+  "clean": {
+    "label": "修复后 · 干净树",
+    "exit": 0
+  },
+  "badImport": {
+    "label": "坏状态 · 判据 import 本体",
+    "exit": 1
+  },
+  "badNoExists": {
+    "label": "坏状态 · 判据没有 existsSync",
+    "exit": 1
+  },
+  "restored": {
+    "label": "还原后 · 干净树",
+    "exit": 0
+  },
+  "restoredOk": true
+}

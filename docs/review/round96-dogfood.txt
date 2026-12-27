@@ -1,0 +1,11 @@
+== R96-C1 自用验用（真实入口 · 五步）==
+步骤 1 判据正跑（新判据 4 例）
+  [新判据] exit 0 · JSON report written to C:/Users/Admin/Desktop/codelens-workbench/docs/review/_r96_dogfood_s1.json
+步骤 2 被修判据正跑（7 例）
+  [被修判据] exit 0 · JSON report written to C:/Users/Admin/Desktop/codelens-workbench/docs/review/_r96_dogfood_s2.json
+步骤 3 造坏状态（判据 import 本体）
+  [坏状态判据] exit 1
+步骤 4 还原
+  [还原后判据] exit 0 · JSON report written to C:/Users/Admin/Desktop/codelens-workbench/docs/review/_r96_dogfood_s4.json
+结论：PASS · 判据能绿也能红（非永真），还原后回绿
+痕迹：docs/review/_r96_dogfood_s{1,2,3,4}.json

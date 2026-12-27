@@ -1,0 +1,29 @@
+R96 提交范围（git diff --cached --name-only 核对 = 16 文件，全部本轮产物）
+
+判据（2）
+  server/tests/criteria-text-read-convention.test.ts   [新] R96-C1 约定闸 4 例
+  server/tests/file-size-ratchet-exempt-shrink.test.ts  [改] 补 ⓪ 存在性核验 +1 例
+
+脚本（14）
+  server/scripts/_r96_facts.mjs
+  server/scripts/_r96_facts2.mjs
+  server/scripts/_r96_probe_b.mjs
+  server/scripts/_r96_probe_gap.mjs
+  server/scripts/_r96_probe_gap4.mjs
+  server/scripts/_r96_probe_gap5.mjs
+  server/scripts/_r96_probe_gap6.mjs
+  server/scripts/_r96_redgreen.mjs
+  server/scripts/_r96_redgreen2.mjs
+  server/scripts/_r96_dogfood.mjs
+  server/scripts/_r96_facts_summary.mjs
+  server/scripts/_r96_reconcile.mjs
+  server/scripts/_r96_commit_scope.mjs
+  server/scripts/_r96_cleanup.mjs
+
+未携带（轮 81 教训未重演）
+  .self-upgrade/*  ·  RSI-REVIEW-LOG-NEW.md  ·  server/tests/studio/
+  其余既有未提交文件（docs/prompt-book/* 等）均未 add
+
+提交
+  31ff8d2  R96-C1 增强: 判据只读文本不 import 本体 约定闸 4例含2反向探针
+           —— 补 R92-C2 约定无闸缺口 + 补齐存在性核验

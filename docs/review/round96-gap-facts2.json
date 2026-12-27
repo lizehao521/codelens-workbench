@@ -1,0 +1,59 @@
+{
+  "perFile": [
+    {
+      "rel": "server/tests/file-size-ratchet-exempt-shrink-legal.test.ts",
+      "lines": 203,
+      "itCount": 8,
+      "hasReadFileSync": true,
+      "hasExistsSync": true,
+      "hasRegexOnText": false,
+      "importsFromSrc": [],
+      "strength": "existsSync(存在性) + 正则(文本形状)"
+    },
+    {
+      "rel": "server/tests/file-size-ratchet-exempt-shrink.test.ts",
+      "lines": 130,
+      "itCount": 6,
+      "hasReadFileSync": true,
+      "hasExistsSync": false,
+      "hasRegexOnText": false,
+      "importsFromSrc": [],
+      "strength": "正则(文本形状)"
+    },
+    {
+      "rel": "server/tests/file-size-ratchet-exempt-growth.test.ts",
+      "lines": 144,
+      "itCount": 7,
+      "hasReadFileSync": true,
+      "hasExistsSync": true,
+      "hasRegexOnText": false,
+      "importsFromSrc": [],
+      "strength": "existsSync(存在性) + 正则(文本形状)"
+    },
+    {
+      "rel": "server/tests/phase-criteria-h5.test.ts",
+      "lines": 93,
+      "itCount": 4,
+      "hasReadFileSync": true,
+      "hasExistsSync": true,
+      "hasRegexOnText": true,
+      "importsFromSrc": [],
+      "strength": "existsSync(存在性) + 正则(文本形状)"
+    }
+  ],
+  "convention": {
+    "allTextRead": true,
+    "anyImportsJudgeBody": false,
+    "verdict": "CONVENTION_HOLDS_ON_4_FILES"
+  },
+  "textReadNotAGate": {
+    "missingChecklistFile": {
+      "exit": 1
+    },
+    "restored": {
+      "exit": 0
+    },
+    "note": "清单文件被删 → 判据红（existsSync 起作用）；但清单**内容写错**（判据文件路径写错）时文本读口径拦不住 —— 只有逐条 existsSync 才拦得住（见 _r96_facts.mjs 坏状态 A）。"
+  },
+  "restoredOk": true
+}

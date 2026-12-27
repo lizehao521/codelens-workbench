@@ -1,0 +1,21 @@
+{
+  "asIs": {
+    "label": "当前态 · 判据未做存在性核验",
+    "exit": 1
+  },
+  "afterFix": {
+    "label": "修复态 · 补上 existsSync 调用",
+    "exit": 0
+  },
+  "afterImport": {
+    "label": "坏状态 · 判据 import 被测本体",
+    "exit": 1
+  },
+  "restored": {
+    "label": "还原后 · 干净树",
+    "exit": 1
+  },
+  "mutatedFix": true,
+  "mutatedImport": true,
+  "restoredOk": true
+}

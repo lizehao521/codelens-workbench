@@ -1,0 +1,68 @@
+{
+  "tests": [
+    {
+      "rel": "server/tests/file-size-ratchet-exempt-growth.test.ts",
+      "importLines": [
+        "node:child_process",
+        "node:fs",
+        "node:path",
+        "node:url",
+        "vitest"
+      ],
+      "importsJudgeBody": false,
+      "hasExistsSync": true,
+      "hasReadFileSync": true,
+      "hasExpect": true,
+      "itCount": 7
+    },
+    {
+      "rel": "server/tests/file-size-ratchet-exempt-shrink-legal.test.ts",
+      "importLines": [
+        "node:child_process",
+        "node:fs",
+        "node:path",
+        "node:url",
+        "vitest"
+      ],
+      "importsJudgeBody": false,
+      "hasExistsSync": true,
+      "hasReadFileSync": true,
+      "hasExpect": true,
+      "itCount": 8
+    },
+    {
+      "rel": "server/tests/file-size-ratchet-exempt-shrink.test.ts",
+      "importLines": [
+        "node:child_process",
+        "node:fs",
+        "node:path",
+        "node:url",
+        "vitest"
+      ],
+      "importsJudgeBody": false,
+      "hasExistsSync": false,
+      "hasReadFileSync": true,
+      "hasExpect": true,
+      "itCount": 6
+    },
+    {
+      "rel": "server/tests/phase-criteria-h5.test.ts",
+      "importLines": [
+        "vitest",
+        "node:fs",
+        "node:path",
+        "node:url"
+      ],
+      "importsJudgeBody": false,
+      "hasExistsSync": true,
+      "hasReadFileSync": true,
+      "hasExpect": true,
+      "itCount": 4
+    }
+  ],
+  "module": {
+    "lines": 68,
+    "exports": [],
+    "hasVoidSentinel": true
+  }
+}

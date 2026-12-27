@@ -1,0 +1,8 @@
+{
+  "step1": 0,
+  "step2": 0,
+  "step3": 1,
+  "step4": 0,
+  "restoredOk": true,
+  "conclusion": "PASS · 判据能绿也能红（非永真），还原后回绿"
+}

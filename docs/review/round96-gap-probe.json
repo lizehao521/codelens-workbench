@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "label": "坏状态A · 判据 import 被测本体（违反约定）",
+      "exit": 0,
+      "mutated": true
+    },
+    {
+      "label": "坏状态B · 判据读的文本路径写错",
+      "exit": 1,
+      "mutated": true
+    },
+    {
+      "label": "坏状态C · 判据里 existsSync 被删（只留正则）",
+      "exit": 0,
+      "mutated": true
+    }
+  ],
+  "restored": {
+    "label": "还原后 · 干净树",
+    "exit": 0
+  },
+  "restoredOk": true,
+  "conclusion": "至少一种形态被判据拦下"
+}

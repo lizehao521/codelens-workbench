@@ -1,0 +1,11 @@
+{
+  "red": {
+    "label": "模块改名（文本读的对象不在盘上）",
+    "exit": 1
+  },
+  "green": {
+    "label": "还原后 · 干净树",
+    "exit": 0
+  },
+  "restoredOk": true
+}

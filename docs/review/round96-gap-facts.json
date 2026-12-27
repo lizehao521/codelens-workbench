@@ -1,0 +1,49 @@
+{
+  "backlogItem": "R92-C2",
+  "convention": "判据只读文本不 import 被测本体（R92-C1 立单时写死）",
+  "holdsOn": {
+    "files": 4,
+    "textRead": 4,
+    "importsJudge": 0,
+    "verdict": "ALL_TEXT_READ_NO_IMPORT (R92-C2 约定在 4/4 份判据上成立，且无闸)"
+  },
+  "noGate": {
+    "importJudgeBody": {
+      "label": "坏状态A · 判据 import 被测本体（违反约定）",
+      "exit": 0,
+      "mutated": true
+    },
+    "wrongTargetPath": {
+      "label": "坏状态B · 判据读的文本路径写错",
+      "exit": 1,
+      "mutated": true
+    },
+    "existsSyncRemoved": {
+      "label": "坏状态C · 判据里 existsSync 被删（只留正则）",
+      "exit": 0,
+      "mutated": true
+    },
+    "otherGates": {
+      "typecheckBlocks": false,
+      "scanBlocks": false,
+      "judgeBlocks": false
+    },
+    "verdict": "约定无闸：三种违反形态在判据/typecheck/死导出巡检三处全部 exit 0"
+  },
+  "hasConsequence": {
+    "moduleRenamed": {
+      "label": "模块改名（文本读的对象不在盘上）",
+      "exit": 1
+    },
+    "restored": {
+      "label": "还原后 · 干净树",
+      "exit": 0
+    },
+    "verdict": "文本读约定有后果（模块改名 → 判据红），因此值得有闸"
+  },
+  "allTextRead": {
+    "allTextRead": true,
+    "anyImportsJudgeBody": false,
+    "verdict": "CONVENTION_HOLDS_ON_4_FILES"
+  }
+}

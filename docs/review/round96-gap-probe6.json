@@ -1,0 +1,21 @@
+{
+  "mutated": true,
+  "typecheck": {
+    "exit": 0,
+    "tail": ""
+  },
+  "scan": {
+    "exit": 0,
+    "tail": "c/services/rsi/cross-generation-stall.fixture.ts\n    - server/src/services/rsi/cross-generation-verdict.fixture.ts\n    - server/src/tools/builtin/process-death-config.ts\n    - server/src/tools/builtin/process-death-verdict.ts\n  零引用（疑似死代码，需人工确认动态引用）：\n    - server/src/services/judge/phase-criteria.ts\n"
+  },
+  "judge": {
+    "exit": 0,
+    "tail": "JSON report written to C:/Users/Admin/Desktop/codelens-workbench/docs/review/_r96_gap_probe6.json\n"
+  },
+  "restoredOk": true,
+  "conclusion": {
+    "typecheckBlocks": false,
+    "scanBlocks": false,
+    "judgeBlocks": false
+  }
+}
