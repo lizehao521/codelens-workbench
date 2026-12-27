@@ -64,7 +64,7 @@
 ## ⑤ 全量回归结果
 
 typecheck ✓ **0** · 行数棘轮 ✓ **1517 文件 / 0 越线**（`file-size-baseline.json` **未改**）· 文档引用 ✓ **9/9** · 账本 ✓ **8/8** · 工具契约 ✓ **exit 0** · **`check:service-writes` ✓ exit 1 → exit 0** · 全量 **4518 / 4507 passed / 9 failed / 2 pending** · **本轮引入红 = 0**（既有红 9 条与基线**同名同序** → 基线豁免；4502→4507 = 新判据 **+5**）。
-**提交纪律**：两次 `git diff --cached --name-only` 恰好 **7 / 4** 文件，全部本轮产物；无 `.self-upgrade/*`、无 `RSI-REVIEW-LOG-NEW.md`、无 `server/tests/studio/`、无 `round8[1-9x]-rsi-round.md`（**18 个既有脏文件一个都没被携带**）。
+**提交纪律**：两次 `git diff --cached --name-only` 恰好 **8 / 8** 文件，全部本轮产物；无 `.self-upgrade/*`、无 `RSI-REVIEW-LOG-NEW.md`、无 `server/tests/studio/`、无 `round8[1-9x]-rsi-round.md`（**18 个既有脏文件一个都没被携带**）。提交 `9363e10`（登记表 + 判据 + 脚本）、`cddd1c6`（记录 + 证据）。
 
 **既有红基线（开工实测，与轮 97 同名同序）**：`version-ssot-check` ×3 · `playbook-injection` ×1 · `check-defects` ×2 · `check-doc-figures` ×1（F3 CHANGELOG↔tag 20 处）· `check-review-independence` ×2 = **9 条**。
 
