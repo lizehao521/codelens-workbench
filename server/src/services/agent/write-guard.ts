@@ -165,10 +165,6 @@ export interface GateWriteCallInput {
   activeItemId?: string | null;
   /** 计划条目准入：本次写请求声明执行的条目 id（planItemId）。 */
   planItemId?: string | null;
-  /** 写范围锁：目标文件相对路径（新增，缺省 undefined 保持向后兼容）。 */
-  relPath?: string | null;
-  /** 写范围锁：允许写入的前缀数组（新增，缺省 undefined 保持向后兼容）。 */
-  allowedPrefixes?: readonly string[] | null;
 }
 
 /**
@@ -184,14 +180,11 @@ export function gateWriteCall(input: GateWriteCallInput): WriteGateVerdict {
   const operation = input.operation ?? '';
   if (!FS_WRITE_OPERATIONS.has(operation)) return { allowed: true };
 
-  // 写范围锁（新增）：仅当调用方提供了 relPath 和 allowedPrefixes 时启用（向后兼容）。
-  // 旧调用方不传这些字段 → 跳过，行为与改造前完全一致。
-  if (input.relPath != null && input.allowedPrefixes !== undefined) {
-    const scopeVerdict = writeScopeFor(input.relPath, input.allowedPrefixes);
-    if (!scopeVerdict.allowed) {
-      return scopeVerdict;
-    }
-  }
+  // 写范围锁不在这里判：本函数无 IO、拿不到真实路径，且**生产调用方零传参**
+  // （唯一调用方 fs-write.tool.ts:101 只传 occupancy / finishReason / 计划准入）。
+  // 范围锁已在三处真正生效：fs-write.tool.ts:114（jail 之后）、:265（rename 目标）、
+  // write-intent.ts:86（执行器级前置）、tool-forge-shared.ts:28（forge 五处写点）。
+  // 这里若再判一次，就是第 4 处重复实现 —— 死字段，已删（R88-C1）。
 
   // 计划条目准入：仅当调用方提供了准入上下文时启用（向后兼容）。
   // 旧调用方不传这些字段 → 跳过，行为与改造前完全一致。
