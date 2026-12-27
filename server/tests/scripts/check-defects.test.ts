@@ -91,29 +91,29 @@ describe('check:defects · 缺陷与证伪台账', () => {
   //   （R68-C1/C2、R69-C1/C2，到期日重分摊到 01-25/26/27/28）；+5 条融合轮自身修掉的退化记 fixed
   //   （R58-M-C1…C5）→ **83 条**（fixed 39 / deferred 44 / open 0；C6 为 D6 可定位性增强 deferred）。
   // 2026-12-27（R58-e9 · v2.88.5）：八列迁移销账 R68-C2 + 红队复核四条 R58-M-C7…C10 → 87 条（fixed 44 / deferred 43）。
-  // 2026-12-27（R58-e10 · v2.88.6）：红队三轮三条 R58-M-C11…C13 → **90 条**（fixed 47 / deferred 43 / open 0）。
-  it('仓库当前 PASS：90 条 / 0 条到期未改判 / 负债构成合规（D10）', () => {
+  // 2026-12-27（R58-e11 · v2.88.7）：C6 落地（deferred→fixed）+ 新增 C14/C15 → **92 条**（fixed 48 / deferred 44 / open 0）。
+  it('仓库当前 PASS：92 条 / 0 条到期未改判 / 负债构成合规（D10）', () => {
     const r = run([]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toMatch(/PASS：\d+\/\d+ 项通过/);
-    expect(r.stdout).toMatch(/D1[\s\S]*90 条/);
+    expect(r.stdout).toMatch(/D1[\s\S]*92 条/);
     // 不再断言"open 0"这种一眼就过的读法：断**负债构成**（R14 用户要求"宁断构成不断 0"）。
     expect(r.stdout).toMatch(/D5[\s\S]*0 条到期未复核（含二次延期）、0 条语义不合规/);
-    expect(r.stdout).toMatch(/D10[\s\S]*分摊合规：负债 43 条落在 7 个到期日/);
-    expect(r.stdout).toMatch(/负债 = open\+deferred 共 43 条（其中到期 ≤30 天 40 条；/);
+    expect(r.stdout).toMatch(/D10[\s\S]*分摊合规：负债 44 条落在 7 个到期日/);
+    expect(r.stdout).toMatch(/负债 = open\+deferred 共 44 条（其中到期 ≤30 天 40 条；/);
     expect(r.stdout).not.toContain('[FAIL]');
   });
 
   // W5（v2.86.6）：22 条 R9 缺陷处置后分布变为 fixed 26 / deferred 17 / open 0。
   // 期望随**事实**更新（open 从 ≥18 改为 == 0 是收紧不是放宽：本轮目标就是把 R9 的 open 清空）。
-  it('--json：ok=true、total=90、fixed≥47、负债构成自洽（deferred 与 refutation 计数一致）', () => {
+  it('--json：ok=true、total=92、fixed≥48、负债构成自洽（deferred 与 refutation 计数一致）', () => {
     const r = run(['--json']);
     expect(r.status).toBe(0);
     const out = JSON.parse(r.stdout);
     expect(out.ok).toBe(true);
-    expect(out.total).toBe(90);
-    expect(out.statusCount.fixed).toBeGreaterThanOrEqual(47);
-    expect(out.statusCount.deferred).toBeGreaterThanOrEqual(43);
+    expect(out.total).toBe(92);
+    expect(out.statusCount.fixed).toBeGreaterThanOrEqual(48);
+    expect(out.statusCount.deferred).toBeGreaterThanOrEqual(44);
     // 负债构成的断言（而不是"open == 0"）：总负债 = open + deferred，且全部落在 ≥3 个到期日、单日 ≤8。
     expect(out.liability.total).toBe((out.statusCount.open ?? 0) + (out.statusCount.deferred ?? 0));
     expect(out.liability.distinctDates).toBeGreaterThanOrEqual(3);
