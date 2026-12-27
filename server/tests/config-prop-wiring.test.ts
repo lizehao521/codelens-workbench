@@ -57,6 +57,7 @@ const CONFIG_FILES = new Set(
   [
     'config/env.ts',
     'config/env-agent-slice.ts',
+    'config/env-model-source-slice.ts',
     'services/fullstack-adapt/config.ts',
     'services/post-sync-verify/config.ts',
   ].map((r) => path.join(srcRoot, ...r.split('/'))),
@@ -111,6 +112,25 @@ function collectAppConfigProps(): string[] {
 }
 
 describe('R25-C4 / R28-C7 · AppConfig 字段必须被消费（写-only 配置 = 空转）', () => {
+  // R82-C4 闸：必须排在 collectAppConfigProps() 之前 —— 后者在切片漏登记时会
+  // 直接抛错（suite 级红），排在前面的用例根本不会执行，闸门就看不见原因。
+  // 这条用例把"白名单漏登记"从「suite 抛错」变成「一条指名道姓的判据红」。
+  it('R82-C4 闸：extends 的每个切片接口都必须能在 CONFIG_FILES 里找到（新增切片不得漏登记）', () => {
+    const envSrc = configTexts[0]!;
+    const head = envSrc.indexOf('export interface AppConfig');
+    const open = envSrc.indexOf('{', head);
+    const extendsMatch = /extends\s+([^{]+)/.exec(envSrc.slice(head, open));
+    const parents = (extendsMatch?.[1] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    expect(parents.length).toBeGreaterThan(0);
+    for (const parent of parents) {
+      const re = new RegExp(`export interface\\s+${parent}\\b[^{]*\\{`);
+      expect(
+        configTexts.some((t) => re.test(t)),
+        `extends 的切片接口 ${parent} 不在 CONFIG_FILES 白名单里（新增切片必须同时登记，否则闸门看不见它）`,
+      ).toBe(true);
+    }
+  });
+
   const props = collectAppConfigProps();
 
   it('判据自证：AppConfig（含 extends 切片）至少抠到 50 个字段（防正则失效假绿）', () => {

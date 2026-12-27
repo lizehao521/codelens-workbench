@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { defaultSandboxRoot } from './default-sandbox-root.js';
 import { AGENT_SLICE_ENV_SCHEMA, mapAgentSliceConfig, parseBool, type AgentSliceConfig } from './env-agent-slice.js';
+import { MODEL_SOURCE_SLICE_ENV_SCHEMA, mapModelSourceSliceConfig, type ModelSourceSliceConfig } from './env-model-source-slice.js';
 import { FULLSTACK_ADAPT_SCHEMA } from '../services/fullstack-adapt/config.js';
 import { POST_SYNC_VERIFY_SCHEMA } from '../services/post-sync-verify/config.js';
 
@@ -108,8 +109,7 @@ const BASE_ENV_SCHEMA = {
   MODEL_EOL_PROBE_INTERVAL_MS: z.coerce.number().int().min(0).default(86400000),
   /** OpenRouter API Key（用于模型列表拉取 + 能力探测）。 */
   OPENROUTER_API_KEY: z.string().default(''),
-  /** 模型目录同步专用 Key（智谱 coding 端点的 /models 需 Bearer 鉴权）；空则回退 OPENROUTER_API_KEY。 */
-  MODEL_SOURCE_API_KEY: z.string().default(''),
+  ...MODEL_SOURCE_SLICE_ENV_SCHEMA, // 模型目录同步 Key（R82-C4 从本文件迁出，见 env-model-source-slice.ts）
   // ── HTTP 工具出网控制（P2-8：原为 ssrf-guard 裸读 process.env，未入校验面）──
   /** HTTP 工具域名白名单（逗号分隔，大小写不敏感）；空 = 不限制。 */
   HTTP_TOOL_ALLOWLIST: z.string().default(''),
@@ -194,7 +194,7 @@ const BASE_ENV_SCHEMA = {
 /** 导出以供测试钉住默认值（C3：默认值也是判据，必须可被打红）。 */
 export const envSchema = z.object({ ...BASE_ENV_SCHEMA, ...FULLSTACK_ADAPT_SCHEMA, ...POST_SYNC_VERIFY_SCHEMA });
 
-export interface AppConfig extends AgentSliceConfig {
+export interface AppConfig extends AgentSliceConfig, ModelSourceSliceConfig {
   port: number;
   /** 监听地址；默认 127.0.0.1（仅本机），需暴露时显式设 HOST=0.0.0.0。 */
   host: string;
@@ -251,10 +251,6 @@ export interface AppConfig extends AgentSliceConfig {
   modelSourceFormat: 'native' | 'openai';
   /** EOL 自动探测间隔（毫秒），默认 24h；0 = 禁用定时探测。 */
   modelEolProbeIntervalMs: number;
-  /** OpenRouter API Key（用于模型列表拉取 + 能力探测）。 */
-  openRouterApiKey: string;
-  /** 模型目录同步实际使用的 Key（MODEL_SOURCE_API_KEY 优先，空则回退 openRouterApiKey）。 */
-  modelSourceApiKey: string;
   /** HTTP 工具域名白名单（小写域名）；空 = 不限制（P2-8 迁入校验面）。 */
   httpToolAllowlist: string[];
   /** 允许 HTTP 工具访问 http（非 https）目标；默认 false（P2-8 迁入校验面）。 */
@@ -313,7 +309,6 @@ export interface AppConfig extends AgentSliceConfig {
   execToolMaxTimeoutMs: number;
   /** 思考档位：0=直觉/1=推理/2=深度/3=专家。默认 1。 */
   thinkingLevel: number;
-
 }
 
 function parseAllowedOrigins(raw: string): string[] {
@@ -346,7 +341,6 @@ function parseApiKeyPool(rawPool: string, singleKey: string): string[] {
   // 去重且保序（Set 保留插入顺序）。
   return [...new Set(ordered)];
 }
-
 
 function currentModuleDir(): string {
   try {
@@ -431,8 +425,7 @@ function buildConfig(source: NodeJS.ProcessEnv): AppConfig {
     modelSourceAllowPrivate: parseBool(env.MODEL_SOURCE_ALLOW_PRIVATE),
     modelSourceFormat: env.MODEL_SOURCE_FORMAT,
     modelEolProbeIntervalMs: env.MODEL_EOL_PROBE_INTERVAL_MS,
-    openRouterApiKey: env.OPENROUTER_API_KEY.trim(),
-    modelSourceApiKey: env.MODEL_SOURCE_API_KEY.trim() || env.OPENROUTER_API_KEY.trim(),
+    ...mapModelSourceSliceConfig(env),
     httpToolAllowlist: parseAllowlist(env.HTTP_TOOL_ALLOWLIST),
     httpAllowInsecure: parseBool(env.HTTP_ALLOW_INSECURE),
     trialModeEnabled: parseBool(env.TRIAL_MODE_ENABLED),
