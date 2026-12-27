@@ -11,6 +11,11 @@
  *   2. `firstSyntaxError(src, filePath)` —— 用 TypeScript 解析器做"只解析不执行"
  *      的语法闸，供"写入后自检、失败回滚"复用（与 code.check 同源）。
  *
+ * 例外（R89-C1）：`writeScopeFor` 判越界时会**落一条审计账**（`appendServiceAudit`，
+ * 事件 `write-scope-reject`）。这是本模块唯一的 IO 副作用，且记账失败不得让写闸崩
+ * —— 观测是增强，不是依赖。`writeGateFor` / `gateWriteCall` / `firstSyntaxError`
+ * 仍然是无 IO 纯函数。
+ *
  * 设计取舍：
  *   - 闸门判定只看 occupancy 与 finishReason，不猜模型意图；宁可误拒一次
  *     写入（模型会收到明确 NOT_RUN 原因并改走其它工具），也不能在见顶
@@ -22,6 +27,7 @@
 import path from 'node:path';
 import ts from 'typescript';
 import { evaluatePlanAdmission, type AdmissionItem } from '../plan/plan-admission.js';
+import { appendServiceAudit } from '../rsi/service-audit-log.js';
 
 /**
  * 接近上下文上限即落闸的阈值。刻意低于压缩触发线（0.75），留出一轮
@@ -131,12 +137,35 @@ function normalizeRelPath(p: string): string {
   return path.posix.normalize(p.replace(/\\/g, '/')).replace(/\/+$/, '');
 }
 
-export function writeScopeFor(relPath: string, allowedPrefixes?: readonly string[] | null): WriteGateVerdict {
+/**
+ * 越界拒绝落账（R89-C1 = backlog R82-C3）。
+ *
+ * 为什么需要：越界被拒后只回一个 `security` 口径的 outcome，而 `tool_calls.error_kind`
+ * 是 TEXT 列、与其它 `security` 拒绝混在一列，于是「越界了几次 / 想写到哪 / 允许前缀是什么」
+ * 在观测面上**查不到**。走**写白名单内已有**的审计通道 `appendServiceAudit`
+ * （7 个生产调用点已接线），不新造通道、不动 LOCKED 枚举。
+ *
+ * 写失败不得让写闸崩（`appendServiceAudit` 自带 catch，返回 false）——记账是观测增强，不是依赖。
+ *
+ * @param logPath 可选覆盖审计文件路径（测试注入临时目录用）；缺省读 env
+ *                `SERVICE_AUDIT_LOG_PATH`，再缺省 `.self-upgrade/service-audit.jsonl`。
+ */
+function noteScopeReject(relPath: string, allowedPrefixes: readonly string[], reason: string, logPath?: string): void {
+  appendServiceAudit('write-scope-reject', { relPath, allowedPrefixes: [...allowedPrefixes], reason }, 'write-guard', logPath);
+}
+
+export function writeScopeFor(
+  relPath: string,
+  allowedPrefixes?: readonly string[] | null,
+  logPath?: string,
+): WriteGateVerdict {
   if (!allowedPrefixes || allowedPrefixes.length === 0) return { allowed: true };
   const norm = normalizeRelPath(relPath);
   // 上跳段 fail-closed：归一后仍以 `..` 开头说明路径想跳出声明范围，直接拒绝。
   if (norm === '..' || norm.startsWith('../')) {
-    return { allowed: false, reason: `NOT_RUN：写入路径 ${relPath} 含上跳段（..），不接受` };
+    const reason = `NOT_RUN：写入路径 ${relPath} 含上跳段（..），不接受`;
+    noteScopeReject(relPath, allowedPrefixes, reason, logPath);
+    return { allowed: false, reason };
   }
   const inScope = allowedPrefixes.some((prefix) => {
     const np = normalizeRelPath(prefix);
@@ -144,10 +173,9 @@ export function writeScopeFor(relPath: string, allowedPrefixes?: readonly string
     return norm === np || norm.startsWith(`${np}/`);
   });
   if (inScope) return { allowed: true };
-  return {
-    allowed: false,
-    reason: `NOT_RUN：写入路径 ${relPath} 不在本次任务声明的写范围内（允许前缀：${allowedPrefixes.join(', ')}）。若要写该路径，请先扩展写范围声明，而不是绕过`,
-  };
+  const reason = `NOT_RUN：写入路径 ${relPath} 不在本次任务声明的写范围内（允许前缀：${allowedPrefixes.join(', ')}）。若要写该路径，请先扩展写范围声明，而不是绕过`;
+  noteScopeReject(relPath, allowedPrefixes, reason, logPath);
+  return { allowed: false, reason };
 }
 
 export interface GateWriteCallInput {
