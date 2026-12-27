@@ -25,7 +25,7 @@ import { generateTests } from './tool-forge-test-gen.js';
 function scopeOutcome(ctx: ToolExecutionContext, absolutePath: string): ToolOutcome | null {
   if (!ctx.writeScope) return null;
   const rel = path.relative(ctx.sandboxRoot, absolutePath);
-  const verdict = writeScopeFor(rel, ctx.writeScope.allow);
+  const verdict = writeScopeFor(rel, ctx.writeScope.allow, ctx.writeScope.auditLogPath);
   return verdict.allowed ? null : gateRejectionOutcome(verdict.reason, 'scope_violation');
 }
 

@@ -148,10 +148,28 @@ function normalizeRelPath(p: string): string {
  * 写失败不得让写闸崩（`appendServiceAudit` 自带 catch，返回 false）——记账是观测增强，不是依赖。
  *
  * @param logPath 可选覆盖审计文件路径（测试注入临时目录用）；缺省读 env
- *                `SERVICE_AUDIT_LOG_PATH`，再缺省 `.self-upgrade/service-audit.jsonl`。
+ *                `SERVICE_AUDIT_LOG_PATH`，再缺省 **写白名单内**的
+ *                `codelens-run/write-scope-reject.jsonl`。
+ *
+ * 为什么默认路径不用 `.self-upgrade/service-audit.jsonl`（R90-C1 = backlog R89-C1′）：
+ *   `.self-upgrade/` 是**禁写区**（任务书硬约束）。R89-C1 把账本通道接上后，
+ *   **四个生产调用点一个都没传 `logPath`**，于是默认路径落在禁写区 →
+ *   `appendServiceAudit` catch 住返回 false，写闸不崩、账也没了：
+ *   「闸还在、账没了」完全不可见 —— 观测面刚补上就立刻失明。
+ *   现在默认路径改到白名单内的 `codelens-run/write-scope-reject.jsonl`，
+ *   调用方**不传**也能落账（接线单要的是「不传也对」，不是「记得传」）。
  */
+export function defaultScopeAuditLogPath(): string {
+  return path.resolve(process.cwd(), '..', 'codelens-run', 'write-scope-reject.jsonl');
+}
+
 function noteScopeReject(relPath: string, allowedPrefixes: readonly string[], reason: string, logPath?: string): void {
-  appendServiceAudit('write-scope-reject', { relPath, allowedPrefixes: [...allowedPrefixes], reason }, 'write-guard', logPath);
+  appendServiceAudit(
+    'write-scope-reject',
+    { relPath, allowedPrefixes: [...allowedPrefixes], reason },
+    'write-guard',
+    logPath ?? defaultScopeAuditLogPath(),
+  );
 }
 
 export function writeScopeFor(

@@ -1,0 +1,12 @@
+--- R90-C1 自用验用（生产构建产物 dist/）---
+PASS ① 越界被拒 + 落账 1 行 :: allowed=false 账本 0→1
+PASS ② 范围内放行 + 不误记 :: allowed=true 账本 1→1
+PASS ③ 未声明范围放行 + 不误记 :: allowed=true 账本 1→1
+PASS ④ 上跳段被拒 + 不落范围锁账 :: allowed=false 账本 1→1
+PASS ⑤ 默认账本路径不在禁写区 :: C:\Users\Admin\Desktop\codelens-workbench\codelens-run\write-scope-reject.jsonl
+
+账本行数 = 1（期望 1：恰好 1 条越界被记，2 条对照不误记，上跳段由 jail 先拦不落范围锁账）
+RESULT: PASS
+
+命令：node scripts/_r90_dogfood.mjs（cwd=server） exit 0
+痕迹位置：本文件 docs/review/round90-dogfood.txt

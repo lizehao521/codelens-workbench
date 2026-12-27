@@ -83,7 +83,7 @@ export function preAdmitWriteIntent(
   for (const target of intent.extract(args)) {
     // ② 绝对路径交给既有 jail/allowedDirs 逻辑，本层不判
     if (path.isAbsolute(target)) continue;
-    const verdict = writeScopeFor(target, ctx.writeScope.allow);
+    const verdict = writeScopeFor(target, ctx.writeScope.allow, ctx.writeScope.auditLogPath);
     if (!verdict.allowed) return { allowed: false, reason: verdict.reason };
   }
   return { allowed: true };

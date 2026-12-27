@@ -112,7 +112,7 @@ export const fsWriteTool: ToolDefinition = {
     // 本次 run 声明的写前缀内。放在 gitSurface 具体路径拦截之前 —— 范围锁是准入层，
     // 先判「该不该写这个范围」再判「具体路径有没有坑」。
     if (ctx.writeScope) {
-      const scope = writeScopeFor(jail.sandboxRelative, ctx.writeScope.allow);
+      const scope = writeScopeFor(jail.sandboxRelative, ctx.writeScope.allow, ctx.writeScope.auditLogPath);
       if (!scope.allowed) return gateRejectionOutcome(scope.reason, 'scope_violation');
     }
 
@@ -263,7 +263,7 @@ export const fsWriteTool: ToolDefinition = {
       // rename 的目标同样是写入：范围锁必须同时校验 newPath，否则可以把授权范围内的
       // 文件移动到范围外（scope=src/a，rename src/a/x → outside/x），凭空绕过写范围锁。
       if (ctx.writeScope) {
-        const targetScope = writeScopeFor(newJail.sandboxRelative, ctx.writeScope.allow);
+        const targetScope = writeScopeFor(newJail.sandboxRelative, ctx.writeScope.allow, ctx.writeScope.auditLogPath);
         if (!targetScope.allowed) return gateRejectionOutcome(targetScope.reason, 'scope_violation');
       }
       // rename 的目标同样不能落在 git 执行面上（否则「挪进 .git/hooks」就是绕过）。
