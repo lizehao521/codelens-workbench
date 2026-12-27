@@ -6,6 +6,18 @@
 
 ## [Unreleased]
 
+## [2.88.7] - 2026-12-27
+
+### 零成本裁决执行 + D6 指针可定位（R58-M-C6 落地）
+
+- **执行 5 个零成本废弃裁决**（上一轮 triage 已裁、本轮只删文件）：`scripts/check-a12-candidate.mjs`、`scripts/demo-model-sync.mjs`、`scripts/install-dsh-preset.mjs`、`server/scripts/check-a12-candidate.mjs`、`server/scripts/failure-stats.mjs`。删前核查：仅历史快照文档（`ACCEPTANCE-2026-12-03.md` 等 7 份）与 `.self-upgrade/baseline.json` 的 `allowedHashes / protected` 引用这些路径，历史文档按「记录当时状态」不改。删后 `check:ledger` 8/8、`check:doc-refs` 9/9 未受影响。
+- 账本 5 行在 `自用证据` 列补「**文件已删除（v2.88.7 执行裁撤，git 可恢复）**」，状态保持「废弃」、`30 天调用次数` 保持 `0 次`。
+- **`R58-M-C6` 落地（D6 修必修得实）**：`check-defects` D6 原只验 `evidence` 非空，`fixed_in` 写错路径照样绿。新增 `path:NNN` 形指针硬校验（文件必须存在 + 行号 ≤ 文件行数），纯文字指针只计数不判红（历史叙述型条目不批量误伤）；读数文案改「…可定位指针 N 个全部命中」。首跑即抓出 1 条真实漂移：`R9-RA-C4` 的 location 写 `docs/CAPABILITY-LEDGER.md:108`（该文件实际在仓库根），已改为 `CAPABILITY-LEDGER.md:108 / docs/候选-三案.md A-2`。
+- **D6 判红顺序修正**：漂移指针必须先并入 `badFixed` 再 `add('D6', …)`，否则 FAIL 判定读到的是合并前数组（红队指出后已改）。
+- 新增缺陷 `R58-M-C14`（deferred → 2027-01-28）：`server/scripts/check-self-upgrade.mjs` 围栏报 13 个「受保护文件被修改」（baseline `createdAt` 2026-12-19，相关文件末次改动 2026-12-25）—— 属 baseline 之后的历史演进导致围栏基准漂移，登记为治理债，**不擅自重校准 baseline**（重采样等于放宽保护）。
+- 台账终态：91 条（fixed 48 / deferred 43 / open 0），负债 43 条落 7 个到期日、单日峰值 8。
+- 独立性：D2（本轮改的是判据本身（D6 加严）→ 按 R4 强度匹配声明 D2；红队分数 7.0 沿用独立实例 `o_000Fg9N73kA` 对 v2.88.5 判据面的既有读数，**本轮 D6 实现未另派新红队**，该缺口登记 `R58-M-C15` 到期 2027-01-28；蓝军自评 8.1。D2 一句话：**这轮把「只验非空」换成了可定位校验，并当场抓出一条真漂移。**）
+
 ## [2.88.6] - 2026-12-27
 
 ### 红队三轮融合：把「注记式反证」变成机检

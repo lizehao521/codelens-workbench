@@ -2,10 +2,8 @@
 /**
  * 缺陷 / 证伪台账闸（R8-C2，v2.86.0）· 只读检查。
  *
- * 为什么加这条闸：
- *   本轮实测 `grep -rn refutation docs/review/*.md CAPABILITY-LEDGER.md` = **0 命中** ——
- *   缺陷与证伪只活在仓库外的评审目录和未跟踪的 `.self-upgrade/*.jsonl` 里。
- *   于是 v4 §8「登记即承诺」在缺陷面上是空的：残差写进 CHANGELOG 散文，却没有机器在到期那天翻回来复核。
+ * 为什么加这条闸：缺陷与证伪原只活在仓库外评审目录与未跟踪的 `.self-upgrade/*.jsonl` 里（`grep refutation` = 0 命中），
+ * 于是 v4 §8「登记即承诺」在缺陷面上是空的：残差写进 CHANGELOG 散文，却没有机器在到期那天翻回来复核。
  *
  * 八项断言：
  *   D1 结构      —— `docs/review/defects.jsonl` 每行合法 JSON，九字段齐（id / clause_id / type /
@@ -19,9 +17,8 @@
  *   D7 证伪口径 —— status ∈ {open,deferred} 必须给 refutation，含窗口枚举（30 自然日/20 交易日/3 轮）+ 量化条件
  *   D8 反假绿    —— 台账 0 条即 FAIL（空台账不算通过）
  *   D10 分摊闸 —— 同日负债（open+deferred）≤8；到期日 ≥3 个且全在 (today, today+30+3]（R14：原 35 条压两天）
- *   D9 条款镜像自洽 —— `defects-clauses.json` 每条必须带 text_sha256，且 sha256(clause_id\n text)
- *                   重算一致（R9-RA-C6 / W-1：镜像被手改成"像某条款"的文本即判红；
- *                   仓外真源漂移不在 CI 可达范围，由 W4 人工对账，本闸不假装能自动）
+ *   D9 条款镜像自洽 —— `defects-clauses.json` 每条带 text_sha256 且重算一致（镜像被手改成"像某条款"的文本即判红；
+ *                   仓外真源漂移由 W4 人工对账，本闸不假装能自动）
  *
  * 退出码：0 = D1–D10 全 PASS；1 = 存在 FAIL。
  * 用法：node scripts/check-defects.mjs [--json] [--root=<dir>] [--today=YYYY-MM-DD]
@@ -31,13 +28,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  WINDOW_DAYS,
-  WINDOW_TOLERANCE,
-  checkRowSemantics,
-  checkRepartition,
-  computeLiability,
-} from './lib/defect-liability.mjs';
+import { WINDOW_DAYS, WINDOW_TOLERANCE, checkRowSemantics, checkRepartition, computeLiability } from './lib/defect-liability.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argRoot = process.argv.find((a) => a.startsWith('--root='));
@@ -95,7 +86,7 @@ if (!existsSync(path.join(ROOT, LEDGER))) {
 // ── D2 主键 / D3 枚举 / D4 条款 ────────────────────────────
 const seen = new Map();
 const dup = [];
-const badId = [];
+const badId = []; // id 不合规
 for (const r of rows) {
   const id = String(r.obj.id ?? '');
   if (seen.has(id)) dup.push(`${id}（:${seen.get(id)} 与 :${r.line}）`);
@@ -109,14 +100,12 @@ add(
   [...dup.slice(0, 5), ...badId.slice(0, 5)].join(' | '),
 );
 
-const badEnum = [];
+const badEnum = []; // 枚举/空字段不合规
 for (const r of rows) {
   const o = r.obj;
   if (!STATUS.includes(o.status)) badEnum.push(`:${r.line} status=${o.status}（应 ∈ ${STATUS.join('/')}）`);
   if (!TYPES.includes(o.type)) badEnum.push(`:${r.line} type=${o.type}（应 ∈ 缺陷五类）`);
-  for (const f of ['location', 'evidence']) {
-    if (typeof o[f] !== 'string' || !o[f].trim()) badEnum.push(`:${r.line} ${f} 为空`);
-  }
+  for (const f of ['location', 'evidence']) if (typeof o[f] !== 'string' || !o[f].trim()) badEnum.push(`:${r.line} ${f} 为空`);
 }
 add(
   'D3',
@@ -200,20 +189,31 @@ try {
 } catch {
   tagList = null; // 非 git 环境（夹具）：只验格式，不验存在性
 }
-const badFixed = [];
+const POINTER_RE = /([A-Za-z0-9_./-]+\.(?:mjs|cjs|ts|tsx|js|json|md)):(\d+)/g;
+const badFixed = []; // 缺 fixed_in / evidence 或指针漂移
+const goodPointer = []; // 漂移的指针
+let pointerChecked = 0;
 for (const r of rows.filter((x) => x.obj.status === 'fixed')) {
   const o = r.obj;
   const tagOk = typeof o.fixed_in === 'string' && /^v\d+\.\d+\.\d+$/.test(o.fixed_in);
   if (!tagOk) badFixed.push(`:${r.line} ${o.id} fixed_in=${o.fixed_in ?? 'null'}（应为 v<semver>）`);
   else if (tagList && !tagList.has(o.fixed_in)) badFixed.push(`:${r.line} ${o.id} fixed_in=${o.fixed_in}（本地无此 tag）`);
   if (typeof o.evidence !== 'string' || o.evidence.trim().length < 8) badFixed.push(`:${r.line} ${o.id} evidence 缺失或过短`);
+  // R58-M-C6（v2.88.7）：`path:NNN` 形指针必须可定位（文件在 + 行号 ≤ 行数）；纯文字指针只点数、不判红。
+  for (const [, rel, n] of String(`${o.location ?? ''} ${o.evidence ?? ''}`).matchAll(POINTER_RE)) {
+    const abs = path.join(ROOT, rel);
+    if (!existsSync(abs)) goodPointer.push(`${o.id}→${rel}（文件不存在）`);
+    else if (+n > readFileSync(abs, 'utf8').split('\n').length) goodPointer.push(`${o.id}→${rel}:${n}（超出行数）`);
+    else pointerChecked++;
+  }
 }
+for (const p of goodPointer) badFixed.push(`指针漂移 ${p}`);
 add(
   'D6',
   badFixed.length ? 'FAIL' : 'PASS',
   badFixed.length
-    ? `${badFixed.length} 处 fixed 条目缺 fixed_in / evidence${tagList ? '' : '（无 git，仅验格式）'}`
-    : `${rows.filter((r) => r.obj.status === 'fixed').length} 条 fixed 全部给 fixed_in（${tagList ? '真 tag' : '格式'}）+ evidence`,
+    ? `${badFixed.length} 处 fixed 条目不合规（缺 fixed_in / evidence，或指针漂移）${tagList ? '' : '（无 git，仅验格式）'}`
+    : `${rows.filter((r) => r.obj.status === 'fixed').length} 条 fixed 全部给 fixed_in（${tagList ? '真 tag' : '格式'}）+ evidence；可定位指针 ${pointerChecked} 个全部命中`,
   badFixed.slice(0, 10).join(' | '),
 );
 

@@ -116,7 +116,7 @@
 | `scripts/build-desktop-offline.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方（仅注释/文档提及）；**但受限网络下出安装包只能走它**（红队 F1 复核：手工串 6 步不可替代） | — | 无观测 | 高 | 已写未接线 |
 | `scripts/build-desktop.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方（仅注释/文档提及）；**但「一键出 NSIS 安装包」只有它把 client+server 构建+bundle+图标+electron-builder 串起来**（desktop/pkg 的 `dist` 只做最后一步） | — | 无观测 | 高 | 已写未接线 |
 | `scripts/build-hash.mjs` | server:build | CI | CI 步骤经 npm 入口调用：server:build | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
-| `scripts/check-a12-candidate.mjs` | （无 npm 入口） | import×1 | 被 `server/scripts/check-a12-candidate.mjs` import，但该调用方自身未接线（仍在库内）；**档位复核（D2 红队二轮）：零→低 —— 被 `server/scripts/check-a12-candidate.mjs` shim import = 有活引用，原「零/无活引用」事实错误（红队复核）**；**能力已被 `check:arch-drift` 覆盖 + 与 server shim 重复 → 本端裁决废弃（R58-e10）** | — | 0 次 | 零 | 废弃（R58-e10 裁决） |
+| `scripts/check-a12-candidate.mjs` | （无 npm 入口） | import×1 | 被 `server/scripts/check-a12-candidate.mjs` import，但该调用方自身未接线（仍在库内）；**档位复核（D2 红队二轮）：零→低 —— 被 `server/scripts/check-a12-candidate.mjs` shim import = 有活引用，原「零/无活引用」事实错误（红队复核）**；**能力已被 `check:arch-drift` 覆盖 + 与 server shim 重复 → 本端裁决废弃（R58-e10）**；**文件已删除（v2.88.7 执行裁撤，git 可恢复）** | — | 0 次 | 零 | 废弃（R58-e10 裁决） |
 | `scripts/check-arch-drift.mjs` | root:check:arch-drift | CI | CI 步骤经 npm 入口调用：root:check:arch-drift | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
 | `scripts/check-change-forms.mjs` | root:check:change-forms | CI | CI 步骤经 npm 入口调用：root:check:change-forms | 2026-12-26 | 无观测 | 高 | 自用中（验用）；R12-1 扩 F5/F6/F7（回滚点 / 重构停止条件 / 符号命中 WARN），判定下沉 `lib/change-forms-asserts.mjs` |
 | `scripts/check-defects.mjs` | root:check:defects | CI | CI 步骤经 npm 入口调用：root:check:defects（R8-C2 · 缺陷/证伪台账十项断言 D1–D10） | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
@@ -136,10 +136,10 @@
 | `scripts/check-task-metadata.mjs` | server:check:task-metadata | CI | CI 步骤经 npm 入口调用：server:check:task-metadata | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
 | `scripts/check-version-ssot.mjs` | root:check:version-ssot | CI/判据 | CI 步骤经 npm 入口调用：root:check:version-ssot | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
 | `scripts/ci-aggregate.mjs` | （无 npm 入口） | 无 | 已分叉遗留：ci.yml 用 heredoc 聚合 needs JSON，此脚本 GATES 与 CI 不同步，不应接回 | — | 0 次 | 零 | 废弃 |
-| `scripts/demo-model-sync.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方；**无入口无引用 → 本端裁决废弃（R58-e10）** | — | 0 次 | 零 | 废弃（R58-e10 裁决） |
+| `scripts/demo-model-sync.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方；**无入口无引用 → 本端裁决废弃（R58-e10）**；**文件已删除（v2.88.7 执行裁撤，git 可恢复）** | — | 0 次 | 零 | 废弃（R58-e10 裁决） |
 | `scripts/gen-changelog.mjs` | root:changelog,root:changelog:release | 无 | 有 npm 入口（root:changelog,root:changelog:release），无 CI/测试/调用方，只能手动跑；孤儿闸取舍见 阶段-孤儿闸接线.md §4.6（发布期写盘）；**成本档位复核（红队 F1 融合）：3 处活引用（发布期手跑 + 文档步骤） → 零→低** | — | 无观测 | 低 | 仅库内 |
 | `scripts/governance/replay-preferences.mjs` | root:preferences:replay,root:preferences:check | CI | CI 步骤经 npm 入口调用：root:preferences:replay,root:preferences:check | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
-| `scripts/install-dsh-preset.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方；**无入口无引用 → 本端裁决废弃（R58-e10）** | — | 0 次 | 零 | 废弃（R58-e10 裁决） |
+| `scripts/install-dsh-preset.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方；**无入口无引用 → 本端裁决废弃（R58-e10）**；**文件已删除（v2.88.7 执行裁撤，git 可恢复）** | — | 0 次 | 零 | 废弃（R58-e10 裁决） |
 | `scripts/lib/candidate-stats.mjs` | （无 npm 入口） | import×1 | 被 `scripts/rsi-tick.mjs` import（调用方已接线） | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
 | `scripts/lib/changelog.mjs` | root:changelog,root:changelog:release | import×1 | 被 `scripts/gen-changelog.mjs` import（调用方已接线） | 2026-12-25 | 无观测 | 低 | 自用中（验用） |
 | `scripts/lib/coverage-floor.mjs` | server:check:coverage-floor,client:check:coverage-floor | CI/import×1 | CI 步骤经 npm 入口调用：server:check:coverage-floor,client:check:coverage-floor | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
@@ -168,13 +168,13 @@
 | `scripts/sync-version.mjs` | root:version:sync,root:check:version-generated | CI/判据 | CI 步骤经 npm 入口调用：root:version:sync,root:check:version-generated | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
 | `server/scripts/_merge_tasks.mjs` | （无 npm 入口） | 无 | 一次性迁移脚本（下划线前缀），迁移已完成 | — | 0 次 | 零 | 废弃 |
 | `server/scripts/_promote_judges.mjs` | （无 npm 入口） | 无 | 一次性晋升脚本（下划线前缀），评审已并入 judge 目录 | — | 0 次 | 零 | 废弃 |
-| `server/scripts/check-a12-candidate.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方；**与 root 版重复且双份漂移，root 亦已废弃 → 本端裁决废弃（R58-e10）** | — | 0 次 | 零 | 废弃（R58-e10 裁决） |
+| `server/scripts/check-a12-candidate.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方；**与 root 版重复且双份漂移，root 亦已废弃 → 本端裁决废弃（R58-e10）**；**文件已删除（v2.88.7 执行裁撤，git 可恢复）** | — | 0 次 | 零 | 废弃（R58-e10 裁决） |
 | `server/scripts/check-rsi-contract.mjs` | server:check:rsi-contract | CI | CI 步骤经 npm 入口调用：server:check:rsi-contract | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
 | `server/scripts/check-runtime-view.mjs` | server:check:runtime-view | CI | CI 步骤经 npm 入口调用：server:check:runtime-view | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
 | `server/scripts/check-self-upgrade.mjs` | server:check:self-upgrade | 无 | 有 npm 入口（server:check:self-upgrade），无 CI/测试/调用方，只能手动跑；§4.3（自升级回路专用，干净 clone 会 FAIL） | — | 无观测 | 高 | 仅库内 |
 | `server/scripts/check-suite-floor.mjs` | server:check:suite-floor | CI | CI 步骤经 npm 入口调用：server:check:suite-floor | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
 | `server/scripts/check-terminal-return-paths.mjs` | server:check:terminal-returns | CI | CI 步骤经 npm 入口调用：server:check:terminal-returns | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
-| `server/scripts/failure-stats.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方；**无入口无引用，失败统计已由 check:defects + vitest 报告覆盖 → 本端裁决废弃（R58-e10）** | — | 0 次 | 零 | 废弃（R58-e10 裁决） |
+| `server/scripts/failure-stats.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方；**无入口无引用，失败统计已由 check:defects + vitest 报告覆盖 → 本端裁决废弃（R58-e10）**；**文件已删除（v2.88.7 执行裁撤，git 可恢复）** | — | 0 次 | 零 | 废弃（R58-e10 裁决） |
 | `server/scripts/judge-audit.mjs` | （无 npm 入口） | 无 | 无入口、无 CI、无测试、无调用方；**成本档位复核（红队 F1 融合）：3 处活引用 → 零→低**；**被 `server/scripts/check-self-upgrade.mjs` 用 execFileSync 调 `--strict`（红队三轮）：属唯一机器路径，低档错** | — | 无观测 | 高 | 已写未接线 |
 | `server/scripts/lib/dispatch-evidence.mjs` | （无 npm 入口） | 无 | 被 `server/tests/self-upgrade/dispatch-evidence-recovery.test.ts` import（调用方已接线） | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
 | `server/scripts/lib/dispatch-fidelity.mjs` | （无 npm 入口） | 无 | 被 `server/tests/self-upgrade/dispatch-channel-fidelity.test.ts` import（调用方已接线） | 2026-12-25 | 无观测 | 高 | 自用中（验用） |
