@@ -1,7 +1,7 @@
 {
   "name": "codelens-client",
   "private": true,
-  "version": "2.88.5",
+  "version": "2.88.6",
   "verify": [
     "typecheck",
     "test"

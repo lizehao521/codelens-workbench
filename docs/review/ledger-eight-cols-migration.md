@@ -45,12 +45,15 @@
 | 二轮：`smoke-server-bundle` 名实不符 | **成立** | 自认离线包唯一冒烟手段却留零 → 零→低 |
 | 二轮：4 组同脚本双档矛盾 | **成立** | 94/101/102 低→高（与 §4 单脚本行同档）、164 零→低（与 §1 自用行同档） |
 | 二轮：`gen-changelog` 双 npm 入口 | **成立** | 随零档反证改低 |
+| 三轮：`judge-audit` 被 `check-self-upgrade` exec 调用仍判低 | **成立** | 低→**高** |
+| 三轮：6 行反证只写在注释里（不可复算） | **成立** | 新增 `check:ledger` **L8** + `scripts/lib/ledger-cost-refs.mjs`（一次读盘算活引用）；playbook 增规则 6 |
+| 三轮：triage 松校验可洗白（随便写 retire 即过） | **成立** | 加严：`dispose∈{retire,wire}`、`retire` 须零活引用、`wire` 须给入口、`due` 限 33 天窗 |
 
 ## 四、零成本裁撤候选（只列不改）
 
 `替代成本=零` 终态 **9 行**：5 行已废弃 + **4 行**仅库内/已写未接线（另 15 行经零档反证 + 双档消解判定为档位误判，已改「低/高」）。
 这 4 行已在 `docs/agent/ledger-zero-cost-triage.json` 逐行登记裁决建议（retire 3 / wire 1，due 2027-01-25），
-**登记不改状态**——状态变更仍属裁撤决策，下一轮按 triage 执行。
+**v2.88.6 已按用户「状态变更择优」执行完毕**：4 行 + root `check-a12-candidate` 共 **5 行废弃**（`30 天调用` 同步填 `0 次`），`wiring-decisions.json` 对应 5 条 `defer → retire`；triage 台账闭合（裁决移入 `closed`，`entries` 置空）。终态 **高 75 / 低 30 / 零 10**（10 行全部为废弃）。
 
 ## 五、销账
 

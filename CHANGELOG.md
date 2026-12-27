@@ -6,6 +6,19 @@
 
 ## [Unreleased]
 
+## [2.88.6] - 2026-12-27
+
+### 红队三轮融合：把「注记式反证」变成机检
+
+- 新增 `scripts/lib/ledger-cost-refs.mjs`：一次读盘建立「谁引用谁」索引，供 `check:ledger` **L8** 复算成本档位。
+- **L8 成本反证**：`替代成本=零` 的行不得有活引用（有引用 = 档位误判）；零档非废弃的裁决加严 —— `retire` 须零活引用、`wire` 须给入口、`due` 须落 33 天窗内、`dispose` 只允许 retire/wire。
+- `judge-audit.mjs` 档位纠正：被 `check-self-upgrade` 用 `execFileSync` 调 `--strict`（唯一机器路径），**低 → 高**。
+- **5 行零成本裁决执行**（原 triage 只登记不动状态）：`check-a12-candidate.mjs`(root) / `demo-model-sync` / `install-dsh-preset` / `server/scripts/check-a12-candidate` / `failure-stats` → **废弃**，`30 天调用次数` 同步填 `0 次`；`wiring-decisions.json` 对应 5 条由 `defer` 改 `retire`。
+- triage 台账闭合：裁决移入 `closed`（可追溯），`entries` 置空，L8 由「4 行待裁决」转为「0 行」。
+- playbook §8.1 增**规则 6「反证必须是机检读数，不许是注释」**。
+- `check-ledger` 断言 7 → 8 项（L8 入列）；新增 L8 负例（零档带活引用 → FAIL）。
+- 独立性：D2
+
 ## [2.88.5] - 2026-12-27
 
 ### 数据面迁移（能力账本六列 → 八列 · §8.1 增两列）

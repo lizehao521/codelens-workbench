@@ -35,7 +35,7 @@ describe('check:ledger · 能力账本结构', () => {
   it('仓库当前 7/7 PASS，且读数非平凡（5 张表 / ≥30 行）', () => {
     const r = run([]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(r.stdout).toContain('PASS：7/7');
+    expect(r.stdout).toContain('PASS：8/8');
     expect(r.stdout).toMatch(/5 张能力表表头 == v4 §8 八列/);
     expect(r.stdout).not.toContain('[FAIL]');
     expect(r.stdout).toMatch(/降级待查清单/);
@@ -150,6 +150,28 @@ describe('check:ledger · 能力账本结构', () => {
     const r = run([`--root=${tmp}`]);
     expect(r.status).toBe(1);
     expect(r.stdout).toContain('零成本且非废弃但未登记裁撤/接线裁决');
+  });
+
+
+  // R58-e10（v2.88.6 · 红队三轮融合）：L8 成本反证的负例 —— 零档行若仍有活引用，必须 FAIL。
+  it('负例：零档行仍有活引用（脚本被别的文件调用）→ L8 FAIL', () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'ledger-l8-'));
+    mkdirSync(path.join(tmp, 'docs', 'agent'), { recursive: true });
+    mkdirSync(path.join(tmp, 'docs', 'review'), { recursive: true });
+    mkdirSync(path.join(tmp, 'scripts'), { recursive: true });
+    const head = '| 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 30 天调用次数 | 替代成本 | 状态 |';
+    const sep = '|---|---|---|---|---|---|---|---|';
+    const row = '| `ghost.mjs` | 无 | import×1 | 被别的脚本 import | — | 无观测 | 零 | 仅库内 |';
+    writeFileSync(
+      path.join(tmp, 'CAPABILITY-LEDGER.md'),
+      ['# 账本', '', '## 1. A', '', head, sep, row, '', '## 2. B', '', head, sep, row.replace('ghost', 'g2'), '', '## 3. C', '', head, sep, row.replace('ghost', 'g3'), '', '## 4. D', '', head, sep, row.replace('ghost', 'g4'), ''].join('\n'),
+    );
+    writeFileSync(path.join(tmp, 'scripts', 'caller.mjs'), "import './ghost.mjs';\n");
+    writeFileSync(path.join(tmp, 'docs/agent/ledger-status-extensions.json'), '{"extensions":[]}');
+    writeFileSync(path.join(tmp, 'docs/agent/ledger-zero-cost-triage.json'), '{"entries":[]}');
+    writeFileSync(path.join(tmp, 'docs/review/ledger-rounds.md'), '轮流水\n');
+    const r = run([`--root=${tmp}`]);
+    expect(r.stdout).toContain('零档但有 1 处活引用');
   });
 
   it('入口与接线：npm script 存在且 CI static job 真的调用', () => {

@@ -18,10 +18,9 @@
     },
     {
       "file": "scripts/check-a12-candidate.mjs",
-      "ledger_status": "已写未接线",
-      "disposition": "defer",
-      "evidence": "A12 候选核对：依赖本地 data 目录与候选产物，CI 无产物可核",
-      "expiry": "2027-01-24"
+      "ledger_status": "废弃",
+      "disposition": "retire",
+      "evidence": "R58-e10（v2.88.6）裁决废弃：A12 候选核对：依赖本地 data 目录与候选产物，CI 无产物可核；能力已由 check:arch-drift / check:defects / vitest 报告覆盖，不再保留独立脚本"
     },
     {
       "file": "scripts/check-manual-drift.mjs",
@@ -31,10 +30,9 @@
     },
     {
       "file": "scripts/demo-model-sync.mjs",
-      "ledger_status": "已写未接线",
-      "disposition": "defer",
-      "evidence": "演示用一次性脚本：按需人工跑，不进 CI",
-      "expiry": "2027-01-24"
+      "ledger_status": "废弃",
+      "disposition": "retire",
+      "evidence": "R58-e10（v2.88.6）裁决废弃：演示用一次性脚本：按需人工跑，不进 CI；能力已由 check:arch-drift / check:defects / vitest 报告覆盖，不再保留独立脚本"
     },
     {
       "file": "scripts/gen-changelog.mjs",
@@ -45,10 +43,9 @@
     },
     {
       "file": "scripts/install-dsh-preset.mjs",
-      "ledger_status": "已写未接线",
-      "disposition": "defer",
-      "evidence": "安装预设：需交互式 shell 环境，CI 不适合",
-      "expiry": "2027-01-24"
+      "ledger_status": "废弃",
+      "disposition": "retire",
+      "evidence": "R58-e10（v2.88.6）裁决废弃：安装预设：需交互式 shell 环境，CI 不适合；能力已由 check:arch-drift / check:defects / vitest 报告覆盖，不再保留独立脚本"
     },
     {
       "file": "scripts/mock-model-source.mjs",
@@ -108,10 +105,9 @@
     },
     {
       "file": "server/scripts/check-a12-candidate.mjs",
-      "ledger_status": "已写未接线",
-      "disposition": "defer",
-      "evidence": "server 侧 A12 核对：同 scripts 版，依赖本地产物",
-      "expiry": "2027-01-24"
+      "ledger_status": "废弃",
+      "disposition": "retire",
+      "evidence": "R58-e10（v2.88.6）裁决废弃：server 侧 A12 核对：同 scripts 版，依赖本地产物；能力已由 check:arch-drift / check:defects / vitest 报告覆盖，不再保留独立脚本"
     },
     {
       "file": "server/scripts/check-self-upgrade.mjs",
@@ -122,10 +118,9 @@
     },
     {
       "file": "server/scripts/failure-stats.mjs",
-      "ledger_status": "已写未接线",
-      "disposition": "defer",
-      "evidence": "失败统计：需运行态 jsonl 累积，CI 无数据",
-      "expiry": "2027-01-24"
+      "ledger_status": "废弃",
+      "disposition": "retire",
+      "evidence": "R58-e10（v2.88.6）裁决废弃：失败统计：需运行态 jsonl 累积，CI 无数据；能力已由 check:arch-drift / check:defects / vitest 报告覆盖，不再保留独立脚本"
     },
     {
       "file": "server/scripts/judge-audit.mjs",
