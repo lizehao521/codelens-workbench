@@ -1,0 +1,22 @@
+=== 轮 87 · R87-C1 自用验用（走 scripts/assert-env-docs.mjs 本体）===
+时间：2026-12-27T17:46:12.383Z
+仓库根：C:\Users\Admin\Desktop\codelens-workbench
+
+[正向] node scripts/assert-env-docs.mjs
+  exit=0
+  stdout: env schema 键数=90，README 表项数=90，独立读取键=1
+OK: README env 表与 env.ts schema（含展开/同行键）一致，独立读取键已登记，且 .gitignore 已忽略 desktop/release
+  stderr: (空)
+  判定：PASS
+
+[反向] 闸口径复核（schema 90 键 vs 表键集合）
+  表键数=90，含 MODEL_SOURCE_API_KEY=true
+  剔除该键后差集非空=true
+  判定：PASS（闸不是永真：剔除后差集确实非空）
+
+[内容] README 行：
+  | `MODEL_SOURCE_API_KEY` | 空 | 上游模型列表拉取的 Bearer 鉴权 Key；空 = 回退 `OPENROUTER_API_KEY` |
+  默认值列 = "空"（schema 是 .default('') → 期望「空」）
+  说明含回退关系 = true
+
+=== 自用验用结论：PASS ===

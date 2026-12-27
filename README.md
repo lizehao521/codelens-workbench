@@ -88,6 +88,7 @@ codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key �
 | `MCP_HEARTBEAT_INTERVAL_MS` | `30000` | MCP 心跳间隔（ms），运行时夹在 5000-300000；0 = 默认 30000 |
 | `API_RATE_LIMIT_PER_MIN` | `300` | /api 全局限速（每 IP 每分钟）；0 = 不限 |
 | `RECOVERY_RATE_LIMIT_PER_MIN` | `10` | 恢复码端点限额（每 IP 每分钟）；0 = 不限 |
+| `MODEL_SOURCE_API_KEY` | 空 | 上游模型列表拉取的 Bearer 鉴权 Key；空 = 回退 `OPENROUTER_API_KEY` |
 | `MODEL_SOURCE_URL` | 空 | 上游模型列表拉取地址；空 = 禁用自动拉取 |
 | `MODEL_REFRESH_INTERVAL_MS` | `3600000` | 模型列表周期刷新间隔（ms） |
 | `MODEL_SYNC_RETRY_MAX_ATTEMPTS` | `3` | 模型同步重试次数上限（0-10） |
