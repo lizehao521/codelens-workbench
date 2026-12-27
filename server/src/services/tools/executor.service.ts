@@ -549,11 +549,11 @@ export class ToolExecutor {
         });
         continue;
       }
-      return this.recordFailure(toolCall, outcome, durationMs, definition);
+      return this.recordFailure(toolCall, outcome, durationMs, definition, (outcome as { notExecuted?: true }).notExecuted === true);
     }
   }
 
-  private async runHandler(definition: ToolDefinition, args: Record<string, unknown>, toolCall: ToolCallRow, outerSignal: AbortSignal, iteration: number): Promise<ToolOutcome> {
+  private async runHandler(definition: ToolDefinition, args: Record<string, unknown>, toolCall: ToolCallRow, outerSignal: AbortSignal, iteration: number): Promise<ToolOutcome & { notExecuted?: true }> {
     // AUDIT-003: this is the ONE controller whose signal reaches the handler. Previously a
     // second local controller took the timer's abort while `ctx.signal` came from one nothing
     // ever aborted, so "stop" left an already-approved write running. Both sources land here.
@@ -590,6 +590,7 @@ export class ToolExecutor {
         ok: false,
         summary: writeIntent.reason ?? 'NOT_RUN：写范围准入拒绝',
         error: { code: 'WRITE_GATE_CLOSED', kind: 'security', message: writeIntent.reason ?? '写范围准入拒绝', retryable: false },
+        notExecuted: true, // R85-C1：准入拒绝 = 从未执行 → 与审批拒绝同口径，由 executeBatch 退回预扣（不新增 ToolOutcome 契约字段）
       };
     }
     let timer: NodeJS.Timeout | undefined;
@@ -695,10 +696,8 @@ export class ToolExecutor {
   }
 
   private async recordFailure(
-    toolCall: ToolCallRow,
-    outcome: ToolOutcome,
-    durationMs: number,
-    definition: ToolDefinition,
+    toolCall: ToolCallRow, outcome: ToolOutcome, durationMs: number,
+    definition: ToolDefinition, notExecuted?: boolean,
   ): Promise<ExecutionOutcome> {
     const kind = outcome.error?.kind ?? 'internal';
     const status = kind === 'timeout' ? 'timeout' : 'failed';
@@ -732,7 +731,7 @@ export class ToolExecutor {
     });
     return {
       callId: toolCall.call_id, toolCallId: toolCall.id, toolName: toolCall.tool_name,
-      status, summary: outcome.summary, observation, errorKind: kind,
+      status, summary: outcome.summary, observation, errorKind: kind, ...(notExecuted ? { notExecuted: true as const } : {}),
     };
   }
 

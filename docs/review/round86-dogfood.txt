@@ -1,0 +1,13 @@
+# 轮 86 自用验用痕迹（R85-C1 · 执行器级写范围准入拒绝的预扣退回）
+入口: ToolExecutor.executeBatch（server/dist/services/tools/executor.service.js）
+场景: writeScope.allow=[server/src] 下写 docs/leak.md（越界）
+status          = failed
+errorKind       = security
+notExecuted     = true
+summary         = NOT_RUN：写入路径 docs/leak.md 不在本次任务声明的写范围内（允许前缀：server/src）。若要写该路径，请先扩展写范围声明，而不是绕过
+预算调用顺序    = reserve -> refund
+refundForTool 次数 = 1
+预扣后 usage.toolCalls = 0（应为 0：预扣已退回）
+tool_calls 审计行 error_kind = null / status = failed
+
+结论: PASS —— 越界被拒且预扣退回，预算未被未发生的写吃掉
