@@ -15,7 +15,7 @@
  * 这组测试把三件事都钉死：字段必须被写、口径必须完整、预算必须真被消费。
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'; import { applyCamelToSnake } from './fixtures/mark-finished-camel-snake.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -164,7 +164,7 @@ function execHarness(verdict?: RiskVerdict) {
       markRunning: () => undefined,
       markFinished: (id: string, patch: Partial<ToolCallRow>) => {
         const row = rows.find((r) => r.id === id);
-        if (row) Object.assign(row, patch);
+        if (row) { Object.assign(row, patch); applyCamelToSnake(row, patch as unknown as Record<string, unknown>); }
       },
     } as never,
     toolResults: {

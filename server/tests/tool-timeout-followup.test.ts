@@ -20,7 +20,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'; import { applyCamelToSnake } from './fixtures/mark-finished-camel-snake.js';
 
 import { codeSearchTool } from '../src/tools/builtin/code-search.tool.js';
 import { ToolExecutor } from '../src/services/tools/executor.service.js';
@@ -109,7 +109,7 @@ function harness(opts: HarnessOpts = {}) {
       markFinished: (id: string, patch: Record<string, unknown>) => {
         finished.push({ id, patch });
         const r = rows.get(id);
-        if (r) Object.assign(r, patch);
+        if (r) { Object.assign(r, patch); applyCamelToSnake(r, patch as unknown as Record<string, unknown>); }
       },
     } as never,
     toolResults: { insert: () => ({ id: 'tr_1' }) } as never,

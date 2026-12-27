@@ -25,6 +25,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+ import { applyCamelToSnake } from './fixtures/mark-finished-camel-snake.js';
 
 const fsState = vi.hoisted(() => ({ hangWrite: false }));
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -82,7 +83,11 @@ function harness(opts: { canRetry?: boolean } = {}) {
   const toolCalls = {
       listBySession: () => [...rows.values()],
       markRunning: (id: string) => { const r = rows.get(id); if (r) r.status = 'running'; },
-      markFinished: (id: string, patch: Record<string, unknown>) => { finished.push({ id, patch }); const r = rows.get(id); if (r) Object.assign(r, patch); },
+      markFinished: (id: string, patch: Record<string, unknown>) => {
+        finished.push({ id, patch });
+        const r = rows.get(id);
+        if (r) { Object.assign(r, patch); applyCamelToSnake(r, patch); }
+      },
   };
   const executor = new ToolExecutor({
     toolCalls: {

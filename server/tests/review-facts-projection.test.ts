@@ -13,7 +13,7 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'; import { applyCamelToSnake } from './fixtures/mark-finished-camel-snake.js';
 import { ToolExecutor, type ExecuteItemInput } from '../src/services/tools/executor.service.js';
 import { buildEffectPreview } from '../src/services/tools/effect-preview.js';
 import type { ToolCallRow } from '../src/services/memory/tool-call.repository.js';
@@ -130,7 +130,7 @@ async function runExecutor(
       markRunning: () => undefined,
       markFinished: (id: string, patch: Partial<ToolCallRow>) => {
         const found = rows.find((r) => r.id === id);
-        if (found) Object.assign(found, patch);
+        if (found) { Object.assign(found, patch); applyCamelToSnake(found, patch as unknown as Record<string, unknown>); }
       },
     } as never,
     toolResults: {

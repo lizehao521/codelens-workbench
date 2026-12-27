@@ -7,7 +7,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'; import { applyCamelToSnake } from './fixtures/mark-finished-camel-snake.js';
 import { ToolExecutor } from '../src/services/tools/executor.service.js';
 import { adaptMcpTool } from '../src/services/mcp/mcp-tool-adapter.js';
 import type { ToolCallRow } from '../src/services/memory/tool-call.repository.js';
@@ -123,7 +123,7 @@ function harness(decision: 'allow_once' | 'reject' = 'allow_once') {
     markRunning: () => undefined,
     markFinished: (id: string, patch: Partial<ToolCallRow>) => {
       const target = rows.find((r) => r.id === id);
-      if (target) Object.assign(target, patch);
+      if (target) { Object.assign(target, patch); applyCamelToSnake(target, patch as unknown as Record<string, unknown>); }
     },
   };
   const executor = new ToolExecutor({

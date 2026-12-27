@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'; import { applyCamelToSnake } from './fixtures/mark-finished-camel-snake.js';
 import { ToolExecutor, type ExecuteItemInput, type ExecutionOutcome } from '../src/services/tools/executor.service.js';
 import type { ToolCallRow } from '../src/services/memory/tool-call.repository.js';
 import type { ToolResultRow } from '../src/services/memory/tool-result.repository.js';
@@ -137,7 +137,7 @@ function harness(opts: {
     markRunning: () => undefined,
     markFinished: (id: string, patch: Partial<ToolCallRow>) => {
       const row = rows.find((r) => r.id === id);
-      if (row) Object.assign(row, patch);
+      if (row) { Object.assign(row, patch); applyCamelToSnake(row, patch as unknown as Record<string, unknown>); }
     },
   };
   const toolResults = {

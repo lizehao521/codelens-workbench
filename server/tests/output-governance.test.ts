@@ -15,7 +15,7 @@
  *   3. fs.read 自己的截断提示也要指路（lineStart/lineEnd / keyword），不许只说「截断了」
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'; import { applyCamelToSnake } from './fixtures/mark-finished-camel-snake.js';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -165,7 +165,7 @@ function harness(verdict?: RiskVerdict) {
     markRunning: () => undefined,
     markFinished: (id: string, patch: Partial<ToolCallRow>) => {
       const row = rows.find((r) => r.id === id);
-      if (row) Object.assign(row, patch);
+      if (row) { Object.assign(row, patch); applyCamelToSnake(row, patch as unknown as Record<string, unknown>); }
     },
   };
   const toolResults = {

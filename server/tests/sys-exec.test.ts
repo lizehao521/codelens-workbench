@@ -15,7 +15,7 @@
  * 这样「拒绝时零启动」是可断言的，而不是靠日志猜。
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'; import { applyCamelToSnake } from './fixtures/mark-finished-camel-snake.js';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -119,7 +119,7 @@ function makeExecutorHarness(root: string) {
     markRunning: () => undefined,
     markFinished: (id: string, patch: Record<string, unknown>) => {
       const row = rows.find((r) => r.id === id);
-      if (row) Object.assign(row, patch);
+      if (row) { Object.assign(row, patch); applyCamelToSnake(row, patch as unknown as Record<string, unknown>); }
     },
   };
   const toolResults = {

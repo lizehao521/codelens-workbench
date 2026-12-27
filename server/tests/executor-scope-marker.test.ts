@@ -12,7 +12,7 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'; import { applyCamelToSnake } from './fixtures/mark-finished-camel-snake.js';
 import { ToolExecutor, type ExecuteItemInput, type ExecutionOutcome } from '../src/services/tools/executor.service.js';
 import type { ToolCallRow } from '../src/services/memory/tool-call.repository.js';
 import type { ApprovalService } from '../src/services/agent/approval.service.js';
@@ -76,7 +76,7 @@ async function run(definition: ToolDefinition, args: Record<string, unknown>, al
       markRunning: () => undefined,
       markFinished: (id: string, patch: Partial<ToolCallRow>) => {
         const r = rows.find((x) => x.id === id);
-        if (r) Object.assign(r, patch);
+        if (r) { Object.assign(r, patch); applyCamelToSnake(r, patch as unknown as Record<string, unknown>); }
       },
     } as never,
     toolResults: { insert: (f: Record<string, unknown>) => ({ id: 'tr_1', created_at: Date.now(), ...f }) } as never,
