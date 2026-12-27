@@ -133,6 +133,18 @@
       "constraint": "jail-first：scope 由 sandboxRoot 派生（:60）+ writeScopeFor",
       "audit": "line",
       "audit_at": ":76 回收结果进 outcome.summary"
+    },
+    {
+      "file": "server/src/services/studio/studio.pipeline.ts",
+      "guard": "internal",
+      "target": "outDir（调用方传入的产物目录；mkdirSync ×2 + writeFileSync ×1 写 8 个产物）",
+      "constraint": "outDir 由调用方（CLI / 测试）注入，非沙箱内路径（:88 mkdirSync(outDir) / :89 mkdirSync(05-visuals) / :104 writeFileSync）",
+      "symbol": null,
+      "audit": "gap",
+      "accepted": true,
+      "reason": "R98-C1 登记：该文件未入版本库（轮 73 原型遗留，R83-C5 所述），给它补 appendServiceAudit 调用 = 改一个没人提交的文件（提交权在权限侧）。本轮只登记写点（闸 S1 双向一致），不顺手改落盘行为。30 自然日窗口（2027-01-27）复核：若 studio 目录仍未入库（R98-C2），由权限侧决定提交或丢弃；若入库则必须补审计行（audit=line + symbol + audit_at）并立即转硬性待办",
+      "gap_reason": "产物落盘无独立审计行；该模块未入版本库且 server/src 内零生产调用方（仅 tests/studio 两处 import）",
+      "expiry": "2027-01-27"
     }
   ]
 }
