@@ -1,0 +1,29 @@
+# 轮 88 自用验用痕迹（R88-C1 · 精炼类 · 零行为变化基线对照）
+
+命令（cwd=server）：`node scripts/_r88_dogfood.mjs`
+退出码：0
+
+输出摘要：
+
+```
+=== 1. 工具层 writeScopeFor（真正生效的那层）===
+越界路径 | allowed=false | kind=security
+范围内路径 | allowed=true | kind=(放行)
+上跳段 | allowed=false | kind=security
+多前缀命中 | allowed=true | kind=(放行)
+=== 2. gateWriteCall（已删死字段，不判范围）===
+越界路径 | allowed=true（范围不在此判，由工具层判）
+范围内路径 | allowed=true（范围不在此判，由工具层判）
+上跳段 | allowed=true（范围不在此判，由工具层判）
+多前缀命中 | allowed=true（范围不在此判，由工具层判）
+=== 3. 结论 ===
+范围内放行 = true | 越界拒绝 = true
+gateWriteCall 不再判范围（不传字段） → 越界仍由工具层拒 → 行为等价
+```
+
+对照结论（精炼类要求「零行为变化」）：
+- 改前：`gateWriteCall` 内有写范围锁分支，但**全仓生产调用方零传参**（唯一调用方
+  `fs-write.tool.ts:101` 只传 occupancy / finishReason / 计划准入三组），该分支永不执行。
+- 改后：该分支已删，`writeScopeFor` 仍在工具层三处生效（`fs-write.tool.ts:114`、
+  `:265`、`write-intent.ts:86`、`tool-forge-shared.ts:28`），越界仍被拒、kind 仍 security。
+- 行为等价证据：上面 4 条路径在工具层的 allowed 与 kind 与改前一致；新判据 6 例全绿。
