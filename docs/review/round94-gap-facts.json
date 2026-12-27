@@ -1,0 +1,52 @@
+{
+  "droppedEntry": {
+    "file": "client/src/components/kernel/JudgePanelModal.tsx",
+    "ceiling": 648
+  },
+  "chains": {
+    "A_delete_one": {
+      "test": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "failedNames": []
+      },
+      "gate": {
+        "code": 1,
+        "tail": [
+          "  FAIL  client/src/components/kernel/JudgePanelModal.tsx 647 行 —— 新文件 647 行 > 300，且不在棘轮清单里",
+          "[FAIL] 1 处越线"
+        ]
+      }
+    },
+    "B_delete_one_and_rebuild": {
+      "test": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "failedNames": []
+      },
+      "gate": {
+        "code": 1,
+        "tail": [
+          "  FAIL  client/src/components/kernel/JudgePanelModal.tsx 647 行 —— 新文件 647 行 > 300，且不在棘轮清单里",
+          "[FAIL] 1 处越线"
+        ]
+      }
+    },
+    "C_anchor_minus_current": {
+      "headEntries": 97,
+      "currentEntries": 97,
+      "headOnlyFiles": [],
+      "currentOnlyFiles": [],
+      "gap": "锚点与当前一致（无删条）"
+    }
+  },
+  "after_restore": {
+    "total": 7,
+    "passed": 7,
+    "failed": 0,
+    "failedNames": []
+  },
+  "fileStillExists": true
+}

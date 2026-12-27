@@ -1,0 +1,81 @@
+{
+  "scenarios": [
+    {
+      "name": "A 删掉一条豁免（judge panel 648）",
+      "newTest": {
+        "total": 6,
+        "passed": 3,
+        "failed": 3,
+        "failedNames": [
+          "① 锚点里的每一条豁免都还在清单里（删条即红）",
+          "④ 当前清单走同一条路径必须零违规（防探针恒真）",
+          "⑤ 锚点与当前清单条目数一致时，不许有「只在锚点里」的条目"
+        ]
+      },
+      "oldTest": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "failedNames": []
+      }
+    },
+    {
+      "name": "B 删掉两条豁免",
+      "newTest": {
+        "total": 6,
+        "passed": 3,
+        "failed": 3,
+        "failedNames": [
+          "① 锚点里的每一条豁免都还在清单里（删条即红）",
+          "④ 当前清单走同一条路径必须零违规（防探针恒真）",
+          "⑤ 锚点与当前清单条目数一致时，不许有「只在锚点里」的条目"
+        ]
+      },
+      "oldTest": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "failedNames": []
+      }
+    },
+    {
+      "name": "C 清空全部豁免（97 → 0）",
+      "newTest": {
+        "total": 6,
+        "passed": 3,
+        "failed": 3,
+        "failedNames": [
+          "① 锚点里的每一条豁免都还在清单里（删条即红）",
+          "④ 当前清单走同一条路径必须零违规（防探针恒真）",
+          "⑤ 锚点与当前清单条目数一致时，不许有「只在锚点里」的条目"
+        ]
+      },
+      "oldTest": {
+        "total": 7,
+        "passed": 6,
+        "failed": 1,
+        "failedNames": [
+          "⑤ 反向探针：把某条 ceiling 调大，核验路径必须判红"
+        ]
+      }
+    }
+  ],
+  "green": {
+    "newTest": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "failedNames": []
+    },
+    "oldTest": {
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "failedNames": []
+    }
+  },
+  "verdict": {
+    "newCriterionCatchesDelete": true,
+    "oldCriterionBlindToDelete": false
+  }
+}

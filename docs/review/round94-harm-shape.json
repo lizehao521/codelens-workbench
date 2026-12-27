@@ -1,0 +1,16 @@
+{
+  "targetEntry": {
+    "file": "client/src/components/product/ToolCallCard.tsx",
+    "ceiling": 314
+  },
+  "gateExitOnDelete": 1,
+  "gateTail": [
+    "  FAIL  client/src/components/product/ToolCallCard.tsx 314 行 —— 新文件 314 行 > 300，且不在棘轮清单里",
+    "[FAIL] 1 处越线"
+  ],
+  "interpretation": {
+    "gate": "闸在删条后判红（该文件按 limit=300 判，越线）→ 闸是红的",
+    "criterion": "判据层（R93-C1 的 7 例）在删条后 7/7 全绿 → 判据层对这个方向失明",
+    "conclusion": "闸红但判据绿 = 判据失去判别力；本轮 R94-C1 补的是判据层的守卫"
+  }
+}
