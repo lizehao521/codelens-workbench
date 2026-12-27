@@ -51,6 +51,16 @@ const readJson = (rel: string) => JSON.parse(readFileSync(join(ROOT, rel), 'utf8
 const CURRENT: Entry[] = readJson(BASELINE_REL).entries;
 const LIMIT: number = readJson(BASELINE_REL).limit ?? LIMIT_DEFAULT;
 
+/**
+ * 存在性核验（R96-C1 约定 ②）：判据读的对象必须在盘上。
+ *
+ * 为什么单列这一条：只做 JSON 解析时，「尺子文件不在盘上」会被 readFileSync 的
+ * 异常路径吞成「没有条目」（= 判据绿），约定 ② 就是为了把这条沉默的红变成显式的红。
+ */
+const assertOnDisk = (rel: string): void => {
+  expect(existsSync(join(ROOT, rel)), `尺子文件必须在盘上：${rel}`).toBe(true);
+};
+
 /** 锚点 = 上一轮已提交的尺子（HEAD）。取不到 → 抛错让判据红，不静默放行。 */
 function headEntries(): Entry[] {
   const raw = execFileSync('git', ['show', `HEAD:${BASELINE_REL}`], {
@@ -78,6 +88,10 @@ function exemptShrinkViolations(entries: Entry[], anchor: Entry[]): string[] {
 }
 
 describe('R94-C1 · 行数棘轮的尺子不许改小', () => {
+  it('⓪ 存在性核验：尺子文件必须在盘上（R96-C1 约定 ②）', () => {
+    assertOnDisk(BASELINE_REL);
+  });
+
   it('① 锚点里的每一条豁免都还在清单里（删条即红）', () => {
     const anchor = headEntries();
     const missing = exemptShrinkViolations(CURRENT, anchor);
