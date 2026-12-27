@@ -1,0 +1,17 @@
+{
+  "base": {
+    "total": 4513,
+    "passed": 4502,
+    "failed": 9,
+    "pending": 2
+  },
+  "after": {
+    "total": 4518,
+    "passed": 4507,
+    "failed": 9,
+    "pending": 2
+  },
+  "newRed": [],
+  "goneRed": [],
+  "sameOrder": true
+}

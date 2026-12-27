@@ -1,0 +1,27 @@
+[① 正跑（改后）] exit=0
+[PASS] S4 扫到 15 个文件 / 44 处持久化写 API（scopes: server/src/services）
+[PASS] S1 写点集合双向一致：扫描 15 个文件 == 登记 15 行
+[PASS] S2 15 行 guard/target/constraint 全部合规
+[PASS] S3 内部写点 10 个：有审计行 12 / 明示 gap 3（jail 写点 5 个）
+[PASS] S5 audit=line 行 12 条：源文件均回源到审计调用（symbol 体内定位）
+
+PASS：5/5 项通过
+[② 反向探针（删掉 studio 登记行）] exit=1
+[PASS] S4 扫到 15 个文件 / 44 处持久化写 API（scopes: server/src/services）
+[FAIL] S1 1 个未登记写点 + 0 行登记过期（扫描 15 / 登记 14）
+        未登记 server/src/services/studio/studio.pipeline.ts
+[PASS] S2 14 行 guard/target/constraint 全部合规
+[PASS] S3 内部写点 9 个：有审计行 12 / 明示 gap 2（jail 写点 5 个）
+[PASS] S5 audit=line 行 12 条：源文件均回源到审计调用（symbol 体内定位）
+
+FAIL：4/5 项通过
+[③ 还原后] exit=0
+[PASS] S4 扫到 15 个文件 / 44 处持久化写 API（scopes: server/src/services）
+[PASS] S1 写点集合双向一致：扫描 15 个文件 == 登记 15 行
+[PASS] S2 15 行 guard/target/constraint 全部合规
+[PASS] S3 内部写点 10 个：有审计行 12 / 明示 gap 3（jail 写点 5 个）
+[PASS] S5 audit=line 行 12 条：源文件均回源到审计调用（symbol 体内定位）
+
+PASS：5/5 项通过
+
+FAIL=0/3  结论=PASS

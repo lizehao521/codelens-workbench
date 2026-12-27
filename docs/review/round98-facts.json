@@ -1,0 +1,40 @@
+{
+  "round": 98,
+  "picked": "R98-C1",
+  "candidates": {
+    "R84_C1": {
+      "errorKindCount": [
+        "invalid_args",
+        "not_found",
+        "security",
+        "timeout",
+        "rate_limit",
+        "network",
+        "upstream",
+        "mcp",
+        "circuit_open",
+        "internal"
+      ],
+      "lockedDocClaim": true
+    },
+    "R83_C5": {
+      "trackedDirty": 19,
+      "untracked": 656
+    }
+  },
+  "probe_g1": {
+    "gateBefore": {
+      "exit": 1,
+      "s1": "1 个未登记写点 + 0 行登记过期（扫描 15 / 登记 14）· 未登记 server/src/services/studio/studio.pipeline.ts"
+    },
+    "gateAfter": {
+      "exit": 0,
+      "s1": "写点集合双向一致：扫描 15 个文件 == 登记 15 行"
+    },
+    "studioTracked": false,
+    "prodCallersInSrc": 0,
+    "testCallersInTests": 2,
+    "ciGate": ".github/workflows/ci.yml:171 check:service-writes",
+    "persistApis": 3
+  }
+}
