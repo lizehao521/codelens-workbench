@@ -217,8 +217,39 @@ export function gateWriteCall(input: GateWriteCallInput): WriteGateVerdict {
   return writeGateFor(occupancy, input.finishReason ?? null);
 }
 
-/** 写闸拒绝时给 fs.write 的统一 outcome（NOT_RUN 语义，结构化兼容 ToolOutcome）。 */
-export function gateRejectionOutcome(reason?: string) {
+/**
+ * 写闸拒绝的**口径**（不是 error kind 枚举）。
+ *
+ * 背景（R82-C2）：旧实现对**所有**拒绝一律标 `kind: 'circuit_open'` —— 于是
+ * 「上下文见顶 / 异常收尾熔断」与「写到声明范围之外」在账本里长得一模一样
+ * （`tool_calls.error_kind` 是 TEXT 列，无枚举校验），熔断计数与观测面被污染。
+ *
+ * 约束：`ToolErrorKind` 是 LOCKED 的 10 值枚举（ADR-023，`types/error-kind.ts`），
+ * **不得为了加区分而增第 11 个值**（typecheck 已实证：`GateRejectionKind` 直接塞进
+ * `error.kind` 会红，见 `tsc --noEmit` 报错）。因此区分走**既有枚举内**的语义：
+ *   - 范围锁越界 = 被安全策略拒绝 → `kind: 'security'`（枚举内，语义最贴近）；
+ *   - 熔断 / occupancy / 计划准入 = 运行时闸 → `kind: 'circuit_open'`（不变）。
+ * 两者在账本里因此**可区分**，且不破坏 LOCKED 枚举。
+ */
+export type GateRejectionReason = 'circuit_open' | 'scope_violation';
+
+/** 口径 → 落账 error kind（LOCKED 枚举内的值）。 */
+const GATE_REJECTION_KIND: Record<GateRejectionReason, 'circuit_open' | 'security'> = {
+  circuit_open: 'circuit_open',
+  scope_violation: 'security',
+};
+
+/**
+ * 写闸拒绝时给 fs.write 的统一 outcome（NOT_RUN 语义，结构化兼容 ToolOutcome）。
+ *
+ * @param reason 人类可读拒绝理由（NOT_RUN 语义，可直接回喂 observation）
+ * @param kind   拒绝口径：`scope_violation` = 写范围锁越界；缺省 `circuit_open`（向后兼容）
+ */
+export function gateRejectionOutcome(reason?: string, kind: GateRejectionReason = 'circuit_open') {
   const message = reason ?? 'NOT_RUN：写闸关闭，写入被拒绝';
-  return { ok: false, summary: message, error: { code: 'WRITE_GATE_CLOSED', kind: 'circuit_open' as const, message, retryable: false } };
+  return {
+    ok: false,
+    summary: message,
+    error: { code: 'WRITE_GATE_CLOSED', kind: GATE_REJECTION_KIND[kind], message, retryable: false },
+  };
 }

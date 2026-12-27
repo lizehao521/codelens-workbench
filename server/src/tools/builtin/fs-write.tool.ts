@@ -113,7 +113,7 @@ export const fsWriteTool: ToolDefinition = {
     // 先判「该不该写这个范围」再判「具体路径有没有坑」。
     if (ctx.writeScope) {
       const scope = writeScopeFor(jail.sandboxRelative, ctx.writeScope.allow);
-      if (!scope.allowed) return gateRejectionOutcome(scope.reason);
+      if (!scope.allowed) return gateRejectionOutcome(scope.reason, 'scope_violation');
     }
 
     // 根因侧拦截：`.git/hooks/*` 与 `.git/config` 是「配置即命令」的写入入口，
@@ -264,7 +264,7 @@ export const fsWriteTool: ToolDefinition = {
       // 文件移动到范围外（scope=src/a，rename src/a/x → outside/x），凭空绕过写范围锁。
       if (ctx.writeScope) {
         const targetScope = writeScopeFor(newJail.sandboxRelative, ctx.writeScope.allow);
-        if (!targetScope.allowed) return gateRejectionOutcome(targetScope.reason);
+        if (!targetScope.allowed) return gateRejectionOutcome(targetScope.reason, 'scope_violation');
       }
       // rename 的目标同样不能落在 git 执行面上（否则「挪进 .git/hooks」就是绕过）。
       const newGitSurface = gitExecutableSurfaceRejection(newJail.absolutePath);

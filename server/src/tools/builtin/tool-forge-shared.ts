@@ -26,7 +26,7 @@ function scopeOutcome(ctx: ToolExecutionContext, absolutePath: string): ToolOutc
   if (!ctx.writeScope) return null;
   const rel = path.relative(ctx.sandboxRoot, absolutePath);
   const verdict = writeScopeFor(rel, ctx.writeScope.allow);
-  return verdict.allowed ? null : gateRejectionOutcome(verdict.reason);
+  return verdict.allowed ? null : gateRejectionOutcome(verdict.reason, 'scope_violation');
 }
 
 /** bumpVersion: semantic version increment */
