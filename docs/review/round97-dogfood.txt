@@ -1,0 +1,16 @@
+OK  越界拒: allowed=false (want false)
+     -> code=WRITE_GATE_CLOSED kind=security retryable=false
+     -> reason=NOT_RUN：写入路径 server/tests/x.ts 不在本次任务声明的写范围内（允许前缀：server/src）。若要写该路径，请先扩展写范围声明，而不是绕过
+OK  范围内放: allowed=true (want true)
+OK  上跳段拒: allowed=false (want false)
+     -> code=WRITE_GATE_CLOSED kind=security retryable=false
+     -> reason=NOT_RUN：写入路径 ../../etc/passwd 含上跳段（..），不接受
+OK  无前缀放行: allowed=true (want true)
+OK  空前缀放行: allowed=true (want true)
+OK  空串前缀不匹配: allowed=false (want false)
+     -> code=WRITE_GATE_CLOSED kind=security retryable=false
+     -> reason=NOT_RUN：写入路径 src/utilss/a.ts 不在本次任务声明的写范围内（允许前缀：src/utils）。若要写该路径，请先扩展写范围声明，而不是绕过
+OK  同前缀放行: allowed=true (want true)
+OK  gateWriteCall 默认放行 = true
+OK  gateWriteCall 见顶拒绝 = false
+--- FAIL=0 / 9 ---

@@ -1,0 +1,49 @@
+{
+  "round": 97,
+  "generatedAt": "2026-12-27T22:54:07.126Z",
+  "R84-C1": {
+    "enumValueCount": 10,
+    "values": [
+      "invalid_args",
+      "not_found",
+      "security",
+      "timeout",
+      "rate_limit",
+      "network",
+      "upstream",
+      "mcp",
+      "circuit_open",
+      "internal"
+    ],
+    "blocked": "ADR-023 LOCKED 枚举，需人决策"
+  },
+  "R88-C1prime": {
+    "writeScopeForParams": "targetPath: string, allow?: readonly string[] | null, logPath?: string,",
+    "stillUsesDeletedFieldNames": false
+  },
+  "R83-C5": {
+    "trackedDirty": [
+      ".self-upgrade/backlog.json",
+      "RSI-REVIEW-LOG-NEW.md",
+      "docs/review/round81-rsi-round.md",
+      "docs/review/round83-rsi-round.md",
+      "docs/review/round84-rsi-round.md",
+      "docs/review/round85-rsi-round.md",
+      "docs/review/round86-rsi-round.md",
+      "docs/review/round87-rsi-round.md",
+      "docs/review/round88-rsi-round.md",
+      "docs/review/round89-rsi-round.md",
+      "docs/review/round90-rsi-round.md",
+      "docs/review/round91-rsi-round.md",
+      "docs/review/round92-rsi-round.md",
+      "docs/review/round93-rsi-round.md",
+      "docs/review/round94-rsi-round.md",
+      "docs/review/round95-rsi-round.md",
+      "docs/review/round96-rsi-round.md",
+      "server/src/services/agent/write-guard.ts"
+    ],
+    "trackedDirtyCount": 18,
+    "untrackedCount": 665,
+    "note": "已跟踪脏文件 17 个（.self-upgrade/backlog.json · RSI-REVIEW-LOG-NEW.md · docs/review/round8[1-9x]-rsi-round.md），需权限侧决定提交或丢弃"
+  }
+}
