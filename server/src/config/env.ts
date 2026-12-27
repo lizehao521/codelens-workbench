@@ -108,6 +108,8 @@ const BASE_ENV_SCHEMA = {
   MODEL_EOL_PROBE_INTERVAL_MS: z.coerce.number().int().min(0).default(86400000),
   /** OpenRouter API Key（用于模型列表拉取 + 能力探测）。 */
   OPENROUTER_API_KEY: z.string().default(''),
+  /** 模型目录同步专用 Key（智谱 coding 端点的 /models 需 Bearer 鉴权）；空则回退 OPENROUTER_API_KEY。 */
+  MODEL_SOURCE_API_KEY: z.string().default(''),
   // ── HTTP 工具出网控制（P2-8：原为 ssrf-guard 裸读 process.env，未入校验面）──
   /** HTTP 工具域名白名单（逗号分隔，大小写不敏感）；空 = 不限制。 */
   HTTP_TOOL_ALLOWLIST: z.string().default(''),
@@ -251,6 +253,8 @@ export interface AppConfig extends AgentSliceConfig {
   modelEolProbeIntervalMs: number;
   /** OpenRouter API Key（用于模型列表拉取 + 能力探测）。 */
   openRouterApiKey: string;
+  /** 模型目录同步实际使用的 Key（MODEL_SOURCE_API_KEY 优先，空则回退 openRouterApiKey）。 */
+  modelSourceApiKey: string;
   /** HTTP 工具域名白名单（小写域名）；空 = 不限制（P2-8 迁入校验面）。 */
   httpToolAllowlist: string[];
   /** 允许 HTTP 工具访问 http（非 https）目标；默认 false（P2-8 迁入校验面）。 */
@@ -428,6 +432,7 @@ function buildConfig(source: NodeJS.ProcessEnv): AppConfig {
     modelSourceFormat: env.MODEL_SOURCE_FORMAT,
     modelEolProbeIntervalMs: env.MODEL_EOL_PROBE_INTERVAL_MS,
     openRouterApiKey: env.OPENROUTER_API_KEY.trim(),
+    modelSourceApiKey: env.MODEL_SOURCE_API_KEY.trim() || env.OPENROUTER_API_KEY.trim(),
     httpToolAllowlist: parseAllowlist(env.HTTP_TOOL_ALLOWLIST),
     httpAllowInsecure: parseBool(env.HTTP_ALLOW_INSECURE),
     trialModeEnabled: parseBool(env.TRIAL_MODE_ENABLED),

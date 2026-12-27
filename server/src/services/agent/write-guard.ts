@@ -165,6 +165,10 @@ export interface GateWriteCallInput {
   activeItemId?: string | null;
   /** 计划条目准入：本次写请求声明执行的条目 id（planItemId）。 */
   planItemId?: string | null;
+  /** 写范围锁：目标文件相对路径（新增，缺省 undefined 保持向后兼容）。 */
+  relPath?: string | null;
+  /** 写范围锁：允许写入的前缀数组（新增，缺省 undefined 保持向后兼容）。 */
+  allowedPrefixes?: readonly string[] | null;
 }
 
 /**
@@ -179,6 +183,15 @@ export function gateWriteCall(input: GateWriteCallInput): WriteGateVerdict {
   if (toolName !== 'fs_write' && toolName !== 'fs.write') return { allowed: true };
   const operation = input.operation ?? '';
   if (!FS_WRITE_OPERATIONS.has(operation)) return { allowed: true };
+
+  // 写范围锁（新增）：仅当调用方提供了 relPath 和 allowedPrefixes 时启用（向后兼容）。
+  // 旧调用方不传这些字段 → 跳过，行为与改造前完全一致。
+  if (input.relPath != null && input.allowedPrefixes !== undefined) {
+    const scopeVerdict = writeScopeFor(input.relPath, input.allowedPrefixes);
+    if (!scopeVerdict.allowed) {
+      return scopeVerdict;
+    }
+  }
 
   // 计划条目准入：仅当调用方提供了准入上下文时启用（向后兼容）。
   // 旧调用方不传这些字段 → 跳过，行为与改造前完全一致。

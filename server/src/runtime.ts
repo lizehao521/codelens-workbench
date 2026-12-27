@@ -373,7 +373,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
       format: config.modelSourceFormat,
       timeoutMs: 60_000,
       logFilePath: modelSyncLogPath,
-      apiKey: config.openRouterApiKey,
+      apiKey: config.modelSourceApiKey,
       eolProbeIntervalMs: config.modelEolProbeIntervalMs,
     },
     opts.fetchImpl ?? globalThis.fetch,

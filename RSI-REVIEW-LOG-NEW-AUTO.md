@@ -91,3 +91,20 @@
   - 判据有没有：有「参数指纹必须参与 digest」的 A-53 规则（第 46-47 行），但只覆盖了「参数差异要体现」，未覆盖「等价参数快照要相等」；本次只读该文件、未核 tests/。
   - 闸门有没有：有闸门本体（`ConvergenceDetector.record` + `effectiveThreshold`），但对等价参数快照漏判，属于有闸有缺口。
   - 账本记不记：未命中收敛时仅返回 `{ streak, converged }`，文件内未见任何账本写入。
+
+## 自动审查 2026-12-27 · write-guard.ts
+
+来源：只读审查 `server/src/services/agent/write-guard.ts`（212 行）。本节未改任何源码/测试，验证状态 UNEXEC。
+
+### 发现 1：写范围锁 `writeScopeFor` 未接入引擎闸门 `gateWriteCall`
+
+- **文件:行**：`server/src/services/agent/write-guard.ts:177-204`（`gateWriteCall`）；对照 `:134-151`（`writeScopeFor`）、`:153-168`（`GateWriteCallInput`）。
+- **现象**：`writeScopeFor` 被实现为写闸的"第三层"（注释 `:119` 自述"与 occupancy / finishReason 并列"），但 `GateWriteCallInput` 没有 `relPath` / `allowedPrefixes` 字段，`gateWriteCall` 体内也完全没有调用 `writeScopeFor`，只做了「工具名过滤 → 操作集合过滤 → 计划条目准入 → occupancy/finishReason」四步。范围锁是否生效，完全取决于调用方是否在别处单独调用它。
+- **风险**：若引擎的 fs_write 接入点只调了 `gateWriteCall`（这是文档给出的"引擎接入形态"），那么范围锁在实际写入路径上是空转的——`:117-118` 记录的真实事故（RSI 修基线时误改 fence-diag / coverage-floor）在这条路径上仍可复现。另外 `gateRejectionOutcome`（`:208-211`）把所有拒绝统一标成 `kind: 'circuit_open'`，范围越界与熔断在账本里无法区分。
+- **修复方向**：给 `GateWriteCallInput` 增加 `relPath` 与 `allowedPrefixes`（缺省 `undefined` 保持向后兼容），在 `gateWriteCall` 的计划准入之前调用 `writeScopeFor` 并透传其 reason；`gateRejectionOutcome` 增加 `kind` 参数（如 `scope_violation`），由调用方按拒绝来源传入。
+
+### 三问
+
+- **判据有没有**：未见。`writeScopeFor` 的单测（若存在，本次按约束未读 tests）只能证明纯函数自身正确，没有判据证明"`gateWriteCall` 放行的写入必然经过范围锁"这一接线不变式。属于"函数有、闸没接"的典型缺口。
+- **闸门有没有**：部分有。纯规则函数存在且 fail-closed（上跳段拒绝、前缀按段比较），但主接入点没调用它，等于闸门装了没合上。
+- **账本记不记**：本次只读审查未执行任何写操作，无可追加的账本记录；本条为静态阅读结论，标 UNEXEC。若后续补判据，应新增公开用例：`gateWriteCall({toolName:'fs_write', operation:'overwrite', relPath:'docs/x.md', allowedPrefixes:['server/src']})` 期望 `allowed:false`。
