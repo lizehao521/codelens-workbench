@@ -589,7 +589,7 @@ export class ToolExecutor {
       return {
         ok: false,
         summary: writeIntent.reason ?? 'NOT_RUN：写范围准入拒绝',
-        error: { code: 'WRITE_GATE_CLOSED', kind: 'circuit_open', message: writeIntent.reason ?? '写范围准入拒绝', retryable: false },
+        error: { code: 'WRITE_GATE_CLOSED', kind: 'security', message: writeIntent.reason ?? '写范围准入拒绝', retryable: false },
       };
     }
     let timer: NodeJS.Timeout | undefined;

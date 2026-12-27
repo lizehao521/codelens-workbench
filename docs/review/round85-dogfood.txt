@@ -1,0 +1,6 @@
+[R85 dogfood] 靶区：server/src/services/tools/executor.service.ts:592
+[R85 dogfood] 拒绝现场：error: { code: 'WRITE_GATE_CLOSED', kind: 'security', message: writeIntent.reason ?? '写范围准入拒绝', retryable: false },
+[R85 dogfood] kind=security → PASS
+[R85 dogfood] code=WRITE_GATE_CLOSED → PASS
+[R85 dogfood] retryable=false → PASS
+[R85 dogfood] 真跑路径：server/tests/executor-scope-kind.test.ts（7 passed，vitest）
