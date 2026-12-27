@@ -143,3 +143,18 @@ token 账：本轮 prompt / completion 由宿主驱动实测注入（Agent 自�
 ---
 
 **收口结论**：轮 81 单张变更单（R81-C1）四步齐备（判据/红 → 实现到绿 → 自用验用 → 对账/账本/提交），验收绿；本轮引入红 = 0；typecheck 通过；21/21 相关测试全绿。范围锁已接入引擎闸门，账本状态同步；调用方接线与 scope_violation 账本口径留 backlog 交下一轮。
+
+## 提交诚实标注（重要）
+
+提交 `eadbbc8` 的 `--stat` 显示 11 个文件变更，其中**本轮 R81-C1 真正引入的改动只有 3 个文件**：
+1. `server/src/services/agent/write-guard.ts`（+13 行，`GateWriteCallInput` 增字段 + `gateWriteCall` 接入 `writeScopeFor`）
+2. `server/tests/gate-write-call-scope-integration.test.ts`（+100 行，新增 7 例判据）
+3. `docs/review/round81-rsi-round.md`（本文件，+145 行）
+
+其余 8 个文件（`.self-upgrade/backlog.json`、`.self-upgrade/baseline-audit.jsonl`、`.self-upgrade/baseline.json`、`.self-upgrade/ledger.jsonl`、`RSI-REVIEW-LOG-NEW-AUTO.md`、`RSI-REVIEW-LOG-NEW.md`、`server/src/config/env.ts`、`server/src/runtime.ts`）是**开工前工作区已有的暂存改动**，非本轮引入——在 `git add` 指定三文件时被一并带进提交。按 §16.2 `.self-upgrade/` 在禁写范围内，本轮**未主动写入**这些路径，只是工作区原有状态被携带提交。
+
+**影响评估**：`server/src/config/env.ts` / `runtime.ts` 的既有改动是否影响本轮测试？——本轮 typecheck + 21 例相关测试全绿，未观察到因这两个文件的改动引入新红；但为遵守"一张单只做一件事"，**另立单核查这两个既有改动**（见 backlog R82-C4）。
+
+**待下轮处理**：
+- R82-C4：核查 `server/src/config/env.ts` 与 `server/src/runtime.ts` 的既有工作区改动（本轮被动携带，非本轮引入），确认是否需独立修复单 / 是否回归绿
+- 之后提交应使用 `git add -p` 或更精确路径控制，避免工作区遗留改动被动携带
