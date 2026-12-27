@@ -1,0 +1,24 @@
+{
+  "before": {
+    "total": 4494,
+    "passed": 4483,
+    "failed": 9,
+    "pending": 2
+  },
+  "after": {
+    "total": 4502,
+    "passed": 4491,
+    "failed": 9,
+    "pending": 2
+  },
+  "delta": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "pending": 0
+  },
+  "introducedRed": [],
+  "fixedRed": [],
+  "baselineSameNamesSameOrder": true,
+  "verdict": "引入红 = 0（基线豁免生效）"
+}
