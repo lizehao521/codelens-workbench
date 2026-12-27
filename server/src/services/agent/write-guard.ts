@@ -124,7 +124,7 @@ export const FS_WRITE_OPERATIONS = new Set(['create', 'overwrite', 'append', 're
  * coverage-floor 两个无关文件——写闸只防「异常收尾残片」，不防「任务范围偏移」。
  * 本函数把「范围」变成写闸的第三层：与 occupancy / finishReason 并列。
  *
- * 纯函数、无 IO。未声明 allowedPrefixes（空/缺省）时默认放行 —— 自由对话、
+ * 纯函数、无 IO。未声明允许前缀（空/缺省）时默认放行 —— 自由对话、
  * 老调用方行为不变；只有显式 declare 了范围的 run 才受约束。
  * 前缀比较统一成正斜杠 + 去尾斜杠，路径要么精确相等、要么是「前缀 + /」的子路径，
  * 避免 `/src/utils` 误匹配 `/src/utilss`。
@@ -132,6 +132,11 @@ export const FS_WRITE_OPERATIONS = new Set(['create', 'overwrite', 'append', 're
  * 词法自归一（R40-C1）：路径与前缀都先 `posix.normalize` 折叠 `.` / `..` 段，
  * 不接受调用方已归一的前提（`./src/x.ts` 曾被判越界、`src/../../etc/passwd`
  * 曾被判放行）；归一后仍以 `..` 开头（上跳段）的一律 fail-closed 拒绝。
+ *
+ * 形参命名（R97-C1 = backlog R88-C1′）：形参名**不得**再用 `relPath` /
+ * `allowedPrefixes` —— 这两个名字是 R88-C1 从 `GateWriteCallInput` 删掉的
+ * 死字段名，同名会让读代码的人以为「写范围锁的输入就是那两个字段」，
+ * 甚至以为范围锁已随死字段一起废了。现用 `targetPath` / `allow` 区分。
  */
 function normalizeRelPath(p: string): string {
   return path.posix.normalize(p.replace(/\\/g, '/')).replace(/\/+$/, '');
@@ -163,36 +168,36 @@ export function defaultScopeAuditLogPath(): string {
   return path.resolve(process.cwd(), '..', 'codelens-run', 'write-scope-reject.jsonl');
 }
 
-function noteScopeReject(relPath: string, allowedPrefixes: readonly string[], reason: string, logPath?: string): void {
+function noteScopeReject(targetPath: string, allow: readonly string[], reason: string, logPath?: string): void {
   appendServiceAudit(
     'write-scope-reject',
-    { relPath, allowedPrefixes: [...allowedPrefixes], reason },
+    { relPath: targetPath, allowedPrefixes: [...allow], reason },
     'write-guard',
     logPath ?? defaultScopeAuditLogPath(),
   );
 }
 
 export function writeScopeFor(
-  relPath: string,
-  allowedPrefixes?: readonly string[] | null,
+  targetPath: string,
+  allow?: readonly string[] | null,
   logPath?: string,
 ): WriteGateVerdict {
-  if (!allowedPrefixes || allowedPrefixes.length === 0) return { allowed: true };
-  const norm = normalizeRelPath(relPath);
+  if (!allow || allow.length === 0) return { allowed: true };
+  const norm = normalizeRelPath(targetPath);
   // 上跳段 fail-closed：归一后仍以 `..` 开头说明路径想跳出声明范围，直接拒绝。
   if (norm === '..' || norm.startsWith('../')) {
-    const reason = `NOT_RUN：写入路径 ${relPath} 含上跳段（..），不接受`;
-    noteScopeReject(relPath, allowedPrefixes, reason, logPath);
+    const reason = `NOT_RUN：写入路径 ${targetPath} 含上跳段（..），不接受`;
+    noteScopeReject(targetPath, allow, reason, logPath);
     return { allowed: false, reason };
   }
-  const inScope = allowedPrefixes.some((prefix) => {
+  const inScope = allow.some((prefix) => {
     const np = normalizeRelPath(prefix);
     if (!np || np === '.' || np === '..' || np.startsWith('../')) return false;
     return norm === np || norm.startsWith(`${np}/`);
   });
   if (inScope) return { allowed: true };
-  const reason = `NOT_RUN：写入路径 ${relPath} 不在本次任务声明的写范围内（允许前缀：${allowedPrefixes.join(', ')}）。若要写该路径，请先扩展写范围声明，而不是绕过`;
-  noteScopeReject(relPath, allowedPrefixes, reason, logPath);
+  const reason = `NOT_RUN：写入路径 ${targetPath} 不在本次任务声明的写范围内（允许前缀：${allow.join(', ')}）。若要写该路径，请先扩展写范围声明，而不是绕过`;
+  noteScopeReject(targetPath, allow, reason, logPath);
   return { allowed: false, reason };
 }
 
