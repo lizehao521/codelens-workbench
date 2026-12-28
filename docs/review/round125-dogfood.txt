@@ -1,0 +1,7 @@
+自用验用 · R125-C1 · --tighten 必须带 --reason + 留审计
+  PASS [1] 只读体检（不传 --tighten，不传 --reason）｜exit 0｜行数棘轮：扫到 2 个文件 / 2 未超自身上限 / 0 越线（增量上限 300 行；存量豁免 2 件，其中 2 个文件**当前实际超过 300 行**）
+  PASS [2] --tighten 无 --reason → 拒绝｜exit 1｜[拒绝] --tighten 必须带 --reason="<人工确认理由>"：改 C:\Users\Admin\AppData\Local\Temp\codelens-r125-dogfood-cnK6UE\scripts\file-size-baseline.json 就是改尺子，不允许静默落盘（口径同 scripts/reanchor-baseline.mjs）。
+  PASS [3] --tighten --reason= → 下调 + 备份 + 审计｜exit 0｜lowered=1 attribution=human backup=true
+  PASS [4] --tighten --reason=纯空白 → 拒绝｜exit 1｜exit 1
+  真实清单字节不变：true
+  判据：4/4 通过

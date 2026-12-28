@@ -80,11 +80,12 @@ describe('R124-C1 · 闸脚本的根解析必须尊重 --root=（R120-C2 残留�
     }
   });
 
-  it('② --tighten --root=<夹具> 写的是夹具清单，真实清单字节不变', () => {
+  it('② --tighten --reason= --root=<夹具> 写的是夹具清单，真实清单字节不变', () => {
     const realBefore = readFileSync(REAL_BASELINE, 'utf8');
     const dir = makeFixture();
     try {
-      const r = runGate(['--tighten', '--root=' + dir], dir);
+      // R125-C1：`--tighten` 现在必须带 `--reason=`（改尺子要留痕），迁移点只加参数、断言不变。
+      const r = runGate(['--tighten', '--reason=R124 迁移：夹具根解析回归', '--root=' + dir], dir);
       expect(r.status).toBe(0);
       const realAfter = readFileSync(REAL_BASELINE, 'utf8');
       expect(realAfter).toBe(realBefore);
@@ -93,11 +94,12 @@ describe('R124-C1 · 闸脚本的根解析必须尊重 --root=（R120-C2 残留�
     }
   });
 
-  it('③ --tighten 确实改写了夹具清单（防「不写真实」是因为「根本没写」）', () => {
+  it('③ --tighten --reason= 确实改写了夹具清单（防「不写真实」是因为「根本没写」）', () => {
     const dir = makeFixture();
     try {
       const before = JSON.parse(readFileSync(join(dir, 'scripts', 'file-size-baseline.json'), 'utf8'));
-      const r = runGate(['--tighten', '--root=' + dir], dir);
+      // R125-C1 迁移：同上，只补 `--reason=`。
+      const r = runGate(['--tighten', '--reason=R124 迁移：夹具夹具下调核验', '--root=' + dir], dir);
       expect(r.status).toBe(0);
       const after = JSON.parse(readFileSync(join(dir, 'scripts', 'file-size-baseline.json'), 'utf8'));
       const mid = after.entries.find((e: { file: string }) => e.file === 'server/src/mid.ts');

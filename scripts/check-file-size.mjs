@@ -5,14 +5,14 @@
  * 用法：
  *   node scripts/check-file-size.mjs              # 扫 server/src + client/src + scripts/tests 并判定
  *   node scripts/check-file-size.mjs --self-test  # 用受跟踪夹具自证（不扫盘）
- *   node scripts/check-file-size.mjs --tighten    # 把清单上限下调到实测值（人工改尺子）
- * 退出码：0 达标 / 1 有文件越线或清单有孤儿 / 2 扫描为空、清单不可得或自证失败（UNEXEC）
+ *   node scripts/check-file-size.mjs --tighten --reason="<人工理由>"  # 把清单上限下调到实测值（人工改尺子）
+ * 退出码：0 达标 / 1 有文件越线、清单有孤儿 或 --tighten 缺 --reason / 2 扫描为空、清单不可得或自证失败（UNEXEC）
  *
  * 行数口径：物理行（按 \n 切分，含空行与注释）。不算「有效代码行」——那需要语言解析，
  * 而把注释和空行排除掉会让「删注释压行数」变成合规手段，正好绕过这道闸想防的事。
  */
 
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { DEFAULT_LIMIT, evaluate, tighten } from './lib/file-size-ratchet.mjs';
@@ -29,6 +29,7 @@ if (ROOT_REJECTED) {
   process.exit(2);
 }
 const BASELINE = join(ROOT, 'scripts', 'file-size-baseline.json');
+const AUDIT = join(ROOT, 'scripts', 'file-size-audit.jsonl');
 const FIXTURE = join(ROOT, 'scripts', 'fixtures', 'file-size-ratchet', 'cases.json');
 const SCAN_ROOTS = ['server/src', 'client/src', 'server/scripts', 'server/tests', 'client/tests', 'scripts'];
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', '.git']);
@@ -128,14 +129,39 @@ if (process.argv.includes('--tighten')) {
     console.log('[PASS] 棘轮清单无需下调（所有存量都未低于自己的上限）');
     process.exit(0);
   }
+  const reasonArg = process.argv.find((a) => a.startsWith('--reason='));
+  const reason = (reasonArg ? reasonArg.slice('--reason='.length) : '').trim();
+  if (!reason) {
+    console.error(
+      `  [拒绝] --tighten 必须带 --reason="<人工确认理由>"：改 ${BASELINE} 就是改尺子，` +
+        '不允许静默落盘（口径同 scripts/reanchor-baseline.mjs）。',
+    );
+    console.error('  → node scripts/check-file-size.mjs --tighten --reason="<为何可以下调这些上限>"');
+    process.exit(1);
+  }
   for (const e of lowered) {
     const old = baseline.entries.find((x) => x.file === e.file).ceiling;
     console.log(`  下调 ${e.file}: ${old} → ${e.ceiling}`);
   }
+  const before = baseline.entries.length;
   baseline.entries = next;
   baseline._tightenedAt = new Date().toISOString();
+  const backupPath = `${BASELINE}.bak.${baseline._tightenedAt.replace(/[:.]/g, '-')}`;
+  copyFileSync(BASELINE, backupPath);
   writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`, 'utf8');
+  const audit = {
+    auditId: `tighten-${Date.now().toString(36)}`,
+    at: new Date().toISOString(),
+    reason,
+    attribution: 'human',
+    root: ROOT,
+    rootSource: ROOT_SOURCE,
+    magnitude: { lowered: lowered.length, entriesBefore: before, entriesAfter: next.length },
+    backupPath,
+  };
+  writeFileSync(AUDIT, `${JSON.stringify(audit)}\n`, { flag: 'a' });
   console.log(`[PASS] 已下调 ${lowered.length} 条上限（人工改尺子，attribution=human，需重锚基线）`);
+  console.log(`  审计行：${AUDIT}｜写前备份：${backupPath}`);
   process.exit(0);
 }
 const { results, failures, stale, graduated, passed, scanned } = evaluate(files, baseline.entries, limit);

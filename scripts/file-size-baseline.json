@@ -1,7 +1,7 @@
 {
   "_why": "存量豁免清单（棘轮）。本机实测 server/src 34 件 + client/src 15 件超 300 行，一刀切会让闸从诞生起就红 49 处、结局是被关掉。语义：存量按现状封顶只许缩不许涨，增量一律 ≤300。 R9-RA-C8（W1）：扫描对象已扩到 .mjs/.cjs 且根含 `scripts/`——闸自己的实现不许留在罩外。",
   "_measuredAt": "2026-11-27 @ 2.32.0，物理行口径（含空行与注释）",
-  "_tighten": "node scripts/check-file-size.mjs --tighten 只下调上限；缩到 300 以内的文件应从本清单移除。改这份清单等于改尺子：attribution=human + 重锚 .self-upgrade/baseline.json。",
+  "_tighten": "node scripts/check-file-size.mjs --tighten --reason=\"<人工理由>\" 只下调上限（R125-C1：缺 --reason 直接拒绝，写前备份 + 追加 scripts/file-size-audit.jsonl 审计行）；缩到 300 以内的文件应从本清单移除。改这份清单等于改尺子：attribution=human + 重锚 .self-upgrade/baseline.json。",
   "limit": 300,
   "entries": [
     {
