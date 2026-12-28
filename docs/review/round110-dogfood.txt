@@ -1,0 +1,35 @@
+# 轮 110 · R110-C1 自用验用（gate-debt --coverage 全量口径）
+# 命令：node scripts/review/gate-debt.mjs --coverage [--json] / --check（cwd=仓库根）
+
+[PASS] CLI --coverage exit 0 — exit=0
+[PASS] CLI --json exit 0 — exit=0
+[PASS] 文本含「全量口径」 — 全量口径（R110-C1 · 含非阻断未结回归，不被 blocking=0 时 ratio=1 掩盖）：allItems 76 → covered 0 / uncovered 76（allRatio 0；项目级单列 0 后 allCover
+[PASS] 全量口径分母 = 台账全部未结回归 — allItems=76 items=76
+[PASS] allItems = blocking + 非阻断 — 0+76
+[PASS] allCovered + allUncovered = allItems — 0+76
+[PASS] allUnsupported + allCoverable = allItems — 0+76
+[PASS] 旧口径不动：ratio 在 blocking=0 时仍 1 — blocking=0 ratio=1
+[PASS] 新口径如实报裸奔：allRatio < 1（76 条无判据） — allRatio=0
+[PASS] nonBlockingUncovered 条数 = allUncovered - uncovered — 76 = 76 - 0
+[PASS] 幂等：二跑 totals 相同 — totals equal
+[PASS] 只读：台账逐字节不变 — unchanged
+[PASS] 只读：manifest 逐字节不变 — unchanged
+[PASS] --check 自检仍 exit 0 — [OK] gate 债务台账自检通过：schema codelens-gate-debt/v1（4 个常量命名合规且互异）/ 5 个 lib 导出齐 / 只读护
+
+FAIL=0/14
+
+--- --coverage 文本输出 ---
+gate 债务 ↔ 复现判据覆盖度（只读）：blocking 0 → covered 0 / uncovered 0（ratio 1）；manifest 0 条 / 0 键 / stale 0
+可盖上限（R58-C3 · 差距 4 续）：coverable 0/0（其中 0 条是项目级综合规则 —— 按设计不生成复现判据，防假候选）；可盖覆盖 0/0 = 1
+全量口径（R110-C1 · 含非阻断未结回归，不被 blocking=0 时 ratio=1 掩盖）：allItems 76 → covered 0 / uncovered 76（allRatio 0；项目级单列 0 后 allCoverableRatio 0）
+  [非阻断未覆盖] P2 Q2L-high-cyclomatic server/src/services/governance/permission-contract.ts（now 3）
+  [非阻断未覆盖] P2 L2Q-promise-catch-swallow server/src/providers/rate-limit.ts（now 2）
+  [非阻断未覆盖] P2 L2Q-reduce-no-initial server/src/services/memory/recall-consolidation.ts（now 2）
+  [非阻断未覆盖] P2 Q2L-high-cyclomatic server/src/services/agent/react-parser.ts（now 2）
+  [非阻断未覆盖] P2 Q2L-high-cyclomatic server/src/services/tools/executor.service.ts（now 2）
+  [非阻断未覆盖] P2 Q2L-high-cyclomatic server/src/tools/builtin/path-jail.ts（now 2）
+  [非阻断未覆盖] P2 L2Q-await-in-loop server/src/services/mcp/mcp-autoconnect.ts（now 1）
+  [非阻断未覆盖] P2 L2Q-await-in-loop server/src/services/plan/plan-runner.ts（now 1）
+  [非阻断未覆盖] P2 L2Q-await-in-loop server/src/services/routine/routine.service.ts（now 1）
+  [非阻断未覆盖] P2 L2Q-await-in-loop server/src/tools/builtin/dangling-link-guard.ts（now 1）
+（覆盖 = manifest 有同 rule+file 的 spec；行级不要求 —— 仍红 / 漂移看 review:repro:verify）

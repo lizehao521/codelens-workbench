@@ -1,0 +1,22 @@
+{
+  "round": 110,
+  "report": "docs/review/round110-full-vitest.json",
+  "baseline": "docs/review/round109-full-vitest.json",
+  "files": 603,
+  "numTotalTests": 4568,
+  "numPassedTests": 4557,
+  "numFailedTests": 9,
+  "numPendingTests": 2,
+  "baselineCounts": { "files": 602, "numTotalTests": 4561, "numPassedTests": 4550, "numFailedTests": 9, "numPendingTests": 2 },
+  "delta": { "tests": 7, "passed": 7, "failed": 0, "pending": 0 },
+  "introducedRed": 0,
+  "failedFiles": [
+    "version-ssot-check.test.ts",
+    "playbook-injection.test.ts",
+    "check-defects.test.ts",
+    "check-doc-figures.test.ts",
+    "check-review-independence.test.ts"
+  ],
+  "failedIdenticalToBaseline": true,
+  "note": "9 条 failed 与轮 109 基线同名同序（版本 SSOT / 手册注入指纹 / 缺陷与文档数字台账 / 评审独立性台账）→ 基线豁免；+7 例全部来自本轮新判据 debt-coverage-all-scope.test.ts（7 tests 全绿）"
+}
