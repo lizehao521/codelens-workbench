@@ -1,0 +1,13 @@
+# 轮 111 · R111-C1 自用验用（gate-debt --check 覆盖度自检）
+# 命令：node scripts/review/gate-debt.mjs --check / --coverage --json（cwd=仓库根）
+
+[PASS] CLI --check exit 0 — exit=0
+[PASS] --check 输出点名全量口径自检与 allRatio — [OK] gate 债务台账自检通过：schema codelens-gate-debt/v1（4 个常量命名合规且互异）/ 6 个 lib 导出齐 / 只读护栏对 baseline 生效、对普通台账放行 / 全量口径自检（ratio=1 时 allRatio=0 裸奔不掩盖）
+[PASS] 真实现 checkDebtCoverageSelf() → problems=[] — problems=0
+[PASS] 反向探针：allRatio 硬编码 1 → 判红 — 覆盖度全量口径自检失败：期望 blocking=0 时 ratio=1 且 allRatio=0（allItems=1），实测 ratio=1 allRatio=1 allItems=1
+[PASS] 反向探针：ok=false → 判红 — problems=1
+[PASS] --coverage 全量读数与自检夹具口径一致（真仓 allRatio=0） — allItems=76 allRatio=0 ratio=1
+[PASS] 只读：台账逐字节不变 — unchanged
+[PASS] 只读：manifest 逐字节不变 — unchanged
+
+FAIL=0/8

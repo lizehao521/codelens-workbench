@@ -1,0 +1,27 @@
+{
+  "round": 111,
+  "report": "docs/review/round111-full-vitest.json",
+  "baseline": "docs/review/round110-full-vitest.json",
+  "files": 604,
+  "numTotalTests": 4571,
+  "numPassedTests": 4560,
+  "numFailedTests": 9,
+  "numPendingTests": 2,
+  "baselineCounts": {
+    "files": 603,
+    "numTotalTests": 4568,
+    "numPassedTests": 4557,
+    "numFailedTests": 9,
+    "numPendingTests": 2
+  },
+  "delta": {
+    "tests": 3,
+    "passed": 3,
+    "failed": 0,
+    "pending": 0
+  },
+  "introducedRed": 0,
+  "newRedList": [],
+  "failedIdenticalToBaseline": true,
+  "note": "本轮 failed 9 条，与轮 110 基线比对新增红 0 条"
+}
