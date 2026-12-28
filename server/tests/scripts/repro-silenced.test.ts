@@ -132,7 +132,7 @@ describe('R106-C1 · runReproSpec 尊重 R101-C1 有据静默口径', () => {
 });
 
 describe('R106-C1 · 真 manifest 离开假红（CLI --verify 读数变化）', () => {
-  it('⑤ 真 manifest `--verify --json`：stillRed 0 / error 0 / fixed === entries（exit 1 待人工确认）', async () => {
+  it('⑤ 真 manifest `--verify --json`：stillRed 0 / error 0 / fixed === entries（口径不变，在册数随 R107-C1 销账归零）', async () => {
     const { verifyManifest } = await load();
     const manifest = JSON.parse(readFileSync(realManifest, 'utf8')) as { entries: unknown[] };
     const v = verifyManifest(manifest, { root: repoRoot });
@@ -144,10 +144,12 @@ describe('R106-C1 · 真 manifest 离开假红（CLI --verify 读数变化）', 
       encoding: 'utf8',
       timeout: 60_000,
     });
-    expect(r.status).toBe(1);
     const out = JSON.parse(r.stdout) as { counts: { stillRed: number; fixed: number; entries: number; error: number } };
     expect(out.counts.error).toBe(0);
     expect(out.counts.stillRed).toBe(0);
     expect(out.counts.fixed).toBe(out.counts.entries);
+    // R107-C1（销账）：5 条 fixed 经人工确认后从 entries 摘出 → entries 0 → exit 0（闭环归零）。
+    // 口径不变：有 fixed 才 exit 1；这里 entries 已 0，故 exit 0；若仍有待确认 fixed 则必为 1。
+    expect(r.status).toBe(out.counts.entries === 0 ? 0 : 1);
   });
 });

@@ -1,6 +1,7 @@
 {
   "schema": "codelens-repro-manifest/v1",
   "generatedAt": "2026-12-26T13:21:11.451Z",
+  "closedAt": "2026-12-28T05:10:00.000Z",
   "report": "/tmp/cr_gate.json",
   "outDir": "docs/review/repro",
   "counts": {
@@ -15,12 +16,24 @@
     "error": 0,
     "notRun": 5
   },
-  "entries": [
+  "countsAfterClose": {
+    "entries": 0,
+    "stillRed": 0,
+    "fixed": 0,
+    "error": 0
+  },
+  "entries": [],
+  "closed": [
     {
       "slug": "L2Q-empty-catch__sse-idle-watchdog.ts__76_e44c187e",
+      "closedAt": "2026-12-28T05:10:00.000Z",
+      "closedIn": "R107-C1",
+      "reason": "R106-C1 口径对齐后 --verify 判 fixed：该行命中已判有据静默（R101-C1：空 catch 体内写明理由 → 放行）→ 复现不成立。人工确认销账（非代码行为退化，红线未被抹平：无据空 catch 仍判 still-red）。",
+      "verifyAt": {
+        "state": "fixed",
+        "counts": { "entries": 5, "stillRed": 0, "fixed": 5, "error": 0 }
+      },
       "file": "docs/review/repro/L2Q-empty-catch__sse-idle-watchdog.ts__76_e44c187e.repro.mjs",
-      "state": "not-run",
-      "detail": "",
       "spec": {
         "schema": "codelens-repro/v1",
         "rule": "L2Q-empty-catch",
@@ -29,15 +42,19 @@
         "line": 76,
         "symbol": "<anonymous>",
         "evidence": "catch () {}",
-        "kind": "rule-hit",
-        "claim": "L2Q-empty-catch @ client/src/services/sse-idle-watchdog.ts:76（<anonymous>）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+        "kind": "rule-hit"
       }
     },
     {
       "slug": "L2Q-empty-catch__stream.ts__91_a0f73a7f",
+      "closedAt": "2026-12-28T05:10:00.000Z",
+      "closedIn": "R107-C1",
+      "reason": "R106-C1 口径对齐后 --verify 判 fixed：该行命中已判有据静默（R101-C1：空 catch 体内写明理由 → 放行）→ 复现不成立。人工确认销账（非代码行为退化，红线未被抹平：无据空 catch 仍判 still-red）。",
+      "verifyAt": {
+        "state": "fixed",
+        "counts": { "entries": 5, "stillRed": 0, "fixed": 5, "error": 0 }
+      },
       "file": "docs/review/repro/L2Q-empty-catch__stream.ts__91_a0f73a7f.repro.mjs",
-      "state": "not-run",
-      "detail": "",
       "spec": {
         "schema": "codelens-repro/v1",
         "rule": "L2Q-empty-catch",
@@ -46,15 +63,19 @@
         "line": 91,
         "symbol": "parseAgentSSE",
         "evidence": "catch () {}",
-        "kind": "rule-hit",
-        "claim": "L2Q-empty-catch @ client/src/services/stream.ts:91（parseAgentSSE）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+        "kind": "rule-hit"
       }
     },
     {
       "slug": "L2Q-empty-catch__orchestrationStore.ts__75_36490f59",
+      "closedAt": "2026-12-28T05:10:00.000Z",
+      "closedIn": "R107-C1",
+      "reason": "R106-C1 口径对齐后 --verify 判 fixed：该行命中已判有据静默（R101-C1：空 catch 体内写明理由 → 放行）→ 复现不成立。人工确认销账（非代码行为退化，红线未被抹平：无据空 catch 仍判 still-red）。",
+      "verifyAt": {
+        "state": "fixed",
+        "counts": { "entries": 5, "stillRed": 0, "fixed": 5, "error": 0 }
+      },
       "file": "docs/review/repro/L2Q-empty-catch__orchestrationStore.ts__75_36490f59.repro.mjs",
-      "state": "not-run",
-      "detail": "",
       "spec": {
         "schema": "codelens-repro/v1",
         "rule": "L2Q-empty-catch",
@@ -63,15 +84,19 @@
         "line": 75,
         "symbol": "load",
         "evidence": "catch () {}",
-        "kind": "rule-hit",
-        "claim": "L2Q-empty-catch @ client/src/stores/orchestrationStore.ts:75（load）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+        "kind": "rule-hit"
       }
     },
     {
       "slug": "L2Q-empty-catch__orchestrationStore.ts__97_b461da99",
+      "closedAt": "2026-12-28T05:10:00.000Z",
+      "closedIn": "R107-C1",
+      "reason": "R106-C1 口径对齐后 --verify 判 fixed：该行命中已判有据静默（R101-C1：空 catch 体内写明理由 → 放行）→ 复现不成立。人工确认销账（非代码行为退化，红线未被抹平：无据空 catch 仍判 still-red）。",
+      "verifyAt": {
+        "state": "fixed",
+        "counts": { "entries": 5, "stillRed": 0, "fixed": 5, "error": 0 }
+      },
       "file": "docs/review/repro/L2Q-empty-catch__orchestrationStore.ts__97_b461da99.repro.mjs",
-      "state": "not-run",
-      "detail": "",
       "spec": {
         "schema": "codelens-repro/v1",
         "rule": "L2Q-empty-catch",
@@ -80,15 +105,19 @@
         "line": 97,
         "symbol": "persist",
         "evidence": "catch () {}",
-        "kind": "rule-hit",
-        "claim": "L2Q-empty-catch @ client/src/stores/orchestrationStore.ts:97（persist）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+        "kind": "rule-hit"
       }
     },
     {
       "slug": "L2Q-empty-catch__orchestrationStore.ts__100_2d394b7c",
+      "closedAt": "2026-12-28T05:10:00.000Z",
+      "closedIn": "R107-C1",
+      "reason": "R106-C1 口径对齐后 --verify 判 fixed：该行命中已判有据静默（R101-C1：空 catch 体内写明理由 → 放行）→ 复现不成立。人工确认销账（非代码行为退化，红线未被抹平：无据空 catch 仍判 still-red）。",
+      "verifyAt": {
+        "state": "fixed",
+        "counts": { "entries": 5, "stillRed": 0, "fixed": 5, "error": 0 }
+      },
       "file": "docs/review/repro/L2Q-empty-catch__orchestrationStore.ts__100_2d394b7c.repro.mjs",
-      "state": "not-run",
-      "detail": "",
       "spec": {
         "schema": "codelens-repro/v1",
         "rule": "L2Q-empty-catch",
@@ -97,8 +126,7 @@
         "line": 100,
         "symbol": "persist",
         "evidence": "catch () {}",
-        "kind": "rule-hit",
-        "claim": "L2Q-empty-catch @ client/src/stores/orchestrationStore.ts:100（persist）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+        "kind": "rule-hit"
       }
     }
   ]
