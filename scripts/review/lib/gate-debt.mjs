@@ -145,12 +145,10 @@ export function reconcileDebt(ledger, next) {
  *     now 降序 → rule → file 排序。
  *   - **stale** = manifest 键不在债务 items 里（债务只含 regression）—— 单列，不混进 uncovered。
  *   - ratio：blocking=0 → 1（无事可盖）；否则 covered/blocking（4 位小数）。
- *   - **可盖上限（R58-C3 · 差距 4 续）**：项目级综合规则（`UNSUPPORTED_RULES` —— 从
- *     `repro-spec.mjs` 单一事实源导入）按设计**不生成**复现判据（防假候选：复合规则是
- *     组件规则的派生，protected `repro-test.test.ts` 钉死 unsupported-rule）→ 单列
- *     `unsupportedBlocking` / `coverable` / `coverableCovered` / `coverableRatio`，
- *     uncovered 项带 `unsupportedRule` 标记（`ratio` 语义不变：仍 covered/blocking）。
- *   - **只读纯函数**：不改任何入参、不写盘。
+ *   - 可盖上限（R58-C3）：项目级综合规则（`UNSUPPORTED_RULES` 导入自 `repro-spec.mjs`）按设计不生成
+ *     判据 → 单列 `unsupportedBlocking` / `coverable` / `coverableCovered` / `coverableRatio`。
+ *   - 全量口径（R110-C1 · 承接 R109-C2）：blocking 分母在真台账 76 条回归 / blocking 0 时 `ratio` 恒 1；
+ *     另加 `all*` 覆盖含非阻断全部未结回归 + `nonBlockingUncovered[]`，既有字段语义不动。
  */
 export function buildDebtCoverage(debt, manifest, opts = {}) {
   const items = debt && Array.isArray(debt.items) ? debt.items : null;
@@ -170,31 +168,41 @@ export function buildDebtCoverage(debt, manifest, opts = {}) {
     manKeys.set(k, (manKeys.get(k) || 0) + 1);
   }
   const blocking = items.filter((i) => i && i.blocking);
-  const covered = [];
-  const uncovered = [];
-  let unsupportedBlocking = 0;
-  for (const it of blocking) {
-    const k = key(it.rule, it.file);
-    const unsupportedRule = unsupportedRules.has(String(it.rule));
-    if (unsupportedRule) unsupportedBlocking += 1;
-    if (manKeys.has(k)) {
-      covered.push({ rule: it.rule, severity: it.severity, file: it.file, now: Number(it.now) || 0, specs: manKeys.get(k), unsupportedRule });
-    } else {
-      uncovered.push({ rule: it.rule, severity: it.severity, file: it.file, now: Number(it.now) || 0, delta: Number(it.delta) || 0, unsupportedRule });
+  const classify = (list) => {
+    const cov = [];
+    const uncov = [];
+    let uns = 0;
+    for (const it of list) {
+      const k = key(it.rule, it.file);
+      const unsupportedRule = unsupportedRules.has(String(it.rule));
+      if (unsupportedRule) uns += 1;
+      if (manKeys.has(k)) {
+        cov.push({ rule: it.rule, severity: it.severity, file: it.file, now: Number(it.now) || 0, specs: manKeys.get(k), unsupportedRule });
+      } else {
+        uncov.push({ rule: it.rule, severity: it.severity, file: it.file, now: Number(it.now) || 0, delta: Number(it.delta) || 0, unsupportedRule });
+      }
     }
-  }
+    uncov.sort((a, b) => String(a.severity).localeCompare(String(b.severity)) || b.now - a.now || a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file));
+    return { covered: cov, uncovered: uncov, unsupported: uns };
+  };
+  const covB = classify(blocking);
+  const covered = covB.covered;
+  const uncovered = covB.uncovered;
+  const unsupportedBlocking = covB.unsupported;
   const debtKeys = new Set(items.map((i) => key(i.rule, i.file)));
   const stale = [...manKeys.keys()].filter((k) => !debtKeys.has(k)).sort();
-  uncovered.sort(
-    (a, b) =>
-      String(a.severity).localeCompare(String(b.severity)) ||
-      b.now - a.now ||
-      a.rule.localeCompare(b.rule) ||
-      a.file.localeCompare(b.file),
-  );
   const n = blocking.length;
   const coverable = n - unsupportedBlocking;
   const coverableCovered = covered.filter((c) => !c.unsupportedRule).length;
+  // 全量口径（R110-C1）：分母 = 全部未结回归（含 P2/P3 非阻断），键口径仍 rule+file。
+  // nonBlockingUncovered = 非阻断裸奔项（blocking 的裸奔已在 uncovered 里，不重复列）。
+  const covA = classify(items);
+  const all = items.length;
+  const allUnsupported = covA.unsupported;
+  const allCoverable = all - allUnsupported;
+  const allCovered = covA.covered.length;
+  const allCoverableCovered = covA.covered.filter((c) => !c.unsupportedRule).length;
+  const nonBlockingUncovered = classify(items.filter((i) => i && !i.blocking)).uncovered;
   return {
     ok: true,
     coverage: {
@@ -211,9 +219,18 @@ export function buildDebtCoverage(debt, manifest, opts = {}) {
         coverable,
         coverableCovered,
         coverableRatio: coverable === 0 ? 1 : Number((coverableCovered / coverable).toFixed(4)),
+        allItems: all,
+        allUnsupported,
+        allCoverable,
+        allCovered,
+        allUncovered: covA.uncovered.length,
+        allCoverableCovered,
+        allRatio: all === 0 ? 1 : Number((allCovered / all).toFixed(4)),
+        allCoverableRatio: allCoverable === 0 ? 1 : Number((allCoverableCovered / allCoverable).toFixed(4)),
       },
       covered,
       uncovered,
+      nonBlockingUncovered,
       stale,
     },
   };

@@ -251,6 +251,19 @@
       "since": "R58"
     },
     {
+      "id": "review-debt-coverage-all-scope",
+      "topic": "review",
+      "scope": [
+        "scripts/review/lib/gate-debt.mjs",
+        "scripts/review/gate-debt.mjs",
+        "scripts/review/lib/gate-debt-cli.mjs",
+        "server/tests/scripts/debt-coverage-all-scope.test.ts"
+      ],
+      "preference": "覆盖度全量口径（R110-C1 · 承接 R109-C2）：--coverage 的 blocking-only 分母在真台账（76 回归 / blocking 0 = P2 20 P3 56）下 ratio 恒 1，76 条未结回归的复现判据覆盖度无人计算 → 另加 all* 字段（allItems/allUnsupported/allCoverable/allCovered/allUncovered/allCoverableCovered/allRatio/allCoverableRatio）覆盖含非阻断全部未结回归 + nonBlockingUncovered[] 逐条列非阻断裸奔；既有 blocking-only 字段语义一个不动（改口径迁就读数 = 拧松闸），项目级规则仍单列不生成判据。",
+      "source": "docs/review/round110-rsi-round.md",
+      "since": "R110"
+    },
+    {
       "id": "review-gate-debt-not-reanchored",
       "topic": "review",
       "scope": [

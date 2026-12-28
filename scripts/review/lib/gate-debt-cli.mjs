@@ -100,6 +100,8 @@ export function handleCoverage(args, ctx) {
     const t = r.coverage.totals;
     console.log(`gate 债务 ↔ 复现判据覆盖度（只读）：blocking ${t.blocking} → covered ${t.covered} / uncovered ${t.uncovered}（ratio ${t.ratio}）；manifest ${t.manifestEntries} 条 / ${t.manifestKeys} 键 / stale ${t.staleManifestKeys}`);
     console.log(`可盖上限（R58-C3 · 差距 4 续）：coverable ${t.coverable}/${t.blocking}（其中 ${t.unsupportedBlocking} 条是项目级综合规则 —— 按设计不生成复现判据，防假候选）；可盖覆盖 ${t.coverableCovered}/${t.coverable} = ${t.coverableRatio}`);
+    console.log(`全量口径（R110-C1 · 含非阻断未结回归，不被 blocking=0 时 ratio=1 掩盖）：allItems ${t.allItems} → covered ${t.allCovered} / uncovered ${t.allUncovered}（allRatio ${t.allRatio}；项目级单列 ${t.allUnsupported} 后 allCoverableRatio ${t.allCoverableRatio}）`);
+    for (const u of r.coverage.nonBlockingUncovered.slice(0, 10)) console.log(`  [非阻断未覆盖]${u.unsupportedRule ? '（项目级·按设计不生成）' : ''} ${u.severity} ${u.rule} ${u.file}（now ${u.now}）`);
     for (const u of r.coverage.uncovered.slice(0, 10)) console.log(`  [未覆盖]${u.unsupportedRule ? '（项目级·按设计不生成）' : ''} ${u.severity} ${u.rule} ${u.file}（now ${u.now}）`);
     console.log('（覆盖 = manifest 有同 rule+file 的 spec；行级不要求 —— 仍红 / 漂移看 review:repro:verify）');
   }
