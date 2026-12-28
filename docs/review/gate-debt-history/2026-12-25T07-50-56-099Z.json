@@ -1,0 +1,754 @@
+{
+  "schema": "codelens-gate-debt/v1",
+  "snapshotAt": "2026-12-25T07:50:56.099Z",
+  "commit": "",
+  "branch": "",
+  "reportGeneratedAt": "2026-12-25T07:50:56.099Z",
+  "failOn": [
+    "P0",
+    "P1"
+  ],
+  "passed": true,
+  "totals": {
+    "regressions": 71,
+    "blocking": 0,
+    "bySeverity": {
+      "P2": 18,
+      "P3": 53
+    }
+  },
+  "byRule": [
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "count": 10,
+      "delta": 11,
+      "blocking": 0
+    },
+    {
+      "rule": "Q2L-non-null-assertion",
+      "severity": "P3",
+      "count": 10,
+      "delta": 22,
+      "blocking": 0
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "count": 8,
+      "delta": 10,
+      "blocking": 0
+    },
+    {
+      "rule": "Q2L-long-line",
+      "severity": "P3",
+      "count": 8,
+      "delta": 15,
+      "blocking": 0
+    },
+    {
+      "rule": "L2Q-async-without-await",
+      "severity": "P3",
+      "count": 7,
+      "delta": 17,
+      "blocking": 0
+    },
+    {
+      "rule": "Q2L-deep-nesting",
+      "severity": "P3",
+      "count": 6,
+      "delta": 6,
+      "blocking": 0
+    },
+    {
+      "rule": "Q2L-duplicate-block",
+      "severity": "P3",
+      "count": 6,
+      "delta": 10,
+      "blocking": 0
+    },
+    {
+      "rule": "Q2L-long-function",
+      "severity": "P3",
+      "count": 6,
+      "delta": 6,
+      "blocking": 0
+    },
+    {
+      "rule": "L2Q-await-in-loop",
+      "severity": "P2",
+      "count": 4,
+      "delta": 4,
+      "blocking": 0
+    },
+    {
+      "rule": "L2Q-promise-catch-swallow",
+      "severity": "P2",
+      "count": 2,
+      "delta": 2,
+      "blocking": 0
+    },
+    {
+      "rule": "Q2L-many-params",
+      "severity": "P3",
+      "count": 2,
+      "delta": 2,
+      "blocking": 0
+    },
+    {
+      "rule": "L2Q-reduce-no-initial",
+      "severity": "P2",
+      "count": 1,
+      "delta": 2,
+      "blocking": 0
+    },
+    {
+      "rule": "Q2L-any-escape",
+      "severity": "P2",
+      "count": 1,
+      "delta": 1,
+      "blocking": 0
+    }
+  ],
+  "items": [
+    {
+      "rule": "L2Q-reduce-no-initial",
+      "severity": "P2",
+      "file": "server/src/services/memory/recall-consolidation.ts",
+      "base": 0,
+      "now": 2,
+      "delta": 2,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "file": "server/src/tools/builtin/path-jail.ts",
+      "base": 0,
+      "now": 2,
+      "delta": 2,
+      "blocking": false
+    },
+    {
+      "rule": "L2Q-await-in-loop",
+      "severity": "P2",
+      "file": "server/src/services/mcp/mcp-autoconnect.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "L2Q-await-in-loop",
+      "severity": "P2",
+      "file": "server/src/services/plan/plan-runner.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "L2Q-await-in-loop",
+      "severity": "P2",
+      "file": "server/src/services/routine/routine.service.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "L2Q-await-in-loop",
+      "severity": "P2",
+      "file": "server/src/tools/builtin/dangling-link-guard.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "L2Q-promise-catch-swallow",
+      "severity": "P2",
+      "file": "server/src/providers/rate-limit.ts",
+      "base": 1,
+      "now": 2,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "L2Q-promise-catch-swallow",
+      "severity": "P2",
+      "file": "server/src/services/rsi/rsi-bridge.service.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-any-escape",
+      "severity": "P2",
+      "file": "server/src/services/agent/write-occupancy.e2e.test.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "file": "client/src/components/product/ComposerToolbar.tsx",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "file": "server/src/services/agent/react-parser.ts",
+      "base": 1,
+      "now": 2,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "file": "server/src/services/agent/run-recall-slot.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "file": "server/src/services/agent/token-estimator.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "file": "server/src/services/code-review/dimension-checkers/syntax.checker.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "file": "server/src/services/governance/contract-gate.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "file": "server/src/services/governance/permission-contract.ts",
+      "base": 2,
+      "now": 3,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "file": "server/src/services/work/work-proposal.residue.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "file": "server/src/services/work/work-proposal.signals.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-non-null-assertion",
+      "severity": "P3",
+      "file": "server/src/services/memory/memory-consolidation.ts",
+      "base": 0,
+      "now": 10,
+      "delta": 10,
+      "blocking": false
+    },
+    {
+      "rule": "L2Q-async-without-await",
+      "severity": "P3",
+      "file": "client/src/services/api-proactive.ts",
+      "base": 0,
+      "now": 9,
+      "delta": 9,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-duplicate-block",
+      "severity": "P3",
+      "file": "server/src/services/post-sync-verify/tracker.ts",
+      "base": 0,
+      "now": 4,
+      "delta": 4,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-line",
+      "severity": "P3",
+      "file": "server/src/services/agent/agent-loop.service.ts",
+      "base": 4,
+      "now": 8,
+      "delta": 4,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-line",
+      "severity": "P3",
+      "file": "client/src/components/settings/RoutinesZone.tsx",
+      "base": 0,
+      "now": 3,
+      "delta": 3,
+      "blocking": false
+    },
+    {
+      "rule": "L2Q-async-without-await",
+      "severity": "P3",
+      "file": "server/src/services/fullstack-adapt/adapt.repository.ts",
+      "base": 10,
+      "now": 12,
+      "delta": 2,
+      "blocking": false
+    },
+    {
+      "rule": "L2Q-async-without-await",
+      "severity": "P3",
+      "file": "server/src/services/fullstack-adapt/page-design-adversary.store.ts",
+      "base": 0,
+      "now": 2,
+      "delta": 2,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "file": "server/src/services/agent/react-parser.ts",
+      "base": 0,
+      "now": 2,
+      "delta": 2,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "file": "server/src/services/governance/permission-contract.ts",
+      "base": 1,
+      "now": 3,
+      "delta": 2,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-duplicate-block",
+      "severity": "P3",
+      "file": "server/src/tools/builtin/path-jail.dangling-link.test.ts",
+      "base": 0,
+      "now": 2,
+      "delta": 2,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-line",
+      "severity": "P3",
+      "file": "client/src/components/layout/RightDock.tsx",
+      "base": 2,
+      "now": 4,
+      "delta": 2,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-line",
+      "severity": "P3",
+      "file": "server/src/services/tools/executor.service.ts",
+      "base": 0,
+      "now": 2,
+      "delta": 2,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-non-null-assertion",
+      "severity": "P3",
+      "file": "client/src/lib/cron-validate.ts",
+      "base": 0,
+      "now": 2,
+      "delta": 2,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-non-null-assertion",
+      "severity": "P3",
+      "file": "server/src/services/agent/react-parser.ts",
+      "base": 2,
+      "now": 4,
+      "delta": 2,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-non-null-assertion",
+      "severity": "P3",
+      "file": "server/src/services/code-review/dimension-checkers/syntax.checker.ts",
+      "base": 5,
+      "now": 7,
+      "delta": 2,
+      "blocking": false
+    },
+    {
+      "rule": "L2Q-async-without-await",
+      "severity": "P3",
+      "file": "server/src/services/agent/write-occupancy-executor.test.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "L2Q-async-without-await",
+      "severity": "P3",
+      "file": "server/src/services/plan/plan-mode.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "L2Q-async-without-await",
+      "severity": "P3",
+      "file": "server/src/services/proactive/proactive-runner.service.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "L2Q-async-without-await",
+      "severity": "P3",
+      "file": "server/src/services/tools/exec-auto-approve.test.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "file": "client/src/components/product/ComposerToolbar.tsx",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "file": "client/src/lib/tool-format.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "file": "server/src/services/agent/run-state-report.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "file": "server/src/services/agent/token-estimator.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "file": "server/src/services/agent/write-guard.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "file": "server/src/services/proactive/run-target.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-deep-nesting",
+      "severity": "P3",
+      "file": "client/src/lib/cron-validate.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-deep-nesting",
+      "severity": "P3",
+      "file": "server/src/services/code-review/dimension-checkers/syntax.checker.ts",
+      "base": 1,
+      "now": 2,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-deep-nesting",
+      "severity": "P3",
+      "file": "server/src/services/memory/memory-consolidation.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-deep-nesting",
+      "severity": "P3",
+      "file": "server/src/services/post-sync-verify/deliverable-checker.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-deep-nesting",
+      "severity": "P3",
+      "file": "server/src/services/rsi/cron.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-deep-nesting",
+      "severity": "P3",
+      "file": "server/src/tools/builtin/fs-glob.tool.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-duplicate-block",
+      "severity": "P3",
+      "file": "server/src/controllers/judge.controller.ts",
+      "base": 2,
+      "now": 3,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-duplicate-block",
+      "severity": "P3",
+      "file": "server/src/controllers/plugins.controller.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-duplicate-block",
+      "severity": "P3",
+      "file": "server/src/services/governance/budget-authority.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-duplicate-block",
+      "severity": "P3",
+      "file": "server/src/services/governance/permission-contract.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-function",
+      "severity": "P3",
+      "file": "client/src/components/layout/TopBar.tsx",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-function",
+      "severity": "P3",
+      "file": "client/src/components/product/ComposerToolbar.tsx",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-function",
+      "severity": "P3",
+      "file": "client/src/components/product/WorkbenchEmpty.tsx",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-function",
+      "severity": "P3",
+      "file": "client/src/components/product/WorkProposalsSection.tsx",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-function",
+      "severity": "P3",
+      "file": "client/src/components/settings/RoutinesZone.tsx",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-function",
+      "severity": "P3",
+      "file": "server/src/services/memory/memory-consolidation.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-line",
+      "severity": "P3",
+      "file": "client/src/components/layout/TopBar.tsx",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-line",
+      "severity": "P3",
+      "file": "client/src/components/product/AgentInput.tsx",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-line",
+      "severity": "P3",
+      "file": "server/src/services/agent/context-manager.service.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-line",
+      "severity": "P3",
+      "file": "server/src/services/tools/security-gateway.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-many-params",
+      "severity": "P3",
+      "file": "server/src/providers/sse-tail.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-many-params",
+      "severity": "P3",
+      "file": "server/src/services/agent/tool-batch-deadline.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-non-null-assertion",
+      "severity": "P3",
+      "file": "server/src/repositories/routine.repository.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-non-null-assertion",
+      "severity": "P3",
+      "file": "server/src/services/agent/final-answer-verdict.e2e.test.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-non-null-assertion",
+      "severity": "P3",
+      "file": "server/src/services/code-review/merge.service.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-non-null-assertion",
+      "severity": "P3",
+      "file": "server/src/services/post-sync-verify/tracker.ts",
+      "base": 2,
+      "now": 3,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-non-null-assertion",
+      "severity": "P3",
+      "file": "server/src/services/rsi/cross-generation-contract.test.ts",
+      "base": 1,
+      "now": 2,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-non-null-assertion",
+      "severity": "P3",
+      "file": "server/src/tools/builtin/exec-cmd-shim.test.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    }
+  ]
+}
