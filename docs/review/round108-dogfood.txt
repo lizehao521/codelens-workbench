@@ -1,0 +1,8 @@
+PASS ① 盘上份数 = tracked 份数 = 20 | disk=20 tracked=20
+PASS ② 目录未跟踪 = 0 | others=""
+PASS ③ 暂存区仅含本单 16 文件（15 入库 + 1 判据），无外部脏文件 | staged=16 nonRepro=0
+PASS ④ 入库文件原样未手改（大小与生成器模板头一致） | 15 新增全部含生成器头，不改内容
+PASS ⑤ repro --verify 仍 exit 0 / 全 0（入库不改 manifest 口径） | exit=0 counts={"entries":0,"stillRed":0,"fixed":0,"error":0}
+PASS ⑥ repro --check 模板自检 exit 0 | exit=0
+PASS ⑦ gate-debt --coverage 仍 stale 0 | exit=0
+FAIL=0/7
