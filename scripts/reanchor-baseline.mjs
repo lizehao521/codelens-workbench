@@ -1,34 +1,28 @@
 #!/usr/bin/env node
 /**
- * reanchor-baseline.mjs — 受保护路径基线（.self-upgrade/baseline.json）的可执行重锚工具
- * （轮 20 · R20-C1 / C-01）。
+ * reanchor-baseline.mjs — 受保护路径基线（.self-upgrade/baseline.json）的可执行重锚工具（轮 20 · R20-C1）。
  *
- * 为什么需要它：轮 15-19 的收口一直挂着「D4 重锚提案」（5 条既有漂移 + 逐轮新增判据文件），
- * 但提案始终没有可执行者 —— 历史里写的 `.self-upgrade/guardian.mjs --baseline` 并不存在；
- * `server/scripts/check-self-upgrade.mjs --baseline` 是**整表重写**（要 --allowed/--judge
- * 且会覆盖 allowed/allowedHashes/preexistingDirty），不是「只重锚 protected」。于是
- * 「待人工对账」永远停在纸面（提案空转）。
+ * 为什么需要它：历史提案写的 `.self-upgrade/guardian.mjs --baseline` 不存在，
+ * `server/scripts/check-self-upgrade.mjs --baseline` 是整表重写（要 --allowed/--judge
+ * 且覆盖 allowed/allowedHashes/preexistingDirty），不是「只重锚 protected」→ 提案空转。
  *
- * 本工具只做一件事：以与 server/scripts/check-self-upgrade.mjs **同一口径**
- * （受保护前缀 / 仓库相对 key / latin1 无损往返 + CRLF→LF 的 sha256）扫出当前受保护文件，
- * 与 baseline.protected 比出三类读数：
+ * 本工具只做一件事：以与 check-self-upgrade.mjs **同一口径**（受保护前缀 / 仓库相对 key /
+ * latin1 无损往返 + CRLF→LF 的 sha256）扫出当前受保护文件，与 baseline.protected 比出三类读数：
  *   drift   —— baseline 里有、现内容 hash 变了（= 已漂移，需重锚）
  *   missing —— baseline 里有、现在文件不在了（= 尺子被删；拒绝自动重锚，必须人工看）
  *   added   —— 现扫到、baseline 里没有（= 新增判据/脚本；纳入属加固尺子）
- * 落盘只改 baseline.protected（allowed / judge / allowedHashes / preexistingDirty 原样），
- * 写前备份 `baseline.json.bak.<时间戳>`，并追加一条 baseline-audit.jsonl（与
- * server/src/services/rsi/baseline-audit.ts 的 ReanchorAudit 同构 + reason/backupPath）。
+ * 落盘只改 baseline.protected，写前备份 `baseline.json.bak.<时间戳>`，并追加一条
+ * baseline-audit.jsonl（与 server/src/services/rsi/baseline-audit.ts 的 ReanchorAudit 同构）。
  *
  * 用法（cwd=仓库根）：
  *   node scripts/reanchor-baseline.mjs                # 只读体检（默认 dry-run，绝不写盘）
  *   node scripts/reanchor-baseline.mjs --check        # 体检；drift/missing 非零则 exit 1
- *   node scripts/reanchor-baseline.mjs --apply --reason="<人工理由>"
- *                                                     # drift 重锚 + added 纳入（必须带 --reason）
+ *   node scripts/reanchor-baseline.mjs --apply --reason="<人工理由>"   # drift 重锚 + added 纳入
  *   node scripts/reanchor-baseline.mjs --apply-drift-only --reason="..."
  *   node scripts/reanchor-baseline.mjs --apply-added-only --reason="..."
+ *   node scripts/reanchor-baseline.mjs --apply-drop-missing --reason="..."   # 摘除已删除的受保护条目（R120-C1）
  *   node scripts/reanchor-baseline.mjs --self-test    # 临时夹具自证（不碰真实 baseline）
  * 可选：--root=<仓库根> --baseline=<baseline.json> --audit=<audit.jsonl> --actor=<谁>
- *
  * 退出码：0 达标 / 1 --check 发现漂移 或 非法用法或被拒绝 / 2 前置不可得或自证失败
  */
 
@@ -117,27 +111,25 @@ function stamp() {
 /**
  * 落盘重锚：写前备份 + 只改 protected + 追加一条审计行。
  * 前置拒绝：baseline 里有而现扫不到的缺失文件（尺子被删）—— 拒绝自动重锚，必须人工看。
+ * R120-C1：`opts.dropMissing` 时显式摘除这些条目（`--apply-drop-missing`）——
+ * missing 一旦存在 `--apply` 就永远抛错，重锚路径永久封死；摘除是改尺子，故必须带 --reason 并入审计。
  */
 export function applyReanchor(root, baselinePath, auditPath, opts) {
   const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
   const a = analyze(root, baseline);
-  if (a.missing.length > 0) {
+  if (a.missing.length > 0 && !opts.dropMissing) {
     throw new Error(`存在被删除的受保护文件 ${a.missing.length} 条（${a.missing.map((m) => m.file).join(', ')}）—— 拒绝自动重锚，请人工确认`);
   }
   const nextProtected = { ...(baseline.protected ?? {}) };
-  let driftApplied = 0;
-  let addedApplied = 0;
+  let driftApplied = 0, addedApplied = 0, missingDropped = 0;
+  if (opts.dropMissing) {
+    for (const m of a.missing) { delete nextProtected[m.file]; missingDropped += 1; }
+  }
   if (opts.drift) {
-    for (const d of a.drift) {
-      nextProtected[d.file] = d.actual;
-      driftApplied += 1;
-    }
+    for (const d of a.drift) { nextProtected[d.file] = d.actual; driftApplied += 1; }
   }
   if (opts.added) {
-    for (const f of a.added) {
-      nextProtected[f] = a.current[f];
-      addedApplied += 1;
-    }
+    for (const f of a.added) { nextProtected[f] = a.current[f]; addedApplied += 1; }
   }
   const backupPath = `${baselinePath}.bak.${stamp()}`;
   copyFileSync(baselinePath, backupPath);
@@ -153,16 +145,16 @@ export function applyReanchor(root, baselinePath, auditPath, opts) {
     reason: opts.reason ?? '',
     beforeSummary: { allowedCount: (baseline.allowed ?? []).length, protectedCount: beforeCount, judgeFile: baseline.judge ?? '' },
     afterSummary: { allowedCount: (baseline.allowed ?? []).length, protectedCount: afterCount, judgeFile: baseline.judge ?? '' },
-    magnitude: { allowedDelta: 0, protectedDelta: Math.abs(afterCount - beforeCount), hashDelta: driftApplied + addedApplied },
+    magnitude: { allowedDelta: 0, protectedDelta: Math.abs(afterCount - beforeCount), hashDelta: driftApplied + addedApplied, missingDelta: missingDropped },
     anomaly,
     anomalyReason: anomaly
-      ? `人工 --reason 确认后重锚：drift ${driftApplied} 条（受保护哈希变动）+ added ${addedApplied} 条；备份 ${backupPath}`
+      ? `人工 --reason 确认后重锚：drift ${driftApplied} 条（受保护哈希变动）+ added ${addedApplied} 条 + missing ${missingDropped} 条；备份 ${backupPath}`
       : undefined,
     backupPath,
   };
   mkdirSync(dirname(auditPath), { recursive: true });
   writeFileSync(auditPath, `${JSON.stringify(audit)}\n`, { flag: 'a' });
-  return { backupPath, driftApplied, addedApplied, audit };
+  return { backupPath, driftApplied, addedApplied, missingDropped, audit };
 }
 
 function argOf(argv, name) {
@@ -187,7 +179,8 @@ function main(argv) {
 
   const applyDrift = argv.includes('--apply') || argv.includes('--apply-drift-only');
   const applyAdded = argv.includes('--apply') || argv.includes('--apply-added-only');
-  const isApply = applyDrift || applyAdded;
+  const applyDropMissing = argv.includes('--apply-drop-missing');
+  const isApply = applyDrift || applyAdded || applyDropMissing;
 
   console.log(`基线重锚体检${isApply ? '（apply）' : '（dry-run，不写盘）'}：基线 ${baselineCount} 条 / 现扫 ${scannedCount} 条`);
   console.log(`  drift（哈希漂移，需重锚）：${a.drift.length}`);
@@ -196,18 +189,18 @@ function main(argv) {
   for (const m of a.missing) console.log(`    - ${m.file}`);
   console.log(`  added（现扫到、基线没有 → 纳入属加固尺子）：${a.added.length}`);
   for (const f of a.added) console.log(`    + ${f}`);
-
   if (isApply) {
     const reason = (argOf(argv, 'reason') ?? '').trim();
     if (!reason) {
-      console.error('  [拒绝] --apply / --apply-*-only 必须带 --reason="<人工确认理由>"（重锚是改尺子，不允许静默落盘）。');
+      console.error('  [拒绝] --apply / --apply-*-only / --apply-drop-missing 必须带 --reason="<人工确认理由>"（重锚是改尺子，不允许静默落盘）。');
       return 1;
     }
     try {
       const r = applyReanchor(root, baselinePath, auditPath, {
-        drift: applyDrift, added: applyAdded, reason, actor: argOf(argv, 'actor'),
+        drift: applyDrift, added: applyAdded, dropMissing: applyDropMissing,
+        reason, actor: argOf(argv, 'actor'),
       });
-      console.log(`  [已落盘] drift 重锚 ${r.driftApplied} 条 / added 纳入 ${r.addedApplied} 条；备份 ${r.backupPath}`);
+      console.log(`  [已落盘] drift 重锚 ${r.driftApplied} 条 / added 纳入 ${r.addedApplied} 条 / missing 摘除 ${r.missingDropped} 条；备份 ${r.backupPath}`);
       console.log(`  [审计行] ${auditPath}`);
       return 0;
     } catch (e) {
@@ -216,12 +209,14 @@ function main(argv) {
     }
   }
   if (argv.includes('--check') && (a.drift.length > 0 || a.missing.length > 0)) {
+    if (a.missing.length > 0) console.error('  → missing 可用 --apply-drop-missing --reason="<为何这些尺子已废弃>" 显式摘除（R120-C1）');
     console.error('  [--check] FAIL：存在漂移/缺失（需人工重锚）');
     return 1;
   }
   if (a.drift.length > 0 || a.added.length > 0) {
     console.log('  → 由 guardian 确认后执行：node scripts/reanchor-baseline.mjs --apply --reason="<逐条核对 drift 已理解>"');
   }
+  if (a.missing.length > 0) console.log('  → missing（已被删除的受保护文件）可用 --apply-drop-missing --reason="<为何这些尺子已废弃>" 显式摘除（R120-C1）');
   return 0;
 }
 
@@ -268,7 +263,7 @@ function selfTest() {
     if (a.added.join('|') !== addedExpect.join('|')) problems.push(`added 读数不对：${a.added.join(',')}`);
     if ('other/not-protected.ts' in a.current) problems.push('非受保护路径被扫进快照');
 
-    // 2) missing 存在 → 拒绝自动重锚
+    // 2) missing 存在 → 拒绝自动重锚；R120-C1：--apply-drop-missing 可显式摘除
     const missingPath = join(dir, '.self-upgrade', 'baseline-missing.json');
     const withMissing = { ...baseline, protected: { ...baseline.protected, 'tests/gone.test.ts': 'f'.repeat(64) } };
     writeFileSync(missingPath, JSON.stringify(withMissing, null, 2), 'utf8');
@@ -287,12 +282,8 @@ function selfTest() {
     const after = JSON.parse(readFileSync(baselinePath, 'utf8'));
     if (after.protected['tests/a.test.ts'] !== sha256Normalized(aFile)) problems.push('drift 条目未重锚到现哈希');
     if (after.protected['tests/b.test.ts'] !== sha256Normalized(bAbs)) problems.push('added 条目未纳入');
-    if (after.allowed?.[0] !== 'src/x.ts' || after.judge !== 'tests/a.test.ts' || after.allowedHashes?.['src/x.ts'] !== 'deadbeef') {
-      problems.push('allowed/judge/allowedHashes 被意外改写');
-    }
-    if (after.protected['client/tests/c.test.ts'] !== baseline.protected['client/tests/c.test.ts']) {
-      problems.push('未漂移条目哈希被改');
-    }
+    if (after.allowed?.[0] !== 'src/x.ts' || after.judge !== 'tests/a.test.ts' || after.allowedHashes?.['src/x.ts'] !== 'deadbeef') problems.push('allowed/judge/allowedHashes 被意外改写');
+    if (after.protected['client/tests/c.test.ts'] !== baseline.protected['client/tests/c.test.ts']) problems.push('未漂移条目哈希被改');
     const auditLines = readFileSync(auditPath, 'utf8').trim().split('\n');
     if (auditLines.length !== 1) problems.push(`审计行数不对：${auditLines.length}`);
     else {
@@ -308,6 +299,15 @@ function selfTest() {
     if (b.drift.length !== 0 || b.added.length !== 0 || b.missing.length !== 0) {
       problems.push(`重锚后未收敛：drift=${b.drift.length} added=${b.added.length} missing=${b.missing.length}`);
     }
+
+    // 5) R120-C1：--apply-drop-missing 摘除（显式、带 reason、记 missingDelta、allowed 不动）
+    const rd = applyReanchor(dir, missingPath, auditPath, { drift: false, added: false, dropMissing: true, reason: 'selftest-drop', actor: 'selftest' });
+    if (rd.missingDropped !== 1) problems.push(`dropMissing 计数不对：${rd.missingDropped}`);
+    const afterDrop = JSON.parse(readFileSync(missingPath, 'utf8'));
+    if ('tests/gone.test.ts' in (afterDrop.protected ?? {})) problems.push('missing 条目未被摘除');
+    if (afterDrop.allowed?.[0] !== 'src/x.ts' || afterDrop.judge !== 'tests/a.test.ts' || afterDrop.allowedHashes?.['src/x.ts'] !== 'deadbeef') problems.push('dropMissing 改写了 allowed/judge/allowedHashes');
+    if (rd.audit.magnitude?.missingDelta !== 1) problems.push(`审计 missingDelta 不对：${JSON.stringify(rd.audit.magnitude)}`);
+    if (readFileSync(auditPath, 'utf8').trim().split('\n').length !== 2) problems.push('dropMissing 未追加审计行');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -317,7 +317,7 @@ function selfTest() {
     for (const p of problems) console.error(`  - ${p}`);
     process.exit(2);
   }
-  console.log('[PASS] 基线重锚工具自证：drift/added 读数、missing 拒绝、备份+审计、allowed 不动、重锚后收敛');
+  console.log('[PASS] 基线重锚工具自证：drift/added 读数、missing 拒绝、drop-missing 摘除、备份+审计、allowed 不动、重锚后收敛');
   process.exit(0);
 }
 
