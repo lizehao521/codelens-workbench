@@ -51,7 +51,7 @@ typecheck **0** · 行数棘轮 **1682 文件 / 0 越线**（轮 115：1676/0；
 
 **⑥ 交付物路径**
 
-`docs/review/round116-rsi-round.md`（本记录）· `round116-rsi-round-log-append.md`（合并节，840KB 主日志未直读 / 未直写）· `round116-dogfood.txt` · `round116-vitest.json` / `-summary.json` / `-diff.json` · `round116-baseline-vitest.json` / `-summary.json` · 脚本 `server/scripts/_r116_{probe,probe2,redprobe,dogfood,vsum,vdiff}.mjs`（6 个）· 判据 `server/src/services/rsi/promote-source-invariant.test.ts` · 改动 `server/src/services/rsi/defect-registrar.ts` · 提交 `458a1f1`（单本体）+ `〈本轮记录提交〉`（记录/证据）。
+`docs/review/round116-rsi-round.md`（本记录）· `round116-rsi-round-log-append.md`（合并节，840KB 主日志未直读 / 未直写）· `round116-dogfood.txt` · `round116-vitest.json` / `-summary.json` / `-diff.json` · `round116-baseline-vitest.json` / `-summary.json` · 脚本 `server/scripts/_r116_{probe,probe2,redprobe,dogfood,vsum,vdiff}.mjs`（6 个）· 判据 `server/src/services/rsi/promote-source-invariant.test.ts` · 改动 `server/src/services/rsi/defect-registrar.ts` · 提交 `458a1f1`（单本体）+ `e0720b4`（记录/证据）。
 
 **⑦ 剩余 backlog**
 
