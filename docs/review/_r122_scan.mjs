@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+const p = 'server/self-upgrade/backlog.json';
+const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+const items = j.items || [];
+const open = items.filter(i => !i.status || ['open','todo','pending','deferred'].includes(i.status));
+const byStatus = {};
+for (const i of items) byStatus[i.status || 'none'] = (byStatus[i.status || 'none'] || 0) + 1;
+console.log('total', items.length);
+console.log('byStatus', JSON.stringify(byStatus));
+console.log('open', open.length);
+for (const i of open) console.log('OPEN', i.id, '|', i.status, '| action=', i.agentActionable, '|', i.title);
+const act = items.filter(i => i.agentActionable === true && i.status !== 'done');
+console.log('actionable-not-done', act.length);
+for (const i of act) console.log('ACT', i.id, i.status, i.title);

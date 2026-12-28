@@ -17,6 +17,7 @@ import type { McpConfigStore, McpServerConfig } from './mcp-config.store.js';
 import { adaptMcpTool, dedupeMcpCanonicalNames } from './mcp-tool-adapter.js';
 import { connectEnabledServers } from './mcp-autoconnect.js';
 import { detectCapabilities } from './mcp-capabilities.js';
+import { resolveServerEntryPaths } from './mcp-path-discipline.js';
 
 export type McpStatus = 'disconnected' | 'connecting' | 'connected' | 'failed';
 
@@ -125,11 +126,15 @@ export class McpManagerService {
 
     let transport: StdioClientTransport | undefined;
     try {
+      // 路径纪律（backlog mcp-config-absolute-path-drift）：配置里的相对 args / env
+      // 一律按该 server 的 cwd（显式优先，否则进程 cwd）解析成绝对路径。不这样做，
+      // 相对路径会随进程 cwd 漂移 —— 开发机与沙箱 spawn 的不是同一个文件。
+      const entry = resolveServerEntryPaths(config, process.cwd());
       transport = new StdioClientTransport({
-        command: config.command,
-        args: config.args,
-        env: { ...scrubEnv(process.env), ...config.env },
-        cwd: config.cwd,
+        command: entry.command,
+        args: entry.args,
+        env: { ...scrubEnv(process.env), ...entry.env },
+        cwd: entry.cwd,
         stderr: 'ignore',
       });
       const client = new Client({ name: 'codelens-agent', version: '2.0.0' });
