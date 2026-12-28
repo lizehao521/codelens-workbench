@@ -16,9 +16,18 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { DEFAULT_LIMIT, evaluate, tighten } from './lib/file-size-ratchet.mjs';
-import { rootFromHere } from './lib/gate-root.mjs';
+import { resolveGateRoot } from './lib/gate-root.mjs';
 
-const ROOT = rootFromHere(import.meta.url);
+/**
+ * 根解析（R124-C1 / 来源 R120-C2）：`--root=` > cwd（是仓库根时）> 脚本位置。
+ * 不能纯按脚本位置算——验用时把夹具建在临时目录，闸会读到**真实**清单，
+ * `--tighten` 于是改写了真实 `scripts/file-size-baseline.json`（实测 33 条 ceiling 被下调）。
+ */
+const { root: ROOT, source: ROOT_SOURCE, rejected: ROOT_REJECTED } = resolveGateRoot(process.argv.slice(2), import.meta.url);
+if (ROOT_REJECTED) {
+  console.error(`[UNEXEC] ${ROOT_REJECTED} —— 拒绝回落真实仓库（防止误改真实清单）`);
+  process.exit(2);
+}
 const BASELINE = join(ROOT, 'scripts', 'file-size-baseline.json');
 const FIXTURE = join(ROOT, 'scripts', 'fixtures', 'file-size-ratchet', 'cases.json');
 const SCAN_ROOTS = ['server/src', 'client/src', 'server/scripts', 'server/tests', 'client/tests', 'scripts'];
@@ -129,7 +138,6 @@ if (process.argv.includes('--tighten')) {
   console.log(`[PASS] 已下调 ${lowered.length} 条上限（人工改尺子，attribution=human，需重锚基线）`);
   process.exit(0);
 }
-
 const { results, failures, stale, graduated, passed, scanned } = evaluate(files, baseline.entries, limit);
 // R14：读数必须诚实——`0 越线` 的真实语义是「现存文件的行数没有一个比基线涨了」，
 // **不是**「没有文件超过 300 行」（存量豁免 ${baseline.entries.length} 件本身就是超限的）。
@@ -139,6 +147,7 @@ console.log(
   `行数棘轮：扫到 ${scanned} 个文件 / ${passed} 未超自身上限 / ${failures.length} 越线` +
     `（增量上限 ${limit} 行；存量豁免 ${baseline.entries.length} 件，其中 ${overStock} 个文件**当前实际超过 ${limit} 行**）`,
 );
+console.log(`  根：${ROOT}（来源：${ROOT_SOURCE}）`);
 console.log(
   `  口径：本闸只保证「**行数不增长**」（存量按基线封顶只许缩），` +
     `**不表示**「没有文件超 ${limit} 行」；存量超限清单见台账 R14-M-C3（deferred）`,
