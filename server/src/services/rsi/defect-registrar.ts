@@ -226,8 +226,16 @@ export function writeToBacklog(
         }
         existing.updatedAt = Math.max(existing.updatedAt, now);
         written.push(existing.id);
+        // R115-C1：并入后必须重新评估状态——条目里可能刚出现 agentActionable=true 的缺陷，
+        // 而 status 仍是 candidate（状态是「一次性快照」而非不变式）。不重新评估就会留下
+        // 「状态与事实不一致」的条目：账本说它是候选，内容说它可喂给 Agent。
+        if (existing.status === 'candidate' && existing.defects.some((d) => d.agentActionable)) {
+          existing.status = 'agent_actionable';
+        }
       } else {
-        // 新建 candidate 条目
+        // 新建 candidate 条目（**不**在此转正：新建时转正会改变 writeToBacklog 的既有契约，
+        // 由 promoteAgentActionable 负责——见 R114-C1 接线与 defect-registrar.test.ts 的断言。
+        // R115-C1 只修「并入后状态与事实不一致」这一条路径。）
         const entry: BacklogEntry = {
           id: `backlog-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           status: 'candidate',
