@@ -1,0 +1,3 @@
+PASS 1 真仓 --metrics exit 0 且两载体均为「无观测」: exit=0
+PASS 2 自用破坏夹具：台账改 value=5 → 真闸 exit 1 + 口径矛盾: exit=1
+PASS 3 恢复后真闸回绿 exit 0: exit=0
