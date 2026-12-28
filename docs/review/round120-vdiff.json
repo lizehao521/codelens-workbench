@@ -1,0 +1,39 @@
+{
+  "round": 120,
+  "ticket": "R120-C1",
+  "type": "增强（闸门解除阻塞）",
+  "baseline": {
+    "total": 4609,
+    "passed": 4598,
+    "failed": 9,
+    "pending": 2,
+    "failedFiles": [
+      "tests/version-ssot-check.test.ts (3)",
+      "tests/agent/playbook-injection.test.ts (1)",
+      "tests/scripts/check-defects.test.ts (2)",
+      "tests/scripts/check-doc-figures.test.ts (1)",
+      "tests/scripts/check-review-independence.test.ts (2)"
+    ]
+  },
+  "after": {
+    "total": 4614,
+    "passed": 4602,
+    "failed": 10,
+    "pending": 2
+  },
+  "delta": {
+    "deltaTotal": 5,
+    "deltaFailed": 1,
+    "introduced": [
+      {
+        "test": "tests/scripts/check-review-independence-crlf.test.ts :: R99-C1 ② 真仓读数转绿",
+        "rootCause": "check-review-independence.mjs R1 检查项 FAIL：git diff --name-only v2.78.1^..v2.78.1 → fatal: ambiguous argument 'v2.78.1^'（浅克隆缺 tag）",
+        "sameSourceAs": "轮 119 已登记 · check-defects D6（浅克隆缺 tag）",
+        "classification": "既有环境红（基线豁免），非本轮引入",
+        "evidence": "直接跑 node scripts/check-review-independence.mjs → exit 1，仅 R1 一项 FAIL（7/8 通过），R5 本身 PASS"
+      }
+    ],
+    "fixed": []
+  },
+  "verdict": "本轮引入红 = 0（测试维度）；行数棘轮 PASS；typecheck 0"
+}

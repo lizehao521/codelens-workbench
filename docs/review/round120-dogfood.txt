@@ -1,0 +1,12 @@
+① node scripts/reanchor-baseline.mjs（仓库根，dry-run） exit=0
+   基线重锚体检（dry-run，不写盘）：基线 815 条 / 现扫 1137 条
+② node scripts/reanchor-baseline.mjs --check（仓库根） exit=1  missing（基线有、现扫不到 → 拒绝自动重锚）：2
+   新提示行: → missing 可用 --apply-drop-missing --reason="<为何这些尺子已废弃>" 显式摘除（R120-C1）
+③-a 夹具 --apply（missing 存在） exit=1  [拒绝] 存在被删除的受保护文件 1 条（tests/gone.test.ts）—— 拒绝自动重锚，请人工确认
+③-b 夹具 --apply-drop-missing exit=0  [已落盘] drift 重锚 0 条 / added 纳入 0 条 / missing 摘除 1 条；备份 C:\Users\Admin\AppData\Local\Temp\codelens-r120-dogfood-NPTgAn\.self-upgrade\baseline.json.bak.2026-12-28T13-01-34-550Z
+③-c 夹具 --check（drop 之后） exit=0
+③-d 审计行 missingDelta=1 anomaly=false reason=自用验用：废弃脚本裁撤
+④ node scripts/reanchor-baseline.mjs --self-test exit=0  [PASS] 基线重锚工具自证：drift/added 读数、missing 拒绝、drop-missing 摘除、备份+审计、allowed 不动、重锚后收敛
+
+pass=true
+pass=true
