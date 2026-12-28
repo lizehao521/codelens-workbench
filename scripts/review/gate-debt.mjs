@@ -40,6 +40,7 @@ import {
   reconcileDebt,
   buildDebtCoverage,
   buildDebtHistory,
+  checkDebtCoverageSelf,
 } from './lib/gate-debt.mjs';
 import { handleReconcile, handleCoverage, handleHistory, handleSnapshot } from './lib/gate-debt-cli.mjs';
 
@@ -107,9 +108,11 @@ function main() {
       if (typeof v !== 'string' || !/^codelens-[a-z0-9-]+\/v\d+$/.test(v)) problems.push(`${k}=${JSON.stringify(v)} 不符 schema 命名（应 codelens-*/vN)`);
     }
     if (new Set(Object.values(schemas)).size !== Object.keys(schemas).length) problems.push('四个 schema 常量存在重复（复制粘贴后未改）');
-    for (const [name, fn] of Object.entries({ buildGateDebt, compareDebt, reconcileDebt, buildDebtCoverage, buildDebtHistory })) {
+    for (const [name, fn] of Object.entries({ buildGateDebt, compareDebt, reconcileDebt, buildDebtCoverage, buildDebtHistory, checkDebtCoverageSelf })) {
       if (typeof fn !== 'function') problems.push(`${name} 未从 lib/gate-debt.mjs 导出`);
     }
+    // R111-C1：自检不再只验函数名存在，还用合成夹具实跑 buildDebtCoverage 全量口径。
+    problems.push(...checkDebtCoverageSelf());
     // 护栏验的是**同一实现**（writableTarget），不是影子逻辑：护栏被改成恒 true 时这里必红。
     if (writableTarget(BASELINE_PATH)) problems.push('只读护栏失效：writableTarget(baseline) 返回 true');
     if (!writableTarget(resolve(ROOT, 'docs', 'review', 'gate-debt.json'))) problems.push('只读护栏过宽：普通台账路径被判为不可写');
@@ -117,7 +120,7 @@ function main() {
       console.error(`[FAIL] gate 债务台账自检：${problems.length} 处不合规\n  ${problems.join('\n  ')}`);
       process.exit(2);
     }
-    console.log(`[OK] gate 债务台账自检通过：schema ${DEBT_SCHEMA}（4 个常量命名合规且互异）/ 5 个 lib 导出齐 / 只读护栏对 baseline 生效、对普通台账放行`);
+    console.log(`[OK] gate 债务台账自检通过：schema ${DEBT_SCHEMA}（4 个常量命名合规且互异）/ 6 个 lib 导出齐 / 只读护栏对 baseline 生效、对普通台账放行 / 全量口径自检（ratio=1 时 allRatio=0 裸奔不掩盖）`);
     return;
   }
   // 子命令分发：流程编排与渲染在 lib/gate-debt-cli.mjs（ctx 注入路径工具）。

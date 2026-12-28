@@ -264,6 +264,18 @@
       "since": "R110"
     },
     {
+      "id": "review-gate-debt-check-coverage-self",
+      "topic": "review",
+      "scope": [
+        "scripts/review/gate-debt.mjs",
+        "scripts/review/lib/gate-debt.mjs",
+        "server/tests/scripts/debt-check-coverage-probe.test.ts"
+      ],
+      "preference": "gate-debt --check 覆盖度自检（R111-C1）：--check 不得只验 schema 名/导出/护栏就报 [OK]，必须调 checkDebtCoverageSelf 用合成夹具实跑 buildDebtCoverage（blocking=0 时 ratio=1 且 allRatio=0，allItems 对账）；自检纯函数可注入坏实现以验判别力（allRatio 硬编码 1 必被打红）；自检只读不改台账/基线。",
+      "source": "docs/review/round111-rsi-round.md",
+      "since": "R111"
+    },
+    {
       "id": "review-gate-debt-not-reanchored",
       "topic": "review",
       "scope": [

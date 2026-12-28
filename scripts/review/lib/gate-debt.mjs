@@ -7,14 +7,7 @@
  * 间对账。R55 实跑 91 回归 / 16 阻断，重跑还是同一行 stdout，「欠多少、比上轮多了
  * 少了」靠记忆。
  *
- * 本模块只做一件事：把 `--gate` 的 regressions **按 gate 自己的口径（rule+file）**
- * 聚成只读债务台账：totals / byRule / items（blocking 按 failOn 标记）+ 轮次间对账。
- *
- * 边界（不得越界）：
- *   - **只读**：不写 `scripts/review/review-baseline.json`（改基线 = 把存量回归合法化，
- *     须单独立辩论文档 —— 见偏好 `review-gate-baseline-debate`）；CLI 有护栏（exit 2）。
- *   - **不改 gate 口径**：台账消费报告，不参与 `cross-review --gate` 的通过/失败判定。
- *   - **不丢 / 不折叠**：聚簇只做汇总视图，items 逐条保留（rule+file 一行不删）。
+ * 边界：**只读**（绝不写 review-baseline.json）；**不改 gate 口径**；items 逐条保留不折叠。
  */
 export const DEBT_SCHEMA = 'codelens-gate-debt/v1';
 // R58-C3（差距 4 续）：项目级综合规则清单单一事实源 = repro-spec（不在本文件抄一份）。
@@ -138,17 +131,9 @@ export function reconcileDebt(ledger, next) {
 /**
  * 覆盖度（R57-C3 · 差距 4 续）：gate 债务 blocking 条目（rule+file）↔ 复现判据 manifest。
  *
- * 口径：
- *   - **覆盖 = manifest 里有同 (rule,file) 的 spec**（与 gate 的 rule+file 口径一致；
- *     行级不要求 —— 行号漂移时仍算覆盖，「仍红 / 漂移」由 `--verify` 回答）。
- *   - **只算 blocking**（debt.items[].blocking，与台账同口径）；uncovered 按 severity →
- *     now 降序 → rule → file 排序。
- *   - **stale** = manifest 键不在债务 items 里（债务只含 regression）—— 单列，不混进 uncovered。
- *   - ratio：blocking=0 → 1（无事可盖）；否则 covered/blocking（4 位小数）。
- *   - 可盖上限（R58-C3）：项目级综合规则（`UNSUPPORTED_RULES` 导入自 `repro-spec.mjs`）按设计不生成
- *     判据 → 单列 `unsupportedBlocking` / `coverable` / `coverableCovered` / `coverableRatio`。
- *   - 全量口径（R110-C1 · 承接 R109-C2）：blocking 分母在真台账 76 条回归 / blocking 0 时 `ratio` 恒 1；
- *     另加 `all*` 覆盖含非阻断全部未结回归 + `nonBlockingUncovered[]`，既有字段语义不动。
+ * 口径：覆盖 = manifest 有同 rule+file 的 spec（行级不要求）；uncovered 按 severity→now 降序→rule→file；
+ * stale = manifest 键不在债务 items；blocking ratio 在 blocking=0 → 1；UNSUPPORTED_RULES 单列可盖上限；
+ * 全量 `all*`（R110-C1）含非阻断未结回归 + `nonBlockingUncovered[]`，既有字段语义不动。
  */
 export function buildDebtCoverage(debt, manifest, opts = {}) {
   const items = debt && Array.isArray(debt.items) ? debt.items : null;
@@ -234,6 +219,22 @@ export function buildDebtCoverage(debt, manifest, opts = {}) {
       stale,
     },
   };
+}
+
+/**
+ * 覆盖度口径自检（R111-C1）：用合成夹具（零 blocking + 1 条非阻断裸奔）实测
+ * buildDebtCoverage —— blocking-only ratio 在无事可盖时仍 1，而 allRatio 必须 0
+ * （不被旧 ratio=1 掩盖）。返回 problems[]（空 = 通过）；可注入 impl 做反向探针。
+ */
+export function checkDebtCoverageSelf(impl = buildDebtCoverage) {
+  const problems = [];
+  const debt = { items: [{ rule: 'R111-self', severity: 'P2', file: 'self.ts', base: 0, now: 1, delta: 1, blocking: false }] };
+  const r = typeof impl === 'function' ? impl(debt, { entries: [] }) : null;
+  const t = r && r.ok && r.coverage && r.coverage.totals;
+  if (!t || t.ratio !== 1 || t.allRatio !== 0 || t.allItems !== 1) {
+    problems.push(`覆盖度全量口径自检失败：期望 blocking=0 时 ratio=1 且 allRatio=0（allItems=1），实测 ratio=${t && t.ratio} allRatio=${t && t.allRatio} allItems=${t && t.allItems}`);
+  }
+  return problems;
 }
 
 /**
