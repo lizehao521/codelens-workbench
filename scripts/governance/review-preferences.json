@@ -276,6 +276,18 @@
       "since": "R111"
     },
     {
+      "id": "review-gate-debt-check-behavior-self",
+      "topic": "review",
+      "scope": [
+        "scripts/review/gate-debt.mjs",
+        "scripts/review/lib/gate-debt-selfcheck.mjs",
+        "server/tests/scripts/gate-debt-selfcheck-probe.test.ts"
+      ],
+      "preference": "gate-debt --check 行为自检（R112-C1 · 承接 R111-C2）：--check 对 lib 导出不得只验 typeof 存在，必须用合成夹具实跑行为并给每个自检注入坏实现验判别力——compareDebt 四类差异各自计数（丢 grown 必红）、reconcileDebt 不得恒 unchanged（恒 true = 对账永不报警）、buildDebtHistory 单份快照 trend 必须 null（不得编造）、snapshotFileName 冒号与点必须换 -（Windows 非法 + 字典序）；自检只读、不读真台账、不参与 gate 口径。",
+      "source": "docs/review/round112-rsi-round.md",
+      "since": "R112"
+    },
+    {
       "id": "review-gate-debt-not-reanchored",
       "topic": "review",
       "scope": [

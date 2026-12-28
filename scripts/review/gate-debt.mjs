@@ -42,6 +42,8 @@ import {
   buildDebtHistory,
   checkDebtCoverageSelf,
 } from './lib/gate-debt.mjs';
+// R112-C1：lib 其余 4 个纯函数的行为自检（此前只验 typeof 存在）。
+import { runGateDebtSelfChecks } from './lib/gate-debt-selfcheck.mjs';
 import { handleReconcile, handleCoverage, handleHistory, handleSnapshot } from './lib/gate-debt-cli.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -113,6 +115,10 @@ function main() {
     }
     // R111-C1：自检不再只验函数名存在，还用合成夹具实跑 buildDebtCoverage 全量口径。
     problems.push(...checkDebtCoverageSelf());
+    // R112-C1：其余 4 个纯函数（compareDebt / reconcileDebt / buildDebtHistory /
+    // snapshotFileName）此前只有 typeof —— 现补行为夹具（对账四类计数 / 只读对账
+    // 不得恒 unchanged / 单份快照不得编造 trend / 文件名不得含冒号）。
+    problems.push(...runGateDebtSelfChecks());
     // 护栏验的是**同一实现**（writableTarget），不是影子逻辑：护栏被改成恒 true 时这里必红。
     if (writableTarget(BASELINE_PATH)) problems.push('只读护栏失效：writableTarget(baseline) 返回 true');
     if (!writableTarget(resolve(ROOT, 'docs', 'review', 'gate-debt.json'))) problems.push('只读护栏过宽：普通台账路径被判为不可写');
@@ -120,7 +126,7 @@ function main() {
       console.error(`[FAIL] gate 债务台账自检：${problems.length} 处不合规\n  ${problems.join('\n  ')}`);
       process.exit(2);
     }
-    console.log(`[OK] gate 债务台账自检通过：schema ${DEBT_SCHEMA}（4 个常量命名合规且互异）/ 6 个 lib 导出齐 / 只读护栏对 baseline 生效、对普通台账放行 / 全量口径自检（ratio=1 时 allRatio=0 裸奔不掩盖）`);
+    console.log(`[OK] gate 债务台账自检通过：schema ${DEBT_SCHEMA}（4 个常量命名合规且互异）/ 6 个 lib 导出齐 / 只读护栏对 baseline 生效、对普通台账放行 / 全量口径自检（ratio=1 时 allRatio=0 裸奔不掩盖）/ 行为自检四项（对账自检 四类差异各自计数 / 只读对账自检 不得恒 unchanged / 历史自检 单份快照不编造 trend / 快照文件名自检 冒号与点替换为 -）`);
     return;
   }
   // 子命令分发：流程编排与渲染在 lib/gate-debt-cli.mjs（ctx 注入路径工具）。
