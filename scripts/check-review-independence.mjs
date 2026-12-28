@@ -48,6 +48,13 @@ const D2_DIR = 'docs/review/d2';
 const results = [];
 const add = (check, status, msg, detail = '') => results.push({ check, status, msg, detail });
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
+// R99-C1：读入处统一归一换行（CRLF / 孤立 CR → LF）。
+// 闸的切段正则用 `$` 收尾，`$` 在 CRLF 行尾前**不吃 `\r`** —— 于是 "## 红队身份\r"
+// 匹配不到 /^#{2,3}\s*(?:\d+[.、]\s*)?(.+)$/，整段被当成不存在，五个字段全判缺：
+// 「内容四件齐」被「读入没归一换行」吃成「字段全缺」= 判据自身假红。
+// 修在读入口一次，而不是给每条正则各加 `\r?`（后者会把补丁撒到每一处）。
+const normalizeEol = (text) => text.replace(/\r\n?/g, '\n');
+const readNormalized = (rel) => normalizeEol(read(rel));
 const git = (args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
 
 /** 权限面路径模式：写范围 / 写意图 / 审批 / 契约 / 工具注册面。 */
@@ -121,7 +128,7 @@ add(
 );
 
 // ── CHANGELOG 段切分 ────────────────────────────────────────
-const changelog = existsSync(path.join(ROOT, CHANGELOG)) ? read(CHANGELOG).split('\n') : [];
+const changelog = existsSync(path.join(ROOT, CHANGELOG)) ? readNormalized(CHANGELOG).split('\n') : [];
 if (!changelog.length) add('R3', 'FAIL', `缺 ${CHANGELOG}（独立性声明无处可写）`);
 const sectionOf = (version) => {
   const start = changelog.findIndex((l) => new RegExp(`^##\\s*\\[${version.replace(/\./g, '\\.')}\\]`).test(l));
@@ -207,7 +214,7 @@ for (const d of d2Rounds) {
     d2Problems.push(`${d.round}：缺 ${rel}`);
     continue;
   }
-  const doc = read(rel);
+  const doc = readNormalized(rel);
   const sec = headings(doc);
   const find = (re) => [...sec.entries()].find(([h]) => re.test(h))?.[1] ?? '';
   const redId = find(/红队身份/);
