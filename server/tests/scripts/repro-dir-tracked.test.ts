@@ -58,13 +58,16 @@ describe('R108-C1 · repro 复现判据文件必须全部入库（承接 R107-C2
     expect(files.length).toBe(20);
   });
 
-  it('闭环锚点不破坏：manifest.closed 的 5 份判据均在 git 跟踪集合内且盘上存在', async () => {
+  it('闭环锚点不破坏：manifest.closed 的 5 份 R107 判据均在 git 跟踪集合内且盘上存在', async () => {
     const fs = await import('node:fs');
     const m = JSON.parse(fs.readFileSync(path.join(reproAbs, 'manifest.json'), 'utf8')) as {
-      closed: Array<{ file: string }>;
+      closed: Array<{ file: string; closedIn?: string }>;
     };
     const tracked = new Set(trackedUnder(reproRel));
-    expect(m.closed.length).toBe(5);
+    // R109-C1 起 closed 扩到 20 条（15 条孤儿裁定同数组）→ 锚点按 closedIn 分组断言，
+    // 只读口径不变：**全部** closed 判据都必须在跟踪集合内且盘上存在。
+    const r107 = m.closed.filter((c) => c.closedIn === 'R107-C1');
+    expect(r107.length).toBe(5);
     for (const c of m.closed) {
       expect(tracked.has(c.file), `closed 判据未入库：${c.file}`).toBe(true);
       expect(existsSync(path.join(repoRoot, c.file))).toBe(true);

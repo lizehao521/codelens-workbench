@@ -31,7 +31,12 @@
       "reason": "R106-C1 口径对齐后 --verify 判 fixed：该行命中已判有据静默（R101-C1：空 catch 体内写明理由 → 放行）→ 复现不成立。人工确认销账（非代码行为退化，红线未被抹平：无据空 catch 仍判 still-red）。",
       "verifyAt": {
         "state": "fixed",
-        "counts": { "entries": 5, "stillRed": 0, "fixed": 5, "error": 0 }
+        "counts": {
+          "entries": 5,
+          "stillRed": 0,
+          "fixed": 5,
+          "error": 0
+        }
       },
       "file": "docs/review/repro/L2Q-empty-catch__sse-idle-watchdog.ts__76_e44c187e.repro.mjs",
       "spec": {
@@ -52,7 +57,12 @@
       "reason": "R106-C1 口径对齐后 --verify 判 fixed：该行命中已判有据静默（R101-C1：空 catch 体内写明理由 → 放行）→ 复现不成立。人工确认销账（非代码行为退化，红线未被抹平：无据空 catch 仍判 still-red）。",
       "verifyAt": {
         "state": "fixed",
-        "counts": { "entries": 5, "stillRed": 0, "fixed": 5, "error": 0 }
+        "counts": {
+          "entries": 5,
+          "stillRed": 0,
+          "fixed": 5,
+          "error": 0
+        }
       },
       "file": "docs/review/repro/L2Q-empty-catch__stream.ts__91_a0f73a7f.repro.mjs",
       "spec": {
@@ -73,7 +83,12 @@
       "reason": "R106-C1 口径对齐后 --verify 判 fixed：该行命中已判有据静默（R101-C1：空 catch 体内写明理由 → 放行）→ 复现不成立。人工确认销账（非代码行为退化，红线未被抹平：无据空 catch 仍判 still-red）。",
       "verifyAt": {
         "state": "fixed",
-        "counts": { "entries": 5, "stillRed": 0, "fixed": 5, "error": 0 }
+        "counts": {
+          "entries": 5,
+          "stillRed": 0,
+          "fixed": 5,
+          "error": 0
+        }
       },
       "file": "docs/review/repro/L2Q-empty-catch__orchestrationStore.ts__75_36490f59.repro.mjs",
       "spec": {
@@ -94,7 +109,12 @@
       "reason": "R106-C1 口径对齐后 --verify 判 fixed：该行命中已判有据静默（R101-C1：空 catch 体内写明理由 → 放行）→ 复现不成立。人工确认销账（非代码行为退化，红线未被抹平：无据空 catch 仍判 still-red）。",
       "verifyAt": {
         "state": "fixed",
-        "counts": { "entries": 5, "stillRed": 0, "fixed": 5, "error": 0 }
+        "counts": {
+          "entries": 5,
+          "stillRed": 0,
+          "fixed": 5,
+          "error": 0
+        }
       },
       "file": "docs/review/repro/L2Q-empty-catch__orchestrationStore.ts__97_b461da99.repro.mjs",
       "spec": {
@@ -115,7 +135,12 @@
       "reason": "R106-C1 口径对齐后 --verify 判 fixed：该行命中已判有据静默（R101-C1：空 catch 体内写明理由 → 放行）→ 复现不成立。人工确认销账（非代码行为退化，红线未被抹平：无据空 catch 仍判 still-red）。",
       "verifyAt": {
         "state": "fixed",
-        "counts": { "entries": 5, "stillRed": 0, "fixed": 5, "error": 0 }
+        "counts": {
+          "entries": 5,
+          "stillRed": 0,
+          "fixed": 5,
+          "error": 0
+        }
       },
       "file": "docs/review/repro/L2Q-empty-catch__orchestrationStore.ts__100_2d394b7c.repro.mjs",
       "spec": {
@@ -127,6 +152,444 @@
         "symbol": "persist",
         "evidence": "catch () {}",
         "kind": "rule-hit"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__App.tsx__27_668e97ca",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：verifyManifest 实测 fixed（非 drifted）——该行不再命中 L2Q-empty-catch，复现不成立（与 R107-C1 同口径：判据不退、红线未抹平）。",
+      "verifyAt": {
+        "state": "fixed",
+        "detail": "该行不再命中 L2Q-empty-catch",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/L2Q-empty-catch__App.tsx__27_668e97ca.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/App.tsx",
+        "line": 27,
+        "symbol": "<anonymous>",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/App.tsx:27（<anonymous>）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__ComposerToolbar.tsx__45_5ce59237",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：verifyManifest 实测 fixed（非 drifted）——该行不再命中 L2Q-empty-catch，复现不成立（与 R107-C1 同口径：判据不退、红线未抹平）。",
+      "verifyAt": {
+        "state": "fixed",
+        "detail": "该行不再命中 L2Q-empty-catch",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/L2Q-empty-catch__ComposerToolbar.tsx__45_5ce59237.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/components/product/ComposerToolbar.tsx",
+        "line": 45,
+        "symbol": "savePrefs",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/components/product/ComposerToolbar.tsx:45（savePrefs）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__device-store.ts__115_506b717d",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：verifyManifest 实测 fixed（非 drifted）——该行不再命中 L2Q-empty-catch，复现不成立（与 R107-C1 同口径：判据不退、红线未抹平）。",
+      "verifyAt": {
+        "state": "fixed",
+        "detail": "该行不再命中 L2Q-empty-catch",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/L2Q-empty-catch__device-store.ts__115_506b717d.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/lib/device-store.ts",
+        "line": 115,
+        "symbol": "saveActiveSessionId",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/lib/device-store.ts:115（saveActiveSessionId）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__device-store.ts__30_316349df",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：verifyManifest 实测 fixed（非 drifted）——该行不再命中 L2Q-empty-catch，复现不成立（与 R107-C1 同口径：判据不退、红线未抹平）。",
+      "verifyAt": {
+        "state": "fixed",
+        "detail": "该行不再命中 L2Q-empty-catch",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/L2Q-empty-catch__device-store.ts__30_316349df.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/lib/device-store.ts",
+        "line": 30,
+        "symbol": "loadMapping",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/lib/device-store.ts:30（loadMapping）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__device-store.ts__41_2851f293",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：verifyManifest 实测 fixed（非 drifted）——该行不再命中 L2Q-empty-catch，复现不成立（与 R107-C1 同口径：判据不退、红线未抹平）。",
+      "verifyAt": {
+        "state": "fixed",
+        "detail": "该行不再命中 L2Q-empty-catch",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/L2Q-empty-catch__device-store.ts__41_2851f293.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/lib/device-store.ts",
+        "line": 41,
+        "symbol": "loadMapping",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/lib/device-store.ts:41（loadMapping）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__device-store.ts__50_ad550289",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：verifyManifest 实测 fixed（非 drifted）——该行不再命中 L2Q-empty-catch，复现不成立（与 R107-C1 同口径：判据不退、红线未抹平）。",
+      "verifyAt": {
+        "state": "fixed",
+        "detail": "该行不再命中 L2Q-empty-catch",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/L2Q-empty-catch__device-store.ts__50_ad550289.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/lib/device-store.ts",
+        "line": 50,
+        "symbol": "saveMapping",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/lib/device-store.ts:50（saveMapping）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__device-store.ts__98_3d72674d",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：verifyManifest 实测 fixed（非 drifted）——该行不再命中 L2Q-empty-catch，复现不成立（与 R107-C1 同口径：判据不退、红线未抹平）。",
+      "verifyAt": {
+        "state": "fixed",
+        "detail": "该行不再命中 L2Q-empty-catch",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/L2Q-empty-catch__device-store.ts__98_3d72674d.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/lib/device-store.ts",
+        "line": 98,
+        "symbol": "clearDeviceTokens",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/lib/device-store.ts:98（clearDeviceTokens）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__format.ts__49_413794f6",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：verifyManifest 实测 fixed（非 drifted）——该行不再命中 L2Q-empty-catch，复现不成立（与 R107-C1 同口径：判据不退、红线未抹平）。",
+      "verifyAt": {
+        "state": "fixed",
+        "detail": "该行不再命中 L2Q-empty-catch",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/L2Q-empty-catch__format.ts__49_413794f6.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/lib/format.ts",
+        "line": 49,
+        "symbol": "copyToClipboard",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/lib/format.ts:49（copyToClipboard）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__storage.ts__41_cbdf81da",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：verifyManifest 实测 fixed（非 drifted）——该行不再命中 L2Q-empty-catch，复现不成立（与 R107-C1 同口径：判据不退、红线未抹平）。",
+      "verifyAt": {
+        "state": "fixed",
+        "detail": "该行不再命中 L2Q-empty-catch",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/L2Q-empty-catch__storage.ts__41_cbdf81da.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/lib/storage.ts",
+        "line": 41,
+        "symbol": "sanitizeSettings",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/lib/storage.ts:41（sanitizeSettings）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__storage.ts__81_43e9391e",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：verifyManifest 实测 fixed（非 drifted）——该行不再命中 L2Q-empty-catch，复现不成立（与 R107-C1 同口径：判据不退、红线未抹平）。",
+      "verifyAt": {
+        "state": "fixed",
+        "detail": "该行不再命中 L2Q-empty-catch",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/L2Q-empty-catch__storage.ts__81_43e9391e.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/lib/storage.ts",
+        "line": 81,
+        "symbol": "clearStoredApiKey",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/lib/storage.ts:81（clearStoredApiKey）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__store.ts__35_0992c6e6",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：verifyManifest 实测 fixed（非 drifted）——该行不再命中 L2Q-empty-catch，复现不成立（与 R107-C1 同口径：判据不退、红线未抹平）。",
+      "verifyAt": {
+        "state": "fixed",
+        "detail": "该行不再命中 L2Q-empty-catch",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/L2Q-empty-catch__store.ts__35_0992c6e6.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/plugins/store.ts",
+        "line": 35,
+        "symbol": "persist",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/plugins/store.ts:35（persist）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "L2Q-empty-catch__useAgentStream.ts__145_3b3c485d",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：verifyManifest 实测 fixed（非 drifted）——该行不再命中 L2Q-empty-catch，复现不成立（与 R107-C1 同口径：判据不退、红线未抹平）。",
+      "verifyAt": {
+        "state": "fixed",
+        "detail": "该行不再命中 L2Q-empty-catch",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/L2Q-empty-catch__useAgentStream.ts__145_3b3c485d.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "client/src/hooks/useAgentStream.ts",
+        "line": 145,
+        "symbol": "<anonymous>",
+        "evidence": "catch () {}",
+        "kind": "rule-hit",
+        "claim": "L2Q-empty-catch @ client/src/hooks/useAgentStream.ts:145（<anonymous>）：该行不得再命中 L2Q-empty-catch（现在命中 = 复现成立）"
+      }
+    },
+    {
+      "slug": "Q2L-high-cyclomatic__JudgePanelModal.tsx__186_ed27bf58",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：实测仍红（Q2L-high-cyclomatic @ client/src/components/kernel/JudgePanelModal.tsx:186），但 review-baseline 同键 = 3（now = 3）→ delta 0，非本轮回归、不进 gate-debt 台账（台账只收 regression）→ 裁定为「基线内已知项，非回归」销账；仍红的度量义务留在 review-baseline 棘轮上，不因销账而消失。",
+      "verifyAt": {
+        "state": "still-red",
+        "detail": "cyclomatic=26（判据 < 16）",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/Q2L-high-cyclomatic__JudgePanelModal.tsx__186_ed27bf58.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "Q2L-high-cyclomatic",
+        "severity": "P2",
+        "file": "client/src/components/kernel/JudgePanelModal.tsx",
+        "line": 186,
+        "symbol": "<anonymous>",
+        "evidence": "cyclomatic=26 lines=126 depth=2",
+        "kind": "metric",
+        "metric": {
+          "name": "cyclomatic",
+          "thresholdKey": "HIGH_CYCLOMATIC",
+          "threshold": 16,
+          "op": "<"
+        },
+        "claim": "Q2L-high-cyclomatic @ client/src/components/kernel/JudgePanelModal.tsx:186（<anonymous>）：cyclomatic 必须 < 16（现在 ≥ 阈值 = 复现成立）"
+      }
+    },
+    {
+      "slug": "Q2L-high-cyclomatic__JudgePanelModal.tsx__368_92300c02",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：实测仍红（Q2L-high-cyclomatic @ client/src/components/kernel/JudgePanelModal.tsx:368），但 review-baseline 同键 = 3（now = 3）→ delta 0，非本轮回归、不进 gate-debt 台账（台账只收 regression）→ 裁定为「基线内已知项，非回归」销账；仍红的度量义务留在 review-baseline 棘轮上，不因销账而消失。",
+      "verifyAt": {
+        "state": "still-red",
+        "detail": "cyclomatic=16（判据 < 16）",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/Q2L-high-cyclomatic__JudgePanelModal.tsx__368_92300c02.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "Q2L-high-cyclomatic",
+        "severity": "P2",
+        "file": "client/src/components/kernel/JudgePanelModal.tsx",
+        "line": 368,
+        "symbol": "InsightView",
+        "evidence": "cyclomatic=16 lines=159 depth=3",
+        "kind": "metric",
+        "metric": {
+          "name": "cyclomatic",
+          "thresholdKey": "HIGH_CYCLOMATIC",
+          "threshold": 16,
+          "op": "<"
+        },
+        "claim": "Q2L-high-cyclomatic @ client/src/components/kernel/JudgePanelModal.tsx:368（InsightView）：cyclomatic 必须 < 16（现在 ≥ 阈值 = 复现成立）"
+      }
+    },
+    {
+      "slug": "Q2L-high-cyclomatic__JudgePanelModal.tsx__61_70782d06",
+      "closedAt": "2026-12-28T05:57:32.120Z",
+      "closedIn": "R109-C1",
+      "reason": "R109-C1 裁定销账：实测仍红（Q2L-high-cyclomatic @ client/src/components/kernel/JudgePanelModal.tsx:61），但 review-baseline 同键 = 3（now = 3）→ delta 0，非本轮回归、不进 gate-debt 台账（台账只收 regression）→ 裁定为「基线内已知项，非回归」销账；仍红的度量义务留在 review-baseline 棘轮上，不因销账而消失。",
+      "verifyAt": {
+        "state": "still-red",
+        "detail": "cyclomatic=23（判据 < 16）",
+        "counts": {
+          "entries": 15,
+          "stillRed": 3,
+          "fixed": 12,
+          "error": 0
+        }
+      },
+      "file": "docs/review/repro/Q2L-high-cyclomatic__JudgePanelModal.tsx__61_70782d06.repro.mjs",
+      "spec": {
+        "schema": "codelens-repro/v1",
+        "rule": "Q2L-high-cyclomatic",
+        "severity": "P2",
+        "file": "client/src/components/kernel/JudgePanelModal.tsx",
+        "line": 61,
+        "symbol": "JudgePanelModal",
+        "evidence": "cyclomatic=23 lines=66 depth=0",
+        "kind": "metric",
+        "metric": {
+          "name": "cyclomatic",
+          "thresholdKey": "HIGH_CYCLOMATIC",
+          "threshold": 16,
+          "op": "<"
+        },
+        "claim": "Q2L-high-cyclomatic @ client/src/components/kernel/JudgePanelModal.tsx:61（JudgePanelModal）：cyclomatic 必须 < 16（现在 ≥ 阈值 = 复现成立）"
       }
     }
   ]

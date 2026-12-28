@@ -37,8 +37,11 @@ describe('R107-C1 · 复现判据销账闭环（R105-C2 / R106-C2）', () => {
     const m = JSON.parse(readFileSync(realManifest, 'utf8')) as ManifestShape;
     expect(m.entries).toEqual([]);
     expect(Array.isArray(m.closed)).toBe(true);
-    expect(m.closed!.length).toBe(5);
-    for (const c of m.closed!) {
+    // R109-C1 起 closed 还会收本轮的 15 条孤儿裁定（同数组、按 closedIn 分组）→
+    // 本判据只管 R107-C1 这一组仍完整留痕（closed.length 总数另有 R109-C1 判据钉）。
+    const r107 = m.closed!.filter((c) => (c as { closedIn?: string }).closedIn === 'R107-C1');
+    expect(r107.length).toBe(5);
+    for (const c of r107) {
       expect(typeof c.slug).toBe('string');
       expect(String(c.reason ?? '')).toContain('R106-C1');
     }
