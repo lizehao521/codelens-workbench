@@ -88,6 +88,7 @@
 | 辅助探针 | `docs/review/_r123_{sum,fails,lines,blank,tail,eol,howmuch,trim,trim2,ratchet,ratchet_scan,wire_lines}.mjs` |
 | 全量原始读数 | `server/docs/review/_r123_full_vitest.json`（基线）、`server/docs/review/_r123_full_after.json`（改后） |
 | 主日志合并节 | 见下方「合并节（供主日志追加）」，由记录方合并进 `RSI-REVIEW-LOG-NEW.md` |
+| 提交 | `f7310e1`（6 文件精确路径，无既有脏文件被携带） |
 
 ## ⑦ 剩余 backlog
 
