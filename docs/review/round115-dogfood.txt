@@ -1,0 +1,13 @@
+# 轮 115 · 自用验用（R115-C1 · writeToBacklog 状态不变式）
+临时账本: C:\Users\Admin\AppData\Local\Temp\r115-dogfood-IwnqEV\backlog.json
+入口: server/src/services/agent/agent-finish.ts → finishRun（真实 run 收尾）
+
+① finishRun 收尾登记 → 条目数 = 2
+   状态分布 = {"agent_actionable":1,"candidate":1}
+   含 actionable 缺陷的条目数 = 1
+② 状态与事实不一致条目数 = 0
+③ writeToBacklog 并入后条目状态 = agent_actionable（期望 agent_actionable）
+   缺陷数 = 2，含 actionable = true
+④ 锁残留 = false
+
+pass = true

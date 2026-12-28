@@ -1,0 +1,19 @@
+{
+  "baseline": {
+    "total": 4588,
+    "passed": 4577,
+    "failed": 9,
+    "pending": 0
+  },
+  "current": {
+    "total": 4592,
+    "passed": 4581,
+    "failed": 9,
+    "pending": 0
+  },
+  "introducedCount": 0,
+  "fixedCount": 0,
+  "introduced": [],
+  "fixed": [],
+  "verdict": "PASS（引入红 0，基线豁免）"
+}
