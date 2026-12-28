@@ -1,0 +1,351 @@
+{
+  "schema": "codelens-cross-review/v1",
+  "generatedAt": "2026-12-28T05:48:06.881Z",
+  "commit": "eca05a9",
+  "branch": "main",
+  "mode": "scoped",
+  "base": null,
+  "projectLevel": false,
+  "scope": {
+    "requested": 1,
+    "matched": 1,
+    "files": [
+      "client/src/components/kernel/JudgePanelModal.tsx"
+    ]
+  },
+  "scopes": [
+    "server/src",
+    "client/src",
+    "desktop/main.cjs",
+    "desktop/lib"
+  ],
+  "filesScanned": 1,
+  "summary": {
+    "total": 11,
+    "bySeverity": {
+      "P0": 0,
+      "P1": 0,
+      "P2": 3,
+      "P3": 8
+    },
+    "byDirection": {
+      "logic->quality": 0,
+      "quality->logic": 11,
+      "cross": 0
+    },
+    "byRule": {
+      "Q2L-high-cyclomatic": {
+        "count": 3,
+        "severity": "P2",
+        "direction": "quality->logic",
+        "title": "函数圈复杂度过高"
+      },
+      "Q2L-boolean-chain": {
+        "count": 5,
+        "severity": "P3",
+        "direction": "quality->logic",
+        "title": "布尔表达式链过长（≥6 项）"
+      },
+      "Q2L-long-function": {
+        "count": 3,
+        "severity": "P3",
+        "direction": "quality->logic",
+        "title": "函数过长"
+      }
+    },
+    "silenced": 0,
+    "clusters": 9,
+    "mergedDuplicates": 2,
+    "multiRuleClusters": 2
+  },
+  "clusters": [
+    {
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 186,
+      "severity": "P2",
+      "rules": [
+        "Q2L-high-cyclomatic",
+        "Q2L-long-function"
+      ],
+      "count": 2,
+      "symbols": [
+        "<anonymous>"
+      ],
+      "direction": "quality->logic"
+    },
+    {
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 368,
+      "severity": "P2",
+      "rules": [
+        "Q2L-high-cyclomatic",
+        "Q2L-long-function"
+      ],
+      "count": 2,
+      "symbols": [
+        "InsightView"
+      ],
+      "direction": "quality->logic"
+    },
+    {
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 61,
+      "severity": "P2",
+      "rules": [
+        "Q2L-high-cyclomatic"
+      ],
+      "count": 1,
+      "symbols": [
+        "JudgePanelModal"
+      ],
+      "direction": "quality->logic"
+    },
+    {
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 114,
+      "severity": "P3",
+      "rules": [
+        "Q2L-boolean-chain"
+      ],
+      "count": 1,
+      "symbols": [
+        "<expr>"
+      ],
+      "direction": "quality->logic"
+    },
+    {
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 117,
+      "severity": "P3",
+      "rules": [
+        "Q2L-boolean-chain"
+      ],
+      "count": 1,
+      "symbols": [
+        "<expr>"
+      ],
+      "direction": "quality->logic"
+    },
+    {
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 118,
+      "severity": "P3",
+      "rules": [
+        "Q2L-boolean-chain"
+      ],
+      "count": 1,
+      "symbols": [
+        "<expr>"
+      ],
+      "direction": "quality->logic"
+    },
+    {
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 121,
+      "severity": "P3",
+      "rules": [
+        "Q2L-boolean-chain"
+      ],
+      "count": 1,
+      "symbols": [
+        "<expr>"
+      ],
+      "direction": "quality->logic"
+    },
+    {
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 122,
+      "severity": "P3",
+      "rules": [
+        "Q2L-boolean-chain"
+      ],
+      "count": 1,
+      "symbols": [
+        "<expr>"
+      ],
+      "direction": "quality->logic"
+    },
+    {
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 128,
+      "severity": "P3",
+      "rules": [
+        "Q2L-long-function"
+      ],
+      "count": 1,
+      "symbols": [
+        "RunsView"
+      ],
+      "direction": "quality->logic"
+    }
+  ],
+  "hotspots": [],
+  "findings": [
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "direction": "quality->logic",
+      "title": "函数圈复杂度过高",
+      "why": "圈复杂度 = 独立路径数。≥16 的函数分支组合爆炸，单测很难覆盖全部路径，逻辑缺陷密度显著更高。",
+      "suggestion": "按分支语义拆分纯函数，逐分支补边界用例。",
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 61,
+      "column": 1,
+      "symbol": "JudgePanelModal",
+      "evidence": "cyclomatic=23 lines=66 depth=0",
+      "silenced": false,
+      "fnKey": "client/src/components/kernel/JudgePanelModal.tsx#61"
+    },
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "direction": "quality->logic",
+      "title": "函数圈复杂度过高",
+      "why": "圈复杂度 = 独立路径数。≥16 的函数分支组合爆炸，单测很难覆盖全部路径，逻辑缺陷密度显著更高。",
+      "suggestion": "按分支语义拆分纯函数，逐分支补边界用例。",
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 186,
+      "column": 19,
+      "symbol": "<anonymous>",
+      "evidence": "cyclomatic=26 lines=126 depth=2",
+      "silenced": false,
+      "fnKey": "client/src/components/kernel/JudgePanelModal.tsx#128"
+    },
+    {
+      "rule": "Q2L-high-cyclomatic",
+      "severity": "P2",
+      "direction": "quality->logic",
+      "title": "函数圈复杂度过高",
+      "why": "圈复杂度 = 独立路径数。≥16 的函数分支组合爆炸，单测很难覆盖全部路径，逻辑缺陷密度显著更高。",
+      "suggestion": "按分支语义拆分纯函数，逐分支补边界用例。",
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 368,
+      "column": 1,
+      "symbol": "InsightView",
+      "evidence": "cyclomatic=16 lines=159 depth=3",
+      "silenced": false,
+      "fnKey": "client/src/components/kernel/JudgePanelModal.tsx#368"
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "direction": "quality->logic",
+      "title": "布尔表达式链过长（≥6 项）",
+      "why": "长 && / || 链的求值顺序与短路副作用很难心算，优先级/括号误写会造成条件恒真或恒假。",
+      "suggestion": "抽成具名布尔函数或拆成 if/else 阶梯。",
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 114,
+      "column": 10,
+      "symbol": "<expr>",
+      "evidence": "chain=7 !loading && !error && tab === 'runs' && (\n          <RunsView runs={runs} coverageThreshold={selfChe",
+      "silenced": false,
+      "fnKey": "client/src/components/kernel/JudgePanelModal.tsx#61"
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "direction": "quality->logic",
+      "title": "布尔表达式链过长（≥6 项）",
+      "why": "长 && / || 链的求值顺序与短路副作用很难心算，优先级/括号误写会造成条件恒真或恒假。",
+      "suggestion": "抽成具名布尔函数或拆成 if/else 阶梯。",
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 117,
+      "column": 10,
+      "symbol": "<expr>",
+      "evidence": "chain=7 !loading && !error && tab === 'self' && <SelfCheckView selfCheck={selfCheck} />",
+      "silenced": false,
+      "fnKey": "client/src/components/kernel/JudgePanelModal.tsx#61"
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "direction": "quality->logic",
+      "title": "布尔表达式链过长（≥6 项）",
+      "why": "长 && / || 链的求值顺序与短路副作用很难心算，优先级/括号误写会造成条件恒真或恒假。",
+      "suggestion": "抽成具名布尔函数或拆成 if/else 阶梯。",
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 118,
+      "column": 10,
+      "symbol": "<expr>",
+      "evidence": "chain=7 !loading && !error && tab === 'policy' && <PolicyView lessons={lessons} />",
+      "silenced": false,
+      "fnKey": "client/src/components/kernel/JudgePanelModal.tsx#61"
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "direction": "quality->logic",
+      "title": "布尔表达式链过长（≥6 项）",
+      "why": "长 && / || 链的求值顺序与短路副作用很难心算，优先级/括号误写会造成条件恒真或恒假。",
+      "suggestion": "抽成具名布尔函数或拆成 if/else 阶梯。",
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 121,
+      "column": 10,
+      "symbol": "<expr>",
+      "evidence": "chain=7 !loading && !error && tab === 'insight' && <InsightView />",
+      "silenced": false,
+      "fnKey": "client/src/components/kernel/JudgePanelModal.tsx#61"
+    },
+    {
+      "rule": "Q2L-boolean-chain",
+      "severity": "P3",
+      "direction": "quality->logic",
+      "title": "布尔表达式链过长（≥6 项）",
+      "why": "长 && / || 链的求值顺序与短路副作用很难心算，优先级/括号误写会造成条件恒真或恒假。",
+      "suggestion": "抽成具名布尔函数或拆成 if/else 阶梯。",
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 122,
+      "column": 10,
+      "symbol": "<expr>",
+      "evidence": "chain=7 !loading && !error && tab === 'trend' && <JudgeTrendView />",
+      "silenced": false,
+      "fnKey": "client/src/components/kernel/JudgePanelModal.tsx#61"
+    },
+    {
+      "rule": "Q2L-long-function",
+      "severity": "P3",
+      "direction": "quality->logic",
+      "title": "函数过长",
+      "why": "超过 90 行的函数通常同时承担多个职责，局部变量生命周期长、共享状态多，改一处易伤另一处。",
+      "suggestion": "按输入→计算→副作用三段拆分；拆分后补回归测试。",
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 128,
+      "column": 1,
+      "symbol": "RunsView",
+      "evidence": "lines=188 cyclomatic=3",
+      "silenced": false,
+      "fnKey": "client/src/components/kernel/JudgePanelModal.tsx#128"
+    },
+    {
+      "rule": "Q2L-long-function",
+      "severity": "P3",
+      "direction": "quality->logic",
+      "title": "函数过长",
+      "why": "超过 90 行的函数通常同时承担多个职责，局部变量生命周期长、共享状态多，改一处易伤另一处。",
+      "suggestion": "按输入→计算→副作用三段拆分；拆分后补回归测试。",
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 186,
+      "column": 19,
+      "symbol": "<anonymous>",
+      "evidence": "lines=126 cyclomatic=26",
+      "silenced": false,
+      "fnKey": "client/src/components/kernel/JudgePanelModal.tsx#128"
+    },
+    {
+      "rule": "Q2L-long-function",
+      "severity": "P3",
+      "direction": "quality->logic",
+      "title": "函数过长",
+      "why": "超过 90 行的函数通常同时承担多个职责，局部变量生命周期长、共享状态多，改一处易伤另一处。",
+      "suggestion": "按输入→计算→副作用三段拆分；拆分后补回归测试。",
+      "file": "client/src/components/kernel/JudgePanelModal.tsx",
+      "line": 368,
+      "column": 1,
+      "symbol": "InsightView",
+      "evidence": "lines=159 cyclomatic=16",
+      "silenced": false,
+      "fnKey": "client/src/components/kernel/JudgePanelModal.tsx#368"
+    }
+  ],
+  "silencedFindings": []
+}

@@ -1,0 +1,22 @@
+{
+  "round": 109,
+  "report": "docs/review/round109-full-vitest.json",
+  "baseline": "docs/review/round108-full-vitest.json",
+  "files": 602,
+  "numTotalTests": 4561,
+  "numPassedTests": 4550,
+  "numFailedTests": 9,
+  "numPendingTests": 2,
+  "baselineCounts": { "files": 601, "numTotalTests": 4555, "numPassedTests": 4544, "numFailedTests": 9, "numPendingTests": 2 },
+  "delta": { "tests": 6, "passed": 6, "failed": 0, "pending": 0 },
+  "introducedRed": 0,
+  "failedFiles": [
+    "version-ssot-check.test.ts",
+    "playbook-injection.test.ts",
+    "check-defects.test.ts",
+    "check-doc-figures.test.ts",
+    "check-review-independence.test.ts"
+  ],
+  "failedIdenticalToBaseline": true,
+  "note": "9 条 failed 与轮 108 基线同名同序（浅克隆缺 tag / 版本 SSOT / 文档数字台账）→ 基线豁免；+6 例全部来自本轮新判据 repro-orphan-adjudicated.test.ts（6 tests 全绿）"
+}

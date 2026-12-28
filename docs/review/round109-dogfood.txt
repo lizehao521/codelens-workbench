@@ -1,0 +1,10 @@
+[PASS] ① closed=20 / entries=0 — closed=20 entries=0 countsAfterClose={"entries":0,"stillRed":0,"fixed":0,"error":0}
+[PASS] ② 孤儿=0 — disk=20 orphans=[]
+[PASS] ③ --verify exit 0 / counts 全 0 — exit=0 counts={"entries":0,"stillRed":0,"fixed":0,"error":0}
+[PASS] ④ --coverage stale 0 / manifestKeys 0 — exit=0 totals={"blocking":0,"covered":0,"uncovered":0,"ratio":1,"manifestEntries":0,"manifestKeys":0,"staleManifestKeys":0,"unsupportedBlocking":0,"coverable":0,"coverableCovered":0,"coverableRatio":1}
+[PASS] ⑤ --reconcile unchanged=true — exit=0 unchanged=true counts={"added":0,"grown":0,"shrunk":0,"cleared":0}
+[PASS] ⑥ 12 fixed / 3 still-red，still-red 理由写清「基线」「非回归」 — fixed=12 stillRed=3 reasonsOk=true
+[PASS] ⑦ 3 条 still-red 在 baseline 同键 = 3（delta 0 → 非回归） — baseline=3 now=3 delta=0
+[PASS] ⑧ 反向探针：无据空 catch 仍判 still-red（判别力在） — counts={"entries":1,"stillRed":1,"fixed":0,"error":0} state=still-red
+[PASS] ⑨ 20 份判据全部入库（未跟踪 0） — untracked=[]
+FAIL=0/9
