@@ -19,7 +19,7 @@ import type { BudgetHit } from './loop-budget.js';
 import type { RunStateService } from './run-state.service.js';
 import type { CheckpointService } from '../tx/checkpoint.service.js';
 import type { ApprovalService } from './approval.service.js';
-import { scanRunForDefects, writeToBacklog } from '../rsi/defect-registrar.js';
+import { scanRunForDefects, writeToBacklog, promoteAgentActionable } from '../rsi/defect-registrar.js';
 import { getFatalStats } from '../../utils/fatal-stats.js';
 
 /** 收口所需的最小依赖面（只读 deps 子集）。 */
@@ -129,6 +129,18 @@ export function finishRun(
         });
         if (defects.length === 0) return;
         const written = writeToBacklog(defects);
+        // R114-C1 接线：登记完立即转正。原来只调 writeToBacklog，条目永远停在
+        // status='candidate'，promoteAgentActionable 全仓无调用方（已写未接线）——
+        // 内循环的 agent_actionable 入口因此从未被点亮。转正失败不阻断主流程，
+        // 但必须留痕（否则「条目为什么还是 candidate」在运行时无法回答）。
+        try {
+          const promoted = promoteAgentActionable();
+          if (promoted === false) {
+            console.warn('[defect-registrar] 转正写盘失败（条目仍是 candidate，账本未谎报）');
+          }
+        } catch (pe) {
+          console.warn('[defect-registrar] 转正流程异常:', pe instanceof Error ? pe.message : pe);
+        }
         // 两线边界：内核记账不进产品线的 delta 文本流——那段文本会被写进 messages 表，
         // 成为下一轮 prompt 的一部分。成功登记的事实由 backlog 文件本身承载（账本即回执）。
         // 扫描数 ≠ 登记数时留痕：写盘失败或去重都会让两者不等，静默会让审计面撒谎。

@@ -18,7 +18,21 @@ import type { RunStateData } from '../../types/run-state.js';
 import { readBacklogFrom, withBacklogLock, writeBacklogAtomic } from './backlog-store.js';
 
 const SERVER = fileURLToPath(new URL('../../..', import.meta.url));
-const BACKLOG_PATH = path.resolve(SERVER, '..', '.self-upgrade', 'backlog.json');
+
+/**
+ * 默认账本路径（**调用期**求值，不是模块加载期常量）。
+ *
+ * 为什么必须调用期求值：`CODELENS_DEFECT_BACKLOG` 是给判据 / 自用验用注入临时账本用的，
+ * 而 vitest 会在测试文件 `import` 之后才设 env —— 若路径在模块加载期就固化成常量，
+ * 注入永远不生效，判据只能写生产账本（`.self-upgrade/`，禁写区）或读到空账本。
+ * 缺省（env 未设）仍是生产路径，生产行为不变。
+ */
+function defaultBacklogPath(): string {
+  const override = process.env.CODELENS_DEFECT_BACKLOG;
+  return override && override.length > 0
+    ? override
+    : path.resolve(SERVER, '..', '.self-upgrade', 'backlog.json');
+}
 
 // ── 缺陷类型 ──
 
@@ -181,7 +195,7 @@ export function scanRunForDefects(
 
 /** 读默认路径的 backlog。委托 readBacklogFrom，避免两份解析逻辑各自漂移。 */
 function readBacklog(): BacklogFile {
-  return readBacklogFrom(BACKLOG_PATH);
+  return readBacklogFrom(defaultBacklogPath());
 }
 
 /**
@@ -190,7 +204,7 @@ function readBacklog(): BacklogFile {
  */
 export function writeToBacklog(
   defects: DefectRecord[],
-  backlogPath: string = BACKLOG_PATH,
+  backlogPath: string = defaultBacklogPath(),
 ): string[] {
   if (defects.length === 0) return [];
   // FIX(H)：整个 read→改→write 在锁内串行，避免并发收尾相互覆盖丢记录。
@@ -240,7 +254,7 @@ export function writeToBacklog(
  * 整体覆写，把先写者刚登记的缺陷静默丢弃（账本丢条）。
  */
 export function promoteAgentActionable(
-  backlogPath: string = BACKLOG_PATH,
+  backlogPath: string = defaultBacklogPath(),
 ): number | false {
   return withBacklogLock(backlogPath, () => {
     const backlog = readBacklogFrom(backlogPath);
