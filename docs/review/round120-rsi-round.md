@@ -29,7 +29,7 @@
 
 | 编号 | 类型 | 来源 | 位置 | 验收判据 | 提交 | 状态 |
 |---|---|---|---|---|---|---|
-| R120-C1 | 增强 | 闸三问#（红闸门解除阻塞） | 新判据 `server/tests/scripts/reanchor-missing-unblock.test.ts`（5 例）；`scripts/reanchor-baseline.mjs` 增 `--apply-drop-missing`（+ 审计 `missingDelta` + `--check` 处置提示）；`--self-test` 补 drop-missing 自证 | 判据 5 例红→绿 + 自证仍绿 + 行数棘轮 0 越线 + 全量引入红 0 | 见 §⑥ | **验收绿** |
+| R120-C1 | 增强 | 闸三问#（红闸门解除阻塞） | 新判据 `server/tests/scripts/reanchor-missing-unblock.test.ts`（5 例）；`scripts/reanchor-baseline.mjs` 增 `--apply-drop-missing`（+ 审计 `missingDelta` + `--check` 处置提示）；`--self-test` 补 drop-missing 自证 | 判据 5 例红→绿 + 自证仍绿 + 行数棘轮 0 越线 + 全量引入红 0 | **ea191c4** | **验收绿** |
 | R120-C2（新立） | 修复 | 验用踩到 | `scripts/reanchor-baseline.mjs` 用 `REPO_ROOT` 解析 root，`cwd` 不生效 → 漏传 `--root=` 会误写真实 baseline | 待办（本轮验用已踩到并回滚） | — | 待办 |
 | R120-C3（新立） | 核查 | 前提复核 | drift 25 条从未重锚（`R58-M-C14` 治理债）→ 围栏 `check-self-upgrade` 恒 exit 1 | 待办（需人裁决：重锚 or 拆围栏） | — | 待办 |
 
@@ -84,7 +84,7 @@ typecheck **0** · 行数棘轮 **PASS**（1741 文件 / 0 越线）· 全量 vi
 - 判据 `server/tests/scripts/reanchor-missing-unblock.test.ts`（新增，5 例）
 - 改动 `scripts/reanchor-baseline.mjs`（`--apply-drop-missing` + 审计 `missingDelta` + `--check` 处置提示 + `--self-test` 第 5 段）
 - 脚本 `server/scripts/_r120_{probe1..6,grep,vsum,vdiff,vdiff2,dogfood}.mjs`
-- 提交：见下（精确路径，无脏文件被携带）
+- **提交 2 个**：`ea191c4`（2 文件 · R120-C1 实现与判据）· `9ce0ab4`（19 文件 · 记录与证据）；均为精确路径，无脏文件被携带
 
 ---
 
