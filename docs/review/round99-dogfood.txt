@@ -1,0 +1,7 @@
+OK   真仓 R5 :: exit=0 R5=PASS msg=7 张 D2 记录四件齐（红队身份 / 红队分数 / 蓝军分数 / 逐击处置 + 权限面清单）
+OK   CRLF 完整记录 :: exit=0
+OK   CRLF 删分数必须红 :: exit=1 :: R5 1 张 D2 记录不合规
+OK   LF 完整记录 :: exit=0
+OK   CRLF 与 LF 判决一致 :: crlf=0 lf=0
+
+FAIL=0/5

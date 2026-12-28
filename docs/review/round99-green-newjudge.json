@@ -1,0 +1,23 @@
+{
+  "total": 4,
+  "passed": 4,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "① 闸的读入口归一换行（\r\n / \r → \n），不是给每条正则打补丁",
+      "status": "passed"
+    },
+    {
+      "name": "② 真仓读数转绿：R5 不再是 FAIL（7 张 D2 记录四件齐）",
+      "status": "passed"
+    },
+    {
+      "name": "③ 反向探针：真删掉字段 → 闸仍必须 FAIL（归一换行 ≠ 不判了）",
+      "status": "passed"
+    },
+    {
+      "name": "④ 判别力自证：同一份记录 CRLF / LF 两种编码下判决必须一致",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,148 @@
+{
+  "round": 99,
+  "picked": "R99-C1",
+  "R84_C1": {
+    "count": 10,
+    "kinds": [
+      "invalid_args",
+      "not_found",
+      "security",
+      "timeout",
+      "rate_limit",
+      "network",
+      "upstream",
+      "mcp",
+      "circuit_open",
+      "internal"
+    ],
+    "lockedDocClaim": true,
+    "blockedBy": "需人决策（ADR-023 契约变更）"
+  },
+  "R83_C5": {
+    "trackedDirty": 20,
+    "untracked": 663,
+    "blockedBy": "需权限侧（提交/丢弃）"
+  },
+  "R98_C2": {
+    "studioTracked": false,
+    "blockedBy": "需权限侧"
+  },
+  "env": {
+    "shallow": "true",
+    "revCount": 50,
+    "localTags": [
+      "v2.86.7",
+      "v2.87.0",
+      "v2.88.0",
+      "v2.88.1",
+      "v2.88.2",
+      "v2.88.3",
+      "v2.88.4",
+      "v2.88.5",
+      "v2.88.6",
+      "v2.88.7"
+    ]
+  },
+  "R99_G1": {
+    "fixedTotal": 48,
+    "missingTagCount": 26,
+    "missingTagIds": [
+      "R2-C1b:v2.80.1",
+      "R4-A-C1:v2.82.1",
+      "R4-A-C2:v2.82.1",
+      "R4-B-C1:v2.83.0",
+      "R4-B-C2:v2.83.0",
+      "R4-B-C3:v2.85.1",
+      "R6-C1:v2.84.0",
+      "R6-C2:v2.84.0",
+      "R6-C3:v2.84.0",
+      "R7-C1:v2.85.0",
+      "R7-C2:v2.85.0",
+      "R7-C3:v2.85.0",
+      "K-01:v2.83.0",
+      "K-02:v2.86.0",
+      "R9-RA-C1:v2.86.1",
+      "R9-RA-C2:v2.86.1",
+      "R9-RA-C3:v2.86.1",
+      "R9-RB-C3:v2.86.4",
+      "R9-RB-C5:v2.86.5",
+      "R9-RB-C6:v2.86.2",
+      "R9-RA-C4:v2.86.3",
+      "R9-RA-C6:v2.86.1",
+      "R9-RA-C8:v2.86.5",
+      "R9-RB-C8:v2.86.5",
+      "R9-RB-C10:v2.86.5",
+      "R9-RB-C13:v2.86.4"
+    ],
+    "rootCause": "本地浅克隆（shallow=true，50 提交 / 10 tag 自 v2.86.7）→ 26 条 fixed_in 的 tag 不在本地",
+    "dataIsCorrect": true,
+    "gateInCi": "npm run check:defects (.github/workflows/ci.yml:99)",
+    "verdict": "本地环境事实，不是数据缺陷；改 defects.jsonl 抹掉 = 假绿（否决）"
+  },
+  "R99_G2": {
+    "d2Records": [
+      {
+        "tag": "v2.88.1",
+        "crlf": true,
+        "headingRaw": "## 1. 红队身份\r",
+        "headingMatchesCheckerRegex": false,
+        "headingMatchesAfterNormalize": true
+      },
+      {
+        "tag": "v2.88.2",
+        "crlf": true,
+        "headingRaw": "## 1. 红队身份\r",
+        "headingMatchesCheckerRegex": false,
+        "headingMatchesAfterNormalize": true
+      },
+      {
+        "tag": "v2.88.3",
+        "crlf": true,
+        "headingRaw": "## 1. 红队身份\r",
+        "headingMatchesCheckerRegex": false,
+        "headingMatchesAfterNormalize": true
+      },
+      {
+        "tag": "v2.88.4",
+        "crlf": true,
+        "headingRaw": "## 红队身份\r",
+        "headingMatchesCheckerRegex": false,
+        "headingMatchesAfterNormalize": true
+      },
+      {
+        "tag": "v2.88.5",
+        "crlf": true,
+        "headingRaw": "## 红队身份\r",
+        "headingMatchesCheckerRegex": false,
+        "headingMatchesAfterNormalize": true
+      },
+      {
+        "tag": "v2.88.6",
+        "crlf": true,
+        "headingRaw": "## 红队身份\r",
+        "headingMatchesCheckerRegex": false,
+        "headingMatchesAfterNormalize": true
+      },
+      {
+        "tag": "v2.88.7",
+        "crlf": true,
+        "headingRaw": "## 红队身份\r",
+        "headingMatchesCheckerRegex": false,
+        "headingMatchesAfterNormalize": true
+      }
+    ],
+    "crlfCount": 7,
+    "regexFailCount": 7,
+    "regexOkAfterNormalize": 7,
+    "checkerNormalizesNewlines": false,
+    "checkerReadSites": 1,
+    "gateInCi": "npm run check:review-independence (.github/workflows/ci.yml:92)",
+    "verdict": "判据自身读入未归一换行 → CRLF 仓库上恒假红（内容四件齐，被正则吃掉）"
+  },
+  "R99_G3": {
+    "envTracked": false,
+    "blockedBy": "硬约束 1：禁止写 .env*",
+    "gateInCi": "node scripts/check-eval-config.mjs (.github/workflows/ci.yml:239)",
+    "verdict": "本地环境文件差异，CI 无此文件 → 不阻塞；权限侧处置"
+  }
+}

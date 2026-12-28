@@ -1,0 +1,24 @@
+{
+  "note": "首跑红读数（闸未修时，tmp 目录被清理后按实测记录）：total=4 passed=1 failed=3；红在 ①②④（③ 反向探针本来就该绿）",
+  "total": 4,
+  "passed": 1,
+  "failed": 3,
+  "cases": [
+    {
+      "name": "① 闸的读入口归一换行",
+      "status": "failed"
+    },
+    {
+      "name": "② 真仓读数转绿：R5 不再是 FAIL",
+      "status": "failed"
+    },
+    {
+      "name": "③ 反向探针：真删掉字段 → 闸仍必须 FAIL",
+      "status": "passed"
+    },
+    {
+      "name": "④ 判别力自证：CRLF / LF 判决一致",
+      "status": "failed"
+    }
+  ]
+}
