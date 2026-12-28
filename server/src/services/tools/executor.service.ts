@@ -191,7 +191,8 @@ export class ToolExecutor {
       const results = await Promise.all(chunk.map(async (item) => {
         const reserved = await this.deps.budgetAuthority?.reserveForTool(item.toolCall.session_id, item.definition.name, item.args); // R34-C2：执行前原子预扣（无账本/未注入 → 照常执行）
         if (reserved === false) return this.budgetDeniedOutcome(item);
-        const outcome = await this.executeOne(item, signal).catch(async (err) => { await this.deps.budgetAuthority?.refundForTool(item.toolCall.session_id, item.definition.name, item.args); throw err; }); // R36-C3：executeOne 抛错（无结算结局）→ 退回预扣，避免悬空扣费
+        const refund = async (err: unknown): Promise<never> => { await this.deps.budgetAuthority?.refundForTool(item.toolCall.session_id, item.definition.name, item.args); throw err; }; // R36-C3：抛错即退回预扣。
+        const outcome = await this.executeOne(item, signal).catch(refund);
         if (outcome?.notExecuted) await this.deps.budgetAuthority?.refundForTool(item.toolCall.session_id, item.definition.name, item.args); // R35-C3：预扣后未真正执行 → 退回
         return outcome;
       }));

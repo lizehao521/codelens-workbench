@@ -229,6 +229,7 @@ function main() {
           column: h.column || 1,
           symbol: h.symbol || '<expr>',
           evidence: h.evidence || '',
+          silenced: h.silenced === true,
         });
       }
     }
@@ -236,15 +237,18 @@ function main() {
   for (const r of RULES_A) addFrom(r, 'logic->quality');
   for (const r of RULES_B) addFrom(r, 'quality->logic');
 
+  // R101-C1：有据静默命中单独留痕（不进 gate 复算）；active 与 findings 同一数组——分家会让 gate 漏掉循环依赖与热点（假绿）。
+  const silencedFindings = findings.filter((f) => f.silenced === true);
+  const active = findings.filter((f) => f.silenced !== true);
   // 项目级：循环依赖（只在全量模式跑；changed/scoped 模式跳过避免噪声与范围外误报）
   if (!changedMap && !scopedList) {
-    for (const f of analyzeImportCycles(contexts)) findings.push(f);
+    for (const f of analyzeImportCycles(contexts)) active.push(f);
   }
 
   // ── 交叉：同一函数同时命中两个方向 ───────────────────────────────────────
   const fnIndex = buildFunctionIndex(contexts, ts);
   const byFn = new Map();
-  for (const f of findings) {
+  for (const f of active) {
     const fn = locateFunction(fnIndex.get(f.file) || [], f.line);
     if (!fn) continue;
     f.fnKey = `${f.file}#${fn.startLine}`;
@@ -256,22 +260,16 @@ function main() {
   for (const [key, v] of byFn) {
     if (v.a.length > 0 && v.b.length > 0) {
       hotspots.push({
-        key,
-        file: v.fn.file,
-        symbol: v.fn.name,
-        startLine: v.fn.startLine,
-        cyclomatic: v.fn.metrics.cyclomatic,
-        maxDepth: v.fn.metrics.maxDepth,
-        lineCount: v.fn.metrics.lineCount,
-        aRules: [...new Set(v.a)],
-        bRules: [...new Set(v.b)],
+        key, file: v.fn.file, symbol: v.fn.name, startLine: v.fn.startLine,
+        cyclomatic: v.fn.metrics.cyclomatic, maxDepth: v.fn.metrics.maxDepth, lineCount: v.fn.metrics.lineCount,
+        aRules: [...new Set(v.a)], bRules: [...new Set(v.b)],
         score: v.fn.metrics.cyclomatic * (v.a.length + v.b.length),
       });
     }
   }
   hotspots.sort((x, y) => y.score - x.score);
   for (const h of hotspots) {
-    findings.push({
+    active.push({
       rule: 'X2L-cross-hotspot',
       severity: 'P1',
       direction: 'cross',
@@ -289,12 +287,12 @@ function main() {
 
   // ── 汇总 ────────────────────────────────────────────────────────────────
   const SEV_ORDER = { P0: 0, P1: 1, P2: 2, P3: 3 };
-  findings.sort((a, b) => (SEV_ORDER[a.severity] - SEV_ORDER[b.severity]) || a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line);
+  active.sort((a, b) => (SEV_ORDER[a.severity] - SEV_ORDER[b.severity]) || a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line);
 
   const bySeverity = { P0: 0, P1: 0, P2: 0, P3: 0 };
   const byDirection = { 'logic->quality': 0, 'quality->logic': 0, cross: 0 };
   const byRule = {};
-  for (const f of findings) {
+  for (const f of active) {
     bySeverity[f.severity] = (bySeverity[f.severity] || 0) + 1;
     byDirection[f.direction] = (byDirection[f.direction] || 0) + 1;
     if (!byRule[f.rule]) byRule[f.rule] = { count: 0, severity: f.severity, direction: f.direction, title: f.title || '' };
@@ -304,8 +302,10 @@ function main() {
 
   // R53-C1：评审合并层（judge）—— 按 (file,line) 把 findings 聚簇。只进 report/md/控制台，
   // 不改 gate 口径（gate 仍按 rule+file 与基线比较；拿簇比基线会把多行折叠成 1 簇 = 放宽闸门）。
+  // R101-C1：聚簇必须在所有 push 完成后（含循环依赖与交叉热点），且 findings 与 active 同源。
+  findings.length = 0;
+  findings.push(...active);
   const merged = mergeFindings(findings);
-
   const meta = gitMeta();
   const report = {
     schema: 'codelens-cross-review/v1',
@@ -321,19 +321,18 @@ function main() {
     scopes: SCAN_SCOPES,
     filesScanned: contexts.length,
     summary: {
-      total: findings.length, bySeverity, byDirection, byRule,
+      total: active.length, bySeverity, byDirection, byRule, silenced: silencedFindings.length,
       clusters: merged.stats.clusters, mergedDuplicates: merged.stats.merged, multiRuleClusters: merged.stats.multi,
     },
     clusters: merged.clusters,
     hotspots: hotspots.slice(0, Math.max(ARGS.top, 20)),
-    findings,
+    findings: active, silencedFindings,
   };
-
   // ── 门禁 ────────────────────────────────────────────────────────────────
   let gateResult = null;
   if (ARGS.updateBaseline) {
     const byRuleFile = {};
-    for (const f of findings) {
+    for (const f of active) {
       if (!byRuleFile[f.rule]) byRuleFile[f.rule] = {};
       byRuleFile[f.rule][f.file] = (byRuleFile[f.rule][f.file] || 0) + 1;
     }
@@ -345,10 +344,10 @@ function main() {
       byRuleFile,
     };
     writeFileSync(BASELINE_PATH, JSON.stringify(baseline, null, 2) + '\n');
-    console.log(`[baseline] 已写入 ${relative(ROOT, BASELINE_PATH)}（${findings.length} 条）`);
+    console.log(`[baseline] 已写入 ${relative(ROOT, BASELINE_PATH)}（${active.length} 条）`);
   }
   if (ARGS.gate) {
-    gateResult = runGate(findings, byRule, ARGS);
+    gateResult = runGate(active, byRule, ARGS);
     report.gate = gateResult;
   }
 
@@ -369,7 +368,7 @@ function main() {
 
   if (!ARGS.quiet) {
     console.log(`\n=== 双向审查（${report.mode}）${contexts.length} 文件 ===`);
-    console.log(`合计 ${findings.length} 条：P0=${bySeverity.P0} P1=${bySeverity.P1} P2=${bySeverity.P2} P3=${bySeverity.P3}`);
+    console.log(`合计 ${active.length} 条：P0=${bySeverity.P0} P1=${bySeverity.P1} P2=${bySeverity.P2} P3=${bySeverity.P3}`);
     console.log(`方向：逻辑→质量 ${byDirection['logic->quality']} ｜ 质量→逻辑 ${byDirection['quality->logic']} ｜ 交叉热点 ${byDirection.cross}`);
     console.log(`合并层：${merged.stats.findings} 条 finding → ${merged.stats.clusters} 簇（同行多规则 ${merged.stats.multi} 簇；合并掉 ${merged.stats.merged} 条复读）`);
     const rows = Object.entries(byRule).sort((a, b) => b[1].count - a[1].count);

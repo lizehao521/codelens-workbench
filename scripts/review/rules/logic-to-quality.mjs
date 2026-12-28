@@ -9,15 +9,15 @@
  */
 
 const VALID_TYPEOF = new Set(['undefined', 'object', 'boolean', 'number', 'string', 'function', 'symbol', 'bigint']);
+/** R101-C1：空 catch 体写明理由（含非空注释）→ 放行；空白/只有分隔符 → 仍判 P1。 */
+export function hasSilenceJustification(blockText) {
+  const inner = String(blockText ?? '').replace(/^[\s{]*/, '').replace(/[\s}]*$/, '');
+  if (inner.length === 0) return false;
+  const strip = (m, c) => (m.replace(c, '').length > 0 ? 'X' : '');
+  return /X/.test(inner.replace(/\/\*[\s\S]*?\*\//g, (m) => strip(m, /[/*\s]/g)).replace(/\/\/[^\n]*/g, (m) => strip(m, /[//\s]/g)));
+}
 
-const ASSIGN_OPS = new Set([
-  'EqualsToken', 'PlusEqualsToken', 'MinusEqualsToken', 'AsteriskEqualsToken',
-  'AsteriskAsteriskEqualsToken', 'SlashEqualsToken', 'PercentEqualsToken',
-  'LessThanLessThanEqualsToken', 'GreaterThanGreaterThanEqualsToken',
-  'GreaterThanGreaterThanGreaterThanEqualsToken', 'AmpersandEqualsToken',
-  'BarEqualsToken', 'CaretEqualsToken', 'AmpersandAmpersandEqualsToken',
-  'BarBarEqualsToken', 'QuestionQuestionEqualsToken',
-]);
+const ASSIGN_OPS = new Set(['EqualsToken', 'PlusEqualsToken', 'MinusEqualsToken', 'AsteriskEqualsToken', 'AsteriskAsteriskEqualsToken', 'SlashEqualsToken', 'PercentEqualsToken', 'LessThanLessThanEqualsToken', 'GreaterThanGreaterThanEqualsToken', 'GreaterThanGreaterThanGreaterThanEqualsToken', 'AmpersandEqualsToken', 'BarEqualsToken', 'CaretEqualsToken', 'AmpersandAmpersandEqualsToken', 'BarBarEqualsToken', 'QuestionQuestionEqualsToken']);
 
 function funcSymbol(entry, ts) {
   for (let i = entry.ancestors.length - 1; i >= 0; i--) {
@@ -47,9 +47,9 @@ export const RULES = [
       const out = [];
       const { ts, nodes } = ctx;
       for (const e of nodes) {
-        if (ts.isCatchClause(e.node) && e.node.block.statements.length === 0) {
-          out.push({ ...lineCol(ctx, e.node), symbol: funcSymbol(e, ts), evidence: 'catch () {}' });
-        }
+        if (!ts.isCatchClause(e.node) || e.node.block.statements.length !== 0) continue;
+        const silenced = hasSilenceJustification(e.node.block.getText(ctx.sf));
+        out.push({ ...lineCol(ctx, e.node), symbol: funcSymbol(e, ts), evidence: silenced ? 'catch () { /* 有据 */ }' : 'catch () {}', silenced });
       }
       return out;
     },
