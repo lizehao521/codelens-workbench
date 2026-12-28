@@ -44,3 +44,29 @@ export function resolveServerEntryPaths(
   }
   return { command: entry.command, args, env, cwd };
 }
+
+/**
+ * spawn 入口的完整形态：在解析后的 entry 之上叠一层被 scrub 过的父进程环境。
+ *
+ * 为什么把这两步合在一处：`mcp-manager.service.ts` 是行数棘轮闸盯着的存量文件
+ * （上限 358 行），接线时在它里面写「解析 + 合并 env」的样板会越线（R122-C1 实测
+ * 362 行 > 358）。把这段机械样板收进本模块，管理器里只剩一次调用 —— 接线仍在
+ * 管理器里（可静态查证），行数不涨。
+ *
+ * 合并顺序刻意固定：`scrubEnv(process.env)` 在下、`entry.env` 在上 —— 配置里的值
+ * 覆盖进程环境，与改动前的 `{ ...scrubEnv(process.env), ...config.env }` 逐键等价。
+ */
+export function resolveSpawnEntry(
+  config: Pick<McpServerConfig, 'command' | 'args' | 'env' | 'cwd'>,
+  scrubEnv: (env: NodeJS.ProcessEnv) => Record<string, string>,
+  parentEnv: NodeJS.ProcessEnv = process.env,
+  baseCwd: string = process.cwd(),
+): { command: string; args: string[]; env: Record<string, string>; cwd: string } {
+  const resolved = resolveServerEntryPaths(config, baseCwd);
+  return {
+    command: resolved.command,
+    args: resolved.args,
+    env: { ...scrubEnv(parentEnv), ...resolved.env },
+    cwd: resolved.cwd ?? baseCwd,
+  };
+}
