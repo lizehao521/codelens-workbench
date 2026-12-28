@@ -1,0 +1,7 @@
+{
+  "files": [
+    "scripts/review/cross-review.mjs",
+    "scripts/review/rules/logic-to-quality.mjs"
+  ],
+  "limit": 300
+}

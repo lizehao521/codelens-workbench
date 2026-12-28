@@ -1,0 +1,19 @@
+① 闸门本体：--gate 阻断项 1 → 0（P0/P1 阈值）
+   before: X2L-cross-hotspot server/src/services/tools/executor.service.ts 2->3
+   after : （无）
+PASS ① --gate 由 FAIL → PASS，阻断项 1 → 0
+② 不洗绿：基线文件未被改写（baseline JSON 原样）
+PASS ② gate 口径未变（failOn=P0,P1）
+③ 规则仍活着：全仓 Q2L-long-line 70 → 69
+PASS ③ Q2L-long-line 规则未被整体关掉
+④ 该文件超长行：5 → 4（应 5 → 4）
+PASS ④ executor.service.ts 超长行 5 → 4
+⑤ 该文件交叉热点：3 → 2（应 3 → 2）
+   before: executeBatch@L185 | executeOne@L211 | runAndRecord@L504
+   after : executeOne@L216 | runAndRecord@L509
+PASS ⑤ 交叉热点 3 → 2（新增的 executeBatch 消失，executeOne/runAndRecord 保留）
+⑥ 既有信号保留：executeOne / runAndRecord 热点仍在 = true
+PASS ⑥ 既有两条热点（executeOne/runAndRecord）未被误伤
+⑦ 规则计数差异：X2L-cross-hotspot: 7 → 6 | Q2L-long-line: 70 → 69
+PASS ⑦ 变化的只有 Q2L-long-line(−1) 与 X2L-cross-hotspot(−1)（拆行不外溢）
+FAIL=0/7
