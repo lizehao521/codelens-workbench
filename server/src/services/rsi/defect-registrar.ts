@@ -226,10 +226,17 @@ export function writeToBacklog(
         }
         existing.updatedAt = Math.max(existing.updatedAt, now);
         written.push(existing.id);
-        // R115-C1：并入后必须重新评估状态——条目里可能刚出现 agentActionable=true 的缺陷，
+        // R115-C1 / R116-C1：并入后必须重新评估状态——条目里可能刚出现 agentActionable=true 的缺陷，
         // 而 status 仍是 candidate（状态是「一次性快照」而非不变式）。不重新评估就会留下
         // 「状态与事实不一致」的条目：账本说它是候选，内容说它可喂给 Agent。
-        if (existing.status === 'candidate' && existing.defects.some((d) => d.agentActionable)) {
+        //
+        // R116-C1 修正：转正判据只看**本次并入的缺陷**（`defect`），不看条目里已有的事实。
+        // 原来写 `existing.defects.some(d => d.agentActionable)` 会扫到**新建条目**里的
+        // actionable 缺陷——那是既有契约（新建条目永不转正，由 promoteAgentActionable 负责），
+        // 于是再并入一条**非 actionable** 缺陷也会把条目无条件转正（状态谎报，且
+        // promoteAgentActionable 只处理 candidate，再也看不见它）。
+        // 实测见 `scripts/_r116_probe.mjs` C 段；判据见 promote-source-invariant.test.ts。
+        if (existing.status === 'candidate' && defect.agentActionable) {
           existing.status = 'agent_actionable';
         }
       } else {
