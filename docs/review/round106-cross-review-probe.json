@@ -1,0 +1,190 @@
+{
+  "schema": "codelens-cross-review/v1",
+  "generatedAt": "2026-12-28T04:42:42.971Z",
+  "commit": "bb40670",
+  "branch": "main",
+  "mode": "scoped",
+  "base": null,
+  "projectLevel": false,
+  "scope": {
+    "requested": 3,
+    "matched": 3,
+    "files": [
+      "client/src/services/sse-idle-watchdog.ts",
+      "client/src/services/stream.ts",
+      "client/src/stores/orchestrationStore.ts"
+    ]
+  },
+  "scopes": [
+    "server/src",
+    "client/src",
+    "desktop/main.cjs",
+    "desktop/lib"
+  ],
+  "filesScanned": 3,
+  "summary": {
+    "total": 2,
+    "bySeverity": {
+      "P0": 0,
+      "P1": 0,
+      "P2": 2,
+      "P3": 0
+    },
+    "byDirection": {
+      "logic->quality": 2,
+      "quality->logic": 0,
+      "cross": 0
+    },
+    "byRule": {
+      "L2Q-await-in-loop": {
+        "count": 1,
+        "severity": "P2",
+        "direction": "logic->quality",
+        "title": "循环体内 await（串行等待 / 并发语义）"
+      },
+      "L2Q-promise-catch-swallow": {
+        "count": 1,
+        "severity": "P2",
+        "direction": "logic->quality",
+        "title": ".catch() 回调吞掉错误"
+      }
+    },
+    "silenced": 5,
+    "clusters": 2,
+    "mergedDuplicates": 0,
+    "multiRuleClusters": 0
+  },
+  "clusters": [
+    {
+      "file": "client/src/services/sse-idle-watchdog.ts",
+      "line": 75,
+      "severity": "P2",
+      "rules": [
+        "L2Q-promise-catch-swallow"
+      ],
+      "count": 1,
+      "symbols": [
+        "<anonymous>"
+      ],
+      "direction": "logic->quality"
+    },
+    {
+      "file": "client/src/services/stream.ts",
+      "line": 57,
+      "severity": "P2",
+      "rules": [
+        "L2Q-await-in-loop"
+      ],
+      "count": 1,
+      "symbols": [
+        "parseAgentSSE"
+      ],
+      "direction": "logic->quality"
+    }
+  ],
+  "hotspots": [],
+  "findings": [
+    {
+      "rule": "L2Q-await-in-loop",
+      "severity": "P2",
+      "direction": "logic->quality",
+      "title": "循环体内 await（串行等待 / 并发语义）",
+      "why": "逐条串行 await 会让 N 次请求变成 N 倍延迟；反过来若放进 forEach(async) 又会被并发执行且无人等待。",
+      "suggestion": "确认语义：独立请求用 Promise.all 并发；必须串行的加注释说明。",
+      "file": "client/src/services/stream.ts",
+      "line": 57,
+      "column": 5,
+      "symbol": "parseAgentSSE",
+      "evidence": "while (true) {",
+      "silenced": false,
+      "fnKey": "client/src/services/stream.ts#37"
+    },
+    {
+      "rule": "L2Q-promise-catch-swallow",
+      "severity": "P2",
+      "direction": "logic->quality",
+      "title": ".catch() 回调吞掉错误",
+      "why": ".catch(() => {}) / .catch(() => null) 把失败静默转成成功路径，调用链下游看到的是假成功。",
+      "suggestion": "捕获后记录并 rethrow，或返回显式错误结果。",
+      "file": "client/src/services/sse-idle-watchdog.ts",
+      "line": 75,
+      "column": 14,
+      "symbol": "<anonymous>",
+      "evidence": "reader.cancel().catch(() => {})",
+      "silenced": false,
+      "fnKey": "client/src/services/sse-idle-watchdog.ts#52"
+    }
+  ],
+  "silencedFindings": [
+    {
+      "rule": "L2Q-empty-catch",
+      "severity": "P1",
+      "direction": "logic->quality",
+      "title": "空 catch 块吞掉异常",
+      "why": "catch 体没有任何语句，异常被静默吞掉；调用方会以为操作成功，后续状态与真实不一致。",
+      "suggestion": "至少记录上下文并重抛/返回显式错误态（fail-closed），或写明为何可忽略。",
+      "file": "client/src/services/sse-idle-watchdog.ts",
+      "line": 76,
+      "column": 9,
+      "symbol": "<anonymous>",
+      "evidence": "catch () { /* 有据 */ }",
+      "silenced": true
+    },
+    {
+      "rule": "L2Q-empty-catch",
+      "severity": "P1",
+      "direction": "logic->quality",
+      "title": "空 catch 块吞掉异常",
+      "why": "catch 体没有任何语句，异常被静默吞掉；调用方会以为操作成功，后续状态与真实不一致。",
+      "suggestion": "至少记录上下文并重抛/返回显式错误态（fail-closed），或写明为何可忽略。",
+      "file": "client/src/services/stream.ts",
+      "line": 91,
+      "column": 7,
+      "symbol": "parseAgentSSE",
+      "evidence": "catch () { /* 有据 */ }",
+      "silenced": true
+    },
+    {
+      "rule": "L2Q-empty-catch",
+      "severity": "P1",
+      "direction": "logic->quality",
+      "title": "空 catch 块吞掉异常",
+      "why": "catch 体没有任何语句，异常被静默吞掉；调用方会以为操作成功，后续状态与真实不一致。",
+      "suggestion": "至少记录上下文并重抛/返回显式错误态（fail-closed），或写明为何可忽略。",
+      "file": "client/src/stores/orchestrationStore.ts",
+      "line": 75,
+      "column": 7,
+      "symbol": "load",
+      "evidence": "catch () { /* 有据 */ }",
+      "silenced": true
+    },
+    {
+      "rule": "L2Q-empty-catch",
+      "severity": "P1",
+      "direction": "logic->quality",
+      "title": "空 catch 块吞掉异常",
+      "why": "catch 体没有任何语句，异常被静默吞掉；调用方会以为操作成功，后续状态与真实不一致。",
+      "suggestion": "至少记录上下文并重抛/返回显式错误态（fail-closed），或写明为何可忽略。",
+      "file": "client/src/stores/orchestrationStore.ts",
+      "line": 97,
+      "column": 7,
+      "symbol": "persist",
+      "evidence": "catch () { /* 有据 */ }",
+      "silenced": true
+    },
+    {
+      "rule": "L2Q-empty-catch",
+      "severity": "P1",
+      "direction": "logic->quality",
+      "title": "空 catch 块吞掉异常",
+      "why": "catch 体没有任何语句，异常被静默吞掉；调用方会以为操作成功，后续状态与真实不一致。",
+      "suggestion": "至少记录上下文并重抛/返回显式错误态（fail-closed），或写明为何可忽略。",
+      "file": "client/src/stores/orchestrationStore.ts",
+      "line": 100,
+      "column": 5,
+      "symbol": "persist",
+      "evidence": "catch () { /* 有据 */ }",
+      "silenced": true
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+PASS --verify exit 1（有 fixed = 读数变化） — status=1
+PASS stillRed 0（假红清除） — stillRed=0
+PASS fixed === entries === 5 — fixed=5 entries=5 error=0
+PASS closure.readyToClose=true（不自动销账仍需人工） — fixed=5
+PASS 反向探针：无据空 catch 仍 still-red（放行只对有据生效） — status=0 stillRed=1
+PASS 五个 .repro.mjs 单独跑全 GREEN — 5/5
+PASS --coverage 仍 exit 0（台账口径未动 · stale 3 仍是 R105-C2 的欠账） — stale=3
+FAIL=0/7
