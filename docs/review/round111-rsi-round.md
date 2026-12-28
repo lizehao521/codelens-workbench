@@ -16,7 +16,7 @@
 
 | 编号 | 类型 | 位置 | 验收判据 | 提交 | 状态 |
 |---|---|---|---|---|---|
-| R111-C1（诊断新立） | 增强 | `scripts/review/lib/gate-debt.mjs`（新增纯函数 `checkDebtCoverageSelf(impl = buildDebtCoverage)`：合成夹具「0 blocking + 1 条非阻断裸奔」断言 `ratio===1 && allRatio===0 && allItems===1`，可注入坏 impl 验判别力；压缩注释保持 ≤300 行）· `scripts/review/gate-debt.mjs`（`--check` 导入并调用 `checkDebtCoverageSelf()`、导出表同步检查、输出增「全量口径自检（ratio=1 时 allRatio=0 裸奔不掩盖）」）· 新判据 `server/tests/scripts/debt-check-coverage-probe.test.ts`（3 例含反向探针）· `review-preferences.json` 登记 `review-gate-debt-check-coverage-self`（第 27 条） | 3 例红→绿（含 `allRatio` 硬编码 1 必被打红的反向探针 + 只读锁）· `--check` exit 0 且输出含 `allRatio` / `全量口径自检` · 既有 blocking-only 口径逐字段不变 · 行数棘轮 0 越线 · 引入红 0 | `0c25fa7`（记录与证据另提） | 验收绿 |
+| R111-C1（诊断新立） | 增强 | `scripts/review/lib/gate-debt.mjs`（新增纯函数 `checkDebtCoverageSelf(impl = buildDebtCoverage)`：合成夹具「0 blocking + 1 条非阻断裸奔」断言 `ratio===1 && allRatio===0 && allItems===1`，可注入坏 impl 验判别力；压缩注释保持 ≤300 行）· `scripts/review/gate-debt.mjs`（`--check` 导入并调用 `checkDebtCoverageSelf()`、导出表同步检查、输出增「全量口径自检（ratio=1 时 allRatio=0 裸奔不掩盖）」）· 新判据 `server/tests/scripts/debt-check-coverage-probe.test.ts`（3 例含反向探针）· `review-preferences.json` 登记 `review-gate-debt-check-coverage-self`（第 27 条） | 3 例红→绿（含 `allRatio` 硬编码 1 必被打红的反向探针 + 只读锁）· `--check` exit 0 且输出含 `allRatio` / `全量口径自检` · 既有 blocking-only 口径逐字段不变 · 行数棘轮 0 越线 · 引入红 0 | `0c25fa7` | 验收绿 |
 | R111-C2（新立） | 核查 | `--check` 同样未覆盖 `buildDebtHistory` / `compareDebt` 的行为探针（仅查导出 typeof function）；是否需要扩自检覆盖面或保持轻量，列入下轮候选 | 待定 | — | 待办 |
 
 闸三问：判据=3 例新测试（含「`allRatio` 硬编码 1」反向探针 + `--check` 前后真台账/manifest 字节不变只读锁）+ 真 `--check` CLI 探针；闸门=typecheck + 行数棘轮 + `gate-debt --check` + `--coverage` + `repro --check/--verify` + 偏好 `--check` + 判据塔 + 全量 vitest；账本=本轮记录 + `round111-dogfood.txt` + `review-preferences.json` 新条目（`CAPABILITY-LEDGER.md` 根文件不在写白名单，账本同步登记于本轮对账）。未动 `review-baseline.json` / `gate-debt.json`（只读）/ `manifest.json` / `server/src/**`；新问题另立 R111-C2，未顺手修。
@@ -35,7 +35,7 @@ typecheck 0 · 行数棘轮 **1628 文件 / 0 越线**（`gate-debt.mjs` 库文�
 
 **⑥ 交付物路径**
 
-`docs/review/round111-rsi-round.md` · `round111-rsi-round-log-append.md`（合并节）· 证据 `round111-green-probe.json` / `round111-full-vitest.json` / `round111-full-vitest-summary.json` / `round111-scripts-vitest.json` / `round111-dogfood.txt` · 脚本 `server/scripts/_r111_probe.mjs` / `_r111_dogfood.mjs` / `_r111_vsum.mjs` · 判据 `server/tests/scripts/debt-check-coverage-probe.test.ts` · 提交 `0c25fa7`（单本体 7 文件，精确路径 add）+ 记录提交（精确路径 add）。
+`docs/review/round111-rsi-round.md` · `round111-rsi-round-log-append.md`（合并节）· 证据 `round111-green-probe.json` / `round111-full-vitest.json` / `round111-full-vitest-summary.json` / `round111-scripts-vitest.json` / `round111-dogfood.txt` · 脚本 `server/scripts/_r111_probe.mjs` / `_r111_dogfood.mjs` / `_r111_vsum.mjs` · 判据 `server/tests/scripts/debt-check-coverage-probe.test.ts` · 提交 `0c25fa7`（单本体 7 文件，精确路径 add）+ `592a219`（记录与证据）+ `66d536f`（主日志合并节，备合并）。
 
 **⑦ 剩余 backlog**
 
