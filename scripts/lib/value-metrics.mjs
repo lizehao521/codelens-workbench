@@ -34,6 +34,45 @@ export const METRIC_FIELDS = [
   'at',
 ];
 
+/** 指标名 → value-check.json project.metrics 的键（双载体口径对账用；R100-C3）。 */
+export const METRIC_PROJECT_KEY = { active_use: '主动自用频次' };
+
+/**
+ * R100-C3 · 双载体口径一致：manual 登记的 value 必须等于项目段同名指标的 value。
+ *
+ * 为什么只钉 manual：telemetry 行的读数由 V9 复算（实跑比对）管，项目段读数是人工维护的
+ * 「窗口内本人主动自用」，两者本就不同源；manual 行是**人工填的数**，与项目段同源同窗口，
+ * 两处给出不同读数（如台账 value=1 而项目段「无观测」）就是口径矛盾 —— 一份数据面两种说法。
+ *
+ * @param {string} text metrics-log.jsonl 全文
+ * @param {Record<string, {value?: unknown}>|undefined} projectMetrics value-check.json 的 project.metrics
+ * @returns {string[]} 口径矛盾描述（空数组即一致）
+ */
+export function checkManualProjectConsistency(text, projectMetrics) {
+  const errors = [];
+  const lines = String(text ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+  lines.forEach((line, i) => {
+    let row;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      return; // JSON 坏行由 evaluateMetricsLog 报，不在此重复判
+    }
+    if (row.basis !== 'manual') return;
+    const key = METRIC_PROJECT_KEY[row.metric];
+    if (!key) return;
+    const proj = projectMetrics ? projectMetrics[key] : undefined;
+    if (!proj || proj.value === undefined) return;
+    const a = String(row.value ?? '').trim();
+    const b = String(proj.value ?? '').trim();
+    if (a !== b)
+      errors.push(
+        `${row.id ?? `行${i + 1}`}: 口径矛盾 —— 台账 manual value=${a} ≠ 项目段「${key}」value=${b}（同窗口同指标两处读数不一致）`,
+      );
+  });
+  return errors;
+}
+
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86400000;
 const WINDOW_MIN_DAYS = 27;

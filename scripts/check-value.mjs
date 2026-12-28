@@ -11,7 +11,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { rootFromHere } from './lib/gate-root.mjs';
-import { evaluateMetricsLog } from './lib/value-metrics.mjs';
+import { evaluateMetricsLog, checkManualProjectConsistency } from './lib/value-metrics.mjs';
 import { recomputeTelemetry } from './lib/value-recompute.mjs';
 import {
   loadTypeEnum,
@@ -179,7 +179,8 @@ if (!metricsMode) add('V9', 'SKIP', '未启用 --metrics 通道；指标台账�
 else if (!existsSync(path.join(ROOT, METRICS_FILE)))
   add('V9', 'FAIL', `指标登记台账不存在：${METRICS_FILE}（三指标人工登记必须有可查载体）`);
 else {
-  const { total, errors, telemetry } = evaluateMetricsLog(readFileSync(path.join(ROOT, METRICS_FILE), 'utf8'));
+  const rawLog = readFileSync(path.join(ROOT, METRICS_FILE), 'utf8');
+  const { total, errors, telemetry } = evaluateMetricsLog(rawLog);
   if (!total) add('V9', 'FAIL', 'metrics-log.jsonl 为空：0 登记行不得冒充遥测达标（样本为零必须回落「无观测」）');
   else if (errors.length) add('V9', 'FAIL', `${errors.length} 处指标登记不合契约`, errors.slice(0, 12).join(' ; '));
   else {
@@ -195,6 +196,10 @@ else {
       add('V9', 'PASS', `指标登记台账齐备（${total} 行；窗口 30±3 天；manual 必带证据命令 + 样本行数；telemetry 白名单 ${telemetry.length} 项，复算 ${checked.length} 条全对账）`, telemetryDetail);
     }
   }
+  // R100-C3 · manual 行与项目段 active_use 口径一致（独立项不短路上面的契约/复算分支）
+  const cmBad = checkManualProjectConsistency(rawLog, data?.project?.metrics);
+  if (cmBad.length) add('V9', 'FAIL', `manual 台账与项目段 active_use 口径矛盾（${cmBad.length} 处）`, cmBad.join(' ; '));
+  else if (total && !errors.length) add('V9', 'PASS', 'manual 登记与项目段 active_use 口径一致');
 }
 
 // ── V5：项目级读数（§13.1，不判红） ──────────────────────────

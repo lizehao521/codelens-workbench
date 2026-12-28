@@ -198,7 +198,7 @@ describe('check:value · V9 指标登记台账', () => {
     const dir = fixture({
       entries: [entry()],
       metrics: [
-        metricRow({ id: 'M-1', metric: 'active_use', sample_rows: 49 }),
+        metricRow({ id: 'M-1', metric: 'active_use', value: '无观测', sample_rows: 49 }),
         metricRow({ id: 'M-2', metric: 'maintenance_cost', value: '无观测', sample_rows: 8 }),
         metricRow({ id: 'M-3', metric: 'external_users', value: '仅本人', sample_rows: 9 }),
       ].join('\n'),
