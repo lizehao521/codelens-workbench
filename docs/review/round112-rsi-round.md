@@ -40,7 +40,7 @@ typecheck 0 · 行数棘轮 **1639 文件 / 0 越线**（承接轮次记录提�
 
 **⑥ 交付物路径**
 
-`docs/review/round112-rsi-round.md`（本文件）· `docs/review/round112-rsi-round-log-append.md`（合并节，840KB 主日志未直读、未直写，供有权限侧合并）· 证据 `docs/review/round112-dogfood.txt` / `round112-full-vitest.json` / `round112-full-vitest-summary.json` / `round112-scripts-vitest.json` / `round112-scripts-vitest-summary.json` · 探针/自用/汇总脚本 `server/scripts/_r112_probe.mjs` / `_r112_probe2.mjs` / `_r112_dogfood.mjs` / `_r112_vsum.mjs` / `_r112_vsum_full.mjs` / `_r112_lines.mjs` / `_r112_grep.mjs` / `_r112_wc.mjs` · 判据 `server/tests/scripts/gate-debt-selfcheck-probe.test.ts` · 实现 `scripts/review/lib/gate-debt-selfcheck.mjs` + `scripts/review/gate-debt.mjs` · 偏好第 28 条 · 提交 `71b37e9`（单本体 4 文件：+290/−1）。
+`docs/review/round112-rsi-round.md`（本文件）· `docs/review/round112-rsi-round-log-append.md`（合并节，840KB 主日志未直读、未直写，供有权限侧合并）· 证据 `docs/review/round112-dogfood.txt` / `round112-full-vitest.json` / `round112-full-vitest-summary.json` / `round112-scripts-vitest.json` / `round112-scripts-vitest-summary.json` · 探针/自用/汇总脚本 `server/scripts/_r112_probe.mjs` / `_r112_probe2.mjs` / `_r112_dogfood.mjs` / `_r112_vsum.mjs` / `_r112_vsum_full.mjs` / `_r112_lines.mjs` / `_r112_grep.mjs` / `_r112_wc.mjs` · 判据 `server/tests/scripts/gate-debt-selfcheck-probe.test.ts` · 实现 `scripts/review/lib/gate-debt-selfcheck.mjs` + `scripts/review/gate-debt.mjs` · 偏好第 28 条 · 提交 `71b37e9`（单本体 4 文件：+290/−1）+ `7afc341`（记录/合并节/痕迹/证据 15 文件）+ `17e1d7b`（读数回填）。
 
 **⑦ 剩余 backlog**
 
