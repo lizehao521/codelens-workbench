@@ -257,6 +257,9 @@ export function writeToBacklog(
 
     if (!writeBacklogAtomic(backlogPath, backlog, 'backlog')) return [];
     return written;
+  }, {
+    // R117-C1：等锁超时 = 无锁 RMW（并发下后写者用旧快照覆写 → 丢条）→ 放弃本次登记。
+    onLockTimeout: () => { throw new Error(`writeToBacklog 等锁超时，放弃本次登记: ${backlogPath}`); },
   });
 }
 
@@ -288,5 +291,8 @@ export function promoteAgentActionable(
     // 写盘失败不得再宣称已转正（返回 false），回执必须与磁盘真实字节一致。
     if (!writeBacklogAtomic(backlogPath, backlog, 'promoteAgentActionable')) return false;
     return promoted;
+  }, {
+    // R117-C1：同 writeToBacklog —— 等锁超时 = 无锁 RMW → 放弃本次转正。
+    onLockTimeout: () => { throw new Error(`promoteAgentActionable 等锁超时，放弃本次转正: ${backlogPath}`); },
   });
 }

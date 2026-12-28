@@ -29,10 +29,30 @@ export function readBacklogFrom(backlogPath: string): BacklogFile {
  * append-only 原则。这里用 `.lock` 文件（openSync 'wx' 原子创建）串行化"读-改-写"
  * 全过程；崩溃遗留的陈旧锁按 mtime 超时回收，避免永久卡死。
  * 锁内仍做按 dedupKey 去重 + 按时间排序合并，保证并发两方都并入。
+ *
+ * R117-C1：**deadline 耗尽不得静默无锁进入**。原来等满 deadline 后无条件 `return fn()`
+ * —— 既不抛错、不打日志、也不给调用方任何信号。调用方以为自己在互斥保护下写盘，
+ * 实际是**无锁 RMW**：两个 run 并发收尾时后写者用旧快照整体覆写 → 先写者刚登记的
+ * 缺陷静默丢弃（账本丢条）——正是 FIX(H) 引入这把锁要防的事故。现在：
+ * - 等满 deadline 仍拿不到锁 → 先调用 `onLockTimeout()`（若给了）**并** warn 一条，
+ *   再进入 fn —— 进入不再是「静默」的；
+ * - `onLockTimeout` 抛错 → 直接向上抛（调用方可据此放弃写入，见 `writeToBacklog`）。
+ * 判据见 `backlog-lock-timeout.test.ts`；实测读数见 `scripts/_r117_probe9/13.mjs`。
  */
-export function withBacklogLock<T>(backlogPath: string, fn: () => T): T {
+export interface BacklogLockOptions {
+  /** 等锁上限（ms）。缺省 3000（既有行为）。 */
+  deadlineMs?: number;
+  /** deadline 耗尽时的回调（可观测痕迹）；抛错则不再进入 fn。 */
+  onLockTimeout?: () => void;
+}
+
+export function withBacklogLock<T>(
+  backlogPath: string,
+  fn: () => T,
+  opts: BacklogLockOptions = {},
+): T {
   const lockPath = `${backlogPath}.lock`;
-  const deadline = Date.now() + 3000;
+  const deadline = Date.now() + (opts.deadlineMs ?? 3000);
   let fd: number | null = null;
   while (Date.now() < deadline) {
     try {
@@ -50,6 +70,23 @@ export function withBacklogLock<T>(backlogPath: string, fn: () => T): T {
       }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
     }
+  }
+  // R117-C1：deadline 耗尽 = 没拿到锁。不得**静默**进入 fn —— 先留可观测痕迹再进入。
+  // 调用方给了 onLockTimeout 就调它（它抛错 → 直接向上抛，不进入 fn）；
+  // 没给也要 warn 一条：审计面必须能看出「这次写入没有互斥保护」。
+  if (fd === null) {
+    try {
+      opts.onLockTimeout?.();
+    } catch (e) {
+      console.warn(
+        `[backlog-store] 等锁超时且 onLockTimeout 抛错，放弃进入 fn:`,
+        e instanceof Error ? e.message : e,
+      );
+      throw e;
+    }
+    console.warn(
+      `[backlog-store] 等锁超时（deadline=${opts.deadlineMs ?? 3000}ms）未取得锁，无锁进入: ${lockPath}`,
+    );
   }
   try {
     return fn();
