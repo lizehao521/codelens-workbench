@@ -1,0 +1,8 @@
+轮 113 自用验用（R113-C1）· promoteAgentActionable 走同一把锁
+命令: node --import tsx server/scripts/_r113_dogfood_worker.mjs write|promote <tmp>/backlog.json
+工作目录: C:\Users\Admin\AppData\Local\Temp\codelens-r113-dRJk0p
+子进程退出码: write (exit 0)= / promote (exit 0)={"promoted":2} / write (exit 0)= / promote (exit 0)={"promoted":1}
+结果：entries=3（种子 1 + 两次 write 各 1 = 期望 3）
+状态分布: {"agent_actionable":3}
+残留 lock 文件: false（期望 false）
+判定: PASS · 并发两写两转正后无丢条、无残留锁
