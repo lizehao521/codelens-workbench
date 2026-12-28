@@ -1,0 +1,18 @@
+# 轮 116 · 自用验用（R116-C1 · 转正判据只看本次并入的缺陷）
+临时账本: C:\Users\Admin\AppData\Local\Temp\r116-dogfood-jh6Rws\backlog.json
+入口: server/src/services/agent/agent-finish.ts → finishRun（真实 run 收尾）
+
+① finishRun（含 error 缺陷）→ 条目数 = 2
+   状态分布 = {"agent_actionable":1,"candidate":1}
+② 第二次收尾 → 条目数 2 → 2
+   状态分布 = {"agent_actionable":1,"candidate":1}
+②b 并入非 actionable 缺陷到 error 条目（同一 dedupKey）→ status = agent_actionable
+    缺陷数 = 3，含 actionable = true
+    期望：不被降级（原 agent_actionable → 仍 agent_actionable）
+③a 新建（含 actionable 缺陷）→ status = candidate（既有契约：新建永不转正）
+③b 并入**非 actionable** 缺陷 → status = candidate（命门：必须仍是 candidate）
+    缺陷数 = 2
+③c 并入 actionable 缺陷 → status = agent_actionable（R115-C1 不变式：必须 agent_actionable）
+④ 锁残留 = false
+
+pass = true

@@ -1,0 +1,20 @@
+{
+  "base": {
+    "total": 4592,
+    "passed": 4581,
+    "failed": 9,
+    "pending": 2
+  },
+  "cur": {
+    "total": 4596,
+    "passed": 4585,
+    "failed": 9,
+    "pending": 2
+  },
+  "baseFailed": 9,
+  "curFailed": 9,
+  "introduced": [],
+  "introducedCount": 0,
+  "fixed": [],
+  "fixedCount": 0
+}
