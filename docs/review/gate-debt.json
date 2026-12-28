@@ -1,38 +1,23 @@
 {
   "schema": "codelens-gate-debt/v1",
-  "snapshotAt": "2026-12-26T13:21:11.256Z",
-  "commit": "2ffb25d",
-  "branch": "evo/merge-remote-2cbf0f9",
-  "reportGeneratedAt": "2026-12-26T13:21:06.539Z",
+  "snapshotAt": "2026-12-28T03:57:08.543Z",
+  "commit": "39768f2",
+  "branch": "main",
+  "reportGeneratedAt": "2026-12-28T03:47:38.455Z",
   "failOn": [
     "P0",
     "P1"
   ],
-  "passed": false,
+  "passed": true,
   "totals": {
-    "regressions": 79,
-    "blocking": 4,
+    "regressions": 76,
+    "blocking": 0,
     "bySeverity": {
-      "P1": 4,
       "P2": 20,
-      "P3": 55
+      "P3": 56
     }
   },
   "byRule": [
-    {
-      "rule": "L2Q-empty-catch",
-      "severity": "P1",
-      "count": 3,
-      "delta": 3,
-      "blocking": 3
-    },
-    {
-      "rule": "X2L-cross-hotspot",
-      "severity": "P1",
-      "count": 1,
-      "delta": 1,
-      "blocking": 1
-    },
     {
       "rule": "Q2L-high-cyclomatic",
       "severity": "P2",
@@ -69,17 +54,17 @@
       "blocking": 0
     },
     {
-      "rule": "Q2L-long-function",
+      "rule": "Q2L-deep-nesting",
       "severity": "P3",
       "count": 7,
       "delta": 7,
       "blocking": 0
     },
     {
-      "rule": "Q2L-deep-nesting",
+      "rule": "Q2L-long-function",
       "severity": "P3",
-      "count": 6,
-      "delta": 6,
+      "count": 7,
+      "delta": 7,
       "blocking": 0
     },
     {
@@ -126,42 +111,6 @@
     }
   ],
   "items": [
-    {
-      "rule": "L2Q-empty-catch",
-      "severity": "P1",
-      "file": "server/src/services/agent/checkpoint-notice.ts",
-      "base": 0,
-      "now": 1,
-      "delta": 1,
-      "blocking": true
-    },
-    {
-      "rule": "L2Q-empty-catch",
-      "severity": "P1",
-      "file": "server/src/services/rsi/service-audit-log.ts",
-      "base": 0,
-      "now": 1,
-      "delta": 1,
-      "blocking": true
-    },
-    {
-      "rule": "L2Q-empty-catch",
-      "severity": "P1",
-      "file": "server/src/services/tools/executor.service.ts",
-      "base": 0,
-      "now": 1,
-      "delta": 1,
-      "blocking": true
-    },
-    {
-      "rule": "X2L-cross-hotspot",
-      "severity": "P1",
-      "file": "server/src/services/tools/executor.service.ts",
-      "base": 2,
-      "now": 3,
-      "delta": 1,
-      "blocking": true
-    },
     {
       "rule": "L2Q-reduce-no-initial",
       "severity": "P2",
@@ -361,15 +310,6 @@
       "blocking": false
     },
     {
-      "rule": "Q2L-long-line",
-      "severity": "P3",
-      "file": "server/src/services/tools/executor.service.ts",
-      "base": 0,
-      "now": 5,
-      "delta": 5,
-      "blocking": false
-    },
-    {
       "rule": "Q2L-duplicate-block",
       "severity": "P3",
       "file": "server/src/services/post-sync-verify/tracker.ts",
@@ -381,18 +321,27 @@
     {
       "rule": "Q2L-long-line",
       "severity": "P3",
-      "file": "client/src/components/settings/RoutinesZone.tsx",
-      "base": 0,
-      "now": 3,
-      "delta": 3,
+      "file": "server/src/services/agent/agent-loop.service.ts",
+      "base": 4,
+      "now": 8,
+      "delta": 4,
       "blocking": false
     },
     {
       "rule": "Q2L-long-line",
       "severity": "P3",
-      "file": "server/src/services/agent/agent-loop.service.ts",
-      "base": 4,
-      "now": 7,
+      "file": "server/src/services/tools/executor.service.ts",
+      "base": 0,
+      "now": 4,
+      "delta": 4,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-long-line",
+      "severity": "P3",
+      "file": "client/src/components/settings/RoutinesZone.tsx",
+      "base": 0,
+      "now": 3,
       "delta": 3,
       "blocking": false
     },
@@ -624,6 +573,15 @@
     {
       "rule": "Q2L-deep-nesting",
       "severity": "P3",
+      "file": "server/src/services/studio/studio.deck.ts",
+      "base": 0,
+      "now": 1,
+      "delta": 1,
+      "blocking": false
+    },
+    {
+      "rule": "Q2L-deep-nesting",
+      "severity": "P3",
       "file": "server/src/tools/builtin/fs-glob.tool.ts",
       "base": 0,
       "now": 1,
@@ -839,7 +797,85 @@
     }
   ],
   "compare": {
-    "prev": null,
-    "first": true
+    "prev": "docs/review/gate-debt.json",
+    "counts": {
+      "added": 1,
+      "grown": 1,
+      "shrunk": 1,
+      "cleared": 4
+    },
+    "added": [
+      {
+        "rule": "Q2L-deep-nesting",
+        "severity": "P3",
+        "file": "server/src/services/studio/studio.deck.ts",
+        "base": 0,
+        "now": 1,
+        "delta": 1,
+        "blocking": false
+      }
+    ],
+    "grown": [
+      {
+        "rule": "Q2L-long-line",
+        "severity": "P3",
+        "file": "server/src/services/agent/agent-loop.service.ts",
+        "base": 4,
+        "now": 8,
+        "delta": 4,
+        "blocking": false,
+        "prevDelta": 3
+      }
+    ],
+    "shrunk": [
+      {
+        "rule": "Q2L-long-line",
+        "severity": "P3",
+        "file": "server/src/services/tools/executor.service.ts",
+        "base": 0,
+        "now": 4,
+        "delta": 4,
+        "blocking": false,
+        "prevDelta": 5
+      }
+    ],
+    "cleared": [
+      {
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "server/src/services/agent/checkpoint-notice.ts",
+        "base": 0,
+        "now": 1,
+        "delta": 1,
+        "blocking": true
+      },
+      {
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "server/src/services/rsi/service-audit-log.ts",
+        "base": 0,
+        "now": 1,
+        "delta": 1,
+        "blocking": true
+      },
+      {
+        "rule": "L2Q-empty-catch",
+        "severity": "P1",
+        "file": "server/src/services/tools/executor.service.ts",
+        "base": 0,
+        "now": 1,
+        "delta": 1,
+        "blocking": true
+      },
+      {
+        "rule": "X2L-cross-hotspot",
+        "severity": "P1",
+        "file": "server/src/services/tools/executor.service.ts",
+        "base": 2,
+        "now": 3,
+        "delta": 1,
+        "blocking": true
+      }
+    ]
   }
 }
