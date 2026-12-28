@@ -1,0 +1,26 @@
+{
+  "report": "docs/review/round112-scripts-vitest.json",
+  "baseline": "docs/review/round111-scripts-vitest.json",
+  "tests": {
+    "total": 320,
+    "passed": 313,
+    "failed": 5,
+    "pending": 2
+  },
+  "baseTests": {
+    "total": 312,
+    "passed": 305,
+    "failed": 5,
+    "pending": 2
+  },
+  "failedNames": [
+    "check:defects · 缺陷与证伪台账 --json：ok=true、total=92、fixed≥48、负债构成自洽（deferred 与 refutation 计数一致）",
+    "check:defects · 缺陷与证伪台账 仓库当前 PASS：92 条 / 0 条到期未改判 / 负债构成合规（D10）",
+    "check:doc-figures · 仓库现状 真仓 3/3 PASS（F1/F2/F3 全绿，且读数非平凡）",
+    "check:review-independence · 评审独立性 --json：ok=true、rounds=30、surfaceRounds=4、十张 D2 记录全合规（v2.88.7 D6 加严并入本轮）",
+    "check:review-independence · 评审独立性 仓库当前 PASS：30 轮 / 4 个权限面轮 / 30 条独立性声明"
+  ],
+  "newFailed": [],
+  "clearedFailed": [],
+  "verdict": "no-new-red"
+}
