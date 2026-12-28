@@ -30,7 +30,7 @@
 ### 验收（判据塔 + 全量回归）
 
 - 判据塔：`node --import tsx scripts/_r92_tower.mjs`（cwd=server）→ exit 0 · verdict=**pass** · coverage **0.727**（8/11，分母只算 available）· L0=0.7 / L1=1 / L2=null / L3=null · l0Trusted=true · 金丝雀 0.756
-- typecheck 0 · 行数棘轮 1635 文件 / 0 越线 · `gate-debt --check` 0 · `--coverage` blocking 0 / ratio 1 / allItems 76 / allRatio 0 · `repro --check` 0 · `--verify` 0/0/0 · 偏好 `--check` 28 条 0 · `check:doc-refs` 9/9 · `check:review-independence` 7/7
+- typecheck 0 · 行数棘轮 1639 文件 / 0 越线 · `gate-debt --check` 0 · `--coverage` blocking 0 / ratio 1 / allItems 76 / allRatio 0 · `repro --check` 0 · `--verify` 0/0/0 · 偏好 `--check` 28 条 0 · `check:doc-refs` 9/9 · `check:review-independence` 7/7
 - 全量 vitest **4579 tests · 4568 passed / 9 failed / 2 pending**（基线 4571/4560/9/2）→ **引入红 0**，9 条 failed 与基线同名同序（基线豁免）
 - `tests/scripts` **320 例 · 313 passed / 5 failed / 2 pending**（基线 312/305/5/2，+8 为本轮新判据）
 - 自检 H1 UNEXEC / H2 PASS / H3 PASS / H4 PASS（引入红 0）/ H5 PASS

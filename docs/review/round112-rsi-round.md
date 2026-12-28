@@ -36,7 +36,7 @@
 
 **⑤ 全量回归结果**
 
-typecheck 0 · 行数棘轮 **1635 文件 / 0 越线**（新增 `gate-debt-selfcheck.mjs` 124 行 / `gate-debt-selfcheck-probe.test.ts` 147 行，`gate-debt.mjs` 202 行，均 ≤300）· `repro --check` 0 · `--verify` exit 0（0/0/0）· `gate-debt --check` 0（含四项新行为自检）· `gate-debt --coverage` → blocking 0 / ratio 1 / **allItems 76 / allRatio 0**（读数与轮 111 一致，未改口径）· 偏好 `--check` 0（**28 条**，source 全部存在）· `check:doc-refs` 9/9 PASS · `check:review-independence` 7/7 PASS · `tests/scripts` **320 例 · 313 passed / 5 failed / 2 pending**（基线 312/305/5/2，+8 全来自本轮新判据 8/8 绿；5 条 failed 与基线同名同序 → 基线豁免）· 全量 vitest **4579 tests · 4568 passed / 9 failed / 2 pending**（基线 4571/4560/9/2）→ **引入红 0**；9 条 failed 与基线同名同序 → 基线豁免。
+typecheck 0 · 行数棘轮 **1639 文件 / 0 越线**（承接轮次记录提交后复读；新增 `gate-debt-selfcheck.mjs` 124 行 / `gate-debt-selfcheck-probe.test.ts` 147 行，`gate-debt.mjs` 202 行，均 ≤300）· `repro --check` 0 · `--verify` exit 0（0/0/0）· `gate-debt --check` 0（含四项新行为自检）· `gate-debt --coverage` → blocking 0 / ratio 1 / **allItems 76 / allRatio 0**（读数与轮 111 一致，未改口径）· 偏好 `--check` 0（**28 条**，source 全部存在）· `check:doc-refs` 9/9 PASS · `check:review-independence` 7/7 PASS · `tests/scripts` **320 例 · 313 passed / 5 failed / 2 pending**（基线 312/305/5/2，+8 全来自本轮新判据 8/8 绿；5 条 failed 与基线同名同序 → 基线豁免）· 全量 vitest **4579 tests · 4568 passed / 9 failed / 2 pending**（基线 4571/4560/9/2）→ **引入红 0**；9 条 failed 与基线同名同序 → 基线豁免。
 
 **⑥ 交付物路径**
 
