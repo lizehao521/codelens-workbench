@@ -1,6 +1,6 @@
 [1] cwd=仓库根、不传 --root=: exit=0 真实清单被读=true
 [2] --root=夹具: exit=0 夹具清单被读=true 根来源=explicit
-[3] --tighten --root=夹具: exit=0 夹具被下调=true（ceiling=351） 真实清单字节不变=true
+[3] --tighten --reason= --root=夹具: exit=0 夹具被下调=true（ceiling=351） 真实清单字节不变=true
 [4] --root=不存在: exit=2 UNEXEC=true 拒绝回落=true 未读真实=true
 
 pass=true

@@ -4,7 +4,9 @@
  * 四条真实入口：
  *   [1] cwd=仓库根、不传 --root= → 读真实清单（97 条），exit 0
  *   [2] cwd=夹具、传 --root=夹具 → 读夹具清单（2 条）
- *   [3] --tighten --root=夹具 → 写夹具清单；**真实清单字节不变**（核心安全断言）
+ *   [3] --tighten --reason= --root=夹具 → 写夹具清单；**真实清单字节不变**（核心安全断言）
+ *       （R126-C1 / 来源 R125-C2：轮 125 把「--tighten 必须带 --reason=」立成闸门后，
+ *        这一行原先的裸调 `--tighten` 会被闸拒绝 → 探针恒红。此处补理由对齐契约。）
  *   [4] --root= 指向不存在的目录 → exit 2 + 拒绝回落真实仓库
  */
 import { spawnSync } from 'node:child_process';
@@ -54,13 +56,13 @@ log(`[1] cwd=仓库根、不传 --root=: exit=${r1.status} 真实清单被读=${
 const r2 = run(['--root=' + dir], dir);
 log(`[2] --root=夹具: exit=${r2.status} 夹具清单被读=${r2.stdout.includes('存量豁免 2 件')} 根来源=${/来源：(\w+)/.exec(r2.stdout)?.[1] ?? '?'}`);
 
-// [3] --tighten --root=夹具 → 真实清单不变
-const r3 = run(['--tighten', '--root=' + dir], dir);
+// [3] --tighten --reason= --root=夹具 → 真实清单不变
+const r3 = run(['--tighten', '--reason=R126 探针契约对齐：夹具 ceiling 400 → 实测 351', '--root=' + dir], dir);
 const realAfter = readFileSync(REAL_BASELINE, 'utf8');
 const mid = JSON.parse(readFileSync(path.join(dir, 'scripts', 'file-size-baseline.json'), 'utf8')).entries.find(
   (e) => e.file === 'server/src/mid.ts',
 );
-log(`[3] --tighten --root=夹具: exit=${r3.status} 夹具被下调=${mid.ceiling < 400}（ceiling=${mid.ceiling}） 真实清单字节不变=${realAfter === realBefore}`);
+log(`[3] --tighten --reason= --root=夹具: exit=${r3.status} 夹具被下调=${mid.ceiling < 400}（ceiling=${mid.ceiling}） 真实清单字节不变=${realAfter === realBefore}`);
 
 // [4] --root= 不存在
 const r4 = run(['--root=' + path.join(dir, 'no-such-dir')], dir);

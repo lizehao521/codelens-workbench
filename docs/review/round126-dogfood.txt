@@ -1,0 +1,6 @@
+[1] 只读体检: exit=0 真实清单被读=true
+[2] _r124_dogfood.mjs: exit=0 pass=true=true 被拒=false
+[3] --tighten 缺 --reason=: exit=1 [拒绝]=true
+[4] 真实 scripts/file-size-baseline.json 字节不变=true
+
+pass=true
