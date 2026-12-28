@@ -1,0 +1,7 @@
+轮 114 自用验用（R114-C1）· promoteAgentActionable 已接进 run 收尾
+命令: node --import tsx server/scripts/_r114_dogfood.mjs（cwd=server）
+模块入口: src/services/agent/agent-finish.ts → finishRun（真实调用链，非测试内 import）
+临时账本: C:\Users\Admin\AppData\Local\Temp\r114-dogfood-dpdx14\backlog.json（env CODELENS_DEFECT_BACKLOG 注入，未碰 .self-upgrade/）
+读数: {"backlogPath":"C:\\Users\\Admin\\AppData\\Local\\Temp\\r114-dogfood-dpdx14\\backlog.json","entriesBefore":0,"entriesAfter":1,"statuses":{"agent_actionable":1},"lockResidue":false,"firstDefectSymptom":"Run 错误: 上游无响应","pass":true}
+痕迹位置: docs/review/round114-dogfood.txt
+判据: 接线前条目停在 status=candidate（promoteAgentActionable 全仓无调用方）；接线后 = agent_actionable
