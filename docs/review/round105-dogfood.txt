@@ -1,0 +1,7 @@
+PASS --history exit 0 — status=0
+PASS --history count ≥ 4 — count=6
+PASS count == git ls-files 份数 — history=6 tracked=6
+PASS 未跟踪快照 = 0 — none
+PASS 反向探针：删 2 份 → count −2 — 6 → 4
+PASS --reconcile exit 0（0/0/0/0） — gate 债务对账（只读 · 台账 docs/review/gate-debt.json）：新增 0 / 增长 0 / 缩小 0 / 清零 0
+FAIL=0/6
