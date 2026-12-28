@@ -217,15 +217,23 @@ export function runReproSpec(spec, opts = {}) {
       return { ok: false, kind: 'error', detail: `规则执行失败：${err instanceof Error ? err.message : String(err)}` };
     }
     const list = Array.isArray(hits) ? hits : [];
-    const hit = list.find((h) => h.line === spec.line);
+    // R106-C1：口径对齐 R101-C1「有据静默」——rule.check 命中项带 `silenced: true` 时，
+    // cross-review 已把它从 active findings 摘出（放行）；复现判据必须同口径，
+    // 否则同一口径两本账给出相反读数（判据塔放行 / 判据永不转绿 = 假红）。
+    const silencedAtLine = list.some((h) => h.line === spec.line && h.silenced === true);
+    const active = list.filter((h) => h.silenced !== true);
+    const hit = active.find((h) => h.line === spec.line);
     // R57-C2（差距 11）：同文件其他命中行 —— 「该行不再命中但别处仍命中」= 疑似行号漂移。
-    const otherLines = [...new Set(list.map((h) => h.line).filter((l) => Number.isInteger(l) && l !== spec.line))].sort((a, b) => a - b);
+    // R106-C1：只算 active 命中（有据静默行不是真红，不能当漂移信号）。
+    const otherLines = [...new Set(active.map((h) => h.line).filter((l) => Number.isInteger(l) && l !== spec.line))].sort((a, b) => a - b);
     return {
       ok: !hit,
       kind: 'rule-hit',
       detail: hit
         ? `仍命中 ${spec.rule} @ ${spec.file}:${spec.line}（${hit.evidence || '<no evidence>'}）`
-        : `该行不再命中 ${spec.rule}`,
+        : silencedAtLine
+          ? `该行命中已判有据静默（R101-C1 口径）→ 复现不成立 ${spec.rule} @ ${spec.file}:${spec.line}`
+          : `该行不再命中 ${spec.rule}`,
       otherLines,
     };
   }
