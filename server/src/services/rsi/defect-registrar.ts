@@ -234,24 +234,30 @@ export function writeToBacklog(
 /**
  * 转正：把 candidate 条目中 agentActionable=true 的缺陷提升为 agent_actionable。
  * 复用 propose-gaps 流程的语义（此处只改 status，不跑完整验证）。
+ *
+ * R113-C1：整段「读 → 改 → 写」走与 writeToBacklog **同一把跨进程锁**
+ * （withBacklogLock）—— 原来在锁外做 RMW，两个 run 并发收尾时后写者会用旧快照
+ * 整体覆写，把先写者刚登记的缺陷静默丢弃（账本丢条）。
  */
 export function promoteAgentActionable(
   backlogPath: string = BACKLOG_PATH,
 ): number | false {
-  const backlog = readBacklogFrom(backlogPath);
-  let promoted = 0;
-  for (const entry of backlog.entries) {
-    if (entry.status !== 'candidate') continue;
-    const hasAgentActionable = entry.defects.some((d) => d.agentActionable);
-    if (hasAgentActionable) {
-      entry.status = 'agent_actionable';
-      entry.updatedAt = Date.now();
-      promoted++;
+  return withBacklogLock(backlogPath, () => {
+    const backlog = readBacklogFrom(backlogPath);
+    let promoted = 0;
+    for (const entry of backlog.entries) {
+      if (entry.status !== 'candidate') continue;
+      const hasAgentActionable = entry.defects.some((d) => d.agentActionable);
+      if (hasAgentActionable) {
+        entry.status = 'agent_actionable';
+        entry.updatedAt = Date.now();
+        promoted++;
+      }
     }
-  }
-  if (promoted === 0) return 0;
+    if (promoted === 0) return 0;
 
-  // 写盘失败不得再宣称已转正（返回 false），回执必须与磁盘真实字节一致。
-  if (!writeBacklogAtomic(backlogPath, backlog, 'promoteAgentActionable')) return false;
-  return promoted;
+    // 写盘失败不得再宣称已转正（返回 false），回执必须与磁盘真实字节一致。
+    if (!writeBacklogAtomic(backlogPath, backlog, 'promoteAgentActionable')) return false;
+    return promoted;
+  });
 }
