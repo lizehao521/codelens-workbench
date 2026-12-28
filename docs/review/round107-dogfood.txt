@@ -1,0 +1,8 @@
+PASS --verify 闭环归零（exit 0 · 无待确认 fixed） — exit=0 entries=0 stillRed=0 fixed=0 error=0
+PASS 销账留痕（entries 0 / closed 5 · 每条 rationale + closedIn） — entries=0 closed=5
+PASS 生成快照口径未被改写（counts 5/5 保留 · 销账读数落 countsAfterClose） — selected=5 notRun=5 after.entries=0
+PASS --coverage stale 归零（R105-C2 症状清除） — exit=0 stale=0
+PASS 反向探针：无据空 catch 仍判 still-red（红线未被这刀抹平） — exit=0 stillRed=1
+PASS 反向探针 2：有据空 catch 判 fixed（exit 1 待确认，口径不变） — exit=1 fixed=1
+PASS --verify 只读（manifest 逐字节不变） — bytes=4764
+FAIL=0/7
