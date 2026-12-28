@@ -1,0 +1,16 @@
+# 轮 104 · R101-C3 自用验用痕迹（2026-12-28T04:16:26.015Z）
+
+命令：`node server/scripts/_r104_dogfood.mjs`（cwd=仓库根）
+
+```
+[OK] ① 真仓对账 exit 0（无漂移） — exit=0 · gate 债务对账（只读 · 台账 docs/review/gate-debt.json）：新增 0 / 增长 0 / 缩小 0 / 清零 0 | （0/0/0/0 = 与台账一致，无漂移）
+[OK] ② --gate exit 0（阻断 0） — exit=0
+[OK] ③ 反向探针：台账缺 3 条 → 对账红 exit 1 — exit=1 · gate 债务对账（只读 · 台账 docs/review/gate-debt.json）：新增 3 / 增长 0 / 缩小 0 / 清零 0 | （有漂移：人工看差异；本工具不写台账 —— 刷新快照走 --report --out） |   + P2 L2Q-reduce-no-initial server/src/services/memory/recall-consolidation.ts delta=2
+[OK] ④ 还原后复绿 exit 0 — exit=0
+[OK] ⑤ review-baseline.json 逐字节不变 — sha=88d4af2adc62
+[OK] ⑥ 台账已还原（逐字节）
+FAIL=0/6
+```
+
+基线 sha（review-baseline.json）= 88d4af2adc62（未变）
+台账 = docs/review/gate-debt.json；本轮报告 = docs/review/round104-gate-baseline.json；基线文件 = scripts/review/review-baseline.json

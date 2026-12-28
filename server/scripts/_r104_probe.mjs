@@ -1,0 +1,11 @@
+import { readFileSync } from 'node:fs';
+const rep = JSON.parse(readFileSync('docs/review/round104-gate-baseline.json', 'utf8'));
+const debt = JSON.parse(readFileSync('docs/review/gate-debt.json', 'utf8'));
+console.log('baseline keys', Object.keys(rep));
+console.log('gate regressions count', rep.gate.regressions.length, 'bySeverity', rep.gate.regressions.reduce((a, r) => (a[r.severity] = (a[r.severity] || 0) + 1, a), {}));
+console.log('debt keys', Object.keys(debt), 'totals', debt.totals, 'generatedAt', debt.generatedAt);
+const p2 = rep.gate.regressions.filter((r) => r.severity === 'P2');
+const byRule = {};
+for (const r of p2) byRule[r.rule] = (byRule[r.rule] || 0) + 1;
+console.log('P2 regressions byRule', byRule);
+for (const r of p2) console.log(`  ${r.rule} ${r.file} (${r.base}->${r.now})`);
