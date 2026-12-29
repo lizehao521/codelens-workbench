@@ -1,6 +1,7 @@
 /** Agent loop (AC-02 / architecture 4.4): 驱动 channel 轮次 → 工具解析 → 门控执行 → 观察回灌；长生命周期依赖注入一次，per-request 服务（approvals/executor/context-manager）在 run() 内构建以持有本次 SSE 流。 */
 
 import type { SessionRepository, SessionRow } from '../memory/session.repository.js'; import type { MessageRepository } from '../memory/message.repository.js';
+import type { ChannelMode, ThinkingLevel } from '../../types/contracts/session.js'; import { clampThinkingLevel } from '../../types/contracts/session.js';
 import type { ToolCallRepository, ToolCallRow } from '../memory/tool-call.repository.js'; import type { ToolResultRepository } from '../memory/tool-result.repository.js';
 import type { ApprovalRepository } from '../memory/approval.repository.js'; import type { ProviderCapabilityRepository } from '../memory/provider-capability.repository.js';
 import type { OpenAICompatibleAdapter } from '../../providers/openai-compatible.adapter.js'; import type { ToolRegistry } from '../tools/registry.service.js';
@@ -49,7 +50,7 @@ export interface AgentRunRequest {
   /** 执行方式：按计划 / 目标模式；缺省不追加执行方式段。 */
   executionMode?: 'plan' | 'goal';
   tools?: string[];
-  channelMode: 'auto' | 'native' | 'react';
+  channelMode: ChannelMode;
   /** 是否计入 RSI 测量（缺省 true）。false = 只干活/学习，不参与跨代对账。 */
   rsiMeasure?: boolean;
   /** 测量采样次数（缺省 1）。>1 时 RSI 读数取最近 N 次同探针判决的均值。 */
@@ -497,13 +498,13 @@ export class AgentLoopService {
   }
 
   /** 思考档位三层融合（请求级 > 会话级 > 环境变量 > 默认值(1)）并 clamp；落库只写 clamp 值。 */
-  private resolveThinkingLevel(p: RunLoopParams): 0 | 1 | 2 | 3 {
+  private resolveThinkingLevel(p: RunLoopParams): ThinkingLevel {
     const { req, session } = p;
     // S-7（NEW19）：落库必须是 clamp 后的值。此前存原值（传 9 → DB=9），下次读回越界值；
     // 前端/审计看到 9，只有本函数内被夹住 —— 「内存里合法、证据面非法」。
     // 片6（C-6.4）：这里**只**处理 clamp 值；预算降档不回写 sessions，避免档位漂移。
     const resolved = req.thinkingLevel ?? session.thinking_level ?? config.thinkingLevel;
-    const thinkingLevel = Math.max(0, Math.min(3, resolved)) as 0 | 1 | 2 | 3;
+    const thinkingLevel = clampThinkingLevel(resolved);
     if (req.thinkingLevel !== undefined && thinkingLevel !== session.thinking_level) {
       this.deps.sessions.patch(session.id, { thinkingLevel });
     }

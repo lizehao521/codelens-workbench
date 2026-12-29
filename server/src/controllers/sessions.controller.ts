@@ -15,6 +15,7 @@ import { sha256Hex } from '../utils/hash.js';
 import { assertSessionOwned } from '../services/memory/session-access.js';
 import { exportFilename, renderSessionMarkdown } from '../services/export/markdown-export.service.js';
 import { CreateSessionSchema, PatchSessionSchema, RecoverSessionSchema, SessionIdParamSchema, SessionListQuerySchema } from '../validators/session.schema.js';
+import { PATCH_SESSION_FIELDS } from '../types/contracts/session.js';
 
 function publicSession(row: SessionRow) {
   return {
@@ -303,7 +304,7 @@ export class SessionsController {
     const params = SessionIdParamSchema.safeParse(req.params);
     if (!params.success) throw new AppError('VALIDATION_ERROR', 'sessionId 不合法', 400);
     const parsed = PatchSessionSchema.safeParse(req.body);
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', '至少提供一个字段：title / provider / model', 400);
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', `至少提供一个字段：${PATCH_SESSION_FIELDS.join(' / ')}`, 400);
     const session = this.sessions.get(params.data.id);
     if (!session) throw new AppError('SESSION_NOT_FOUND', '会话不存在或已被删除', 404);
     this.assertOwned(session, req);

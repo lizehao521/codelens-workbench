@@ -6,8 +6,11 @@
  * 叠加同一段任务提示词——两条通道缺一即开环。
  */
 
-export const TASK_KINDS = ['analyze', 'explain', 'debug', 'optimize', 'verify'] as const;
-export type TaskKind = (typeof TASK_KINDS)[number];
+import { TASK_KINDS, type TaskKind } from '../../types/contracts/agent-stream.js';
+
+/** 任务模式枚举单一来源 = 跨端契约（本文件原样 re-export，既有导入方不变）。 */
+export { TASK_KINDS };
+export type { TaskKind };
 
 export interface TaskPromptSpec {
   /** 中文标签（与前端任务模式选择器文案一致）。 */

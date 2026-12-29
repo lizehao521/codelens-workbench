@@ -1,7 +1,9 @@
 /** AgentRequest validation (spec 3.3.11). resumeFromCallId/overrideArguments serve AC-10. */
 
 import { z } from 'zod';
-import { TASK_KINDS } from '../services/agent/task-prompts.js';
+import { TASK_KINDS } from '../types/contracts/agent-stream.js';
+import { CHANNEL_MODES } from '../types/contracts/session.js';
+import { ThinkingLevelSchema } from './contract-zod.js';
 
 // D14：只允许 http(s)，并拒绝云元数据地址（本机/内网模型仍允许，见 BYOK 信任模型）。
 const BLOCKED_METADATA_HOST = /^(169\.254\.169\.254|metadata\.google\.internal|fd00:ec2::254)$/i;
@@ -54,7 +56,7 @@ export const AgentRequestSchema = z.object({
     .optional(),
   message: z.string().min(1).max(32000),
   tools: z.array(z.string().min(1).max(64)).max(64).optional(),
-  channelMode: z.enum(['auto', 'native', 'react']).default('auto'),
+  channelMode: z.enum(CHANNEL_MODES).default('auto'),
   /**
    * 是否为「测量轮」。默认 true（历史行为）。
    * 置 false 时本 run 照常判决/学习，但**不**进入 RSI 跨代对账 ——
@@ -72,7 +74,7 @@ export const AgentRequestSchema = z.object({
   /** A-16：上限放开到 1,048,576——推理型模型 reasoning 可吃满 8192+，容器必须可调；默认 2048 不变。 */
   maxTokens: z.number().int().min(64).max(1_048_576).default(2048),
   /** 思考档位：0=直觉(单次生成)/1=推理(显式CoT)/2=深度(多轮自问自答)/3=专家(外部工具验证+多视角)。默认取全局 THINKING_LEVEL。 */
-  thinkingLevel: z.number().int().min(0).max(3).optional(),
+  thinkingLevel: ThinkingLevelSchema.optional(),
   /**
    * 修饰槽（A 刀）：由哪个模型把用户请求整理成任务书。
    * 可选且**必须成对**；缺省 = 不启用修饰（单模型直跑，零额外调用）。

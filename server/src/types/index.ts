@@ -1,6 +1,8 @@
 /** Shared type definitions for the CodeLens Agent platform. */
 
-export type TaskKind = 'analyze' | 'explain' | 'debug' | 'optimize';
+/** 任务模式枚举单一来源 = 跨端契约（含 verify；本文件原样 re-export）。 */
+import type { TaskKind } from './contracts/agent-stream.js';
+export type { TaskKind };
 
 export type MessageRole = 'user' | 'assistant';
 

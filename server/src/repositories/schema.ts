@@ -5,7 +5,7 @@ import { POST_SYNC_VERIFY_SCHEMA_DDL, applyPostSyncVerifyMigration } from '../se
 import { CODE_REVIEW_SCHEMA_DDL, applyCodeReviewMigration } from '../services/code-review/migration.js';
 import { applyTraceSpanSeqUnique, type MigrationDb } from './schema-migrations.js';
 import { PROACTIVE_SCHEMA_DDL, applyProactiveMigration } from './proactive-schema.js';
-export type { MigrationDb } from './schema-migrations.js';
+export type { MigrationDb } from './schema-migrations.js'; // sessions.channel_mode 的 CHECK 取值须与 types/contracts/session.ts CHANNEL_MODES 同步（SQLite CHECK 不能引用 TS 常量；改枚举须同步 CHECK + 迁移）
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS sessions (
   id                     TEXT PRIMARY KEY,

@@ -2,6 +2,7 @@
 // 纯函数友好：所有导出函数不依赖 React，可在 vitest 中直接测试。
 
 import type { Settings, ThemeMode } from '../types';
+import { CHANNEL_MODES } from '@contracts/session';
 
 export const SETTINGS_KEY = 'codeagent.settings.v1';
 
@@ -18,7 +19,6 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 const THEME_MODES: ThemeMode[] = ['system', 'dark', 'light'];
-const CHANNEL_MODES = ['auto', 'native', 'react'];
 
 export function sanitizeSettings(parsed: unknown): Settings {
   const raw = (typeof parsed === 'object' && parsed !== null ? parsed : {}) as Record<string, unknown>;
@@ -43,7 +43,7 @@ export function sanitizeSettings(parsed: unknown): Settings {
       console.warn('[storage] customBaseUrl 不是合法 URL，已丢弃:', err instanceof Error ? err.message : err);
     }
   }
-  if (typeof raw.channelMode === 'string' && CHANNEL_MODES.includes(raw.channelMode)) {
+  if (typeof raw.channelMode === 'string' && (CHANNEL_MODES as readonly string[]).includes(raw.channelMode)) {
     out.channelMode = raw.channelMode as Settings['channelMode'];
   }
   return out;

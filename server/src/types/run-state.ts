@@ -7,6 +7,8 @@
  * - 汇报卡里的每个数字都必须能在 RunState 里找到来源。
  */
 
+import type { RunDegradedSlot, SlotUsageSummary, ReasonerUsageSummary } from './contracts/slots.js';
+
 export type RunStageName =
   | 'connecting'
   | 'upstream_first_byte'
@@ -136,11 +138,8 @@ export interface RunCostRecord {
   reasonerDegraded: boolean;
 }
 
-/** 槽位降级事实（run 级，可多槽位并存）。 */
-export interface RunDegradedSlotRecord {
-  slot: 'refine' | 'reasoner';
-  reason: string;
-}
+/** 槽位降级事实（run 级，可多槽位并存）；形状单一来源 = 跨端契约 RunDegradedSlot。 */
+export type RunDegradedSlotRecord = RunDegradedSlot;
 
 /** 片4：本 run 的跨会话召回注入事实（发生过召回才出现）。 */
 export interface RunRecallRecord {
@@ -248,8 +247,8 @@ export interface RunReport {
    * 缺省单模型路径不写该字段，保证 run_report 与改动前逐字节可比。
    */
   slotCost?: {
-    refine?: { promptTokens: number; completionTokens: number; calls: number; durationMs: number };
-    reasoner?: { promptTokens: number; completionTokens: number; calls: number; durationMs: number; degraded: boolean };
+    refine?: SlotUsageSummary;
+    reasoner?: ReasonerUsageSummary;
     execute: { promptTokens: number; completionTokens: number };
   };
   /** 本 run 的槽位降级证据（有降级才输出）。 */

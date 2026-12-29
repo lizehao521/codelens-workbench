@@ -1,8 +1,12 @@
 // CodeLens 全局类型定义 —— 与 docs/agent/openapi.yaml、spec.md §5/§6 对齐
 // v2.0：CodeLens 由「代码分析应用」演进为「通用 Agent 工具调用平台」
+// 批次 2.2：跨端共享枚举/请求体以 `@contracts/*`（server/src/types/contracts）为唯一来源。
+import type { ChannelMode, ThinkingLevel } from '@contracts/session';
+import type { TaskKind } from '@contracts/agent-stream';
+import type { ReasonerUsageSummary, RunDegradedSlot, SlotUsageSummary } from '@contracts/slots';
 
-/** 四类核心能力（v1.0 遗留 task 字段，保留以兼容旧落盘数据） */
-export type Task = 'analyze' | 'explain' | 'debug' | 'optimize' | 'verify';
+/** 任务模式（v1.0 遗留 task 字段；枚举单一来源 = 跨端契约 TaskKind，含 verify） */
+export type Task = TaskKind;
 
 export type Role = 'user' | 'assistant';
 
@@ -29,12 +33,18 @@ export interface ServerSession {
   title: string;
   provider: string;
   model: string;
-  channelMode: 'auto' | 'native' | 'react';
+  channelMode: ChannelMode;
   degraded: boolean;
   messageCount: number;
   totalTokens: number;
   createdAt: number;
   updatedAt: number;
+  /** 会话级思考深度档位（后端 sessions.thinking_level 回显） */
+  thinkingLevel?: ThinkingLevel;
+  /** 片4：归档分组维度（默认「默认」组）。 */
+  project?: string;
+  /** 片4：规则式自动摘要（{ at, text } 或字符串；null = 未生成）。 */
+  summary?: { at: number; text: string } | string | null;
 }
 
 /** GET /api/v1/sessions/:id 详情内的消息行（segments 已由服务端 JSON 化） */
@@ -258,6 +268,15 @@ export interface RunReport {
   summary: string;
   budgetAdjustments?: Array<{ kind: 'tokens'; from: number; to: number; atStep: number; at: number }>; budget?: { kind: 'iterations' | 'tool_calls' | 'tokens' | 'wall_clock'; limit: number; used: number; atStep: number; triggeredAt: number } | null;
   at: number;
+  /** 分槽用量（R-2：仅实际调用过槽位时才出现；示意估算，非账单） */
+  slotCost?: {
+    refine?: SlotUsageSummary;
+    reasoner?: ReasonerUsageSummary;
+    /** 执行主模型用量（与顶层 prompt/completion 同源，槽位分列用）。 */
+    execute?: { promptTokens: number; completionTokens: number };
+  };
+  /** 本 run 发生过的槽位降级（旧数据/未启用时缺省） */
+  degradedSlots?: RunDegradedSlot[];
 }
 export interface SandboxGrantRequest {
   requestId: string;
@@ -645,27 +664,8 @@ export interface AgentErrorPayload {
 }
 
 // ── 请求体 ──────────────────────────────────────────────────
-export interface AgentStreamRequest {
-  sessionId?: string;
-  provider: string;
-  model: string;
-  apiKey?: string;
-  /** 自定义 Provider（provider='custom'）的 Base URL，透传给服务端 resolveBaseUrl */
-  customBaseUrl?: string;
-  message: string;
-  tools?: string[];
-  channelMode?: 'auto' | 'native' | 'react';
-  temperature?: number;
-  maxTokens?: number;
-  /** AC-10：从该 callId 重跑（其后步骤置 skipped） */
-  resumeFromCallId?: string;
-  /** AC-10：与 resumeFromCallId 搭配的改参数重试 */
-  overrideArguments?: Record<string, unknown>;
-  /** 四类任务模式（analyze/explain/debug/optimize）；缺省=自动，模型自定 */
-  taskKind?: Task;
-  /** 执行方式：plan=按计划执行，goal=以目标模式执行；缺省不追加 */
-  executionMode?: 'plan' | 'goal';
-}
+// 批次 2.2：请求体唯一来源 `@contracts/agent-stream`（含 rsiMeasure/rsiMeasureSamples/writeScope 与槽位字段）。
+export type { AgentStreamRequest } from '@contracts/agent-stream';
 export interface ApprovalSubmitRequest {
   token: string;
   decision: ApprovalDecision;
@@ -700,7 +700,7 @@ export interface Settings {
   rememberApiKey?: boolean;
   customBaseUrl?: string;
   theme: ThemeMode;
-  /** Agent 通道偏好（AC-01：auto 时跟随服务端能力探测） */ channelMode?: 'auto' | 'native' | 'react';
+  /** Agent 通道偏好（AC-01：auto 时跟随服务端能力探测） */ channelMode?: ChannelMode;
 }
 
 /** 模型调用限制（/providers limits 字段）。null = 上游未标注。 */

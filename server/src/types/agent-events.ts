@@ -3,6 +3,7 @@
 import type { EffectPreview, ReviewResult, ToolApprovalMode, ToolCategory, ToolRisk, ToolSource, ToolStatus } from './tool.js';
 import type { ToolErrorKind } from './error-kind.js';
 import type { RunReport } from './run-state.js';
+import type { SlotDegradedPayload } from './contracts/slots.js';
 
 export interface SseMetaPayload {
   sessionId: string;
@@ -211,24 +212,9 @@ export type AgentRunStage =
 /**
  * 槽位降级事件（A/C 共用）：每发生一次降级发一帧。
  * 缺失的槽位不会发；同一 run 内多槽位降级各发各的，互不覆盖。
+ * 形状单一来源 = 跨端契约 `contracts/slots.ts` 的 SlotDegradedPayload。
  */
-export interface SseSlotDegradedPayload {
-  runId: string;
-  slot: 'refine' | 'reasoner';
-  reason:
-    | 'timeout'
-    | 'upstream_error'
-    | 'invalid_json'
-    | 'schema_invalid'
-    | 'empty'
-    | 'circuit_open'
-    | 'missing_slot_key'
-    | 'slot_unavailable_in_trial';
-  stage: 'refine' | 'plan' | 'reflect';
-  /** 可读原因（不含密钥）。 */
-  detail: string;
-  at: number;
-}
+export type SseSlotDegradedPayload = SlotDegradedPayload;
 
 export interface SseStagePayload {
   /** 本次 run 的标识（与 sessionId 无关，重试会换新 runId）。 */

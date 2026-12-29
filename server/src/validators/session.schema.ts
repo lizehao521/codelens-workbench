@@ -1,6 +1,8 @@
 /** Session endpoint validation (spec 3.3.4-3.3.10). */
 
 import { z } from 'zod';
+import { PATCH_SESSION_FIELDS } from '../types/contracts/session.js';
+import { ThinkingLevelSchema } from './contract-zod.js';
 
 export const CreateSessionSchema = z.object({
   provider: z.string().min(1).max(64),
@@ -20,12 +22,12 @@ export const PatchSessionSchema = z
     title: z.string().trim().min(1).max(200).optional(),
     provider: z.string().min(1).max(64).optional(),
     model: z.string().min(1).max(128).optional(),
-    thinkingLevel: z.number().int().min(0).max(3).optional(),
+    thinkingLevel: ThinkingLevelSchema.optional(),
     /** 片4：归档分组维度（空串归一为「默认」）。 */
     project: z.string().trim().max(64).optional(),
   })
-  .refine((value) => value.title !== undefined || value.provider !== undefined || value.model !== undefined || value.thinkingLevel !== undefined || value.project !== undefined, {
-    message: '至少提供一个字段：title / provider / model / thinkingLevel / project',
+  .refine((value) => PATCH_SESSION_FIELDS.some((key) => value[key] !== undefined), {
+    message: `至少提供一个字段：${PATCH_SESSION_FIELDS.join(' / ')}`,
   });
 
 export const SessionListQuerySchema = z.object({

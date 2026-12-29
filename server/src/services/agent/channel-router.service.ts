@@ -17,7 +17,7 @@ import type { ProviderCapabilities, ProviderModel, ProbeStatus } from '../../typ
 import type { ProviderCapabilityRepository } from '../memory/provider-capability.repository.js';
 import type { ProviderModelRepository } from '../../repositories/provider-model.repository.js';
 
-export type ChannelMode = 'auto' | 'native' | 'react';
+import type { ChannelMode } from '../../types/contracts/session.js'; export type { ChannelMode };
 export type Channel = 'native' | 'react';
 
 export interface ChannelDecision {

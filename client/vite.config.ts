@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Monaco Editor Web Worker 处理插件
@@ -155,6 +156,13 @@ export default defineConfig(({ mode }) => {
   return {
     define: {
       __BUILD_HASH__: JSON.stringify(buildHash),
+    },
+    resolve: {
+      // 批次 2.2：跨端契约唯一来源（服务端纯类型/常量模块）。tsconfig paths 已有同名映射，
+      // 这里补齐运行时别名，供 client 直接消费共享常量（如 storage 的 CHANNEL_MODES）。
+      alias: {
+        '@contracts': fileURLToPath(new URL('../server/src/types/contracts', import.meta.url)),
+      },
     },
     plugins: [react(), tailwindcss(), relayLocalPlugin(env), monacoWorkerPlugin()],
     server: {

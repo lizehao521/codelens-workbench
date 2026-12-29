@@ -1,5 +1,6 @@
 // 会话端点（自 api.ts 拆出；公开导出面不变）
 import type { SessionDetail, SessionListResponse, ServerSession } from '../types';
+import type { PatchSessionInput } from '@contracts/session';
 import { get, send, withQuery } from './api-http';
 
 /** GET /api/v1/sessions —— 列表（带 X-Device-Token 时只返回本设备会话）
@@ -54,10 +55,10 @@ export async function getSessionDetail(
   return get<SessionDetail>(`/sessions/${encodeURIComponent(sessionId)}`, { deviceToken });
 }
 
-/** PATCH /api/v1/sessions/:id —— 重命名 / 改模型 */
+/** PATCH /api/v1/sessions/:id —— 重命名 / 改模型 / 改归档分组（字段集由契约 PatchSessionInput 定义） */
 export async function patchSession(
   sessionId: string,
-  patch: { title?: string; model?: string; channelMode?: 'auto' | 'native' | 'react'; project?: string },
+  patch: PatchSessionInput,
   deviceToken?: string | null,
 ): Promise<{ session: ServerSession }> {
   return send(`/sessions/${encodeURIComponent(sessionId)}`, patch, 'PATCH', deviceToken);
