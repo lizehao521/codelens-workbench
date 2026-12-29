@@ -1,8 +1,11 @@
 /** R127 基线/收口汇总：读全量 vitest JSON，报既有红名单与本轮判据状态。用法：node docs/review/_r127_sum.mjs <json路径> */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = process.cwd();
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_ARG = process.argv.find((a) => a.startsWith('--root='));
+const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.resolve(HERE, '../..');
 const file = process.argv[2] ?? path.join('docs', 'review', '_r127_full_before.json');
 const j = JSON.parse(readFileSync(path.join(ROOT, file), 'utf8'));
 const failed = [];

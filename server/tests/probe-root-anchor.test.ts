@@ -103,3 +103,72 @@ describe('R127-C1 · 自用探针根解析必须锚定脚本位置（来源 R126
     expect(r.stdout).toContain('真实清单字节不变=true');
   });
 });
+
+describe('R128-C3 · docs/review 批量同构脚本根解析契约（批量同构 N=7）', () => {
+  // 与 c8405d2 同构契约：ROOT = --root= 覆盖 || resolve(HERE, '../..')，HERE 锚定 import.meta.url。
+  // 改前这 7 个历史一次性脚本用裸 process.cwd() 或相对 'server' 作默认根，cwd≠仓库根即跑不成。
+  const REVIEW = join(ROOT, 'docs', 'review');
+  const TARGETS = [
+    '_r122_dogfood.mjs',
+    '_r124_mutation_probe.mjs',
+    '_r127_cleanup.mjs',
+    '_r127_mutation_probe.mjs',
+    '_r127_run.mjs',
+    '_r127_scan.mjs',
+    '_r127_sum.mjs',
+  ];
+
+  it('⑥ 7 个历史脚本均锚定脚本位置 + 保留 --root= 覆盖，无裸 process.cwd() 根', () => {
+    for (const name of TARGETS) {
+      const file = join(REVIEW, name);
+      const src = readFileSync(file, 'utf8');
+      const hereLine = src.split('\n').find((l) => /^const HERE =/.test(l.trim())) ?? '';
+      expect(hereLine, `${name} 的 HERE 行`).toContain('import.meta.url');
+      expect(src, `${name} 引入 fileURLToPath`).toContain('fileURLToPath');
+      expect(src, `${name} 保留 --root= 覆盖入口`).toContain("'--root='");
+      const rootLine = src.split('\n').find((l) => /^const ROOT =/.test(l.trim())) ?? '';
+      expect(rootLine, `${name} 的 ROOT 行`).toContain('--root=');
+      expect(rootLine, `${name} 的 ROOT 行`).toContain("'../..'");
+      expect(/^const ROOT = process\.cwd\(\);/m.test(src), `${name} 不得有裸 cwd 根`).toBe(false);
+    }
+  });
+
+  it('⑦ 非常规 cwd（server/）下 _r127_scan.mjs 不崩，且报告扫描到 docs/review/*.mjs', () => {
+    const r = spawnSync(process.execPath, [join(REVIEW, '_r127_scan.mjs')], {
+      cwd: join(ROOT, 'server'),
+      encoding: 'utf8',
+      timeout: 60000,
+    });
+    expect(r.status, `stderr=${(r.stderr ?? '').split('\n').slice(0, 3).join(' | ')}`).toBe(0);
+    expect(r.stdout).toContain('扫描 docs/review/*.mjs：');
+    expect(r.stdout).toMatch(/用 process\.cwd\(\) 且无 import\.meta\.url：0/);
+    // 禁「现状就绿」：必须真扫到仓库根 docs/review（未被 cwd 带偏到空的 server/docs/review）
+    const n = Number(/扫描 docs\/review\/\*\.mjs：(\d+) 个文件/.exec(r.stdout)?.[1] ?? '0');
+    expect(n, '扫描根必须是仓库根 docs/review，文件数不得为 0').toBeGreaterThanOrEqual(40);
+  });
+
+  it('⑧ 非常规 cwd（server/）下 _r127_sum.mjs 锚定仓库根（读的是 ROOT/docs/review，而非 server/docs/review）', () => {
+    const sum = join(REVIEW, '_r127_sum.mjs');
+    // [a] 入参指向不存在的 JSON：stderr 必须指回「本仓库根 docs/review」。
+    //     改前 ROOT=process.cwd()，cwd=server 时会去找 server/docs/review 而报另一条路径。
+    const missing = 'docs/review/_r127_definitely_missing.json';
+    const r1 = spawnSync(process.execPath, [sum, missing], {
+      cwd: join(ROOT, 'server'),
+      encoding: 'utf8',
+      timeout: 60000,
+    });
+    expect(r1.status).toBe(1);
+    const err1 = (r1.stderr ?? '').replace(/\\/g, '/');
+    const expectedMissing = join(ROOT, missing).replace(/\\/g, '/');
+    expect(err1, '错误路径必须锚定当前仓库根，不得硬编码任何具体 worktree').toContain(expectedMissing);
+    expect(err1).not.toContain('server/docs/review');
+    // [b] 入参指向真实存在的 vitest JSON：必须真读到并输出汇总（证明锚定后能跑通，而非只靠报错）。
+    const r2 = spawnSync(process.execPath, [sum, 'docs/review/_r127_full_before.json'], {
+      cwd: join(ROOT, 'server'),
+      encoding: 'utf8',
+      timeout: 60000,
+    });
+    expect(r2.status, `stderr=${(r2.stderr ?? '').split('\n').slice(0, 3).join(' | ')}`).toBe(0);
+    expect(r2.stdout).toContain('tests｜passed');
+  });
+});

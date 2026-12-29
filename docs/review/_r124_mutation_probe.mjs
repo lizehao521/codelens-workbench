@@ -13,8 +13,11 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = process.cwd();
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_ARG = process.argv.find((a) => a.startsWith('--root='));
+const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.resolve(HERE, '../..');
 const GATE_ROOT = path.join(ROOT, 'scripts', 'lib', 'gate-root.mjs');
 const TEST = path.join('tests', 'gate-root-resolve.test.ts');
 

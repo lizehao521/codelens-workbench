@@ -6,8 +6,12 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const DIR = path.join(process.cwd(), 'docs', 'review');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_ARG = process.argv.find((a) => a.startsWith('--root='));
+const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.resolve(HERE, '../..');
+const DIR = path.join(ROOT, 'docs', 'review');
 const files = readdirSync(DIR).filter((f) => f.endsWith('.mjs'));
 const rows = [];
 for (const f of files) {

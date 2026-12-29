@@ -1,0 +1,6 @@
+基线（未变异）: exit=0 failed=[] -> GREEN
+M1 _r127_scan DIR 回到 process.cwd(): exit=1 failed=[⑦ ] -> KILLED
+M2 _r127_sum ROOT 回到 process.cwd(): exit=1 failed=[⑥ ,⑧ ] -> KILLED
+M3 _r122_dogfood ROOT 回到裸相对 "server": exit=1 failed=[⑥ ] -> KILLED
+
+破坏夹具：3/3 KILLED；基线 green=true

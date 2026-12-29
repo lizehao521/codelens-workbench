@@ -1,0 +1,5 @@
+[1] cwd=server _r127_scan: exit=0 扫描 docs/review/*.mjs：41 个文件 |   用 process.cwd() 且无 import.meta.url：0 |   两者都出现（可能有回退逻辑）：5
+[2] cwd=server + --root=根 _r127_scan: exit=0 扫描 docs/review/*.mjs：41 个文件 |   用 process.cwd() 且无 import.meta.url：0 |   两者都出现（可能有回退逻辑）：5
+[3] cwd=server _r122_dogfood: exit=1 FAIL 自用验用 | 
+[4] cwd=server + --root=根 _r122_dogfood: exit=1 
+[5] cwd=server _r127_sum: exit=1 根锚定=true

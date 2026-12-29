@@ -11,8 +11,11 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = process.cwd();
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_ARG = process.argv.find((a) => a.startsWith('--root='));
+const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.resolve(HERE, '../..');
 const P124 = path.join(ROOT, 'docs', 'review', '_r124_dogfood.mjs');
 const P126 = path.join(ROOT, 'docs', 'review', '_r126_dogfood.mjs');
 const VITEST = path.join(ROOT, 'server', 'node_modules', 'vitest', 'vitest.mjs');
