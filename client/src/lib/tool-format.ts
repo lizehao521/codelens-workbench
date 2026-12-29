@@ -35,14 +35,6 @@ export function formatCountdown(remainMs: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-/** 相邻两次调用之间的间隔：>1000ms 才显示 */
-export function formatGap(nextStartedAt: number | undefined, prevEndedAt: number | undefined): string | null {
-  if (typeof nextStartedAt !== 'number' || typeof prevEndedAt !== 'number') return null;
-  const gap = nextStartedAt - prevEndedAt;
-  if (!Number.isFinite(gap) || gap <= 1000) return null;
-  return `间隔 ${(gap / 1000).toFixed(1)}s`;
-}
-
 /**
  * 本地兜底的文本 token 估算 —— 与服务端 token-estimator.ts 同一口径（P1-3c）。
  *

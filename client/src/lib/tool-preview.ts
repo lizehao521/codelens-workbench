@@ -10,9 +10,6 @@ export const INLINE_PREVIEW_LIMIT = 500;
 /** 落盘阈值：超过 2KB 服务端写 artifact_path，前端不内联完整内容 */
 export const ARTIFACT_BYTE_THRESHOLD = 2048;
 
-/** 展开区顶部「结果较大」提示的字符阈值 */
-export const LARGE_RESULT_CHARS = 10_000;
-
 /**
  * 按行边界回退的截断：先切到 limit，再回退到最后一个换行。
  * 回退下限 60% —— 单行 3000 字符的 minified JSON 的 lastIndexOf('\n') 为 -1，
@@ -34,11 +31,6 @@ export function isTruncated(text: string, limit: number = INLINE_PREVIEW_LIMIT):
 /** 省略提示行的数字：省略了多少字符 */
 export function omittedChars(text: string, preview: string): number {
   return Math.max(0, text.length - preview.length);
-}
-
-/** 结果是否应落盘（bytes > 2048） */
-export function shouldPersistArtifact(bytes: number | undefined): boolean {
-  return typeof bytes === 'number' && bytes > ARTIFACT_BYTE_THRESHOLD;
 }
 
 /** 字节格式化：512 B / 2.0 KB / 1.4 MB */

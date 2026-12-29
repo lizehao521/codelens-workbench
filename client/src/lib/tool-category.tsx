@@ -72,6 +72,3 @@ export function categoryLabel(category: ToolCategory): string {
       return '其他工具';
   }
 }
-
-/** 设置页工具管理分组顺序（MCP 组在最后，只列已连接的） */
-export const CATEGORY_ORDER: ToolCategory[] = ['http', 'file', 'compute', 'mcp'];

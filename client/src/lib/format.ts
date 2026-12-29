@@ -25,12 +25,6 @@ export function formatTokens(n: number): string {
   return `${(n / 1000).toFixed(1)}k`;
 }
 
-/** 代码行数（空串为 0 行） */
-export function countCodeLines(code: string): number {
-  if (!code) return 0;
-  return code.split('\n').length;
-}
-
 /** 生成短 id（优先 crypto.randomUUID，缺失时才退回 Math.random；同一毫秒内不撞 key） */
 export function createId(prefix = 'id'): string {
   const random = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'

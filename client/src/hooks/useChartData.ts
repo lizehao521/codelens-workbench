@@ -114,26 +114,6 @@ export function useChartData(kind: ChartKind, data: JudgeStats | RsiPassSeries |
   return state;
 }
 
-// ── 类型守卫（仅用于类型收窄，不做运算）──
-
-export function isTrendData(v: unknown): v is JudgeStats {
-  return (
-    v !== null &&
-    typeof v === 'object' &&
-    'buckets' in v &&
-    Array.isArray((v as JudgeStats).buckets)
-  );
-}
-
-export function isPassRateData(v: unknown): v is RsiPassSeries {
-  return (
-    v !== null &&
-    typeof v === 'object' &&
-    'points' in v &&
-    Array.isArray((v as RsiPassSeries).points)
-  );
-}
-
 function resolveCurrentTheme(): 'light' | 'dark' {
   return typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light'
     ? 'light'

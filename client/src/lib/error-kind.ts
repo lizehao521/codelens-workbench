@@ -125,12 +125,6 @@ export function semanticText(semantic: Semantic): string {
   return 'text-text-secondary';
 }
 
-export function semanticBg(semantic: Semantic): string {
-  if (semantic === 'warning') return 'bg-warning-subtle';
-  if (semantic === 'danger') return 'bg-danger-subtle';
-  return 'bg-bg-tertiary';
-}
-
 export function semanticBadge(semantic: Semantic): string {
   if (semantic === 'warning') return 'bg-warning-subtle text-warning';
   if (semantic === 'danger') return 'bg-danger-subtle text-danger';
