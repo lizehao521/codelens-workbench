@@ -1,7 +1,10 @@
 /** R127 清理：删掉一次性 stdout 排查脚本与中间读数，保留正式交付物。 */
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-const ROOT = process.cwd();
+import { fileURLToPath } from 'node:url';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_ARG = process.argv.find((a) => a.startsWith('--root='));
+const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.resolve(HERE, '../..');
 const DEL = [
   '_r127_io_probe.mjs',
   '_r127_io_probe2.mjs',

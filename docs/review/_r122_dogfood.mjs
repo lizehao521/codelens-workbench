@@ -7,9 +7,11 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const ROOT = 'server';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_ARG = process.argv.find((a) => a.startsWith('--root='));
+const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.join(path.resolve(HERE, '../..'), 'server');
 const cfgPath = path.join(ROOT, 'config', 'mcp-servers.json');
 const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
 

@@ -103,3 +103,60 @@ describe('R127-C1 · 自用探针根解析必须锚定脚本位置（来源 R126
     expect(r.stdout).toContain('真实清单字节不变=true');
   });
 });
+
+describe('R128-C3 · docs/review 批量同构脚本根解析契约（批量同构 N=7）', () => {
+  // 与 c8405d2 同构契约：ROOT = --root= 覆盖 || resolve(HERE, '../..')，HERE 锚定 import.meta.url。
+  // 改前这 7 个历史一次性脚本用裸 process.cwd() 或相对 'server' 作默认根，cwd≠仓库根即跑不成。
+  const REVIEW = join(ROOT, 'docs', 'review');
+  const TARGETS = [
+    '_r122_dogfood.mjs',
+    '_r124_mutation_probe.mjs',
+    '_r127_cleanup.mjs',
+    '_r127_mutation_probe.mjs',
+    '_r127_run.mjs',
+    '_r127_scan.mjs',
+    '_r127_sum.mjs',
+  ];
+
+  it('⑥ 7 个历史脚本均锚定脚本位置 + 保留 --root= 覆盖，无裸 process.cwd() 根', () => {
+    for (const name of TARGETS) {
+      const file = join(REVIEW, name);
+      const src = readFileSync(file, 'utf8');
+      const hereLine = src.split('\n').find((l) => /^const HERE =/.test(l.trim())) ?? '';
+      expect(hereLine, `${name} 的 HERE 行`).toContain('import.meta.url');
+      expect(src, `${name} 引入 fileURLToPath`).toContain('fileURLToPath');
+      expect(src, `${name} 保留 --root= 覆盖入口`).toContain("'--root='");
+      const rootLine = src.split('\n').find((l) => /^const ROOT =/.test(l.trim())) ?? '';
+      expect(rootLine, `${name} 的 ROOT 行`).toContain('--root=');
+      expect(rootLine, `${name} 的 ROOT 行`).toContain("'../..'");
+      expect(/^const ROOT = process\.cwd\(\);/m.test(src), `${name} 不得有裸 cwd 根`).toBe(false);
+    }
+  });
+
+  it('⑦ 非常规 cwd（server/）下 _r127_scan.mjs 不崩，且报告扫描到 docs/review/*.mjs', () => {
+    const r = spawnSync(process.execPath, [join(REVIEW, '_r127_scan.mjs')], {
+      cwd: join(ROOT, 'server'),
+      encoding: 'utf8',
+      timeout: 60000,
+    });
+    expect(r.status, `stderr=${(r.stderr ?? '').split('\n').slice(0, 3).join(' | ')}`).toBe(0);
+    expect(r.stdout).toContain('扫描 docs/review/*.mjs：');
+    expect(r.stdout).toMatch(/用 process\.cwd\(\) 且无 import\.meta\.url：0/);
+    // 禁「现状就绿」：必须真扫到仓库根 docs/review（未被 cwd 带偏到空的 server/docs/review）
+    const n = Number(/扫描 docs\/review\/\*\.mjs：(\d+) 个文件/.exec(r.stdout)?.[1] ?? '0');
+    expect(n, '扫描根必须是仓库根 docs/review，文件数不得为 0').toBeGreaterThanOrEqual(40);
+  });
+
+  it('⑧ 非常规 cwd（server/）下 _r127_sum.mjs 锚定仓库根（文件 URL 指回 docs/review，而非 server/docs/review）', () => {
+    const r = spawnSync(process.execPath, [join(REVIEW, '_r127_sum.mjs')], {
+      cwd: join(ROOT, 'server'),
+      encoding: 'utf8',
+      timeout: 60000,
+    });
+    // 仓库根下默认 JSON 是文本文件（非 JSON）→ exit 1；关键断言是读的文件真在 ROOT 下。
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('file:///');
+    expect(r.stderr.replace(/\\/g, '/')).toContain('C:/Users/Admin/Desktop/codelens-wt-a/docs/review/_r127_full_before.json');
+    expect(r.stderr).not.toContain('server\\docs\\review');
+  });
+});
