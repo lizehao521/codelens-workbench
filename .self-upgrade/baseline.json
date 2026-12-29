@@ -1110,7 +1110,9 @@
     "tests/admin-token-startup.test.ts": "f0289fe9828529c21b556fcc1b4655b514b5449b4d02b85cd5ba6f951a33263b",
     "tests/db-bootstrap-atomic.test.ts": "b20b73c768d4dd81c942f91366ddc083564a060c40fa035b7128d281e176a68e",
     "tests/session-write-tx.test.ts": "8fda3f3e1c73b609d20cf9d46bfba82cd1daf87d62837878c0b9779cd63d0414",
-    "tests/plugins-api-retired.test.ts": "ca7dbfde3fc7fdd168ef1d30dcb97af23d552a9baaed63ce99f35d738f0af1fb"
+    "tests/plugins-api-retired.test.ts": "ca7dbfde3fc7fdd168ef1d30dcb97af23d552a9baaed63ce99f35d738f0af1fb",
+    "client/tests/contracts-ssot.test.ts": "330f67bd30814bf58b69261601e52ef0ffc8047343964b8d97f266972f0cf81a",
+    "tests/contracts-ssot.test.ts": "1d8f8a7fa7564ef1a885f8b320ad058a7d99fa710136203560f9abee5f90c8ab"
   },
   "preexistingDirty": [
     "src/services/agent/react-parser.ts",
