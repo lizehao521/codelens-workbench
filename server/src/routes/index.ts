@@ -1,5 +1,5 @@
 /**
- * API router: aggregates the v1 surface (spec 5 — 23 endpoints).
+ * API router: aggregates the v1 surface (spec §5; current endpoint inventory lives in docs/agent/openapi.yaml).
  * health lives at /api/health (no /v1), everything else under /api/v1.
  */
 
@@ -26,7 +26,6 @@ import { createCheckpointsRoutes } from './checkpoints.routes.js';
 import { createSandboxGrantsRoutes } from './sandbox-grants.routes.js';
 import { createRunsRoutes } from './runs.routes.js';
 import { createPlanRoutes } from './plan.routes.js';
-import { createPluginsRoutes } from './plugins.routes.js';
 import { createAnchorRoutes } from './anchors.routes.js';
 import { createProactiveRoutes } from './proactive.routes.js';
 import type { ProactiveServices } from '../services/proactive/proactive-wiring.js';
@@ -53,7 +52,6 @@ import type { CheckpointsController } from '../controllers/checkpoints.controlle
 import type { SandboxGrantsController } from '../controllers/sandbox-grants.controller.js';
 import type { RunsController } from '../controllers/runs.controller.js';
 import type { PlanController } from '../controllers/plan.controller.js';
-import type { PluginsController } from '../controllers/plugins.controller.js';
 import type { AnchorController } from '../controllers/anchor.controller.js';
 
 export interface ApiRouterDeps {
@@ -75,7 +73,6 @@ export interface ApiRouterDeps {
   capabilities: CapabilitiesController;
   traces: TracesController;
   skills: SkillsController;
-  plugins: PluginsController;
   checkpoints: CheckpointsController;
   sandboxGrants: SandboxGrantsController;
   runs: RunsController;
@@ -115,7 +112,6 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   v1.use(createCheckpointsRoutes({ checkpoints: deps.checkpoints }));
   v1.use(createSandboxGrantsRoutes({ grants: deps.sandboxGrants }));
   v1.use(createRunsRoutes({ runs: deps.runs }));
-  v1.use('/plugins', createPluginsRoutes({ plugins: deps.plugins }));
   v1.use('/anchors', createAnchorRoutes({ anchors: deps.anchors }));
   v1.use(createProactiveRoutes(deps.proactive));
   router.use('/v1', v1);

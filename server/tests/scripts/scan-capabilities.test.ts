@@ -222,12 +222,20 @@ describe('R28-C8 · apiConsumers 口径收窄（BASE 前缀分离 / health 真�
     expect(health!.clientFiles.some((f) => f.includes('api-providers.ts'))).toBe(true);
   });
 
-  it('未引用清单仍然诚实：plugins 5 端点 / artifacts 2 端点保留（不因收窄而洗绿）', () => {
+  it('未引用清单仍然诚实：artifacts 2 端点保留；已裁撤的 plugins 5 端点不再产出', () => {
     const data = loadApi();
     const keys = data.apiConsumers.unreferenced.map((e) => `${e.method} ${e.path}`);
-    expect(keys).toContain('GET /api/v1/plugins');
-    expect(keys).toContain('POST /api/v1/plugins/import');
-    expect(keys).toContain('PATCH /api/v1/plugins/:id/toggle');
+    // 批次 2.1：服务端 /plugins API 已裁撤（plugins.routes 已删除），扫描器不再产出这 5 个端点：
+    // 既不在 endpoints 也不在 unreferenced —— 不是为洗绿而摘掉，是端点本身不存在了。
+    const all = [
+      ...data.apiConsumers.endpoints.map((e) => `${e.method} ${e.path}`),
+      ...keys,
+    ];
+    expect(all).not.toContain('GET /api/v1/plugins');
+    expect(all).not.toContain('POST /api/v1/plugins');
+    expect(all).not.toContain('POST /api/v1/plugins/import');
+    expect(all).not.toContain('DELETE /api/v1/plugins/:id');
+    expect(all).not.toContain('PATCH /api/v1/plugins/:id/toggle');
     expect(keys).toContain('GET /api/v1/sessions/:sessionId/artifacts');
     expect(keys).toContain('GET /api/v1/sessions/:sessionId/artifacts/:id');
   });

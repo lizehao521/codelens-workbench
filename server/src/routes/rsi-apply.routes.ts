@@ -46,14 +46,14 @@ export function createRsiApplyRoutes(
 
   /**
    * 这两个端点是管理面：`git apply` 会改源码、`verify` 会 spawn 校验进程。
-   * 同机任意进程可写代码等于沙箱边界形同虚设，因此必须与 mcp / plugins 同级受管。
+   * 同机任意进程可写代码等于沙箱边界形同虚设，因此必须与 mcp / checkpoints / sandbox-grants 同级受管。
    *
    * 对 Minis 推送链路的契约影响（已评估后落定）：
    *  · 同机部署（MINIS_HOST 默认 localhost:3001）、且未配置任何令牌 → 行为不变（loopback 放行）；
    *  · 跨机部署 → 现在被 403 拦下，需服务侧配 RSI_PUSH_TOKEN，Minis 侧带
    *    `Authorization: Bearer <RSI_PUSH_TOKEN>`（或配 ADMIN_TOKEN 后带 X-Codelens-Admin-Token）；
    *  · 一旦配置了令牌，「本机免密」即失效 —— 本机请求同样要带令牌，不给旁路。
-   * 未选「不挂」：apply-patch 的写入面比 mcp/plugins 更直接，留着就是已知后门。
+   * 未选「不挂」：apply-patch 的写入面比 mcp / checkpoints 等管理面更直接，留着就是已知后门。
    * 未选「挂裸 guard 不提供渠道令牌」：跨机 Minis 链路会硬断裂，只剩「交出 ADMIN_TOKEN」一条路，
    * 而把人令牌发给自动推送到方，扩大的是人的授权面。
    */

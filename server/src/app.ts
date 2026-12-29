@@ -144,7 +144,6 @@ export function createApp(options: AppOptions = {}): Express {
       sandboxGrants: runtime.sandboxGrantsController,
       runs: runtime.runsController,
       plans: createPlanController(runtime.db),
-      plugins: runtime.pluginsController,
       anchors: runtime.anchorController,
       proactive: runtime.proactive,
       db: runtime.db,

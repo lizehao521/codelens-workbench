@@ -4,7 +4,7 @@
  * 两层覆盖：
  *  1. 中间件行为：配置 token 时错误/缺失一律 403、正确 header 放行；未配置 token
  *     时只有 loopback 放行，非回环一律 403。
- *  2. 接线：MCP / 插件 / 检查点 / 沙箱授权路由必须真的挂上 guard —— 单测全绿但
+ *  2. 接线：MCP / 检查点 / 沙箱授权路由必须真的挂上 guard —— 单测全绿但
  *     忘了 mount 的情况，只有静态断言能发现（与 config-host.test 的口径一致）。
  */
 
@@ -76,7 +76,6 @@ describe('managementGuard 行为', () => {
 describe('管理面路由已挂 guard（接线判据）', () => {
   const files = [
     'mcp.routes.ts',
-    'plugins.routes.ts',
     'checkpoints.routes.ts',
     'sandbox-grants.routes.ts',
   ];

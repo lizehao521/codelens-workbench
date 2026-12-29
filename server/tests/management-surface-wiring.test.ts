@@ -11,7 +11,7 @@
  * 本文件把两面钉成一张可核对的分类表：
  *   1. 路由目录里的每个文件必须被归到 MANAGEMENT_SURFACES 或 DATA_PLANE_BY_DESIGN 之一
  *      （新增路由文件不归类 → 红，强制做一次「它是不是管理面」的判断）；
- *   2. 6 个管理面文件必须 import 并**真正调用** `managementGuard`；
+ *   2. 5 个管理面文件必须 import 并**真正调用** `managementGuard`；
  *   3. `rsi-apply` 的 `pushGuard` 必须由 `managementGuard({ channelTokens: rsiPushChannelTokens() })`
  *      构造，且 `/apply-patch` 与 `/verify` 两条 POST 都挂在它后面；
  *   4. 数据面文件不得静默引入管理面闸（反代部署下会静默 403；改信任边界必须显式改分区表）。
@@ -40,7 +40,6 @@ function source(file: string): string {
 const MANAGEMENT_SURFACES = [
   'checkpoints.routes.ts',
   'mcp.routes.ts',
-  'plugins.routes.ts',
   'rsi-apply.routes.ts',
   'sandbox-grants.routes.ts',
   'sandbox-permissions.routes.ts',
@@ -88,7 +87,7 @@ describe('R17-C1 管理面接线闸', () => {
     expect(all).toEqual(classified);
   });
 
-  it('6 个管理面路由文件都必须 import 并真正调用 managementGuard', () => {
+  it('5 个管理面路由文件都必须 import 并真正调用 managementGuard', () => {
     for (const file of MANAGEMENT_SURFACES) {
       const text = source(file);
       expect(text, `${file} 必须导入管理面闸`).toContain(GUARD_IMPORT);

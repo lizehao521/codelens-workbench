@@ -3,6 +3,9 @@
  *
  * 刻意不允许任意 HTML/JS：插件只能声明“面板 + 可填入输入框的动作”，
  * 这样安装第三方插件不会获得页面脚本执行权限（XSS/越权面为零）。
+ *
+ * 唯一实现声明（批次 2.1）：本文件的 `validatePlugin` 是插件 manifest 校验的唯一实现；
+ * 服务端曾有一份复制（plugins.controller）已于批次 2.1 裁撤，不得再复制第二份。
  */
 export interface PluginAction {
   label: string;

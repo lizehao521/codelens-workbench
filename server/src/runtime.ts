@@ -38,7 +38,7 @@ import { CheckpointService } from './services/tx/checkpoint.service.js'; import 
 import { ReviewService } from './services/agent/review.service.js'; import { RunStateService } from './services/agent/run-state.service.js';
 import { RunResumeService } from './services/agent/run-resume.service.js'; import { SandboxGrantService } from './services/tools/sandbox-grant.service.js';
 import { SandboxGrantsController } from './controllers/sandbox-grants.controller.js'; import { RunsController } from './controllers/runs.controller.js';
-import { PluginsController } from './controllers/plugins.controller.js'; import { probeSandboxWritable } from './utils/sandbox-probe.js';
+import { probeSandboxWritable } from './utils/sandbox-probe.js';
 import { RsiBridgeService } from './services/rsi/rsi-bridge.service.js';
 import { RsiSchedulerService, setRsiScheduler } from './services/rsi/scheduler.service.js'; import { createProactive, type ProactiveServices } from './services/proactive/proactive-wiring.js';
 import { AdaptRepository } from './services/fullstack-adapt/adapt.repository.js'; import { AdaptService } from './services/fullstack-adapt/adapt.service.js';
@@ -89,7 +89,6 @@ export interface Runtime {
   checkpointsController: CheckpointsController;
   sandboxGrantsController: SandboxGrantsController;
   runsController: RunsController;
-  pluginsController: PluginsController;
   close(): Promise<void>;
 }
 
@@ -349,7 +348,6 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     recovery,
   );
   const toolsController = new ToolsController(registry, config.sandboxRoot); const artifactsController = new ArtifactsController(sessions, new ArtifactService(toolResults, config.sandboxRoot));
-  const pluginsController = new PluginsController();
 
   const mcpStore = new McpConfigStore(config.mcpConfigPath || undefined);
   const mcpManager = new McpManagerService(mcpStore, registry, { heartbeatIntervalMs: config.mcpHeartbeatIntervalMs });
@@ -486,7 +484,6 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     checkpointsController,
     sandboxGrantsController,
     runsController,
-    pluginsController,
     close: async () => {
       if (closed) return;
       closed = true;

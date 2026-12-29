@@ -60,8 +60,8 @@ export const ErrorCode = {
   JUDGE_DEEP_BAD_BASEURL: 'JUDGE_DEEP_BAD_BASEURL', // deep-judge 的 baseUrl 不合法（judge-guards → 400）
   PLAN_NOT_FOUND: 'PLAN_NOT_FOUND', // 计划不存在（plan.controller → 404）
   PLAN_INVALID_TRANSITION: 'PLAN_INVALID_TRANSITION', // 计划非法状态流转（plan.controller → 409）
-  PLUGIN_NOT_FOUND: 'PLUGIN_NOT_FOUND', // 插件不存在（plugins.controller → 404）
-  PLUGIN_ID_EXISTS: 'PLUGIN_ID_EXISTS', // 插件 id 已存在（plugins.controller → 409）
+  PLUGIN_NOT_FOUND: 'PLUGIN_NOT_FOUND', // 插件不存在｜服务端插件 API 已于批次 2.1 裁撤，码保留（注册表向后兼容）
+  PLUGIN_ID_EXISTS: 'PLUGIN_ID_EXISTS', // 插件 id 已存在｜服务端插件 API 已于批次 2.1 裁撤，码保留（注册表向后兼容）
   SECURITY_DENIED: 'SECURITY_DENIED', // 沙箱/安全策略硬拒绝（merge / adapt-merge → 403）
   SESSION_ACCESS_DENIED: 'SESSION_ACCESS_DENIED', // 会话越权/未绑定设备；客户端自动恢复触发键（session-access → 403）
   SKILL_LIBRARY_DISABLED: 'SKILL_LIBRARY_DISABLED', // 技能库未启用，写操作拒绝（skill-library → 409）

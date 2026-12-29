@@ -152,10 +152,9 @@
     },
     {
       "file": "UI 插件后端 API（5 端点）",
-      "ledger_status": "已写未接线",
-      "disposition": "defer",
-      "evidence": "5 端点无前端调用；接线需 UI 插件面板，属新功能单",
-      "expiry": "2027-01-24"
+      "ledger_status": "废弃",
+      "disposition": "retire",
+      "evidence": "批次 2.1 裁决裁撤：服务端 /plugins 组、PluginsController、server/config/plugins.json 已删；插件能力唯一实现为 client/src/plugins/（localStorage）；防回归判据 server/tests/plugins-api-retired.test.ts"
     },
     {
       "file": "治理层：权限契约 + 预算守卫",

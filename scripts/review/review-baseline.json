@@ -18,7 +18,6 @@
       "server/src/config/env.ts": 1,
       "server/src/config/scheduler-config.ts": 2,
       "server/src/config/version.ts": 2,
-      "server/src/controllers/plugins.controller.ts": 2,
       "server/src/controllers/rsi-apply.controller.ts": 1,
       "server/src/controllers/rsi.controller.ts": 1,
       "server/src/providers/openai-compatible.adapter.ts": 2,
@@ -82,7 +81,6 @@
       "client/src/services/api-rsi.ts": 1,
       "client/src/stores/serverSessionStore.ts": 1,
       "desktop/main.cjs": 1,
-      "server/src/controllers/plugins.controller.ts": 2,
       "server/src/controllers/rsi-apply.controller.ts": 1,
       "server/src/controllers/rsi-reflection.controller.ts": 1,
       "server/src/providers/openai-compatible.adapter.ts": 3,
@@ -215,7 +213,6 @@
     },
     "Q2L-any-escape": {
       "client/src/components/ui/form/MonacoEditor.tsx": 4,
-      "server/src/controllers/plugins.controller.ts": 6,
       "server/src/controllers/rsi.controller.ts": 1,
       "server/src/controllers/sandbox-permissions.controller.test.ts": 5,
       "server/src/services/agent/context-manager.service.test.ts": 3,
@@ -250,7 +247,6 @@
       "client/src/services/rsi-iteration-normalize.ts": 2,
       "client/src/services/sse-frames.ts": 2,
       "server/src/controllers/judge.controller.ts": 1,
-      "server/src/controllers/plugins.controller.ts": 1,
       "server/src/controllers/providers.controller.ts": 1,
       "server/src/providers/openai-compatible.adapter.ts": 2,
       "server/src/providers/probe-tool-support.ts": 1,
@@ -464,7 +460,6 @@
       "server/src/validators/session.schema.ts": 1
     },
     "Q2L-dead-top-level": {
-      "server/src/controllers/plugins.controller.ts": 2,
       "server/src/services/fullstack-adapt/adapt-file-scanner.ts": 1,
       "server/src/services/fullstack-adapt/page-design.service.ts": 3,
       "server/src/services/judge/tool-discipline.ts": 1,
