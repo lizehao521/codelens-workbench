@@ -173,3 +173,10 @@ junit-report/
 /deploy/.deploy/
 /deploy/codelens.env
 /deploy/*.env.local
+
+# 本地备份与临时草稿目录（不属源码，不进版本控制）
+*.bak
+*.bak-*
+*.bak.*
+*.bak[0-9]*
+/.scratch/
