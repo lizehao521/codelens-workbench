@@ -55,6 +55,18 @@ export const ErrorCode = {
   REPORT_NOT_FOUND: 'REPORT_NOT_FOUND',
   REPORT_PARSE_FAILED: 'REPORT_PARSE_FAILED',
   VERIFY_TIMEOUT: 'VERIFY_TIMEOUT',
+  // ---- 批次 1.1：散落字面量码补登记（原靠调用点显式 status 兜底，从未进注册表）----
+  FORBIDDEN: 'FORBIDDEN', // 会话属其他设备，无权发起运行（agent.controller → 403）
+  JUDGE_DEEP_BAD_BASEURL: 'JUDGE_DEEP_BAD_BASEURL', // deep-judge 的 baseUrl 不合法（judge-guards → 400）
+  PLAN_NOT_FOUND: 'PLAN_NOT_FOUND', // 计划不存在（plan.controller → 404）
+  PLAN_INVALID_TRANSITION: 'PLAN_INVALID_TRANSITION', // 计划非法状态流转（plan.controller → 409）
+  PLUGIN_NOT_FOUND: 'PLUGIN_NOT_FOUND', // 插件不存在（plugins.controller → 404）
+  PLUGIN_ID_EXISTS: 'PLUGIN_ID_EXISTS', // 插件 id 已存在（plugins.controller → 409）
+  SECURITY_DENIED: 'SECURITY_DENIED', // 沙箱/安全策略硬拒绝（merge / adapt-merge → 403）
+  SESSION_ACCESS_DENIED: 'SESSION_ACCESS_DENIED', // 会话越权/未绑定设备；客户端自动恢复触发键（session-access → 403）
+  SKILL_LIBRARY_DISABLED: 'SKILL_LIBRARY_DISABLED', // 技能库未启用，写操作拒绝（skill-library → 409）
+  SKILL_SECRET_DETECTED: 'SKILL_SECRET_DETECTED', // 技能字段命中密钥模式，拒绝入库（skill-library → 400）
+  CHECKPOINT_PRUNED: 'CHECKPOINT_PRUNED', // 快照已被保留策略淘汰，正文不可用（checkpoint.service → 409）
 } as const;
 
 export type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode];
@@ -111,17 +123,29 @@ const STATUS_BY_CODE: Record<ErrorCodeValue, number> = {
   REPORT_NOT_FOUND: 404,
   REPORT_PARSE_FAILED: 400,
   VERIFY_TIMEOUT: 504,
+  // ---- 批次 1.1：补登记码默认状态（逐码以调用点显式传入的 status 为准）----
+  FORBIDDEN: 403,
+  JUDGE_DEEP_BAD_BASEURL: 400,
+  PLAN_NOT_FOUND: 404,
+  PLAN_INVALID_TRANSITION: 409,
+  PLUGIN_NOT_FOUND: 404,
+  PLUGIN_ID_EXISTS: 409,
+  SECURITY_DENIED: 403,
+  SESSION_ACCESS_DENIED: 403,
+  SKILL_LIBRARY_DISABLED: 409,
+  SKILL_SECRET_DETECTED: 400,
+  CHECKPOINT_PRUNED: 409,
 };
 
 /** Error with a stable machine-readable code and mapped HTTP status. */
 export class AppError extends Error {
-  readonly code: string;
+  readonly code: ErrorCodeValue;
   readonly status: number;
   readonly details?: Record<string, unknown>;
-  /** 该 code 是否在 STATUS_BY_CODE 里登记过；false 表示传了错码（状态已按 500 兜底）。 */
+  /** 该 code 是否在 STATUS_BY_CODE 里登记过；false 表示错码（状态已按 500 兜底）。 */
   readonly knownCode: boolean;
 
-  constructor(code: string, message: string, status?: number, details?: Record<string, unknown>) {
+  constructor(code: ErrorCodeValue, message: string, status?: number, details?: Record<string, unknown>) {
     super(message);
     this.name = 'AppError';
     this.code = code;
@@ -138,10 +162,11 @@ export function isAppError(err: unknown): err is AppError {
 /**
  * 运行时判定：这个字符串是不是登记过的错误码。
  *
- * 为什么需要它：`AppError` 的 code 参数是 `string`（为了不破坏既有 60+ 处调用点），
- * 于是拼错一个码（`APPROVAL_ABORT`）类型检查不报、状态被兜成 500 ——
- * 客户端拿到 500 而不是 409/410，retryable 判定随之走错。现在调用方/测试可以
- * 用 `isKnownErrorCode` 或 `AppError.knownCode` 把这种错码显式暴露出来。
+ * 为什么需要它：`AppError` 的 code 参数已收紧为 `ErrorCodeValue`（批次 1.1），
+ * 编译期就能挡住拼错的码（如 `APPROVAL_ABORT`）；运行期再留这一道，兜住
+ * 绕过类型（`as` / JSON 反序列化 / 动态字符串）传进来的未登记码 ——
+ * 否则状态会被兜成 500，客户端拿到 500 而不是 409/410，retryable 判定随之走错。
+ * 调用方/测试可用 `isKnownErrorCode` 或 `AppError.knownCode` 显式识别这类错码。
  */
 export function isKnownErrorCode(code: string): code is ErrorCodeValue {
   return Object.prototype.hasOwnProperty.call(STATUS_BY_CODE, code);
