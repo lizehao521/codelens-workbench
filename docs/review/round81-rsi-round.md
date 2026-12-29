@@ -150,7 +150,7 @@ RunVerdict：**pass**（唯一 available 层 L0 pass；L1/L2/L3 not_declared）�
 
 ## token 账
 
-token 账：本轮 prompt / completion 由宿主驱动实测注入（Agent 自身拿不到 usage，按 §15.2「拿不到时写『由宿主提供（Agent 不可见）』，不许估算、不许编造」）。**本文件不填数字**——防止轮 76 式 18 倍偏差重演。驱动侧请在收口正文补一行 `token 账：本轮 prompt=X / completion=Y（来源：session_r81.jsonl summary）`。
+token 账：本轮 prompt=5,376,335 / completion=18,892（来源：session_r81.jsonl summary，驱动实测注入）。CodeLens 按 §15.2「Agent 拿不到 usage 时写『由宿主提供』，不许编造」未填数字；本文件补录驱动实测值。
 
 ---
 
