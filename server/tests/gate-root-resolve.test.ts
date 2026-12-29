@@ -23,9 +23,13 @@
  *  5. 反向探针 A：根解析函数对 `--root=` 必须优先于 cwd / 脚本位置；
  *  6. 反向探针 B：`--root=` 指向不存在的目录时必须**拒绝**（UNEXEC），不得回落真实根；
  *  7. 闸脚本源码里必须存在 `--root` 的解析（缺闸即补闸的机器可查出口）。
+ *
+ * R127-C4（隔离夹具）：④ 不再读真实仓库（旧断言硬编码「存量豁免 97 件」= 与全局清单状态耦合）。
+ * 改为在夹具里复制一份闸（scripts/check-file-size.mjs + lib/），cwd=夹具/server 不传 --root=，
+ * 证明根回落到**脚本位置**且读的是夹具清单（2 条）。
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,6 +66,14 @@ function makeFixture(): string {
     'utf8',
   );
   return dir;
+}
+
+/** 把闸本体 + 根解析库复制进夹具：用于验证「不传 --root= 时按脚本位置算根」且全程隔离在夹具内。 */
+function copyGateInto(dir: string): void {
+  mkdirSync(join(dir, 'scripts', 'lib'), { recursive: true });
+  cpSync(join(ROOT, 'scripts', 'check-file-size.mjs'), join(dir, 'scripts', 'check-file-size.mjs'));
+  cpSync(join(ROOT, 'scripts', 'lib', 'file-size-ratchet.mjs'), join(dir, 'scripts', 'lib', 'file-size-ratchet.mjs'));
+  cpSync(join(ROOT, 'scripts', 'lib', 'gate-root.mjs'), join(dir, 'scripts', 'lib', 'gate-root.mjs'));
 }
 
 const runGate = (args: string[], cwd: string) =>
@@ -114,10 +126,22 @@ describe('R124-C1 · 闸脚本的根解析必须尊重 --root=（R120-C2 残留�
     }
   });
 
-  it('④ 不传 --root= 时仍按脚本位置算根（向后兼容，真实仓库读数不变）', () => {
-    const r = runGate([], ROOT);
-    expect(r.status).toBe(0);
-    expect(r.stdout).toContain('存量豁免 97 件');
+  it('④ 不传 --root= 时仍按脚本位置算根（隔离夹具：cwd=夹具/server 仍读夹具清单 2 条）', () => {
+    const dir = makeFixture();
+    copyGateInto(dir);
+    try {
+      const r = spawnSync(process.execPath, [join(dir, 'scripts', 'check-file-size.mjs')], {
+        cwd: join(dir, 'server'),
+        encoding: 'utf8',
+        timeout: 120000,
+      });
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain('存量豁免 2 件');
+      expect(r.stdout).toContain('来源：here');
+      expect(r.stdout).not.toContain('存量豁免 97 件');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('⑤ 反向探针：--root= 指向不存在的目录必须拒绝（UNEXEC），不得回落真实根', () => {

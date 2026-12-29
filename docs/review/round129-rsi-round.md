@@ -93,3 +93,81 @@
 - token 账：由宿主提供（Agent 不可见，不编造数字）。
 
 RunVerdict: pass
+
+---
+
+# 轮 129 续做 · 遗留收口（R127-C3 复验 / R127-C4 隔离夹具 / R125-C3 审计 cwd / R126-C2 读数）
+
+> 承接本文件上半（`ba011f4` / `54d34d0`）。开工时 main 已前进（R130 与批次 1.x 由并行流程落在 main），本轮按任务书顺序 1→4 复验遗留并把仍开着的 R127-C4、R125-C3 收掉。
+
+## ① 择优声明
+
+- 复验 **R127-C2**：绿（exit 0）。
+- 复验 **R127-C3**：暴露一条新红 —— `server/tests/probe-root-anchor.test.ts` ⑧[b] 依赖 `docs/review/_r127_full_before.json`（已被清理、且不在版本库），该文件 **1 failed / 7 passed** → 立 **R129-C2** 修复。
+- 立 **R129-C3**（= backlog R127-C4）：`r124-probe-tighten-reason` ③④ 与 `gate-root-resolve` ④ 与全局闸状态耦合（真实清单条目数写死、探针写真实仓库 `docs/review/round124-dogfood.txt`、④ 直接读真实仓库清单）→ 每测试自建隔离夹具。
+- 立 **R129-C4**（= backlog R125-C3）：`--tighten` 审计行补 `cwd`，让「非仓库根 cwd 下 rootSource=here」可被还原。
+- **R126-C2**：按任务书给 `_r124_dogfood.mjs` 探针闭合读数（见 ③）；其原文条目是「判据塔 L2/L3 未接线」，仍是 unexec，不冒充 pass。
+- **R126-C3 / R120-C3 / R84-C1**：维持 **待用户裁决**，不硬改。
+
+## ② 变更单表
+
+| 编号 | 类型 | 来源 | 位置 | 验收判据 | 回滚点 | 状态 |
+|---|---|---|---|---|---|---|
+| R129-C2 | 修复 | 复验 R127-C3 | `server/tests/probe-root-anchor.test.ts` ⑧[b]；`docs/review/_r127_sum.mjs`（新增 `--out=`） | 该文件 8 passed（改前 7 passed / 1 failed）；跑后仓库无脏文件 | 本次提交 | **验收绿** |
+| R129-C3 | 修复 | R127-C4 | `server/tests/r124-probe-tighten-reason.test.ts`、`server/tests/gate-root-resolve.test.ts`、`docs/review/_r124_dogfood.mjs` | 每测试隔离夹具；4 文件 24 passed；乱序 24 passed；顺序 8/4/6/6；无仓库写残留 | 本次提交 | **验收绿** |
+| R129-C4 | 增强 | R125-C3 | `scripts/check-file-size.mjs`（审计行 +cwd）；`server/tests/file-size-tighten-reason.test.ts` ④ | 审计行 `cwd`=调用目录、`rootSource=explicit`；该文件 6 passed | 本次提交 | **验收绿** |
+| R127-C2 | 核验 | 遗留 | `scripts/check-file-size.mjs` | cwd=仓库根 exit 0 | — | **验收绿** |
+| R126-C2 | 核验 | 任务书 | `docs/review/_r124_dogfood.mjs` | exit 0 + pass=true，四条读数自洽 | — | **核验绿**（原条目 L2/L3 仍 unexec） |
+
+## ③ 逐单红→绿读数
+
+- **R127-C2**：cwd=仓库根 `node scripts/check-file-size.mjs` → exit 0，`1703 文件 / 0 越线`，[PASS] 行数棘轮：无越线。
+- **R127-C3 / R129-C2**：改前 `vitest run tests/probe-root-anchor.test.ts` → **1 failed / 7 passed**（⑧ 的 [b] 段：`readFileSync` ENOENT，夹具 `_r127_full_before.json` 缺失）；改为测试自建临时 JSON + `--out=` 重定向汇总落盘，跑完删除 → **8 passed / 0 failed**。
+- **R129-C3**：改前 4 个靶区文件同跑 = 23 passed / 1 failed（即上条）；改后 **24 passed / 0 failed**；`--sequence.shuffle` 乱序 → **24 passed**；逐文件顺序跑 → **8 / 4 / 6 / 6 全绿**；跑完 `git status` 仅剩本轮 7 个改动文件（无仓库产物残留）。
+- **R126-C2 探针读数**（cwd=server，`node ../docs/review/_r124_dogfood.mjs`）→ **exit 0**：
+  - [1] cwd=仓库根、不传 --root=: exit=0 真实清单被读=true
+  - [2] --root=夹具: exit=0 夹具清单被读=true 根来源=explicit
+  - [3] --tighten --reason= --root=夹具: exit=0 夹具被下调=true（ceiling=351） 真实清单字节不变=true
+  - [4] --root=不存在: exit=2 UNEXEC=true 拒绝回落=true 未读真实=true
+  - pass=true
+
+## ④ 判据塔 L0–L3 三态
+
+| 层 | 三态 | 说明 |
+|---|---|---|
+| L0 | **pass** | 靶区 4 文件 24 单测全绿；typecheck exit 0；行数棘轮 exit 0 |
+| L1 | **pass** | 每单四步齐全；红→绿读数来自实跑 |
+| L2 | **unexec** | `assessor_not_wired`；R126-C2 原条目，UNEXEC ≠ PASS |
+| L3 | **unexec** | 无独立红队接线 |
+
+## ⑤ 全量回归（只报本轮新红）
+
+| 门 | 读数 |
+|---|---|
+| typecheck（cwd=server `tsc --noEmit`） | **exit 0** |
+| build（`tsc` + `build-hash.mjs`） | **exit 0** |
+| 行数棘轮 `check-file-size.mjs` | **exit 0**（0 越线） |
+| 全量 server vitest | 623 files：14 failed / 609 passed；4673 tests：23 failed / 4648 passed / 2 skipped —— 红名单全为既有环境/外部依赖类（bridge-selftest、post-sync-verify×3、probe-selftest、version-ssot-check、playbook-injection、check-defects、check-review-independence×2、executor-cross-hotspot-longline、gate-self-tests、agent-verify、suite-env-hermetic），**无一条落在本轮改动文件** |
+| 本轮新红 | **0**（基线 1 failed → 0 failed；+4 passed） |
+
+## ⑥ 交付物路径
+
+- 轮记录：`docs/review/round129-rsi-round.md`（本续做段）
+- 改动：`docs/review/_r124_dogfood.mjs`、`docs/review/_r127_sum.mjs`、`scripts/check-file-size.mjs`、`server/tests/probe-root-anchor.test.ts`、`server/tests/r124-probe-tighten-reason.test.ts`、`server/tests/gate-root-resolve.test.ts`、`server/tests/file-size-tighten-reason.test.ts`
+- 提交：本次 main 提交（精确路径 8 个文件，含本记录）
+
+## ⑦ 剩余 backlog
+
+- **R126-C3 / R120-C3 / R84-C1**：**待用户裁决**（需人裁决 / 无客观判据，未硬改）。
+- **R126-C2 原条目**（判据塔 L2/L3 接线）：**待接线**（unexec，不冒充 pass）。
+- 既有全量红 23 条：环境/外部依赖类，基线豁免，非本轮引入。
+- 并行批次（批次 1.x）的 client 改动未夹带。
+
+## ⑧ 自检
+
+- 每单四步齐全；红→绿、乱序、顺序、自用探针读数均来自工具真实返回。
+- 提交面精确：仅本轮 7 个源码/测试文件 + 本记录；未夹带任何并行批次改动；提交到 main，未 push，未动其它分支。
+- 权限：只写 `server/tests/`、`scripts/`、`docs/`。
+- token 账：由宿主提供（不编造数字）。
+
+RunVerdict: pass

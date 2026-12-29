@@ -121,6 +121,8 @@ describe('R125-C1 · --tighten 必须带 --reason 人工理由 + 留审计（来
       expect(audit.attribution).toBe('human');
       expect(audit.magnitude?.lowered).toBe(1);
       expect(audit.root).toBe(dir);
+      expect(audit.rootSource).toBe('explicit');
+      expect(audit.cwd).toBe(dir);
       expect(typeof audit.backupPath).toBe('string');
       expect(existsSync(audit.backupPath)).toBe(true);
       // 备份是写前内容：mid 的 ceiling 仍是 400

@@ -1,13 +1,15 @@
-/**
- * R124 自用验用：用**真实入口**证明 `--root=` 被尊重（而不是只看单测）。
+/** R124 自用验用：用**真实入口**证明 `--root=` 被尊重（而不是只看单测）。
  *
  * 四条真实入口：
- *   [1] cwd=仓库根、不传 --root= → 读真实清单（97 条），exit 0
+ *   [1] cwd=仓库根、不传 --root= → 读真实清单（条目数从当前根清单现读，不硬编码），exit 0
  *   [2] cwd=夹具、传 --root=夹具 → 读夹具清单（2 条）
  *   [3] --tighten --reason= --root=夹具 → 写夹具清单；**真实清单字节不变**（核心安全断言）
  *       （R126-C1 / 来源 R125-C2：轮 125 把「--tighten 必须带 --reason=」立成闸门后，
  *        这一行原先的裸调 `--tighten` 会被闸拒绝 → 探针恒红。此处补理由对齐契约。）
  *   [4] --root= 指向不存在的目录 → exit 2 + 拒绝回落真实仓库
+ *
+ * R127-C4：清单条目数不再写死（旧硬编码 97），改为从当前 ROOT 的清单现读，
+ * 结果文件写前确保 docs/review 存在——测试可用 --root=夹具 让探针整体隔离在夹具内。
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,8 +17,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// R127-C1（来源 R126-C4）：根解析锚定脚本位置，与 scripts/lib/gate-root.mjs 同口径。
-// 原先 `process.cwd()` 在 cwd≠仓库根（如 CI 的 server/）下会把 server/ 当仓库根 → ENOENT，探针跑不成。
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_ARG = process.argv.find((a) => a.startsWith('--root='));
 const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.resolve(HERE, '../..');
@@ -52,10 +52,11 @@ writeFileSync(
 );
 
 const realBefore = readFileSync(REAL_BASELINE, 'utf8');
+const realMarker = `存量豁免 ${JSON.parse(realBefore).entries.length} 件`;
 
 // [1] cwd=仓库根、不传 --root=
 const r1 = run([], ROOT);
-log(`[1] cwd=仓库根、不传 --root=: exit=${r1.status} 真实清单被读=${r1.stdout.includes('存量豁免 97 件')}`);
+log(`[1] cwd=仓库根、不传 --root=: exit=${r1.status} 真实清单被读=${r1.stdout.includes(realMarker)}`);
 
 // [2] --root=夹具
 const r2 = run(['--root=' + dir], dir);
@@ -71,11 +72,11 @@ log(`[3] --tighten --reason= --root=夹具: exit=${r3.status} 夹具被下调=${
 
 // [4] --root= 不存在
 const r4 = run(['--root=' + path.join(dir, 'no-such-dir')], dir);
-log(`[4] --root=不存在: exit=${r4.status} UNEXEC=${r4.stderr.includes('UNEXEC')} 拒绝回落=${r4.stderr.includes('拒绝回落真实仓库')} 未读真实=${!r4.stdout.includes('存量豁免 97 件')}`);
+log(`[4] --root=不存在: exit=${r4.status} UNEXEC=${r4.stderr.includes('UNEXEC')} 拒绝回落=${r4.stderr.includes('拒绝回落真实仓库')} 未读真实=${!r4.stdout.includes(realMarker)}`);
 
 const pass =
   r1.status === 0 &&
-  r1.stdout.includes('存量豁免 97 件') &&
+  r1.stdout.includes(realMarker) &&
   r2.status === 0 &&
   r2.stdout.includes('存量豁免 2 件') &&
   r3.status === 0 &&
@@ -83,8 +84,9 @@ const pass =
   realAfter === realBefore &&
   r4.status === 2 &&
   r4.stderr.includes('拒绝回落真实仓库') &&
-  !r4.stdout.includes('存量豁免 97 件');
+  !r4.stdout.includes(realMarker);
 log(`\npass=${pass}`);
 
-writeFileSync(path.join(ROOT, 'docs/review/round124-dogfood.txt'), `${out.join('\n')}\n`, 'utf8');
+mkdirSync(path.join(ROOT, 'docs', 'review'), { recursive: true });
+writeFileSync(path.join(ROOT, 'docs', 'review', 'round124-dogfood.txt'), `${out.join('\n')}\n`, 'utf8');
 rmSync(dir, { recursive: true, force: true });

@@ -156,6 +156,7 @@ if (process.argv.includes('--tighten')) {
     attribution: 'human',
     root: ROOT,
     rootSource: ROOT_SOURCE,
+    cwd: process.cwd(),
     magnitude: { lowered: lowered.length, entriesBefore: before, entriesAfter: next.length },
     backupPath,
   };

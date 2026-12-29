@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_ARG = process.argv.find((a) => a.startsWith('--root='));
 const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.resolve(HERE, '../..');
+const OUT_ARG = process.argv.find((a) => a.startsWith('--out='));
+const OUT = OUT_ARG ? path.resolve(OUT_ARG.slice('--out='.length)) : path.join(ROOT, 'docs', 'review', '_r127_sum_result.txt');
 const file = process.argv[2] ?? path.join('docs', 'review', '_r127_full_before.json');
 const j = JSON.parse(readFileSync(path.join(ROOT, file), 'utf8'));
 const failed = [];
@@ -40,4 +42,4 @@ for (const f of j.testResults) {
     for (const a of f.assertionResults) outLines.push(`  ${a.status} ${a.title}`);
   }
 }
-writeFileSync(path.join(ROOT, 'docs', 'review', '_r127_sum_result.txt'), outLines.join('\n') + '\n', 'utf8');
+writeFileSync(OUT, outLines.join('\n') + '\n', 'utf8');

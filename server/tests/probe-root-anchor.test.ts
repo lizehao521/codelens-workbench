@@ -26,7 +26,7 @@
  * 注：探针全在临时夹具里跑 --tighten，不碰真实 scripts/file-size-baseline.json。
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -163,12 +163,34 @@ describe('R128-C3 · docs/review 批量同构脚本根解析契约（批量同�
     expect(err1, '错误路径必须锚定当前仓库根，不得硬编码任何具体 worktree').toContain(expectedMissing);
     expect(err1).not.toContain('server/docs/review');
     // [b] 入参指向真实存在的 vitest JSON：必须真读到并输出汇总（证明锚定后能跑通，而非只靠报错）。
-    const r2 = spawnSync(process.execPath, [sum, 'docs/review/_r127_full_before.json'], {
-      cwd: join(ROOT, 'server'),
-      encoding: 'utf8',
-      timeout: 60000,
-    });
-    expect(r2.status, `stderr=${(r2.stderr ?? '').split('\n').slice(0, 3).join(' | ')}`).toBe(0);
-    expect(r2.stdout).toContain('tests｜passed');
+    // R127-C4：不再依赖已被清理的 _r127_full_before.json —— 本测试自建临时夹具 JSON，跑完删除。
+    const fixtureRel = `docs/review/_r127_sum_fixture_${process.pid}.json`;
+    const fixtureAbs = join(ROOT, fixtureRel);
+    writeFileSync(
+      fixtureAbs,
+      JSON.stringify({
+        numTotalTests: 1,
+        numPassedTests: 1,
+        numFailedTests: 0,
+        numPendingTests: 0,
+        numTotalTestSuites: 1,
+        numFailedTestSuites: 0,
+        testResults: [{ name: 'fixture.test.ts', assertionResults: [{ status: 'passed', title: 'fixture' }] }],
+      }),
+      'utf8',
+    );
+    try {
+      const outAbs = join(ROOT, 'docs', 'review', `_r127_sum_fixture_out_${process.pid}.txt`);
+      const r2 = spawnSync(process.execPath, [sum, fixtureRel, '--out=' + outAbs], {
+        cwd: join(ROOT, 'server'),
+        encoding: 'utf8',
+        timeout: 60000,
+      });
+      expect(r2.status, `stderr=${(r2.stderr ?? '').split('\n').slice(0, 3).join(' | ')}`).toBe(0);
+      expect(r2.stdout).toContain('tests｜passed');
+    } finally {
+      rmSync(fixtureAbs, { force: true });
+      rmSync(join(ROOT, 'docs', 'review', `_r127_sum_fixture_out_${process.pid}.txt`), { force: true });
+    }
   });
 });

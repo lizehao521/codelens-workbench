@@ -18,16 +18,59 @@
  *  4. 探针 [3] 那行读数必须同时给出「夹具被下调=true」与「真实清单字节不变=true」
  *     （两个断言都要在，缺一个就是假绿）。
  *
- * 注：探针本身在临时夹具里跑，不碰真实 `scripts/file-size-baseline.json`。
+ * R127-C4（隔离夹具）：③④ 不再跑真实仓库 —— 每个测试自建临时夹具（复制闸 + 根解析库 +
+ * 夹具清单），以 `--root=<夹具>` 跑探针，读写都落在夹具内，不再共享 `docs/review/round124-dogfood.txt`
+ * 与真实清单条目数（顺序/并发无耦合）。
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const PROBE = join(ROOT, 'docs', 'review', '_r124_dogfood.mjs');
+
+/** 每测试自建隔离夹具：闸 + 根解析库 + 夹具清单 + docs/review，探针只读写夹具内。 */
+function makeProbeFixture(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'codelens-r126-probe-'));
+  mkdirSync(join(dir, 'scripts', 'lib'), { recursive: true });
+  mkdirSync(join(dir, 'server', 'src'), { recursive: true });
+  mkdirSync(join(dir, 'docs', 'review'), { recursive: true });
+  cpSync(join(ROOT, 'scripts', 'check-file-size.mjs'), join(dir, 'scripts', 'check-file-size.mjs'));
+  cpSync(join(ROOT, 'scripts', 'lib', 'file-size-ratchet.mjs'), join(dir, 'scripts', 'lib', 'file-size-ratchet.mjs'));
+  cpSync(join(ROOT, 'scripts', 'lib', 'gate-root.mjs'), join(dir, 'scripts', 'lib', 'gate-root.mjs'));
+  writeFileSync(
+    join(dir, 'server', 'src', 'big.ts'),
+    Array.from({ length: 400 }, (_, i) => `export const v${i} = ${i};`).join('\n') + '\n',
+    'utf8',
+  );
+  writeFileSync(
+    join(dir, 'server', 'src', 'mid.ts'),
+    Array.from({ length: 350 }, (_, i) => `export const m${i} = ${i};`).join('\n') + '\n',
+    'utf8',
+  );
+  writeFileSync(
+    join(dir, 'scripts', 'file-size-baseline.json'),
+    JSON.stringify(
+      {
+        limit: 300,
+        entries: [
+          { file: 'server/src/big.ts', ceiling: 401 },
+          { file: 'server/src/mid.ts', ceiling: 400 },
+        ],
+      },
+      null,
+      2,
+    ) + '\n',
+    'utf8',
+  );
+  return dir;
+}
+
+const runProbe = (root: string, cwd: string) =>
+  spawnSync(process.execPath, [PROBE, '--root=' + root], { cwd, encoding: 'utf8', timeout: 120000 });
 
 describe('R126-C1 · 探针脚本必须与闸契约同步（来源 R125-C2）', () => {
   it('① 探针脚本存在', () => {
@@ -36,7 +79,6 @@ describe('R126-C1 · 探针脚本必须与闸契约同步（来源 R125-C2）', 
 
   it('② 探针调 --tighten 时必须带 --reason=（同一处调用）', () => {
     const src = readFileSync(PROBE, 'utf8');
-    // 找到含 --tighten 的那次调用行，必须同时含 --reason=
     const lines = src.split('\n');
     const tightenLines = lines.filter((l) => l.includes('--tighten') && l.includes('run('));
     expect(tightenLines.length).toBeGreaterThanOrEqual(1);
@@ -45,20 +87,29 @@ describe('R126-C1 · 探针脚本必须与闸契约同步（来源 R125-C2）', 
     }
   });
 
-  it('③ 探针退出码 0 且 pass=true（改前实测 pass=false / exit 1）', () => {
-    const r = spawnSync(process.execPath, [PROBE], { cwd: ROOT, encoding: 'utf8', timeout: 120000 });
-    expect(r.status).toBe(0);
-    expect(r.stdout).toContain('pass=true');
-    // 判别力断言（破坏夹具 M3：把 pass 恒置 true → ③ 必须红）：
-    // 假绿的探针会同时把 [3] 的「夹具被下调」打成 false，读数必须自洽。
-    const line3 = (r.stdout.split('\n').find((l) => l.startsWith('[3]')) ?? '');
-    expect(line3).toContain('夹具被下调=true');
-    expect(line3).toContain('真实清单字节不变=true');
+  it('③ 探针退出码 0 且 pass=true（隔离夹具；改前实测 pass=false / exit 1）', () => {
+    const dir = makeProbeFixture();
+    try {
+      const r = runProbe(dir, dir);
+      expect(r.status, `stderr=${(r.stderr ?? '').split('\n').slice(0, 3).join(' | ')}`).toBe(0);
+      expect(r.stdout).toContain('pass=true');
+      const line3 = r.stdout.split('\n').find((l) => l.startsWith('[3]')) ?? '';
+      expect(line3).toContain('夹具被下调=true');
+      expect(line3).toContain('真实清单字节不变=true');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
-  it('④ 探针 [3] 读数必须同时含「夹具被下调=true」与「真实清单字节不变=true」', () => {
-    const r = spawnSync(process.execPath, [PROBE], { cwd: ROOT, encoding: 'utf8', timeout: 120000 });
-    const line3 = (r.stdout.split('\n').find((l) => l.startsWith('[3]')) ?? '');
-    expect(line3).toContain('夹具被下调=true');
-    expect(line3).toContain('真实清单字节不变=true');
+
+  it('④ 探针 [3] 读数必须同时含「夹具被下调=true」与「真实清单字节不变=true」（隔离夹具）', () => {
+    const dir = makeProbeFixture();
+    try {
+      const r = runProbe(dir, dir);
+      const line3 = r.stdout.split('\n').find((l) => l.startsWith('[3]')) ?? '';
+      expect(line3).toContain('夹具被下调=true');
+      expect(line3).toContain('真实清单字节不变=true');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
