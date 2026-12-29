@@ -11,8 +11,12 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = process.cwd();
+// R127-C1（来源 R126-C4）：锚定脚本位置 + 保留 --root= 覆盖；不再依赖 cwd。
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_ARG = process.argv.find((a) => a.startsWith('--root='));
+const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.resolve(HERE, '../..');
 const GATE = path.join(ROOT, 'scripts', 'check-file-size.mjs');
 const PROBE = path.join(ROOT, 'docs', 'review', '_r124_dogfood.mjs');
 const REAL_BASELINE = path.join(ROOT, 'scripts', 'file-size-baseline.json');

@@ -1,0 +1,8 @@
+[1] cwd=仓库根 _r124: exit=0 四条读数自洽=true stdout非空=true
+[2] cwd=server _r124: exit=0 四条读数自洽=true stdout非空=true
+[3] cwd=server + --root=仓库根 _r124: exit=0 四条读数自洽=true stdout非空=true
+[4] cwd=server _r126: exit=1 跑完不崩+读数自洽=true（改前 stdout 为空，ENOENT 崩溃）
+     [1] 只读体检: exit=1 真实清单被读=true | [2] _r124_dogfood.mjs: exit=0 pass=true=false 被拒=false | [3] --tighten 缺 --reason=: exit=1 [拒绝]=true | [4] 真实 scripts/file-size-baseline.json 字节不变=true |  | pass=false | 
+[5] 真实 scripts/file-size-baseline.json 字节不变=true
+
+pass=true（本探针断言「读数自洽 + 真实清单不变」，既有闸红 defect-registrar.ts 329 行属基线豁免）

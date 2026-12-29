@@ -1,0 +1,6 @@
+基线（未变异）: exit=0 failed=[] -> GREEN
+M1 _r124 回到裸 process.cwd(): exit=1 failed=[①,②,⑤] -> KILLED
+M2 _r124 锚错层（HERE/.. 指向 docs/）: exit=1 failed=[②,③,④,⑤] -> KILLED
+M3 _r126 回到裸 process.cwd(): exit=1 failed=[①,③] -> KILLED
+
+破坏夹具：3/3 KILLED；基线 green=true

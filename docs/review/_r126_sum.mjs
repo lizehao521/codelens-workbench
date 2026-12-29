@@ -1,8 +1,12 @@
 /** R126 汇总：读全量 vitest JSON 报告，报「本轮新红 = 0」与既有红名单。 */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = process.cwd();
+// R127-C1（来源 R126-C4）：锚定脚本位置 + --root= 覆盖，不再依赖 cwd。
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_ARG = process.argv.find((a) => a.startsWith('--root='));
+const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.resolve(HERE, '../..');
 const j = JSON.parse(readFileSync(path.join(ROOT, 'docs', 'review', '_r126_full_after.json'), 'utf8'));
 
 const failed = [];

@@ -1,0 +1,13 @@
+exit=1
+test=tests/r124-probe-tighten-reason.test.ts
+--- stdout tail ---
+JSON report written to C:/Users/Admin/Desktop/codelens-workbench/docs/review/_r127_baseline_check_tighten.json
+
+tests=4 passed=3 failed=1 suites=2 failedSuites=2
+FAIL r124-probe-tighten-reason.test.ts :: ③ 探针退出码 0 且 pass=true（改前实测 pass=false / exit 1）
+AssertionError: expected '[1] cwd=仓库根、不传 --root=: exit=1 真实清单被读…' to contain 'pass=true'
+    at C:/Users/Admin/Desktop/codelens-workbench/server/tests/r124-probe-tighten-reason.test.ts:51:22
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20
+    at new Promise (<anonymous>)

@@ -1,0 +1,34 @@
+exit=1
+test=tests/probe-root-anchor.test.ts
+--- stdout tail ---
+JSON report written to C:/Users/Admin/Desktop/codelens-workbench/docs/review/_r127_red2.json
+
+tests=5 passed=1 failed=4 suites=2 failedSuites=2
+FAIL probe-root-anchor.test.ts :: ① 探针不再用裸 process.cwd() 作根；改为脚本位置锚定 + 保留 --root= 覆盖
+AssertionError: C:\Users\Admin\Desktop\codelens-workbench\docs\review\_r124_dogfood.mjs 的 ROOT 行: expected 'const ROOT = process.cwd();\r' to contain 'import.meta.url'
+    at C:/Users/Admin/Desktop/codelens-workbench/server/tests/probe-root-anchor.test.ts:48:41
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20
+    at new Promise (<anonymous>)
+FAIL probe-root-anchor.test.ts :: ② 换 cwd 仍能跑绿：cwd=server 下 _r124_dogfood.mjs → exit 0 + 四条读数自洽
+AssertionError: stderr=node:fs:439 |     return binding.readFileUtf8(path, stringToFlags(options.flag)); |                    ^: expected 1 to be +0 // Object.is equality
+    at C:/Users/Admin/Desktop/codelens-workbench/server/tests/probe-root-anchor.test.ts:56:88
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20
+    at new Promise (<anonymous>)
+FAIL probe-root-anchor.test.ts :: ③ 换 cwd 仍能跑绿：cwd=server 下 _r126_dogfood.mjs → exit 0 + pass=true
+AssertionError: stderr=node:fs:439 |     return binding.readFileUtf8(path, stringToFlags(options.flag)); |                    ^: expected 1 to be +0 // Object.is equality
+    at C:/Users/Admin/Desktop/codelens-workbench/server/tests/probe-root-anchor.test.ts:68:88
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20
+    at new Promise (<anonymous>)
+FAIL probe-root-anchor.test.ts :: ⑤ 零行为变化基线：--root= 覆盖仍生效（cwd=server + 显式 --root=仓库根）
+AssertionError: expected 1 to be +0 // Object.is equality
+    at C:/Users/Admin/Desktop/codelens-workbench/server/tests/probe-root-anchor.test.ts:91:22
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20
+    at new Promise (<anonymous>)

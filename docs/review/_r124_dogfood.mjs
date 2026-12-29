@@ -13,8 +13,13 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = process.cwd();
+// R127-C1（来源 R126-C4）：根解析锚定脚本位置，与 scripts/lib/gate-root.mjs 同口径。
+// 原先 `process.cwd()` 在 cwd≠仓库根（如 CI 的 server/）下会把 server/ 当仓库根 → ENOENT，探针跑不成。
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_ARG = process.argv.find((a) => a.startsWith('--root='));
+const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.resolve(HERE, '../..');
 const GATE = path.join(ROOT, 'scripts', 'check-file-size.mjs');
 const REAL_BASELINE = path.join(ROOT, 'scripts', 'file-size-baseline.json');
 const run = (args, cwd) => spawnSync(process.execPath, [GATE, ...args], { cwd, encoding: 'utf8', timeout: 120000 });

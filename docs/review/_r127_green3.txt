@@ -1,0 +1,6 @@
+exit=0
+test=tests/probe-root-anchor.test.ts
+--- stdout tail ---
+JSON report written to C:/Users/Admin/Desktop/codelens-workbench/docs/review/_r127_green3.json
+
+tests=5 passed=5 failed=0 suites=2 failedSuites=0

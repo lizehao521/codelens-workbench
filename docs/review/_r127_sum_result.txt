@@ -1,0 +1,49 @@
+docs/review/_r127_full_after.json：4663 tests｜passed 4636｜failed 25｜pending 2
+suites：1827 总｜30 failed
+红名单 25 条 / 15 文件：
+  bridge-selftest.test.ts：4
+  gate-root-resolve.test.ts：1
+  post-sync-verify.repo-layout.test.ts：1
+  post-sync-verify.tracker-fix.test.ts：1
+  post-sync-verify.unit.test.ts：1
+  probe-selftest.test.ts：2
+  r124-probe-tighten-reason.test.ts：1
+  version-ssot-check.test.ts：3
+  playbook-injection.test.ts：1
+  check-defects.test.ts：1
+  check-review-independence-crlf.test.ts：1
+  check-review-independence.test.ts：2
+  agent-verify.test.ts：2
+  suite-env-hermetic.test.ts：2
+  defect-registrar-lines.test.ts：2
+    - bridge-selftest.test.ts :: 任务书必须带可落盘的绝对路径与回执地址
+    - bridge-selftest.test.ts :: 金丝雀：回执自报「改了 99 个文件」但磁盘没变，必须如实报 0 次写入
+    - bridge-selftest.test.ts :: 金丝雀：nonce 不匹配的旧回执必须被拒（不许串轮）
+    - bridge-selftest.test.ts :: 等价 run_report 能被归因解析，且不被误判成环境故障
+    - gate-root-resolve.test.ts :: ④ 不传 --root= 时仍按脚本位置算根（向后兼容，真实仓库读数不变）
+    - post-sync-verify.repo-layout.test.ts :: server 目录（本仓库 cwd）→ 归一化到仓库根
+    - post-sync-verify.tracker-fix.test.ts :: 态1：有候选名且文件存在 → 阻塞原因=无
+    - post-sync-verify.unit.test.ts :: 未promote候选文件存在时阻塞原因=无
+    - probe-selftest.test.ts :: 出题人写对参数 -> 放行
+    - probe-selftest.test.ts :: 金丝雀：参数被前置校验拦住 -> 拒收（不许放过错尺子）
+    - r124-probe-tighten-reason.test.ts :: ③ 探针退出码 0 且 pass=true（改前实测 pass=false / exit 1）
+    - version-ssot-check.test.ts :: 真实仓库无漂移：--check 退出 0（等价于「写入后 git diff 为空」）
+    - version-ssot-check.test.ts :: 生成链真的会写：改 SSOT → 12 处版本点全部跟随（含 lock 顶层与 packages[""]）
+    - version-ssot-check.test.ts :: 手改 lock / package.json 的版本会被判漂移（不许绕开生成链）
+    - playbook-injection.test.ts :: 正常路径：仓库默认手册 summary 注入，版本 v4.1，指纹 2a43750aecb2（v2.88.6 补 §8.1 规则 6 后事实更新）
+    - check-defects.test.ts :: 仓库当前 PASS：92 条 / 0 条到期未改判 / 负债构成合规（D10）
+    - check-review-independence-crlf.test.ts :: ② 真仓读数转绿：R5 不再是 FAIL（7 张 D2 记录四件齐）
+    - check-review-independence.test.ts :: 仓库当前 PASS：30 轮 / 4 个权限面轮 / 30 条独立性声明
+    - check-review-independence.test.ts :: --json：ok=true、rounds=30、surfaceRounds=4、十张 D2 记录全合规（v2.88.7 D6 加严并入本轮）
+    - agent-verify.test.ts :: 通过的脚本 → ok=true，exitCode=0
+    - agent-verify.test.ts :: 只跑 checks 指定的脚本；未声明的名字拒收
+    - suite-env-hermetic.test.ts :: 污染确实注入了子进程（否则下一条是空断言）
+    - suite-env-hermetic.test.ts :: 带着派单那套 env 跑五个环境敏感文件，不得出现失败用例
+    - defect-registrar-lines.test.ts :: ① 行数 ≤ 300（棘轮闸的增量上限）
+    - defect-registrar-lines.test.ts :: ② 该文件不在棘轮清单里也能过闸：行数 ≤ 上限时闸判 pass（不要求入清单）
+本轮新判据 probe-root-anchor：
+  passed ① 探针不再用裸 process.cwd() 作根；改为脚本位置锚定 + 保留 --root= 覆盖
+  passed ② 换 cwd 仍能跑绿：cwd=server 下 _r124_dogfood.mjs → exit 0 + 四条读数自洽
+  passed ③ 换 cwd 仍能跑绿：cwd=server 下 _r126_dogfood.mjs → 跑完不崩 + 四条读数自洽
+  passed ④ 常规入口（cwd=仓库根）读数自洽：真实清单被读 / 夹具下调 / 真实清单字节不变
+  passed ⑤ 零行为变化基线：--root= 覆盖仍生效（cwd=server + 显式 --root=仓库根）

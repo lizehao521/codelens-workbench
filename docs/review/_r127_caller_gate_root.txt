@@ -1,0 +1,13 @@
+exit=1
+test=tests/gate-root-resolve.test.ts
+--- stdout tail ---
+JSON report written to C:/Users/Admin/Desktop/codelens-workbench/docs/review/_r127_caller_gate_root.json
+
+tests=6 passed=5 failed=1 suites=2 failedSuites=2
+FAIL gate-root-resolve.test.ts :: ④ 不传 --root= 时仍按脚本位置算根（向后兼容，真实仓库读数不变）
+AssertionError: expected 1 to be +0 // Object.is equality
+    at C:/Users/Admin/Desktop/codelens-workbench/server/tests/gate-root-resolve.test.ts:119:22
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26
+    at file:///C:/Users/Admin/Desktop/codelens-workbench/server/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20
+    at new Promise (<anonymous>)
