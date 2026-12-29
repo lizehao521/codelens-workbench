@@ -22,7 +22,8 @@ import { fileURLToPath } from 'node:url';
 import { createDb, type Db } from '../src/repositories/db.js';
 import { SCHEMA_SQL } from '../src/repositories/schema.js';
 import { CheckpointPathError, CheckpointService } from '../src/services/tx/checkpoint.service.js';
-import { isTestProcessLedgerSkip, writeToBacklog } from '../src/services/rsi/defect-registrar.js';
+import { writeToBacklog } from '../src/services/rsi/defect-registrar.js';
+import { isTestProcessLedgerSkip } from '../src/services/rsi/defect-ledger-guard.js';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const SERVER = path.resolve(HERE, '..');
