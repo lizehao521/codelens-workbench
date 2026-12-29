@@ -174,8 +174,8 @@
     "tests/lesson-status.test.ts": "431bf3a810fd69e918707ec2c483641f62acf060020275ce6f9b359352ae67d2",
     "tests/llm-rate-limit.test.ts": "f7a52fce272dadc43649adfc177e18a4e4d92b32e67f0da5cbc12afe54f9fc3f",
     "tests/loop-guardrails.test.ts": "d439507eb92fc9e102136ed32904a99376eb9a47f4c13f914692a6eb3f3c794d",
-    "tests/management-guard.test.ts": "161cd8c73cb22cc1e20b7e79edc021daf9a48b1099ead79d05bc0ac551d0408e",
-    "tests/management-surface-wiring.test.ts": "a6d69438cc41c54f74ae807487d0ad5b488b21f72013b6000814d462a4c62a0c",
+    "tests/management-guard.test.ts": "e76630c7ef4cd36380e992877a3100312dbc50a3a45d25c57a199274e6d6fa42",
+    "tests/management-surface-wiring.test.ts": "0c2850db7165a547800a34dfa7ad65dd8bfbf7cb7801a56ac207e5af32e46513",
     "tests/mcp-command.test.ts": "3ce5cc3859bede6bf77d623169aba3f136d0beabe0cefad837b66eacf00c54bd",
     "tests/mcp-connector-view.test.ts": "bf8acd965dc3a1cde55baa4093fb9e00b1e44eea2cab22ac949acd34d8fc1856",
     "tests/mcp-connector.test.ts": "bdc81867a8cea5f7c7fd02343fb8cf703b058370e4433626baf68274624b0fb9",
@@ -211,7 +211,6 @@
     "tests/plan-unit-message-accounting.test.ts": "b9c481e6d47508a6978220343f08d809442717646013f50230e8f5bc0e210ebd",
     "tests/plan-write-integration.test.ts": "fa17f812b40aa6b62873287f8efd441989aa6f55063fda562b555285d88d7a61",
     "tests/plan.service.test.ts": "aeb7740edd02518482becd322fe9211cc135a271308a81b7651de282d06b1c96",
-    "tests/plugins-controller.test.ts": "fdcf42489ef16799a6f1bde1d45f8eb884b5d93f40408c13b86abfb3de24a373",
     "tests/policy-rollback.test.ts": "7075d3a6e26a17e47d1d21383eaf126513f1db8e84e807c4c443ffd5813fade5",
     "tests/policy-versions-heldout.test.ts": "5221211d499589c1e40ebb693138b5584c05b2efdde23fecf6c5bc1240a10731",
     "tests/policy-versions.test.ts": "e157bf1e133f2f58a92c219eab1d1bc32ca6e0bbe35127b3001f35be6ac83602",
@@ -301,7 +300,7 @@
     "tests/scripts/scan-capabilities-class-methods.test.ts": "702e4c0d971124469f02954e9cc34a21d39164ec0dc4251c2e7981da39aebf1f",
     "tests/scripts/scan-capabilities-client-exports.test.ts": "cb54c0a77a261da2b24759646fb1ac98f2533770d6ef02f4c9499c603dc14acc",
     "tests/scripts/scan-capabilities-tool-facts.test.ts": "cd2380cb5669dff2e87ba68178ee6da4cbac6368158f8f1577e2b507fec5fad1",
-    "tests/scripts/scan-capabilities.test.ts": "eba114afbc8f3c8f041d31bb49042e0410a8f157d7ae8c4c0bfdc92c8a49e6ca",
+    "tests/scripts/scan-capabilities.test.ts": "a78813c6d093c42ab05fe0b439c98c6a6afa1fbd4592b5662626c3b8b7524870",
     "tests/scripts/spec-buckets.test.ts": "5e047593cb492cafbea81a48ce254112e594cb796997b3fa8da5f646357e4429",
     "tests/scripts/unexec-consumption.test.ts": "1bb99dfe3c15deac69a8c62dfd5c3d980c9adc1009f0a178c52d11834d1b1281",
     "tests/security-gateway.test.ts": "8c27b12c41182c175a36fbe1ee3f71d897b05f0f01879c1edb6c6caa55d403bb",
@@ -1110,7 +1109,8 @@
     "client/tests/admin-token.test.ts": "edc0e3dca2723d71f12b67f675284346d416e8bae8d7a91fb44afa9ad04b4293",
     "tests/admin-token-startup.test.ts": "f0289fe9828529c21b556fcc1b4655b514b5449b4d02b85cd5ba6f951a33263b",
     "tests/db-bootstrap-atomic.test.ts": "b20b73c768d4dd81c942f91366ddc083564a060c40fa035b7128d281e176a68e",
-    "tests/session-write-tx.test.ts": "8fda3f3e1c73b609d20cf9d46bfba82cd1daf87d62837878c0b9779cd63d0414"
+    "tests/session-write-tx.test.ts": "8fda3f3e1c73b609d20cf9d46bfba82cd1daf87d62837878c0b9779cd63d0414",
+    "tests/plugins-api-retired.test.ts": "ca7dbfde3fc7fdd168ef1d30dcb97af23d552a9baaed63ce99f35d738f0af1fb"
   },
   "preexistingDirty": [
     "src/services/agent/react-parser.ts",
