@@ -48,6 +48,7 @@ const BASE_ENV_SCHEMA = {
     * （Dockerfile 已内置该设置，容器内端口映射不受影响）。
     */
   HOST: z.string().default('127.0.0.1'),
+  ADMIN_TOKEN: z.string().default(''), // 管理面令牌，空 = 仅本机可访问
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   ALLOWED_ORIGINS: z.string().default(''),
   LLM_SERVER_API_KEY: z.string().default(''),
@@ -198,6 +199,7 @@ export interface AppConfig extends AgentSliceConfig, ModelSourceSliceConfig {
   port: number;
   /** 监听地址；默认 127.0.0.1（仅本机），需暴露时显式设 HOST=0.0.0.0。 */
   host: string;
+  adminToken: string;
   nodeEnv: 'development' | 'production' | 'test';
   allowedOrigins: string[];
   serverApiKey: string;
@@ -389,6 +391,7 @@ function buildConfig(source: NodeJS.ProcessEnv): AppConfig {
   return {
     port: env.PORT,
     host: env.HOST.trim(),
+    adminToken: env.ADMIN_TOKEN.trim(),
     nodeEnv: env.NODE_ENV,
     allowedOrigins: parseAllowedOrigins(env.ALLOWED_ORIGINS),
     // 池首即兜底 key：现有所有读 config.serverApiKey 的调用点自动获得轮换能力。

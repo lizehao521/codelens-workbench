@@ -1,7 +1,8 @@
-// 设置分区 ④ —— 安全边界（只读展示）：这些阈值由服务端锁定，前端改不动也不该改
+// 设置分区 ④ —— 安全边界：阈值只读展示（由服务端锁定，前端改不动也不该改）+ 管理员令牌一次性入口
 // 展示口径与 spec §10 / 架构 §7.6 一致：HTTP 白名单、文件 jail、超时、重试预算、上下文压缩
 
 import { FileLock, Globe, ShieldCheck, Timer } from 'lucide-react';
+import { AdminTokenPanel } from './AdminTokenPanel';
 
 interface BoundaryRow {
   label: string;
@@ -34,12 +35,13 @@ const BUDGET_ROWS: BoundaryRow[] = [
 export function SecurityZone() {
   return (
     <div className="space-y-5">
+      <AdminTokenPanel />
       <BoundaryGroup icon={Globe} title="HTTP 出口（SSRF 五重校验）" rows={HTTP_ROWS} />
       <BoundaryGroup icon={FileLock} title="文件系统（沙箱 jail）" rows={FS_ROWS} />
       <BoundaryGroup icon={Timer} title="执行预算与熔断" rows={BUDGET_ROWS} />
       <p className="flex items-start gap-1.5 rounded bg-bg-inset p-2.5 text-xs text-text-secondary">
         <ShieldCheck size={13} className="mt-0.5 shrink-0 text-success" />
-        以上阈值由服务端统一执行（安全网关是唯一策略点），本页只读、不可关闭。若需访问沙箱外目录或免审批高危操作，
+        以上阈值由服务端统一执行（安全网关是唯一策略点），本页只读、不可关闭（仅顶部「管理员令牌」可填写，用后即弃）。若需访问沙箱外目录或免审批高危操作，
         可在工作台顶栏「沙箱权限」中显式放开——该放宽为持久化配置，且仅降级「是否确认」，
         越界路径与危险 URL 的硬拒绝仍生效，不可被绕过。
       </p>

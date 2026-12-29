@@ -25,8 +25,45 @@ export interface RetryOptions {
   baseDelayMs?: number;
 }
 
+export interface RetryPolicy {
+  /** 调用方是否显式传了 `retry`（决定超时是否允许重试）。 */
+  explicit: boolean;
+  maxRetries: number;
+  baseDelayMs: number;
+}
+
 export const DEFAULT_RETRY_MAX = 2;
 export const DEFAULT_RETRY_BASE_DELAY_MS = 300;
+
+/** 超时毫秒：非正/非法值回落默认上限（`AbortSignal.timeout` 只接受正整数）。 */
+export function resolveTimeoutMs(raw: number | undefined, fallback: number): number {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : fallback;
+}
+
+/** 解析重试预算：幂等方法默认重试；写方法默认 0 次（仅显式 `retry.max` 才重试）。 */
+export function resolveRetryPolicy(safeToRetry: boolean, retry?: RetryOptions): RetryPolicy {
+  const explicit = retry !== undefined;
+  const defaultMax = safeToRetry ? DEFAULT_RETRY_MAX : 0;
+  const maxRetries = explicit ? Math.max(0, retry.max ?? defaultMax) : defaultMax;
+  const baseDelayMs = Math.max(0, retry?.baseDelayMs ?? DEFAULT_RETRY_BASE_DELAY_MS);
+  return { explicit, maxRetries, baseDelayMs };
+}
+
+/** 网络类错误是否再试：超时只在显式 retry 时允许，默认不重试以守住单次 timeout 上限。 */
+export function shouldRetryNetworkError(
+  err: NetworkError,
+  explicitRetry: boolean,
+  attempt: number,
+  maxRetries: number,
+): boolean {
+  const timeoutAllowed = explicitRetry || err.code !== 'NETWORK_TIMEOUT';
+  return err.retryable && timeoutAllowed && attempt < maxRetries;
+}
+
+/** HTTP 状态是否再试：仅 429 / 5xx 且还有预算。 */
+export function shouldRetryResponse(status: number, attempt: number, maxRetries: number): boolean {
+  return attempt < maxRetries && isRetryableStatus(status);
+}
 
 export function isTimeoutLike(err: unknown): boolean {
   const name = err && typeof err === 'object' ? (err as { name?: string }).name : undefined;

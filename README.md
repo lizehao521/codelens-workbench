@@ -154,11 +154,11 @@ codelens config [show|set k=v]        # ~/.config/codelens/cli.json（API Key �
 | `FULLSTACK_ADAPT_MAX_FILE_BYTES` | `1048576` | fullstack-adapt：单文件字节上限（1-1048576） |
 | `POST_SYNC_VERIFY_REPORT_PATH` | `codelens-sync-and-status-report.md` | post-sync-verify 默认报告路径 |
 | `POST_SYNC_VERIFY_TIMEOUT_MS` | `60000` | post-sync-verify 超时预算（ms，1000-120000） |
+| `ADMIN_TOKEN` | 空 | 管理面（MCP/插件/检查点/沙箱授权）令牌；空 = 仅本机可访问（loopback），非回环/反代部署必须设置；前端可在 设置 → 安全边界 一次性输入（仅存 sessionStorage） |
 
 > 代码演化执行协议：`docs/agent/CODELENS-EVOLUTION-PLAYBOOK-v4.md`（《CodeLens 代码演化提示词 v4（Agent 执行版）》，与人格稿 `PERSONA-CODELENS-V1.md` 配套；引用可达性由 `npm run check:doc-refs` 守）。
 
-> 口径说明：本表与 `envSchema` 的全部键由 `scripts/assert-env-docs.mjs` 做一一对应校验（83 键）：闸会递归展开 env.ts 中的 `...AGENT_SLICE_ENV_SCHEMA` / `...FULLSTACK_ADAPT_SCHEMA` / `...POST_SYNC_VERIFY_SCHEMA` 三个外部 schema，并识别同行多键（`CHECKPOINT_RETENTION_MB` / `DB_MAINTENANCE_INTERVAL_HOURS`）。以下真实配置项**刻意不入表**（闸识别为独立读取键并校验本段已登记，不判缺失/多余）：
-> - `ADMIN_TOKEN`：管理面（MCP/插件/检查点/沙箱授权）令牌；空 = 仅本机可访问，远程需配置（`server/src/config/admin-token.ts` 独立读取，因 env.ts 顶到行数棘轮上限）。
+> 口径说明：本表与 `envSchema` 的全部键由 `scripts/assert-env-docs.mjs` 做一一对应校验（91 键）：闸会递归展开 env.ts 中的 `...AGENT_SLICE_ENV_SCHEMA` / `...FULLSTACK_ADAPT_SCHEMA` / `...POST_SYNC_VERIFY_SCHEMA` 三个外部 schema，并识别同行多键（`CHECKPOINT_RETENTION_MB` / `DB_MAINTENANCE_INTERVAL_HOURS`）；独立模块（`server/src/config/admin-token.ts`）仍按 `source.ADMIN_TOKEN` 兼容读取，供中间件测试注入，语义与 envSchema 的 `ADMIN_TOKEN` 一致。
 
 完整表见 `docs/agent/CODELENS-MANUAL.md`。
 

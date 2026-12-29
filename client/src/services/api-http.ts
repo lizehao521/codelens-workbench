@@ -3,16 +3,18 @@
 // 网络错误类型与重试辅助在 api-network.ts，这里 re-export 保持既有导入路径可用。
 
 import {
-  DEFAULT_RETRY_BASE_DELAY_MS,
-  DEFAULT_RETRY_MAX,
   NetworkError,
   discardBody,
   isOffline,
-  isRetryableStatus,
+  resolveRetryPolicy,
+  resolveTimeoutMs,
+  shouldRetryNetworkError,
+  shouldRetryResponse,
   sleep,
   toNetworkError,
   type RetryOptions,
 } from './api-network';
+import { ADMIN_TOKEN_HEADER, getAdminToken } from './admin-token';
 
 export { NetworkError } from './api-network';
 export type { NetworkErrorCode, RetryOptions } from './api-network';
@@ -161,6 +163,11 @@ export interface RequestOptions {
   body?: unknown;
   /** 真值时带 `X-Device-Token`（空串不发，与旧 `send` 一致）。 */
   deviceToken?: string | null;
+  /**
+   * 管理面令牌覆盖：不传时取 getAdminToken()（sessionStorage/内存）；
+   * 传 null/'' 表示本次不带；传字符串表示本次覆盖。
+   */
+  adminToken?: string | null;
   /** 默认 `REQUEST_TIMEOUT_MS`（60s）。 */
   timeoutMs?: number;
   /**
@@ -177,6 +184,22 @@ export interface RequestOptions {
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
+ * 构建本次尝试的请求头：设备令牌 / Content-Type / 管理员令牌统一附加。
+ * 每次尝试重读令牌并重建：退避期间清除/更换令牌立即生效，也避免大小写重复头被合并成 "旧, 新"。
+ */
+function buildAttemptHeaders(opts?: RequestOptions): Record<string, string> {
+  const headers: Record<string, string> = { ...(opts?.headers ?? {}) };
+  const hasHeader = (name: string) => Object.keys(headers).some((k) => k.toLowerCase() === name);
+  if (opts?.deviceToken) headers['X-Device-Token'] = opts.deviceToken;
+  if (opts?.body !== undefined && !hasHeader('content-type')) headers['Content-Type'] = 'application/json';
+  const adminHeaderKey = ADMIN_TOKEN_HEADER.toLowerCase();
+  for (const key of Object.keys(headers)) if (key.toLowerCase() === adminHeaderKey) delete headers[key];
+  const token = opts?.adminToken === undefined ? getAdminToken() : (opts.adminToken ?? '').trim();
+  if (token) headers[ADMIN_TOKEN_HEADER] = token;
+  return headers;
+}
+
+/**
  * 统一请求入口：拼 `BASE`、超时、错误归一（`ApiError` / `NetworkError`）、幂等重试。
  * - 非 2xx 一律抛 `ApiError`（原样沿用 `parseErrorResponse`，不吞不转）；`fetch` 抛 `TypeError`
  *   → `NetworkError('NETWORK_ERROR')`（含「无法连接后端服务」）；超时中止 → `'NETWORK_TIMEOUT'`（含「请求超时」）。
@@ -187,34 +210,21 @@ const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
  */
 export async function request<T>(path: string, opts?: RequestOptions): Promise<T> {
   const method = (opts?.method ?? 'GET').toUpperCase();
-  const timeoutMs =
-    typeof opts?.timeoutMs === 'number' && Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0
-      ? Math.floor(opts.timeoutMs)
-      : REQUEST_TIMEOUT_MS;
+  const timeoutMs = resolveTimeoutMs(opts?.timeoutMs, REQUEST_TIMEOUT_MS);
   const safeToRetry = SAFE_METHODS.has(method);
   // 离线快速失败：只拦幂等方法（不阻断离线队列可能依赖的写请求），且不发 fetch。
   if (safeToRetry && isOffline()) {
     throw new NetworkError('NETWORK_ERROR', '当前离线，无法连接后端服务（请恢复网络后重试）。', false);
   }
-  const explicitRetry = opts?.retry !== undefined;
-  const maxRetries = explicitRetry
-    ? Math.max(0, opts?.retry?.max ?? (safeToRetry ? DEFAULT_RETRY_MAX : 0))
-    : safeToRetry
-      ? DEFAULT_RETRY_MAX
-      : 0;
-  const baseDelayMs = Math.max(0, opts?.retry?.baseDelayMs ?? DEFAULT_RETRY_BASE_DELAY_MS);
-
-  const headers: Record<string, string> = { ...(opts?.headers ?? {}) };
-  const hasHeader = (name: string) => Object.keys(headers).some((k) => k.toLowerCase() === name);
-  if (opts?.deviceToken) headers['X-Device-Token'] = opts.deviceToken;
-  if (opts?.body !== undefined && !hasHeader('content-type')) headers['Content-Type'] = 'application/json';
+  const { explicit: explicitRetry, maxRetries, baseDelayMs } = resolveRetryPolicy(safeToRetry, opts?.retry);
 
   for (let attempt = 0; ; attempt += 1) {
+    const attemptHeaders = buildAttemptHeaders(opts);
     // GET 为 fetch 默认方法，init 省略 method 字段（与旧 get() 形状一致，既有断言 `{ signal }` 不破）。
     const init: RequestInit = { signal: AbortSignal.timeout(timeoutMs) };
     if (method !== 'GET') init.method = method;
     if (opts?.cache) init.cache = opts.cache;
-    if (Object.keys(headers).length > 0) init.headers = headers;
+    if (Object.keys(attemptHeaders).length > 0) init.headers = attemptHeaders;
     if (opts?.body !== undefined) init.body = JSON.stringify(opts.body);
 
     let res: Response;
@@ -222,16 +232,14 @@ export async function request<T>(path: string, opts?: RequestOptions): Promise<T
       res = await fetch(`${BASE}${path}`, init);
     } catch (err) {
       const netErr = toNetworkError(err, timeoutMs);
-      // 默认策略不重试超时；显式 retry 才允许。
-      const timeoutAllowed = explicitRetry || netErr.code !== 'NETWORK_TIMEOUT';
-      if (netErr.retryable && timeoutAllowed && attempt < maxRetries) {
+      if (shouldRetryNetworkError(netErr, explicitRetry, attempt, maxRetries)) {
         await sleep(baseDelayMs * 2 ** attempt);
         continue;
       }
       throw netErr;
     }
     if (res.ok) return readJsonBody<T>(res);
-    if (attempt < maxRetries && isRetryableStatus(res.status)) {
+    if (shouldRetryResponse(res.status, attempt, maxRetries)) {
       discardBody(res);
       await sleep(baseDelayMs * 2 ** attempt);
       continue;

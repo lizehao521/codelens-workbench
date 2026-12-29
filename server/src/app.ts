@@ -11,6 +11,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import compression from 'compression';
 import { config } from './config/env.js';
+import { adminExposureWarning } from './config/admin-token.js';
 import { createApiRouter } from './routes/index.js';
 import { createHealthRoutes } from './routes/health.routes.js';
 import { requestLogger } from './middlewares/request-log.js';
@@ -250,6 +251,8 @@ if (isMainModule()) {
     sweep();
     setInterval(sweep, 5 * 60 * 1000).unref();
   }
+  const warning = adminExposureWarning(config.host, config.adminToken);
+  if (warning) console.warn(warning);
   const server = app.listen(config.port, config.host, () => {
     // eslint-disable-next-line no-console
     console.log(`codelens-server listening on ${config.host}:${config.port} (${config.nodeEnv})`);
