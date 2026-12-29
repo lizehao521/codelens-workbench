@@ -14,7 +14,7 @@
  * 落盘只改 baseline.protected，写前备份 `baseline.json.bak.<时间戳>`，并追加一条
  * baseline-audit.jsonl（与 server/src/services/rsi/baseline-audit.ts 的 ReanchorAudit 同构）。
  *
- * 用法（cwd=仓库根）：
+ * 用法（cwd=仓库根；缺 --root= 时 cwd 是仓库根就用 cwd，否则回落 REPO_ROOT，见 resolveRoot）：
  *   node scripts/reanchor-baseline.mjs                # 只读体检（默认 dry-run，绝不写盘）
  *   node scripts/reanchor-baseline.mjs --check        # 体检；drift/missing 非零则 exit 1
  *   node scripts/reanchor-baseline.mjs --apply --reason="<人工理由>"   # drift 重锚 + added 纳入
@@ -35,6 +35,19 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/**
+ * root 解析口径（R121-C1）：`--root=` > cwd（cwd 是仓库根时）> REPO_ROOT。
+ * 不纯用 REPO_ROOT：缺 `--root=` 时「夹具建在 cwd 下」的用法会静默读真实 baseline（轮 120 踩坑）。
+ * 不纯用 cwd：`gate-self-tests.test.ts` 以 `cwd=repoRoot` 调 `--self-test`，且 CI 多在 server/ 下跑。
+ */
+export function resolveRoot(argv) {
+  const explicit = argOf(argv, 'root');
+  if (explicit) return resolve(explicit);
+  const cwd = process.cwd();
+  const isRepoRoot = existsSync(join(cwd, '.self-upgrade')) || existsSync(join(cwd, 'server'));
+  return isRepoRoot ? resolve(cwd) : REPO_ROOT;
+}
 
 /** 受保护前缀（与 server/scripts/check-self-upgrade.mjs 的 PROTECTED 逐项一致，相对 server/）。 */
 export const PROTECTED_PREFIXES = [
@@ -59,9 +72,7 @@ function walk(dir, acc) {
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name)) continue;
       walk(full, acc);
-    } else if (!DERIVED_EXT.has(extname(entry.name).toLowerCase())) {
-      acc.push(full);
-    }
+    } else if (!DERIVED_EXT.has(extname(entry.name).toLowerCase())) acc.push(full);
   }
   return acc;
 }
@@ -78,8 +89,7 @@ export function snapshotProtected(root) {
       let key = relative(serverDir, file).split(sep).join('/');
       if (key.startsWith('../')) key = key.slice(3);
       map[key] = sha256Normalized(file);
-    }
-  }
+    }  }
   return map;
 }
 
@@ -95,9 +105,7 @@ export function analyze(root, baseline) {
     if (actual === undefined) missing.push({ file, expected });
     else if (actual !== expected) drift.push({ file, expected, actual });
   }
-  for (const file of Object.keys(current)) {
-    if (!(file in base)) added.push(file);
-  }
+  for (const file of Object.keys(current)) { if (!(file in base)) added.push(file); }
   drift.sort((a, b) => a.file.localeCompare(b.file));
   missing.sort((a, b) => a.file.localeCompare(b.file));
   added.sort();
@@ -122,15 +130,9 @@ export function applyReanchor(root, baselinePath, auditPath, opts) {
   }
   const nextProtected = { ...(baseline.protected ?? {}) };
   let driftApplied = 0, addedApplied = 0, missingDropped = 0;
-  if (opts.dropMissing) {
-    for (const m of a.missing) { delete nextProtected[m.file]; missingDropped += 1; }
-  }
-  if (opts.drift) {
-    for (const d of a.drift) { nextProtected[d.file] = d.actual; driftApplied += 1; }
-  }
-  if (opts.added) {
-    for (const f of a.added) { nextProtected[f] = a.current[f]; addedApplied += 1; }
-  }
+  if (opts.dropMissing) { for (const m of a.missing) { delete nextProtected[m.file]; missingDropped += 1; } }
+  if (opts.drift) { for (const d of a.drift) { nextProtected[d.file] = d.actual; driftApplied += 1; } }
+  if (opts.added) { for (const f of a.added) { nextProtected[f] = a.current[f]; addedApplied += 1; } }
   const backupPath = `${baselinePath}.bak.${stamp()}`;
   copyFileSync(baselinePath, backupPath);
   const next = { ...baseline, protected: nextProtected };
@@ -165,7 +167,7 @@ function argOf(argv, name) {
 function main(argv) {
   if (argv.includes('--self-test')) return selfTest();
 
-  const root = resolve(argOf(argv, 'root') ?? REPO_ROOT);
+  const root = resolveRoot(argv);
   const baselinePath = resolve(argOf(argv, 'baseline') ?? join(root, '.self-upgrade', 'baseline.json'));
   const auditPath = resolve(argOf(argv, 'audit') ?? join(root, '.self-upgrade', 'baseline-audit.jsonl'));
   if (!existsSync(baselinePath)) {
@@ -239,6 +241,7 @@ function selfTest() {
     write('server/scripts/g.mjs', '// g\n');                                       // added
     write('server/other/not-protected.ts', 'nope');                                // 不应入快照
 
+
     const baselinePath = join(dir, '.self-upgrade', 'baseline.json');
     const auditPath = join(dir, '.self-upgrade', 'baseline-audit.jsonl');
     const baseline = {
@@ -268,11 +271,7 @@ function selfTest() {
     const withMissing = { ...baseline, protected: { ...baseline.protected, 'tests/gone.test.ts': 'f'.repeat(64) } };
     writeFileSync(missingPath, JSON.stringify(withMissing, null, 2), 'utf8');
     let refused = false;
-    try {
-      applyReanchor(dir, missingPath, auditPath, { drift: true, added: true, reason: 'selftest' });
-    } catch {
-      refused = true;
-    }
+    try { applyReanchor(dir, missingPath, auditPath, { drift: true, added: true, reason: 'selftest' }); } catch { refused = true; }
     if (!refused) problems.push('missing 存在时未拒绝重锚');
 
     // 3) 正常 apply：drift 重锚 + added 纳入，allowed/judge/未漂移哈希不动
@@ -288,9 +287,7 @@ function selfTest() {
     if (auditLines.length !== 1) problems.push(`审计行数不对：${auditLines.length}`);
     else {
       const audit = JSON.parse(auditLines[0]);
-      if (audit.magnitude?.hashDelta !== 5 || audit.magnitude?.allowedDelta !== 0) {
-        problems.push(`审计 magnitude 不对：${JSON.stringify(audit.magnitude)}`);
-      }
+      if (audit.magnitude?.hashDelta !== 5 || audit.magnitude?.allowedDelta !== 0) problems.push(`审计 magnitude 不对：${JSON.stringify(audit.magnitude)}`);
       if (audit.anomaly !== true) problems.push('审计 anomaly 未如实标注（drift 重锚应视为异常幅度）');
     }
 
