@@ -1,6 +1,6 @@
 // 会话端点（自 api.ts 拆出；公开导出面不变）
 import type { SessionDetail, SessionListResponse, ServerSession } from '../types';
-import { BASE, parseErrorResponse, REQUEST_TIMEOUT_MS, send } from './api-http';
+import { get, send, withQuery } from './api-http';
 
 /** GET /api/v1/sessions —— 列表（带 X-Device-Token 时只返回本设备会话）
  * 片4：project 过滤（按归档分组拉取）。 */
@@ -8,13 +8,7 @@ export async function listSessions(
   deviceToken?: string | null,
   project?: string | null,
 ): Promise<SessionListResponse> {
-  const query = project ? `?limit=100&project=${encodeURIComponent(project)}` : '?limit=100';
-  const res = await fetch(`${BASE}/sessions${query}`, {
-    headers: deviceToken ? { 'X-Device-Token': deviceToken } : undefined,
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-  if (!res.ok) throw await parseErrorResponse(res);
-  return (await res.json()) as SessionListResponse;
+  return get<SessionListResponse>(withQuery('/sessions', { limit: 100, project: project || undefined }), { deviceToken });
 }
 
 /** 片4 跨会话检索：GET /api/v1/sessions/search?q=...（设备作用域，摘要命中优先）。 */
@@ -29,19 +23,7 @@ export async function searchSessions(
   source: 'summary' | 'message';
   snippet: string;
 }> }> {
-  const res = await fetch(
-    `${BASE}/sessions/search?q=${encodeURIComponent(query)}`,
-    { headers: deviceToken ? { 'X-Device-Token': deviceToken } : undefined, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
-  );
-  if (!res.ok) throw await parseErrorResponse(res);
-  return (await res.json()) as { items: Array<{
-    sessionId: string;
-    title: string;
-    project: string;
-    updatedAt: number;
-    source: 'summary' | 'message';
-    snippet: string;
-  }> };
+  return get(`/sessions/search?q=${encodeURIComponent(query)}`, { deviceToken });
 }
 
 /** 片4 手动摘要刷新（规则式重生成，覆盖旧摘要）。 */
@@ -69,12 +51,7 @@ export async function getSessionDetail(
   sessionId: string,
   deviceToken?: string | null,
 ): Promise<SessionDetail> {
-  const res = await fetch(`${BASE}/sessions/${encodeURIComponent(sessionId)}`, {
-    headers: deviceToken ? { 'X-Device-Token': deviceToken } : undefined,
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-  if (!res.ok) throw await parseErrorResponse(res);
-  return (await res.json()) as SessionDetail;
+  return get<SessionDetail>(`/sessions/${encodeURIComponent(sessionId)}`, { deviceToken });
 }
 
 /** PATCH /api/v1/sessions/:id —— 重命名 / 改模型 */

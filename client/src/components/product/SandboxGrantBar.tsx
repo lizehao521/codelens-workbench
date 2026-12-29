@@ -10,6 +10,7 @@ import { FolderLock, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useRunStore } from '../../stores/runStore';
 import { cn } from '../../lib/cn';
+import { send } from '../../services/api-http';
 
 export function SandboxGrantBar() {
   const pending = useRunStore((s) => s.pendingGrant);
@@ -23,22 +24,7 @@ export function SandboxGrantBar() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/v1/sandbox-grants/${encodeURIComponent(pending.requestId)}/decision`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ allow }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as
-          | { error?: { code?: string; message?: string } | string }
-          | null;
-        const message =
-          typeof data?.error === 'string'
-            ? data.error
-            : (data?.error?.message ?? `请求失败（HTTP ${res.status}）`);
-        setError(message);
-        return;
-      }
+      await send(`/sandbox-grants/${encodeURIComponent(pending.requestId)}/decision`, { allow });
       clear(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : '网络请求失败');

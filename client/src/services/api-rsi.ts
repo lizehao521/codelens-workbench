@@ -1,6 +1,6 @@
 // RSI 规则契约镜像与自我迭代端点（自 api.ts 拆出；公开导出面不变）
 import type { JudgeRunVerdict, JudgeVerdictStatus } from './api-judge';
-import { ApiError, parseErrorResponse, REQUEST_TIMEOUT_MS } from './api-http';
+import { ApiError, NetworkError, request } from './api-http';
 import { normalizeRsiIterationList } from './rsi-iteration-normalize';
 
 // 只做类型镜像，不做任何取值加工：overview.rules 与独立的 rules 端点都是后端
@@ -343,27 +343,14 @@ function isRulesContractLike(raw: unknown): raw is RsiRulesContract {
  * 方便界面区分「服务不可达」与「接口报错」，而不是统一显示 Failed to fetch。
  */
 export async function getRsiOverview(sessionId: string): Promise<RsiOverview> {
-  let res: Response;
-  try {
-    res = await fetch(`/api/v1/rsi/overview?session=${encodeURIComponent(sessionId)}`, { cache: 'no-store', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-  } catch {
-    throw new ApiError(
-      'BACKEND_UNREACHABLE',
-      '无法连接后端服务（可能未启动或端口不通），启动后点「重试」即可。',
-      0,
-    );
-  }
-  if (!res.ok) {
-    if (res.status === 404) {
-      throw new ApiError('SESSION_NOT_FOUND', '会话不存在或已被删除，无法读取 RSI 读数。', 404);
-    }
-    throw await parseErrorResponse(res);
-  }
   let raw: unknown;
   try {
-    raw = await res.json();
-  } catch {
-    throw new ApiError('BAD_RESPONSE', 'RSI 接口返回格式异常（不是合法 JSON）。', res.status);
+    raw = await request<unknown>(`/rsi/overview?session=${encodeURIComponent(sessionId)}`, { retry: { max: 0 }, cache: 'no-store' });
+  } catch (err) {
+    if (err instanceof NetworkError) throw new ApiError('BACKEND_UNREACHABLE', '无法连接后端服务（可能未启动或端口不通），启动后点「重试」即可。', 0);
+    if (err instanceof ApiError && err.status === 404) throw new ApiError('SESSION_NOT_FOUND', '会话不存在或已被删除，无法读取 RSI 读数。', 404);
+    if (err instanceof ApiError) throw err;
+    throw new ApiError('BAD_RESPONSE', 'RSI 接口返回格式异常（不是合法 JSON）。', 200);
   }
   const data = raw as {
     session?: Record<string, unknown>;
@@ -375,7 +362,7 @@ export async function getRsiOverview(sessionId: string): Promise<RsiOverview> {
     rules?: unknown;
   } | null;
   if (!data || typeof data !== 'object' || !data.session || !Array.isArray(data.judgeRuns)) {
-    throw new ApiError('BAD_RESPONSE', 'RSI 接口返回格式异常：缺少 session / judgeRuns。', res.status);
+    throw new ApiError('BAD_RESPONSE', 'RSI 接口返回格式异常：缺少 session / judgeRuns。', 200);
   }
 
   const verdictsByRun: Record<number, RsiVerdictRow[]> = {};
@@ -427,21 +414,17 @@ export async function getRsiOverview(sessionId: string): Promise<RsiOverview> {
  * 一致性校验脚本消费。失败时抛 ApiError，由调用方降级到兜底契约。
  */
 export async function getRsiRules(): Promise<RsiRulesContract> {
-  let res: Response;
-  try {
-    res = await fetch('/api/v1/rsi/rules', { cache: 'no-store', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-  } catch {
-    throw new ApiError('BACKEND_UNREACHABLE', '无法连接后端服务（可能未启动或端口不通）。', 0);
-  }
-  if (!res.ok) throw await parseErrorResponse(res);
   let raw: unknown;
   try {
-    raw = await res.json();
-  } catch {
-    throw new ApiError('BAD_RESPONSE', '规则契约接口返回格式异常（不是合法 JSON）。', res.status);
+    // 迁移后与旧 fetch 形状一致：GET 省略 method 字段，只带 cache+signal；单次请求不重试（原实现只发一次）。
+    raw = await request<unknown>('/rsi/rules', { cache: 'no-store', retry: { max: 0 } });
+  } catch (err) {
+    if (err instanceof NetworkError) throw new ApiError('BACKEND_UNREACHABLE', '无法连接后端服务（可能未启动或端口不通）。', 0);
+    if (err instanceof SyntaxError) throw new ApiError('BAD_RESPONSE', '规则契约接口返回格式异常（不是合法 JSON）。', 200);
+    throw err;
   }
   if (!isRulesContractLike(raw)) {
-    throw new ApiError('BAD_RESPONSE', '规则契约接口返回格式异常：缺少 rules[] / states[]。', res.status);
+    throw new ApiError('BAD_RESPONSE', '规则契约接口返回格式异常：缺少 rules[] / states[]。', 200);
   }
   return raw;
 }
@@ -452,43 +435,38 @@ export async function getRsiRules(): Promise<RsiRulesContract> {
 
 /** 迭代列表 + 汇总 + 域表。 */
 export async function getRsiIterations(limit = 50): Promise<RsiIterationList> {
-  let res: Response;
-  try {
-    res = await fetch(`/api/v1/rsi/iterations?limit=${limit}`, { cache: 'no-store', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-  } catch {
-    throw new ApiError('BACKEND_UNREACHABLE', '无法连接后端服务（可能未启动或端口不通）。', 0);
-  }
-  if (!res.ok) throw new ApiError('RSI_ITERATIONS_FAILED', `读取迭代列表失败（HTTP ${res.status}）`, res.status);
   let raw: unknown;
   try {
-    raw = await res.json();
-  } catch {
-    throw new ApiError('BAD_RESPONSE', '迭代列表接口返回格式异常（不是合法 JSON）。', res.status);
+    raw = await request<unknown>(`/rsi/iterations?limit=${limit}`, { cache: 'no-store', retry: { max: 0 } });
+  } catch (err) {
+    if (err instanceof NetworkError) throw new ApiError('BACKEND_UNREACHABLE', '无法连接后端服务（可能未启动或端口不通）。', 0);
+    if (err instanceof ApiError) throw new ApiError('RSI_ITERATIONS_FAILED', `读取迭代列表失败（HTTP ${err.status}）`, err.status);
+    throw new ApiError('BAD_RESPONSE', '迭代列表接口返回格式异常（不是合法 JSON）。', 200);
   }
   // FIX: M-19 — 运行时形状校验：半截下发（items 缺失/非数组）时抛 BAD_RESPONSE 而非让组件层 r.result.decision 崩溃。
   if (!raw || typeof raw !== 'object' || !Array.isArray((raw as Record<string, unknown>).items)) {
-    throw new ApiError('BAD_RESPONSE', '迭代列表接口返回格式异常：缺少 items[]。', res.status);
+    throw new ApiError('BAD_RESPONSE', '迭代列表接口返回格式异常：缺少 items[]。', 200);
   }
   return normalizeRsiIterationList(raw as Record<string, unknown>);
 }
 
 /** 域申请：给定拟改文件与触发方式，问「能不能改、要谁批」。纯计算，无副作用。 */
 export async function planRsiDomain(input: { files: string[]; trigger?: string; humanApproved?: boolean }): Promise<RsiDomainPlan> {
-  let res: Response;
+  let raw: unknown;
   try {
-    res = await fetch('/api/v1/rsi/iterations/plan', {
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS), method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ trigger: 'manual', humanApproved: false, ...input }),
+    raw = await request<unknown>('/rsi/iterations/plan', {
+      method: 'POST',
+      body: { trigger: 'manual', humanApproved: false, ...input },
       cache: 'no-store',
     });
-  } catch {
-    throw new ApiError('BACKEND_UNREACHABLE', '无法连接后端服务（可能未启动或端口不通）。', 0);
+  } catch (err) {
+    if (err instanceof NetworkError) throw new ApiError('BACKEND_UNREACHABLE', '无法连接后端服务（可能未启动或端口不通）。', 0);
+    if (err instanceof ApiError) throw new ApiError('RSI_PLAN_FAILED', `域申请失败（HTTP ${err.status}）`, err.status);
+    raw = null; // 非 JSON 成功响应：与原实现一致按空响应拒绝
   }
-  if (!res.ok) throw new ApiError('RSI_PLAN_FAILED', `域申请失败（HTTP ${res.status}）`, res.status);
   // FIX(M-19): 运行时形状校验（同 getRsiIterations 口径），半截下发/非 JSON 均按 BAD_RESPONSE 拒绝。
-  const plan = (await res.json().catch((err) => { console.debug('[rsi] 域申请响应非 JSON，按空响应拒绝:', err); return null; })) as Partial<RsiDomainPlan> | null;
-  if (!plan?.ok || typeof plan.domain !== 'string' || !Array.isArray(plan.reasons) || !plan.limits || typeof plan.limits.maxFiles !== 'number' || typeof plan.limits.fileCount !== 'number') throw new ApiError('BAD_RESPONSE', '域申请接口返回格式异常：缺少必要字段。', res.status);
+  const plan = raw as Partial<RsiDomainPlan> | null;
+  if (!plan?.ok || typeof plan.domain !== 'string' || !Array.isArray(plan.reasons) || !plan.limits || typeof plan.limits.maxFiles !== 'number' || typeof plan.limits.fileCount !== 'number') throw new ApiError('BAD_RESPONSE', '域申请接口返回格式异常：缺少必要字段。', 200);
   return plan as RsiDomainPlan;
 }
 
@@ -498,21 +476,19 @@ export async function decideRsiIteration(
   action: 'approve' | 'rollback' | 'halt',
   note?: string,
 ): Promise<{ ok: boolean; note: string }> {
-  let res: Response;
   try {
-    res = await fetch(`/api/v1/rsi/iterations/${encodeURIComponent(id)}/decide`, {
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS), method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    return await request<{ ok: boolean; note: string }>(`/rsi/iterations/${encodeURIComponent(id)}/decide`, {
+      method: 'POST',
       // confirm 只对破坏性动作有意义，但统一带上：后端对 approve 不校验它。
-      body: JSON.stringify({ action, confirm: action !== 'approve', note }),
+      body: { action, confirm: action !== 'approve', note },
       cache: 'no-store',
     });
-  } catch {
-    throw new ApiError('BACKEND_UNREACHABLE', '无法连接后端服务（可能未启动或端口不通）。', 0);
+  } catch (err) {
+    if (err instanceof NetworkError) throw new ApiError('BACKEND_UNREACHABLE', '无法连接后端服务（可能未启动或端口不通）。', 0);
+    if (err instanceof ApiError) {
+      const fallback = `记录决定失败（HTTP ${err.status}）`;
+      throw new ApiError('RSI_DECIDE_FAILED', err.message === `请求失败（HTTP ${err.status}）` ? fallback : err.message, err.status);
+    }
+    throw err;
   }
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-    throw new ApiError('RSI_DECIDE_FAILED', body.error?.message ?? `记录决定失败（HTTP ${res.status}）`, res.status);
-  }
-  return (await res.json()) as { ok: boolean; note: string };
 }

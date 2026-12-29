@@ -1,6 +1,6 @@
 // 可观测面：能力目录 / 工作区快照 / 运行轨迹 / 技能库（自 api.ts 拆出）
 import type { ResumeResponse, RunAuditResponse } from '../types';
-import { BASE, get, parseErrorResponse, withQuery } from './api-http';
+import { BASE, get, parseErrorResponse, request, withQuery } from './api-http';
 import { REQUEST_TIMEOUT_MS } from './api-http';
 
 /**
@@ -89,17 +89,13 @@ export async function rollbackRun(
   runId: string,
   opts: { step?: number; files?: string[] } = {},
 ): Promise<{ enabled: boolean; report: unknown }> {
-  const res = await fetch(`${BASE}/checkpoints/runs/${encodeURIComponent(runId)}/rollback`, {
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  return request<{ enabled: boolean; report: unknown }>(`/checkpoints/runs/${encodeURIComponent(runId)}/rollback`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
       'x-codelens-confirm': 'rollback',
     },
-    body: JSON.stringify(opts),
+    body: opts,
   });
-  if (!res.ok) throw await parseErrorResponse(res);
-  return (await res.json()) as { enabled: boolean; report: unknown };
 }
 
 /** 轨迹 span 的三类：工具动作 / 判决 / 策略更新。 */

@@ -1,5 +1,21 @@
 // API HTTP 核心：BASE / 查询串 / 错误体解析 / 脱敏 / get / send。
 // 从 api.ts 抽出（api.ts 只保留业务端点），公开导出面不变。
+// 网络错误类型与重试辅助在 api-network.ts，这里 re-export 保持既有导入路径可用。
+
+import {
+  DEFAULT_RETRY_BASE_DELAY_MS,
+  DEFAULT_RETRY_MAX,
+  NetworkError,
+  discardBody,
+  isOffline,
+  isRetryableStatus,
+  sleep,
+  toNetworkError,
+  type RetryOptions,
+} from './api-network';
+
+export { NetworkError } from './api-network';
+export type { NetworkErrorCode, RetryOptions } from './api-network';
 
 export const BASE = '/api/v1';
 
@@ -138,26 +154,105 @@ async function readJsonBody<T>(res: Response): Promise<T> {
   return JSON.parse(text) as T;
 }
 
+export interface RequestOptions {
+  /** 默认 `'GET'`（大小写不敏感）。 */
+  method?: string;
+  /** 非 `undefined` 时 `JSON.stringify` 为请求体，并（缺省时）带 `Content-Type: application/json`。 */
+  body?: unknown;
+  /** 真值时带 `X-Device-Token`（空串不发，与旧 `send` 一致）。 */
+  deviceToken?: string | null;
+  /** 默认 `REQUEST_TIMEOUT_MS`（60s）。 */
+  timeoutMs?: number;
+  /**
+   * 不传时：GET/HEAD/OPTIONS 默认 `{ max: 2, baseDelayMs: 300 }`；POST/PUT/PATCH/DELETE 等默认不重试。
+   * 只传 `baseDelayMs` 不传 `max` 时，`max` 仍按方法取默认值（写方法仍是 0，不会因传了对象就退回 2 次）。
+   */
+  retry?: RetryOptions;
+  /** 额外请求头；`Content-Type` / `X-Device-Token` 缺省时才由本函数补齐。 */
+  headers?: Record<string, string>;
+  /** 透传给 fetch 的 cache 模式（如 `'no-store'`）；不传则不设置该字段。 */
+  cache?: RequestCache;
+}
+
+const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * 统一请求入口：拼 `BASE`、超时、错误归一（`ApiError` / `NetworkError`）、幂等重试。
+ * - 非 2xx 一律抛 `ApiError`（原样沿用 `parseErrorResponse`，不吞不转）；`fetch` 抛 `TypeError`
+ *   → `NetworkError('NETWORK_ERROR')`（含「无法连接后端服务」）；超时中止 → `'NETWORK_TIMEOUT'`（含「请求超时」）。
+ * - 仅 GET/HEAD/OPTIONS 默认重试 2 次（指数退避 300ms），5xx/429 与网络错误可重试，4xx（除 429）不重试；
+ *   POST/PUT/PATCH/DELETE 默认 0 次（防重复创建会话/重复审批），仅调用方显式 `retry` 时才按其配置重试。
+ * - **超时（`NETWORK_TIMEOUT`）不参与默认重试**：单次请求最坏仍是 `timeoutMs`（默认 60s），不会悄悄变成
+ *   3×60s 拖死 UI。只有显式传 `retry` 时才允许重试超时（由调用方自行承担总耗时）。
+ */
+export async function request<T>(path: string, opts?: RequestOptions): Promise<T> {
+  const method = (opts?.method ?? 'GET').toUpperCase();
+  const timeoutMs =
+    typeof opts?.timeoutMs === 'number' && Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0
+      ? Math.floor(opts.timeoutMs)
+      : REQUEST_TIMEOUT_MS;
+  const safeToRetry = SAFE_METHODS.has(method);
+  // 离线快速失败：只拦幂等方法（不阻断离线队列可能依赖的写请求），且不发 fetch。
+  if (safeToRetry && isOffline()) {
+    throw new NetworkError('NETWORK_ERROR', '当前离线，无法连接后端服务（请恢复网络后重试）。', false);
+  }
+  const explicitRetry = opts?.retry !== undefined;
+  const maxRetries = explicitRetry
+    ? Math.max(0, opts?.retry?.max ?? (safeToRetry ? DEFAULT_RETRY_MAX : 0))
+    : safeToRetry
+      ? DEFAULT_RETRY_MAX
+      : 0;
+  const baseDelayMs = Math.max(0, opts?.retry?.baseDelayMs ?? DEFAULT_RETRY_BASE_DELAY_MS);
+
+  const headers: Record<string, string> = { ...(opts?.headers ?? {}) };
+  const hasHeader = (name: string) => Object.keys(headers).some((k) => k.toLowerCase() === name);
+  if (opts?.deviceToken) headers['X-Device-Token'] = opts.deviceToken;
+  if (opts?.body !== undefined && !hasHeader('content-type')) headers['Content-Type'] = 'application/json';
+
+  for (let attempt = 0; ; attempt += 1) {
+    // GET 为 fetch 默认方法，init 省略 method 字段（与旧 get() 形状一致，既有断言 `{ signal }` 不破）。
+    const init: RequestInit = { signal: AbortSignal.timeout(timeoutMs) };
+    if (method !== 'GET') init.method = method;
+    if (opts?.cache) init.cache = opts.cache;
+    if (Object.keys(headers).length > 0) init.headers = headers;
+    if (opts?.body !== undefined) init.body = JSON.stringify(opts.body);
+
+    let res: Response;
+    try {
+      res = await fetch(`${BASE}${path}`, init);
+    } catch (err) {
+      const netErr = toNetworkError(err, timeoutMs);
+      // 默认策略不重试超时；显式 retry 才允许。
+      const timeoutAllowed = explicitRetry || netErr.code !== 'NETWORK_TIMEOUT';
+      if (netErr.retryable && timeoutAllowed && attempt < maxRetries) {
+        await sleep(baseDelayMs * 2 ** attempt);
+        continue;
+      }
+      throw netErr;
+    }
+    if (res.ok) return readJsonBody<T>(res);
+    if (attempt < maxRetries && isRetryableStatus(res.status)) {
+      discardBody(res);
+      await sleep(baseDelayMs * 2 ** attempt);
+      continue;
+    }
+    throw await parseErrorResponse(res);
+  }
+}
+
 export async function get<T>(path: string, opts?: { timeoutMs?: number; deviceToken?: string | null }): Promise<T> {
-  const token = opts?.deviceToken;
-  const init: RequestInit = { signal: AbortSignal.timeout(opts?.timeoutMs ?? REQUEST_TIMEOUT_MS) };
-  if (token) init.headers = { 'X-Device-Token': token };
-  const res = await fetch(`${BASE}${path}`, init);
-  if (!res.ok) throw await parseErrorResponse(res);
-  return readJsonBody<T>(res);
+  return request<T>(path, { method: 'GET', timeoutMs: opts?.timeoutMs, deviceToken: opts?.deviceToken });
 }
 
 export async function send<T>(path: string, body?: unknown, method = 'POST', deviceToken?: string | null, opts?: { timeoutMs?: number }): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (deviceToken) headers['X-Device-Token'] = deviceToken;
-  const res = await fetch(`${BASE}${path}`, {
+  // 与旧 send 一致：无论有无请求体都带 Content-Type；方法原样传递（默认 POST，默认不重试）。
+  return request<T>(path, {
     method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(opts?.timeoutMs ?? REQUEST_TIMEOUT_MS),
+    body,
+    deviceToken,
+    timeoutMs: opts?.timeoutMs,
+    headers: { 'Content-Type': 'application/json' },
   });
-  if (!res.ok) throw await parseErrorResponse(res);
-  return readJsonBody<T>(res);
 }
 /*
  * ── 测试运行备注（C1 回归面）────────────────────────────────────────────

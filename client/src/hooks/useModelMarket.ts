@@ -4,6 +4,7 @@
 import { useMemo, useState, useCallback } from 'react';
 import type { ProviderModel } from '../types';
 import { useSettingsStore } from '../stores/settingsStore';
+import { get } from '../services/api-http';
 
 export interface ModelMarketModel extends ProviderModel {
   providerId: string;
@@ -197,11 +198,8 @@ export function useModelMarket() {
   const refreshSyncStatus = useCallback(async () => {
     setSyncLoading(true);
     try {
-      const res = await fetch('/api/v1/providers/sync-status');
-      if (res.ok) {
-        const data = await res.json();
-        setSyncStatus(data.sync);
-      }
+      const data = await get<{ sync: SyncStatus }>('/providers/sync-status');
+      setSyncStatus(data.sync);
     } catch {
       setSyncStatus(null);
     } finally {
