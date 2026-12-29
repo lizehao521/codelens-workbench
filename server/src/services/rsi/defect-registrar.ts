@@ -27,11 +27,33 @@ const SERVER = fileURLToPath(new URL('../../..', import.meta.url));
  * 注入永远不生效，判据只能写生产账本（`.self-upgrade/`，禁写区）或读到空账本。
  * 缺省（env 未设）仍是生产路径，生产行为不变。
  */
+function productionBacklogPath(): string {
+  return path.resolve(SERVER, '..', '.self-upgrade', 'backlog.json');
+}
+
 function defaultBacklogPath(): string {
   const override = process.env.CODELENS_DEFECT_BACKLOG;
-  return override && override.length > 0
-    ? override
-    : path.resolve(SERVER, '..', '.self-upgrade', 'backlog.json');
+  return override && override.length > 0 ? override : productionBacklogPath();
+}
+
+/**
+ * R127-C2（来源 round126 backlog R126-C2 系）：测试进程禁写生产账本。
+ *
+ * 实测根因：全量回归 / e2e 用例用 `upstreamTimeoutMs: 1000` + `fake.listen(0)` 的
+ * 本地假上游（每次一个随机端口）制造超时，run 收尾时缺陷登记闸把**生产默认路径**
+ * 的账本当目标 —— 一次全量回归就往 `.self-upgrade/backlog.json` 灌一批
+ * 「在 1s 内没有响应（127.0.0.1:<随机端口>）」的假 agent_actionable 缺陷
+ * （账本取证：336 条，334 个互不相同的端口，全部命中 1s 特征）。
+ * 判据/自用验用必须注入 `CODELENS_DEFECT_BACKLOG` 或显式传 backlogPath；
+ * 两者皆无且目标是生产默认路径 → 跳过并留痕。生产进程（非测试）行为不变。
+ */
+export function isTestProcessLedgerSkip(
+  backlogPath: string,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const isTest = env.NODE_ENV === 'test' || env.VITEST !== undefined;
+  const hasOverride = typeof env.CODELENS_DEFECT_BACKLOG === 'string' && env.CODELENS_DEFECT_BACKLOG.length > 0;
+  return isTest && !hasOverride && path.resolve(backlogPath) === productionBacklogPath();
 }
 
 // ── 缺陷类型 ──
@@ -207,6 +229,10 @@ export function writeToBacklog(
   backlogPath: string = defaultBacklogPath(),
 ): string[] {
   if (defects.length === 0) return [];
+  if (isTestProcessLedgerSkip(backlogPath)) {
+    console.warn(`[defect-registrar] writeToBacklog 跳过生产账本（测试进程未注入 CODELENS_DEFECT_BACKLOG）: ${backlogPath}`);
+    return [];
+  }
   // FIX(H)：整个 read→改→write 在锁内串行，避免并发收尾相互覆盖丢记录。
   return withBacklogLock(backlogPath, () => {
     const backlog = readBacklogFrom(backlogPath);
@@ -274,6 +300,10 @@ export function writeToBacklog(
 export function promoteAgentActionable(
   backlogPath: string = defaultBacklogPath(),
 ): number | false {
+  if (isTestProcessLedgerSkip(backlogPath)) {
+    console.warn(`[defect-registrar] promoteAgentActionable 跳过生产账本（测试进程未注入 CODELENS_DEFECT_BACKLOG）: ${backlogPath}`);
+    return 0;
+  }
   return withBacklogLock(backlogPath, () => {
     const backlog = readBacklogFrom(backlogPath);
     let promoted = 0;

@@ -731,7 +731,8 @@ export class CheckpointService {
    * 收集待捕获文件（绝对路径，已按 root 归一）。
    *
    * 显式清单与全量遍历共用同一套安全判定：
-   *  - `..` 穿越 / 绝对路径 → 抛 CheckpointPathError（调用方点名的文件抓不到必须让它知道）；
+   *  - `..` 穿越 / 越出根的绝对路径 → 抛 CheckpointPathError（调用方点名的文件抓不到必须让它知道）；
+   *    根**之内**的绝对路径（R127-C1）归一为区内路径后照常捕获；
    *  - 指向工作区外的符号链接（含**祖先目录**是软链的情形）→ 拒绝：
    *    显式点名时抛错；全量遍历时记入 skipped，不进快照；
    *  - 目录 / 隐藏目录 / node_modules → 跳过。
@@ -936,8 +937,12 @@ export class CheckpointService {
 }
 
 /**
- * 解析调用方点名的相对路径。
- * 绝对路径 / `..` 穿越 / 空路径 → 抛 CheckpointPathError。
+ * 解析调用方点名的路径。
+ *  - `..` 穿越 / 空路径 → 抛 CheckpointPathError；
+ *  - **绝对路径（R127-C1，与 R120-C2/R124-C1 根解析同族）**：落在工作区根之内 →
+ *    接受（path.resolve 已把盘符大小写/分隔符归一）；越出根 → 按真实原因拒绝。
+ *    原实现一律抛「只接受相对路径」，把区外/区内两种情形混成同一条误导信息，
+ *    导致区内绝对路径的写前快照被无谓拒绝（本轮回滚点缺失）。
  */
 function resolveExplicitPath(rootAbs: string, raw: string): string {
   if (typeof raw !== 'string' || raw.trim() === '') {
@@ -945,7 +950,11 @@ function resolveExplicitPath(rootAbs: string, raw: string): string {
   }
   const rel = raw.trim();
   if (path.isAbsolute(rel) || /^[a-zA-Z]:[\\/]/.test(rel) || rel.startsWith('\\\\')) {
-    throw new CheckpointPathError(`只接受相对路径: ${rel}`);
+    const abs = path.resolve(rel);
+    if (!isInside(path.resolve(rootAbs), abs)) {
+      throw new CheckpointPathError(`绝对路径越出工作区，已拒绝: ${rel}`);
+    }
+    return abs;
   }
   const parts = rel.split(/[\\/]+/).filter((p) => p !== '' && p !== '.');
   if (parts.some((p) => p === '..')) {
