@@ -180,3 +180,15 @@ junit-report/
 *.bak.*
 *.bak[0-9]*
 /.scratch/
+
+# 运行态产物 / 外部工具草稿 / 与源码无关的演示件（不属源码，不进版本控制）
+/codelens-run/
+/.self-upgrade/service-audit.jsonl
+/.uploads/
+/.box-agent-scratch/
+/.trae-html-share-packages/
+/.qwen/
+/.qoder-input-files/
+/ppt_decks/
+/shot-*.png
+/pelican_biking_*
