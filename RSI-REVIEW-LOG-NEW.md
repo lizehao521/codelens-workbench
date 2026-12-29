@@ -6559,3 +6559,864 @@ v5.2 §14.5 要求 5 个必需产出文件，实测 3 个缺失（`EVOLUTION-BUD
 - **【小瑕疵】§16.2 表格 13 行**（tsconfig.json / tsconfig.server.json 合并为一行）vs 驱动 14 项——合并行仍覆盖两个路径，可接受。
 - **模型表现**：group/group-2，32 轮 / 39 工具调用 / 813.1 秒 / prompt 1,085,910 / completion 34,827（本轮上下文累积较大，因 CodeLens 做了多轮自检脚本）。
 - **结论**：轮 78 守护确认通过（§16 落地 · 边界值零编造 · 逐字保留 · 零代码），附带 1 条偏差（token 账部分合规）+ 1 条风险（node 脚本 fs 绕过白名单）。
+
+
+### 轮 81 · 自主 RSI 进行一轮任务（write-guard.ts 范围锁接线）（CodeLens 收口）
+
+**执行单**：docs/review/round81-rsi-round.md（用户指令：提示词内容发给 codelens 让自主 RSI 进行一轮任务，2026-12-27）
+
+**靶区**：`server/src/services/agent/write-guard.ts`（AUTO 2026-12-27：`gateWriteCall` 未接入 `writeScopeFor`，范围锁悬空）
+
+**变更单 R81-C1 · 修复（空转#A1 / 裸奔#B1）**：`GateWriteCallInput` 增 `relPath`/`allowedPrefixes`（缺省 `undefined` 向后兼容）；`gateWriteCall` 在计划准入前接入 `writeScopeFor`（拒绝时不吞 reason）；补 `tests/gate-write-call-scope-integration.test.ts` 7 例判据（红 2 failed → 绿 7 passed）。
+
+**验收**：typecheck 绿（exit 0）；21/21 相关测试全绿（14 既有 + 7 新增）；轮末回归 `plan-admission self-upgrade/write-guard gate-write-call` = 6 文件 / 54 passed；**本轮引入红 = 0**（既有红 8 条，§0 基线豁免）。§18 判据塔：L0 7 例 pass / L1-L3 `not_declared`=unexec / 覆盖率 100% / RunVerdict=pass。§14.1 硬门槛：H2-H5 PASS；H1 UNEXEC（非本轮范围）。
+
+**自用**：接线单（纯内部）→ 基线对照（改前 14 例绿 → 改后 21 例绿，零契约漂移）+ 调用方回归 14 例全绿；`writeScopeFor` 已写未接线 → **自用中（静态可达）**。
+
+**提交**：`eadbbc8`（fix(R81-C1)）+ `feeae1b` + `c2c157b`（docs）。**诚实标注**：`eadbbc8` `--stat` 11 文件，本轮真正引入仅 3（write-guard.ts +13 / 新测试 +100 / 轮次记录 +145），其余 8 是开工前工作区既有暂存改动被携带（.self-upgrade/*、RSI-REVIEW-LOG-NEW*.md、server/src/config/env.ts、server/src/runtime.ts），非本轮引入——本轮未主动写 `.self-upgrade/` 或这两个文件。
+
+**backlog（另立单）**：R82-C1（agent-loop 调用方传 `relPath`/`allowedPrefixes`）、R82-C2（`gateRejectionOutcome` `kind` 增 `scope_violation`）、R82-C3（scope 越界落 `.self-upgrade/rejections.jsonl`）、R82-C4（核查 env.ts/runtime.ts 既有改动，非本轮引入）。
+
+**token 账**：prompt=5,376,335 / completion=18,892（驱动实测注入 session_r81.jsonl summary；CodeLens 按 §15.2「拿不到时写『由宿主提供』，不许编造」未填数字，驱动补录）。
+
+**模型表现**：group/group-2，67 轮 / 66 工具调用 / 1409.6 秒 / prompt 5,376,335 / completion 18,892（真实执行轮，上下文累积较大）。
+
+**结论**：轮 81 自主 RSI 单张变更单（R81-C1）四步齐备（判据/红 → 实现到绿 → 自用验用 → 对账/账本/提交）、验收绿；范围锁已接入引擎闸门（写范围锁悬空 → 已接线），账本状态自用中（静态可达）；调用方接线与 scope_violation 账本口径留 backlog 交下一轮。主日志 840KB > 500KB 读上限，CodeLens 未直读/未追加，本轮节已由本文件（round81-rsi-round.md）备好供合并——本助手追加到主日志。
+
+### 轮 82 · 自主 RSI 处理上一轮遗留（backlog 择优）（CodeLens 收口）
+
+**执行单**：docs/review/round82-rsi-round.md（用户指令：上一轮遗留问题任务交给 codelens Rsi 择优处理，2026-12-27）
+
+**择优（关键）**：选 **R82-C4**（核查 env.ts/runtime.ts 既有改动）。R82-C1 前提被证伪——任务书与轮 81 backlog 假设「agent-loop.service.ts 调用 gateWriteCall 传 relPath/allowedPrefixes（当前不传 = 范围锁空转）」，核实后两处不成立：①生产调用方不是 agent-loop.service.ts 而是 fs-write.tool.ts（agent-loop 从不直接调 gateWriteCall）；②范围锁非空转（fs-write.tool.ts:114-116/265-267 已直接调 writeScopeFor(jail.sandboxRelative, ctx.writeScope.allow)；调用链 agent-loop.service.ts:73 → run-assembly.ts:87 → executor.service.ts:583 → types/tool.ts:44 通；执行器层另有 preAdmitWriteIntent 前置判定）——R81-C1 接线已生效，接入点在工具层而非闸门层。真正缺陷：GateWriteCallInput.relPath/allowedPrefixes 在 gateWriteCall 已实现但全仓无生产调用方传参（字段存在无人接线）→另立 R83-C1。
+
+**变更单 R82-C4 · 修复（两条既有闸门变红的真实故障）**：轮 81 被动携带 MODEL_SOURCE_API_KEY 4 行 → env.ts 实测 473 行 > 棘轮上限 469 → file-size-ratchet 红；同批改动把 runtime.ts:376 config.openRouterApiKey 换 config.modelSourceApiKey → openRouterApiKey 在 config 目录外零消费 → config-prop-wiring 红（写-only）。三修法：①棘轮不抬高 ceiling，新建 env-model-source-slice.ts 迁出 MODEL_SOURCE_API_KEY 4 行（env.ts 留 import/spread/extends 三处接线）；②写-only：openRouterApiKey 语义被 modelSourceApiKey 回退覆盖（MODEL_SOURCE_API_KEY.trim() || OPENROUTER_API_KEY.trim()，按 R25-C2 先例删该字段）；③补闸：config-prop-wiring CONFIG_FILES 登记新切片 + 新增白名单完整性用例（刻意排在 collectAppConfigProps() 前，因漏登记时 suite 级抛错后置用例不执行——破坏夹具暴露真缺陷）。
+
+**验收**：红→绿：file-size-ratchet 1 failed/32 → 33 passed；config-prop-wiring 1 failed/2 → 4 passed；model-source-slice 新增 5 passed；tsc --noEmit exit 0。破坏夹具 2 次打红（临时去掉回退分支 → 2 failed/3 passed；切片移出 CONFIG_FILES → suite 级抛错）。§18 判据塔：L0 pass（5+33+4 例）/ L1-L3 unexec（not_declared）/ 覆盖率 1/1=100% / RunVerdict=pass。§14.1 硬门槛：H2-H5 PASS；H1 UNEXEC（非本轮范围）。轮末相关回归 8 文件 67/67 + 3 闸门 42/42；**本轮引入红 = 0**。
+
+**自用**：纯内部（配置迁移）→ 基线对照 + 调用方回归，零端到端痕迹。
+
+**提交**：**未执行**（R82-C4 第四步「提交」未落地；改动只在工作区：server/src/config/env.ts、server/src/config/env-model-source-slice.ts、server/tests/model-source-slice.test.ts、server/tests/config-prop-wiring.test.ts）。提交纪律（轮 81 教训）：下轮须精确路径 git add，不得连带 .self-upgrade/*、RSI-REVIEW-LOG-NEW*.md 既有暂存。
+
+**backlog（另立单）**：R83-C1（gateWriteCall relPath/allowedPrefixes 全仓无生产调用方传参，接线或删字段需先定设计取舍）、R82-C2（沿用，gateRejectionOutcome kind 增 scope_violation）、R82-C3（沿用，scope 越界落 .self-upgrade/rejections.jsonl）、R83-C2（本轮新增，server/scratch/debris-runtime.ts.orig:397 仍引用已删 config.openRouterApiKey，残渣非生产代码未顺手清）、R83-C3（本轮新增，轮 82 未完成 Round Gate：vitest run 全量 + build + git commit，须下轮开工前补齐）。
+
+**token 账**：prompt=10,591,473 / completion=20,227（来源：session_r82.jsonl summary；CodeLens 按 §15.2「拿不到时写『由宿主提供』，不许编造」未填数字，驱动补录）。
+
+**模型表现**：group/group-2，91 轮 / 119 工具调用 / 1187.9 秒 / prompt 10,591,473 / completion 20,227（真实执行轮，上下文累积较大）。
+
+**结论**：轮 82 自主 RSI 从轮 81 backlog 择优，选 R82-C4（R82-C1 前提证伪改选）；单张变更单四步齐备、验收绿（判据塔 L0 pass/100%、引入红 0、硬门槛 H2-H5 PASS）；**未完成项如实标注**：全量回归（vitest run + build）未跑（工具调用次数用尽）、git commit 未执行（改动仅工作区）。round82-rsi-round.md 已由本助手落盘、主日志本轮节已由本助手追加。剩余 backlog R83-C1/C2/C3 + R82-C2/C3 沿用。主日志 840KB > 500KB 读上限，CodeLens 未直读/未追加——本轮节由本文件备好供合并，本助手追加到主日志。
+
+### 轮 83 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 1/20）（CodeLens 收口）
+
+**执行单**：docs/review/round83-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R83-C3
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R83-C1、R82-C2、R82-C3、R83-C2
+
+**token 账**：prompt=5271902 / completion=16493
+
+**模型表现**：55 轮 / 71 工具调用 / 2006.1 秒
+
+**结论**：轮 83（第 1 轮）收口——详见 docs/review/round83-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 84 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 2/20）（CodeLens 收口）
+
+**执行单**：docs/review/round84-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R82-C2
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R83-C1、R82-C3、R83-C2
+
+**token 账**：prompt=3529371 / completion=17608
+
+**模型表现**：55 轮 / 72 工具调用 / 1567.6 秒
+
+**结论**：轮 84（第 2 轮）收口——详见 docs/review/round84-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 85 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 3/20）（CodeLens 收口）
+
+**执行单**：docs/review/round85-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R84-C2
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R83-C1、R82-C3、R83-C2、R83-C4、R83-C5、R84-C1、R85-C1、R85-C2
+
+**token 账**：prompt=4228439 / completion=17867
+
+**模型表现**：58 轮 / 75 工具调用 / 1185.9 秒
+
+**结论**：轮 85（第 3 轮）收口——详见 docs/review/round85-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 86 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 4/20）（CodeLens 收口）
+
+**执行单**：docs/review/round86-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R85-C1
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R83-C2、R82-C3、R83-C1、R83-C4、R83-C5、R34-C2、R85-C2、R84-C1、R35-C3
+
+**token 账**：prompt=5712605 / completion=21242
+
+**模型表现**：82 轮 / 100 工具调用 / 1485.4 秒
+
+**结论**：轮 86（第 4 轮）收口——详见 docs/review/round86-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 87 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 5/20）（CodeLens 收口）
+
+**执行单**：docs/review/round87-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R83-C4
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R83-C1、R82-C3、R83-C2、R83-C5、R84-C1、R85-C2、R87-C2、R87-C3
+
+**token 账**：prompt=6236765 / completion=17983
+
+**模型表现**：76 轮 / 90 工具调用 / 1818.3 秒
+
+**结论**：轮 87（第 5 轮）收口——详见 docs/review/round87-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 88 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 6/20）（CodeLens 收口）
+
+**执行单**：docs/review/round88-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R83-C1
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R82-C3、R83-C2、R83-C5、R84-C1、R85-C2、R87-C2、R87-C3、R88-C1
+
+**token 账**：prompt=7708733 / completion=23177
+
+**模型表现**：91 轮 / 120 工具调用 / 1975.4 秒
+
+**结论**：轮 88（第 6 轮）收口——详见 docs/review/round88-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 89 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 7/20）（CodeLens 收口）
+
+**执行单**：docs/review/round89-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R82-C3
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R89-C1、R89-C2、R83-C2、R83-C5、R84-C1、R85-C2、R87-C2、R87-C3、R88-C1
+
+**token 账**：prompt=7285205 / completion=24099
+
+**模型表现**：83 轮 / 101 工具调用 / 1485.6 秒
+
+**结论**：轮 89（第 7 轮）收口——详见 docs/review/round89-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 90 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 8/20）（CodeLens 收口）
+
+**执行单**：docs/review/round90-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R89-C1
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R83-C2、R83-C5、R84-C1、R85-C2、R87-C2、R87-C3、R88-C1
+
+**token 账**：prompt=5097750 / completion=19400
+
+**模型表现**：67 轮 / 85 工具调用 / 1687.9 秒
+
+**结论**：轮 90（第 8 轮）收口——详见 docs/review/round90-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 91 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 9/20）（CodeLens 收口）
+
+**执行单**：docs/review/round91-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R85-C2
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R83-C2、R83-C5、R84-C1、R87-C2、R87-C3、R88-C1、R91-C2
+
+**token 账**：prompt=11120550 / completion=29998
+
+**模型表现**：107 轮 / 116 工具调用 / 2631.9 秒
+
+**结论**：轮 91（第 9 轮）收口——详见 docs/review/round91-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 92 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 10/20）（CodeLens 收口）
+
+**执行单**：docs/review/round92-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R87-C2
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R84-C1、R83-C5、R87-C3、R88-C1、R91-C2、R92-C2
+
+**token 账**：prompt=5586851 / completion=19923
+
+**模型表现**：72 轮 / 85 工具调用 / 2196.7 秒
+
+**结论**：轮 92（第 10 轮）收口——详见 docs/review/round92-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 93 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 11/20）（CodeLens 收口）
+
+**执行单**：docs/review/round93-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R91-C2
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R92-C2、R84-C1、R83-C5、R87-C3、R88-C1、R93-C2
+
+**token 账**：prompt=2486294 / completion=18147
+
+**模型表现**：46 轮 / 58 工具调用 / 1478.8 秒
+
+**结论**：轮 93（第 11 轮）收口——详见 docs/review/round93-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 94 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 12/20）（CodeLens 收口）
+
+**执行单**：docs/review/round94-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R93-C2
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R92-C2、R84-C1、R83-C5、R87-C3、R88-C1
+
+**token 账**：prompt=3855807 / completion=20004
+
+**模型表现**：54 轮 / 64 工具调用 / 1588.1 秒
+
+**结论**：轮 94（第 12 轮）收口——详见 docs/review/round94-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 95 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 13/20）（CodeLens 收口）
+
+**执行单**：docs/review/round95-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R94-C2
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R92-C2、R84-C1、R83-C5、R87-C3、R88-C1
+
+**token 账**：prompt=4072636 / completion=31943
+
+**模型表现**：60 轮 / 80 工具调用 / 1420.0 秒
+
+**结论**：轮 95（第 13 轮）收口——详见 docs/review/round95-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 96 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 14/20）（CodeLens 收口）
+
+**执行单**：docs/review/round96-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R92-C2
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R84-C1、R83-C5、R87-C3、R88-C1
+
+**token 账**：prompt=9229068 / completion=33071
+
+**模型表现**：109 轮 / 130 工具调用 / 1910.2 秒
+
+**结论**：轮 96（第 14 轮）收口——详见 docs/review/round96-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 97 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 15/20）（CodeLens 收口）
+
+**执行单**：docs/review/round97-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R88-C1
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R84-C1、R83-C5、R87-C3
+
+**token 账**：prompt=8444848 / completion=25353
+
+**模型表现**：82 轮 / 95 工具调用 / 1559.5 秒
+
+**结论**：轮 97（第 15 轮）收口——详见 docs/review/round97-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 98 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 16/20）（CodeLens 收口）
+
+**执行单**：docs/review/round98-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R98-C1
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R84-C1、R83-C5、R87-C3、R98-C2
+
+**token 账**：prompt=10225522 / completion=26886
+
+**模型表现**：107 轮 / 153 工具调用 / 2430.0 秒
+
+**结论**：轮 98（第 16 轮）收口——详见 docs/review/round98-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 99 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 17/20）（CodeLens 收口）
+
+**执行单**：docs/review/round99-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R99-C1
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：R84-C1、R83-C5、R98-C2、R99-C2、R99-C3
+
+**token 账**：prompt=10496815 / completion=31153
+
+**模型表现**：108 轮 / 134 工具调用 / 2827.3 秒
+
+**结论**：轮 99（第 17 轮）收口——详见 docs/review/round99-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 100 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 18/20）（CodeLens 收口）
+
+**执行单**：docs/review/round100-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R100-C1
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=16733441 / completion=34370
+
+**模型表现**：151 轮 / 157 工具调用 / 2812.9 秒
+
+**结论**：轮 100（第 18 轮）收口——详见 docs/review/round100-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 101 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 19/20）（CodeLens 收口）
+
+**执行单**：docs/review/round101-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R101-C1
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：R101-C2、R101-C3、R84-C1、R83-C5、R98-C2、R99-C2、R99-C3、R100-C2、R100-C3
+
+**token 账**：prompt=21451023 / completion=45009
+
+**模型表现**：151 轮 / 162 工具调用 / 2606.9 秒
+
+**结论**：轮 101（第 19 轮）收口——详见 docs/review/round101-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 102 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 20/20）（CodeLens 收口）
+
+**执行单**：docs/review/round102-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R101-C2
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：R101-C3、R84-C1、R83-C5、R98-C2、R99-C2、R99-C3、R100-C2、R100-C3
+
+**token 账**：prompt=11580598 / completion=29720
+
+**模型表现**：95 轮 / 111 工具调用 / 2209.2 秒
+
+**结论**：轮 102（第 20 轮）收口——详见 docs/review/round102-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 103 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 1/20）（CodeLens 收口）
+
+**执行单**：docs/review/round103-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R100-C3
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：R101-C3、R84-C1、R83-C5、R98-C2、R99-C2、R100-C2、R99-C3
+
+**token 账**：prompt=3875929 / completion=43674
+
+**模型表现**：45 轮 / 78 工具调用 / 1506.9 秒
+
+**结论**：轮 103（第 1 轮）收口——详见 docs/review/round103-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 104 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 1/20）（CodeLens 收口）
+
+**执行单**：docs/review/round104-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=8481151 / completion=77960
+
+**模型表现**：78 轮 / 116 工具调用 / 2154.7 秒
+
+**结论**：轮 104（第 1 轮）收口——详见 docs/review/round104-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 105 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 2/20）（CodeLens 收口）
+
+**执行单**：docs/review/round105-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=3560676 / completion=40268
+
+**模型表现**：52 轮 / 74 工具调用 / 1224.9 秒
+
+**结论**：轮 105（第 2 轮）收口——详见 docs/review/round105-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 106 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 3/20）（CodeLens 收口）
+
+**执行单**：docs/review/round106-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=4633588 / completion=26429
+
+**模型表现**：43 轮 / 88 工具调用 / 987.3 秒
+
+**结论**：轮 106（第 3 轮）收口——详见 docs/review/round106-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 107 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 4/20）（CodeLens 收口）
+
+**执行单**：docs/review/round107-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=10757422 / completion=64012
+
+**模型表现**：93 轮 / 117 工具调用 / 1834.8 秒
+
+**结论**：轮 107（第 4 轮）收口——详见 docs/review/round107-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 108 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 5/20）（CodeLens 收口）
+
+**执行单**：docs/review/round108-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=4069768 / completion=24377
+
+**模型表现**：57 轮 / 82 工具调用 / 1095.2 秒
+
+**结论**：轮 108（第 5 轮）收口——详见 docs/review/round108-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 109 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 6/20）（CodeLens 收口）
+
+**执行单**：docs/review/round109-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=7685248 / completion=73872
+
+**模型表现**：73 轮 / 110 工具调用 / 1841.6 秒
+
+**结论**：轮 109（第 6 轮）收口——详见 docs/review/round109-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 110 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 7/20）（CodeLens 收口）
+
+**执行单**：docs/review/round110-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=7367040 / completion=34299
+
+**模型表现**：81 轮 / 102 工具调用 / 1630.5 秒
+
+**结论**：轮 110（第 7 轮）收口——详见 docs/review/round110-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 111 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 8/20）（CodeLens 收口）
+
+**执行单**：docs/review/round111-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=15461927 / completion=79812
+
+**模型表现**：108 轮 / 173 工具调用 / 2498.6 秒
+
+**结论**：轮 111（第 8 轮）收口——详见 docs/review/round111-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 112 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 9/20）（CodeLens 收口）
+
+**执行单**：docs/review/round112-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=9194230 / completion=56777
+
+**模型表现**：81 轮 / 106 工具调用 / 1795.1 秒
+
+**结论**：轮 112（第 9 轮）收口——详见 docs/review/round112-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 113 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 10/20）（CodeLens 收口）
+
+**执行单**：docs/review/round113-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=8237944 / completion=65248
+
+**模型表现**：81 轮 / 117 工具调用 / 1544.5 秒
+
+**结论**：轮 113（第 10 轮）收口——详见 docs/review/round113-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 114 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 11/20）（CodeLens 收口）
+
+**执行单**：docs/review/round114-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R114-C1
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=11335718 / completion=41304
+
+**模型表现**：107 轮 / 130 工具调用 / 2039.2 秒
+
+**结论**：轮 114（第 11 轮）收口——详见 docs/review/round114-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 115 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 12/20）（CodeLens 收口）
+
+**执行单**：docs/review/round115-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R115-C1
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=14375123 / completion=39904
+
+**模型表现**：109 轮 / 124 工具调用 / 2586.5 秒
+
+**结论**：轮 115（第 12 轮）收口——详见 docs/review/round115-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 116 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 13/20）（CodeLens 收口）
+
+**执行单**：docs/review/round116-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R116-C1
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=4853955 / completion=24874
+
+**模型表现**：66 轮 / 81 工具调用 / 1895.6 秒
+
+**结论**：轮 116（第 13 轮）收口——详见 docs/review/round116-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 117 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 14/20）（CodeLens 收口）
+
+**执行单**：docs/review/round117-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R117-C1
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=13771060 / completion=43685
+
+**模型表现**：151 轮 / 157 工具调用 / 2571.4 秒
+
+**结论**：轮 117（第 14 轮）收口——详见 docs/review/round117-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 118 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 15/20）（CodeLens 收口）
+
+**执行单**：docs/review/round118-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R118-C1
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=11732925 / completion=31853
+
+**模型表现**：123 轮 / 174 工具调用 / 2581.0 秒
+
+**结论**：轮 118（第 15 轮）收口——详见 docs/review/round118-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 119 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 16/20）（CodeLens 收口）
+
+**执行单**：docs/review/round119-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R119-C1
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=14334546 / completion=38510
+
+**模型表现**：138 轮 / 179 工具调用 / 2665.0 秒
+
+**结论**：轮 119（第 16 轮）收口——详见 docs/review/round119-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 120 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 17/20）（CodeLens 收口）
+
+**执行单**：docs/review/round120-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：R120-C1
+
+**验收**：RunVerdict=未知；本轮引入红=0（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=21841511 / completion=44598
+
+**模型表现**：136 轮 / 151 工具调用 / 3707.7 秒
+
+**结论**：轮 120（第 17 轮）收口——详见 docs/review/round120-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 121 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 18/20）（CodeLens 收口）
+
+**执行单**：docs/review/round121-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=4628089 / completion=18696
+
+**模型表现**：63 轮 / 68 工具调用 / 1060.8 秒
+
+**结论**：轮 121（第 18 轮）收口——详见 docs/review/round121-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 124 · 自主 RSI 处理上一轮遗留（backlog 择优，独立自主一轮第 1/1）（CodeLens 收口）
+
+**执行单**：docs/review/round124-rsi-round.md（用户指令：自主 RSI 独立自主一轮，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=0 / completion=0
+
+**模型表现**：0 轮 / 0 工具调用 / 240.4 秒
+
+**结论**：轮 124（第 1 轮）收口——详见 docs/review/round124-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 122 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 19/20）（CodeLens 收口）
+
+**执行单**：docs/review/round122-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=0 / completion=0
+
+**模型表现**：0 轮 / 0 工具调用 / 240.4 秒
+
+**结论**：轮 122（第 19 轮）收口——详见 docs/review/round122-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 123 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 20/20）（CodeLens 收口）
+
+**执行单**：docs/review/round123-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=0 / completion=0
+
+**模型表现**：0 轮 / 0 工具调用 / 240.4 秒
+
+**结论**：轮 123（第 20 轮）收口——详见 docs/review/round123-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 122 · 自主 RSI 处理上一轮遗留（backlog 择优，收尾重跑第 1/3）（CodeLens 收口）
+
+**执行单**：docs/review/round122-rsi-round.md（用户指令：自主 RSI 收尾重跑，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=5449093 / completion=20414
+
+**模型表现**：66 轮 / 76 工具调用 / 1984.7 秒
+
+**结论**：轮 122（第 1 轮）收口——详见 docs/review/round122-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 123 · 自主 RSI 处理上一轮遗留（backlog 择优，收尾重跑第 2/3）（CodeLens 收口）
+
+**执行单**：docs/review/round123-rsi-round.md（用户指令：自主 RSI 收尾重跑，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：R123-C1
+
+**token 账**：prompt=11782817 / completion=27997
+
+**模型表现**：108 轮 / 136 工具调用 / 3029.8 秒
+
+**结论**：轮 123（第 2 轮）收口——详见 docs/review/round123-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 124 · 自主 RSI 处理上一轮遗留（backlog 择优，收尾重跑第 3/3）（CodeLens 收口）
+
+**执行单**：docs/review/round124-rsi-round.md（用户指令：自主 RSI 收尾重跑，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：R124-C1、R124-C2、R124-C3、R120-C3、R84-C1、R83-C5、R119-C2
+
+**token 账**：prompt=9156627 / completion=30768
+
+**模型表现**：95 轮 / 112 工具调用 / 1883.9 秒
+
+**结论**：轮 124（第 3 轮）收口——详见 docs/review/round124-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 125 · 自主 RSI 处理上一轮遗留（backlog 择优，独立自主一轮第 1/1）（CodeLens 收口）
+
+**执行单**：docs/review/round125-rsi-round.md（用户指令：自主 RSI 独立自主一轮，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=0 / completion=0
+
+**模型表现**：1 轮 / 0 工具调用 / 120.4 秒
+
+**结论**：轮 125（第 1 轮）收口——详见 docs/review/round125-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 125 · 自主 RSI 处理上一轮遗留（backlog 择优，独立自主一轮第 1/1）（CodeLens 收口）
+
+**执行单**：docs/review/round125-rsi-round.md（用户指令：自主 RSI 独立自主一轮，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=0 / completion=0
+
+**模型表现**：2 轮 / 0 工具调用 / 159.2 秒
+
+**结论**：轮 125（第 1 轮）收口——详见 docs/review/round125-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 125 · 自主 RSI 处理上一轮遗留（backlog 择优，独立自主一轮第 1/1）（CodeLens 收口）
+
+**执行单**：docs/review/round125-rsi-round.md（用户指令：自主 RSI 独立自主一轮，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：R125-C1、R125-C2、R125-C3、R124-C2、R120-C3、R84-C1、R83-C5、R119-C2
+
+**token 账**：prompt=4037653 / completion=22148
+
+**模型表现**：48 轮 / 60 工具调用 / 1340.7 秒
+
+**结论**：轮 125（第 1 轮）收口——详见 docs/review/round125-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 126 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 1/20）（CodeLens 收口）
+
+**执行单**：docs/review/round126-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：R126-C1、R126-C3、R126-C2、R126-C4、R125-C3、R124-C2、R120-C3、R84-C1、R83-C5、R119-C2
+
+**token 账**：prompt=5806130 / completion=19898
+
+**模型表现**：61 轮 / 82 工具调用 / 1562.5 秒
+
+**结论**：轮 126（第 1 轮）收口——详见 docs/review/round126-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 127 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 1/20）（CodeLens 收口）
+
+**执行单**：docs/review/round127-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：R127-C2、R127-C3、R127-C4、R126-C3、R120-C3、R84-C1、R126-C2、R125-C3
+
+**token 账**：prompt=6924892 / completion=25545
+
+**模型表现**：107 轮 / 124 工具调用 / 1441.9 秒
+
+**结论**：轮 127（第 1 轮）收口——详见 docs/review/round127-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
+
+### 轮 128 · 自主 RSI 处理上一轮遗留（backlog 择优，20 轮任务第 1/20）（CodeLens 收口）
+
+**执行单**：docs/review/round128-rsi-round.md（用户指令：自主 RSI 20 轮任务，2026-12-27）
+
+**择优/变更单**：未知
+
+**验收**：RunVerdict=未知；本轮引入红=未知（详见轮次记录）
+
+**剩余 backlog**：（空）
+
+**token 账**：prompt=0 / completion=0
+
+**模型表现**：1 轮 / 0 工具调用 / 20.8 秒
+
+**结论**：轮 128（第 1 轮）收口——详见 docs/review/round128-rsi-round.md。主日志 840KB>500KB 读上限，CodeLens 未直读/未追加，本轮节由驱动备好并追加到主日志。
