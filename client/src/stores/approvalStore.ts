@@ -3,7 +3,6 @@
 
 import { create } from 'zustand';
 import type { AgentApprovalPayload, ApprovalReceipt, ApprovalVM } from '../types';
-import { MISMATCH_ABORT_THRESHOLD } from '../lib/approval-receipt';
 
 export interface ApprovalState {
   /** 待确认挑战：callId → VM（同一 callId 只保留最新一条） */
@@ -132,23 +131,3 @@ export const useApprovalStore = create<ApprovalState>((set) => ({
 
   reset: () => set({ byCallId: {}, grantedCount: 0 }),
 }));
-
-/** 待确认条数（PendingApprovalHint 用） */
-export function selectPendingApprovals(): ApprovalVM[] {
-  return Object.values(useApprovalStore.getState().byCallId).filter((a) => !a.receipt?.disabled);
-}
-
-/** 单条挑战选择器 */
-export function useApproval(callId: string): ApprovalVM | undefined {
-  return useApprovalStore((s) => s.byCallId[callId]);
-}
-
-/** 令牌是否已过期（5 分钟） */
-export function isExpired(approval: ApprovalVM, now: number = Date.now()): boolean {
-  return approval.expiresAt <= now;
-}
-
-/** 是否已熔断锁定 */
-export function isAborted(approval: ApprovalVM): boolean {
-  return (approval.mismatchCount ?? 0) >= MISMATCH_ABORT_THRESHOLD;
-}
