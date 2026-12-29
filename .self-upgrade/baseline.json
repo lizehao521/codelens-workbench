@@ -1101,7 +1101,9 @@
     "tests/services/rsi/service-audit-log.test.ts": "82a5d194fc0334935a16c3b6184f00d7656e5514ac903cae9596c210e2da9cad",
     "tests/write-scope-callers-wired.test.ts": "0472c35135619a213424a61dd86f1bc8ad033978b8be0aab2688cf8b5efc2f5b",
     "tests/write-scope-formal-param-names.test.ts": "55ba0aabddc7132d0ae66a5b660415da1256d3fcb3698c143df4472882dbd804",
-    "tests/write-scope-rejection-ledger.test.ts": "0858740ddcc6e7b0748fb5ff603ac80888a69feaf5d4df109d1f36c95c5a5604"
+    "tests/write-scope-rejection-ledger.test.ts": "0858740ddcc6e7b0748fb5ff603ac80888a69feaf5d4df109d1f36c95c5a5604",
+    "tests/scripts/check-api-contract.test.ts": "959f709297a7ac0f0710289fef46e275d7963865e403fc71689ca055e56a0b31",
+    "tests/scripts/check-error-codes.test.ts": "41771122f01a1d7bf35247aaac87d42988af5b73ce163f40c795b4209f3a1b2d"
   },
   "preexistingDirty": [
     "src/services/agent/react-parser.ts",
