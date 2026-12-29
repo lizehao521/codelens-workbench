@@ -3,6 +3,13 @@
 import type { Db } from '../../repositories/db.js';
 import { newUuid } from '../../utils/hash.js';
 import { searchSessions } from './session-search.js';
+import {
+  setRecoveryCode,
+  consumeRecoveryCode,
+  registerRecoveryFailure,
+  rebindDevice,
+  recoverCode,
+} from './session-recovery.js';
 
 export interface SessionRow {
   id: string;
@@ -47,10 +54,10 @@ export interface SearchHit {
 export class SessionRepository {
   constructor(private readonly db: Db) {}
 
-  create(input: CreateSessionInput): SessionRow {
+  create(input: CreateSessionInput, id: string = newUuid()): SessionRow {
     const now = Date.now();
     const row: SessionRow = {
-      id: newUuid(),
+      id,
       title: input.title?.slice(0, 200) || '新会话',
       provider: input.provider,
       model: input.model,
@@ -81,6 +88,15 @@ export class SessionRepository {
       ],
     );
     return row;
+  }
+
+  /** 单条 INSERT：恢复码哈希直接按真实 session id 加盐写入，无占位哈希与第二次 UPDATE。 */
+  createWithRecoveryCode(
+    input: Omit<CreateSessionInput, 'recoveryCodeHash'>,
+    hashForId: (id: string) => string,
+  ): SessionRow {
+    const id = newUuid();
+    return this.create({ ...input, recoveryCodeHash: hashForId(id) }, id);
   }
 
   get(id: string): SessionRow | undefined {
@@ -118,7 +134,7 @@ export class SessionRepository {
     const params: Array<string | number> = [];
     if (fields.title !== undefined) { sets.push('title = ?'); params.push(fields.title.slice(0, 200)); }
     if (fields.provider !== undefined) { sets.push('provider = ?'); params.push(fields.provider); }
-    if (fields.model !== undefined) { sets.push('model = ?'); params.push(fields.model); }
+    if (fields.model !== undefined) { sets.push('model = ?'); params.push(fields.model); sets.push('degraded = 0'); }
     if (fields.thinkingLevel !== undefined) {
       if (fields.thinkingLevel < 0 || fields.thinkingLevel > 3) {
         throw new Error('thinkingLevel 必须在 0-3 之间');
@@ -183,41 +199,18 @@ export class SessionRepository {
     return this.get(id)?.summary ?? null;
   }
 
-  // ── recovery-code lifecycle (AC-05) ────────────────────────────────────────
+  // ── recovery-code lifecycle (AC-05)：原语在 session-recovery.ts ─────────────
 
-  setRecoveryCode(id: string, codeHash: string): void {
-    this.db.run(
-      `UPDATE sessions
-          SET recovery_code_hash = ?, recovery_code_used_at = NULL,
-              recovery_failed_count = 0, recovery_locked_until = NULL, updated_at = ?
-        WHERE id = ?`,
-      [codeHash, Date.now(), id],
-    );
-  }
+  setRecoveryCode(id: string, codeHash: string): void { setRecoveryCode(this.db, id, codeHash); }
 
-  /** Marks the code consumed; returns false when it was already used (race-safe). */
-  consumeRecoveryCode(id: string): boolean {
-    return this.db.run(
-      'UPDATE sessions SET recovery_code_used_at = ?, recovery_failed_count = 0 WHERE id = ? AND recovery_code_used_at IS NULL',
-      [Date.now(), id],
-    ).changes === 1;
-  }
+  consumeRecoveryCode(id: string): boolean { return consumeRecoveryCode(this.db, id); }
 
-  registerRecoveryFailure(id: string, lockedUntil: number | null): void {
-    this.db.run(
-      `UPDATE sessions
-          SET recovery_failed_count = recovery_failed_count + 1,
-              recovery_locked_until = COALESCE(?, recovery_locked_until), updated_at = ?
-        WHERE id = ?`,
-      [lockedUntil, Date.now(), id],
-    );
-  }
+  registerRecoveryFailure(id: string, lockedUntil: number | null): void { registerRecoveryFailure(this.db, id, lockedUntil); }
 
-  rebindDevice(id: string, deviceTokenHash: string): void {
-    this.db.run('UPDATE sessions SET device_token_hash = ?, updated_at = ? WHERE id = ?', [
-      deviceTokenHash, Date.now(), id,
-    ]);
-  }
+  rebindDevice(id: string, deviceTokenHash: string): void { rebindDevice(this.db, id, deviceTokenHash); }
+
+  /** 原子消耗恢复码 + 重绑设备（同一事务；已消耗时返回 false 且不重绑）。 */
+  recoverCode(id: string, deviceTokenHash: string): boolean { return recoverCode(this.db, id, deviceTokenHash); }
 
   // ── 片4 知识管理：跨会话检索 + 自动摘要 ────────────────────────────────────
 

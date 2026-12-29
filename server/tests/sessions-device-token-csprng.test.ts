@@ -36,12 +36,15 @@ function makeRow(id: string): never {
 
 function makeController(): SessionsController {
   let n = 0;
+  // 只提供 createWithRecoveryCode：控制器若退回两步写（create + setRecoveryCode）会立刻抛错变红。
   const sessions = {
-    create: () => {
+    createWithRecoveryCode: (_input: unknown, hashForId: (id: string) => string) => {
       n += 1;
-      return makeRow(`00000000-0000-4000-8000-${String(n).padStart(12, '0')}`);
+      const id = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+      const row = makeRow(id) as unknown as { id: string; recovery_code_hash?: string };
+      row.recovery_code_hash = hashForId(row.id);
+      return row;
     },
-    setRecoveryCode: () => {},
   } as never;
   return new SessionsController(sessions, {} as never, {} as never, {} as never, {} as never);
 }

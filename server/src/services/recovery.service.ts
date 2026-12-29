@@ -120,12 +120,12 @@ export class RecoveryService {
       throw new AppError('RECOVERY_CODE_INVALID', '恢复码无效或已失效');
     }
 
-    // Single-use: consume in one write; a concurrent race yields changes === 0.
-    if (!this.sessions.consumeRecoveryCode(matched.id)) {
+    // 原子写路径（race-safe）：consume + rebind 同事务，并发竞争或已消耗返回 false（不重绑）。
+    // 中间失败整体回滚，不会留下「恢复码已消耗而设备未重绑」的锁死会话。
+    const newDeviceToken = deviceToken?.trim() || `dt_${randomHex(16)}`;
+    if (!this.sessions.recoverCode(matched.id, sha256Hash(newDeviceToken))) {
       throw new AppError('RECOVERY_CODE_INVALID', '恢复码无效或已失效');
     }
-    const newDeviceToken = deviceToken?.trim() || `dt_${randomHex(16)}`;
-    this.sessions.rebindDevice(matched.id, sha256Hash(newDeviceToken));
     return { sessionId: matched.id, deviceToken: newDeviceToken };
   }
 }

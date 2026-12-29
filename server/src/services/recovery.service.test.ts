@@ -57,6 +57,11 @@ class FakeSessions {
   rebindDevice(id: string, hash: string) {
     this.store.get(id)!.device_token_hash = hash;
   }
+  recoverCode(id: string, hash: string) {
+    if (!this.consumeRecoveryCode(id)) return false;
+    this.rebindDevice(id, hash);
+    return true;
+  }
   registerRecoveryFailure(id: string, lockedUntil: number | null) {
     const s = this.store.get(id)!;
     s.recovery_failed_count += 1;

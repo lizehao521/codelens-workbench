@@ -1,6 +1,8 @@
 /**
  * node:sqlite wrapper: connection lifecycle, pragmas, prepared-statement helpers,
  * and nested transactions via SAVEPOINT (DatabaseSync has no BEGIN nesting).
+ * 嵌套回滚先 ROLLBACK TO 再 RELEASE：SQLite 的 ROLLBACK TO 不会移除 savepoint，
+ * 不释放会把 sp_n 残留在栈上（后续同名 savepoint 行为不可预期）。
  */
 
 import { DatabaseSync } from 'node:sqlite';
@@ -96,7 +98,10 @@ export function createDb(filePath: string): Db {
         return result;
       } catch (err) {
         if (depth === 1) raw.exec('ROLLBACK');
-        else raw.exec(`ROLLBACK TO ${savepoint}`);
+        else {
+          raw.exec(`ROLLBACK TO ${savepoint}`);
+          raw.exec(`RELEASE ${savepoint}`);
+        }
         throw err;
       } finally {
         depth -= 1;

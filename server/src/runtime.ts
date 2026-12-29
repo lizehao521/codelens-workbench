@@ -6,7 +6,7 @@
 
 import fs from "fs"; import { mkdirSync } from 'node:fs';
 import path from 'node:path'; import { createDb, type Db } from './repositories/db.js';
-import { SCHEMA_SQL, applyMigrations } from './repositories/schema.js'; import { config } from './config/env.js';
+import { bootstrapSchema } from './repositories/db-bootstrap.js'; import { config } from './config/env.js';
 import { SessionRepository } from './services/memory/session.repository.js'; import { MessageRepository } from './services/memory/message.repository.js';
 import { ToolCallRepository } from './services/memory/tool-call.repository.js'; import { ToolResultRepository } from './services/memory/tool-result.repository.js';
 import { ApprovalRepository } from './services/memory/approval.repository.js'; import { ProviderCapabilityRepository } from './services/memory/provider-capability.repository.js';
@@ -124,12 +124,12 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     }
   }
   const db = createDb(dbPath);
-  db.exec(SCHEMA_SQL);
+  // 建表 + 增量迁移同事务：SCHEMA_SQL 30+ DDL / 迁移 015 重建表中途崩溃整体回滚，不留半建库。
+  // 增量迁移必须在任何仓储/服务构造前跑完：旧库（无 parent_run）在补列之前，任何 `INSERT ... parent_run` 都会直接报 no such column。
+  bootstrapSchema(db);
   // RSI Scheduler：装配调度器单例（start 由 app.ts 主模块块按环境开关触发，避免测试环境自动跑）。
   const rsiScheduler = new RsiSchedulerService(db);
   setRsiScheduler(rsiScheduler);
-  // 增量迁移必须在任何仓储/服务构造前跑完：旧库（无 parent_run）在补列之前，任何 `INSERT ... parent_run` 都会直接报 no such column。
-  applyMigrations(db);
 
   const sessions = new SessionRepository(db);
   const messages = new MessageRepository(db);

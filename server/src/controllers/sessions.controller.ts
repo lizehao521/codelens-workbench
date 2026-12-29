@@ -147,15 +147,16 @@ export class SessionsController {
         // 这里曾是唯一的例外。12 字节 = 24 hex，长度与旧格式完全一致（dt_ + 24 hex）。
         : `dt_${randomBytes(12).toString('hex')}`;
     const recoveryCode = generateRecoveryCode();
-    const session = this.sessions.create({
-      provider: parsed.data.provider,
-      model: parsed.data.model,
-      title: parsed.data.title,
-      deviceTokenHash: sha256Hex(deviceToken),
-      recoveryCodeHash: recoveryCodeHash(recoveryCode, ''), // placeholder; re-hashed below with the real id
-    });
-    // The hash is salted with the session id, so it must be computed after insert.
-    this.sessions.setRecoveryCode(session.id, recoveryCodeHash(recoveryCode, session.id));
+    // 单条 INSERT 原子写入：恢复码哈希由回调按真实 session id 加盐计算（无占位哈希/二次 UPDATE）。
+    const session = this.sessions.createWithRecoveryCode(
+      {
+        provider: parsed.data.provider,
+        model: parsed.data.model,
+        title: parsed.data.title,
+        deviceTokenHash: sha256Hex(deviceToken),
+      },
+      (id) => recoveryCodeHash(recoveryCode, id),
+    );
     res.status(201).json({ session: publicSession(session), recoveryCode, deviceToken });
   }
 
@@ -308,12 +309,8 @@ export class SessionsController {
     this.assertOwned(session, req);
     const updated = this.sessions.patch(params.data.id, parsed.data);
     if (!updated) throw new AppError('SESSION_NOT_FOUND', '会话不存在或已被删除', 404);
-    if (parsed.data.model !== undefined) {
-      // 换 model 后旧的 degraded 标记不再代表新模型的通道状态：清掉，
-      // 由下一次 run 的 channel decision 重新探测并写回（能力缓存按
-      // (provider, model) key，换 model 本身就会走新 key，无需额外失效）。
-      this.sessions.setDegraded(session.id, false);
-    }
+    // model 变更时 degraded 复位已并入 repository.patch 的同一条 UPDATE（单写原子），
+    // updated 即复位后的行，响应自然一致。
     res.json({ session: publicSession(updated) });
   }
 
