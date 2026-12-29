@@ -38,6 +38,8 @@
     "check:doc-figures": "node scripts/check-doc-figures.mjs",
     "check:value": "node scripts/check-value.mjs",
     "check:value:metrics": "node scripts/check-value.mjs --metrics",
+    "check:error-codes": "node scripts/check-error-codes.mjs",
+    "check:api-contract": "node scripts/check-api-contract.mjs",
     "review:repro": "node scripts/review/repro-test.mjs",
     "review:repro:verify": "node scripts/review/repro-test.mjs --verify",
     "review:repro:prompt": "node scripts/review/repro-test.mjs --verify --prompt",
