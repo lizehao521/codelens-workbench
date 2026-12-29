@@ -13,6 +13,7 @@ import { useAgentStream } from '../../hooks/useAgentStream';
 import { useComposerStore } from '../../stores/composerStore';
 import { abortAgentRun } from '../../services/api';
 import { createId } from '../../lib/format';
+import { loadDeviceToken } from '../../lib/device-store';
 import { ContextOccupancyBar } from './ContextOccupancyBar';
 import { AgentMessageList } from './AgentMessageList';
 import { AgentInput } from './AgentInput';
@@ -208,9 +209,16 @@ export function AgentWorkbench() {
     resetApprovals();
     // P1-6：服务端直停。本地 abort() 依赖「断开→res.close」间接停 run；
     // 显式 POST /agent/abort 不等 TCP 关闭传播，跨标签页时也是唯一入口。
-    // best-effort：失败不影响本地已完成的收尾。
-    const sessionId = useServerSessionStore.getState().activeSessionId;
-    if (sessionId) void abortAgentRun(sessionId).catch((err) => { console.debug('[workbench] 服务端中止请求失败（本地已 abort）:', err); });
+    // 服务端按会话归属校验设备令牌（缺令牌恒 403）：先取该会话专属令牌（含 legacy 兜底），
+    // 再回落 store 里当前会话令牌（localStorage 写失败时的内存兜底）；失败仅提示。
+    const sid = useServerSessionStore.getState().activeSessionId;
+    if (sid) {
+      const token = loadDeviceToken(sid) ?? useServerSessionStore.getState().deviceToken;
+      void abortAgentRun(sid, token).catch((err) => {
+        console.debug('[workbench] 服务端中止请求失败（本地已 abort）:', err);
+        useUiStore.getState().pushToast({ message: '本地已停止，但服务端未确认中止，后台任务可能仍在运行；请刷新会话确认。', variant: 'error' });
+      });
+    }
     // BUG-4：中止后刷新侧栏消息计数（服务端已落盘 messageCount）
     void useServerSessionStore.getState().loadList();
   }, [abort, resetApprovals]);

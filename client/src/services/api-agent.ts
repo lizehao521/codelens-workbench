@@ -6,9 +6,15 @@ import { get, send } from './api-http';
  * 本地 abort() 经「断开→res.close」也能停，但该端点不等 TCP 关闭传播到
  * AbortRegistry，且跨标签页（本页无活跃 controller）时是唯一入口。
  * aborted=false 表示该会话当前没有在跑的任务（幂等无害）。
+ * 服务端 abort 与 stream 同口径做会话归属校验（assertSessionOwnership）：
+ * UI 创建的会话绑定了 device_token_hash，不带 X-Device-Token 必然 403，
+ * 服务端 run 就停不下来（跨标签页/本地无 controller 时更无兜底）。
  */
-export async function abortAgentRun(sessionId: string): Promise<{ ok: boolean; aborted: boolean }> {
-  return send('/agent/abort', { sessionId });
+export async function abortAgentRun(
+  sessionId: string,
+  deviceToken?: string | null,
+): Promise<{ ok: boolean; aborted: boolean }> {
+  return send<{ ok: boolean; aborted: boolean }>('/agent/abort', { sessionId }, 'POST', deviceToken ?? null);
 }
 
 /** 兜底 Key 试用/预算状态（按请求 IP）。 */
