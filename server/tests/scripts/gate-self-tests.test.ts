@@ -34,6 +34,7 @@ const SELF_TEST_GATES = [
   { id: 'file-size-ratchet', script: 'scripts/check-file-size.mjs', pass: '[PASS] 行数棘轮闸自证' },
   { id: 'task-metadata', script: 'scripts/check-task-metadata.mjs', pass: '[PASS] self-test' },
   { id: 'reanchor-baseline', script: 'scripts/reanchor-baseline.mjs', pass: '[PASS] 基线重锚工具自证' },
+  { id: 'api-contract', script: 'scripts/check-api-contract.mjs', pass: '[PASS] 自证 ①' },
 ];
 
 /** 已知带自证但**故意不接线**的脚本 → 理由（新增项必须写清原因，否则就是忘了接）。 */
