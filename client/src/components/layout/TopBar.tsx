@@ -2,12 +2,15 @@
 // 「纸与墨」：无边框，透明浮在案头纸色上；朱砂印章作品牌标，衬线字作字标。
 // 工具技能等治理入口已移到左侧能力导航 / 右栏「能力」页，顶栏不再堆按钮。
 
-import { Code2, History, Monitor, Moon, Settings, Sun } from 'lucide-react';
+import { useState } from 'react';
+import { Code2, Download, History, Monitor, Moon, Settings, Sun } from 'lucide-react';
 import type { ThemeMode } from '../../types';
-import { useActiveServerSession } from '../../stores/serverSessionStore';
+import { useActiveServerSession, useServerSessionStore } from '../../stores/serverSessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useUiStore } from '../../stores/uiStore';
 import { IconButton } from '../common/IconButton';
+import { exportSessionMarkdown } from '../../services/api';
+import { downloadTextFile, sanitizeFilename } from '../../lib/download';
 
 const THEME_ORDER: ThemeMode[] = ['system', 'dark', 'light'];
 const THEME_META: Record<ThemeMode, { icon: typeof Moon; label: string }> = {
@@ -24,6 +27,25 @@ export function TopBar() {
   const model = useSettingsStore((s) => s.settings.model);
   const setSettingsOpen = useUiStore((s) => s.setSettingsOpen);
   const setSidebarOpen = useUiStore((s) => s.setSidebarOpen);
+  const deviceToken = useServerSessionStore((s) => s.deviceToken);
+  const [exporting, setExporting] = useState(false);
+
+  const exportMarkdown = async (): Promise<void> => {
+    if (!session || exporting) return;
+    setExporting(true);
+    try {
+      const markdown = await exportSessionMarkdown(session.id, deviceToken);
+      downloadTextFile(`${sanitizeFilename(session.title)}.md`, markdown);
+      useUiStore.getState().pushToast({ message: '已导出 Markdown', variant: 'success' });
+    } catch (err) {
+      useUiStore.getState().pushToast({
+        message: err instanceof Error ? err.message : '导出失败',
+        variant: 'error',
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const cycleTheme = (): void => {
     const next = THEME_ORDER[(THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length];
@@ -63,6 +85,16 @@ export function TopBar() {
       <h1 className="min-w-0 flex-1 truncate text-sm text-text-secondary" title={session?.title}>
         {session?.title ?? '新会话'}
       </h1>
+
+      {session && (
+        <IconButton
+          icon={<Download size={20} />}
+          label="导出 Markdown"
+          alwaysVisible
+          disabled={exporting}
+          onClick={() => void exportMarkdown()}
+        />
+      )}
 
       <nav aria-label="其他工作台" className="hidden items-center gap-0.5 md:flex">
         <a

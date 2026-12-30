@@ -8,8 +8,8 @@
  * 覆盖：
  *  1. 行为（4 条）：返回 3 参普通 handler；resolve 不调 next；reject 把同一错误交 next；
  *     fn 同步抛错同步冒泡（与内联写法同语义，Express 同步 try/catch 接住）。
- *  2. 接线闸（3 条）：routes 目录不得再出现 `.catch(next)`；`asyncHandler(` 计数钉死 13
- *     （9 文件）；使用它的文件必须从 `../utils/async-handler.js` 导入。
+ *  2. 接线闸（3 条）：routes 目录不得再出现 `.catch(next)`；`asyncHandler(` 计数钉死 12
+ *     （8 文件）；使用它的文件必须从 `../utils/async-handler.js` 导入。
  *
  * 说明：Express 5 会把 **返回的** rejected promise 自动交 next(err)（router/lib/layer.js），
  * 但 `void p.catch(next)` / 块体 async 不 return 的写法会丢 rejection —— 所以约定统一显式包装。
@@ -95,7 +95,7 @@ describe('R16-C1 路由错误壳接线闸', () => {
     expect(offenders, `以下路由仍手写 .catch(next)：\n${offenders.join('\n')}`).toEqual([]);
   });
 
-  it('异步路由 handler 全部经 asyncHandler 包装：计数钉死 13（9 文件）', () => {
+  it('异步路由 handler 全部经 asyncHandler 包装：计数钉死 12（8 文件）', () => {
     const wrapped: string[] = [];
     let count = 0;
     for (const file of routeFiles()) {
@@ -104,10 +104,9 @@ describe('R16-C1 路由错误壳接线闸', () => {
       if (n > 0) wrapped.push(`${file}:${n}`);
       count += n;
     }
-    expect(count).toBe(13);
+    expect(count).toBe(12);
     expect(wrapped).toEqual([
       'agent.routes.ts:1',
-      'artifacts.routes.ts:1',
       'checkpoints.routes.ts:2',
       'judge.routes.ts:1',
       'mcp.routes.ts:3',

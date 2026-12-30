@@ -111,14 +111,33 @@ describe('R22-C3 · HTTP 端点 client 消费方巡检（补轮 21 口径局限�
     expect(Array.isArray(data.apiConsumers.unreferenced)).toBe(true);
   });
 
-  it('artifacts API 无 client 消费方（轮 21 人工 --refs 结论 → 机器可复跑）', () => {
+  it('批次 2.3 裁撤的 anchors / artifacts / checkpoints pin 端点不再产出', () => {
     const r = runScanner(['--json']);
+    expect(r.status, `stderr: ${r.stderr}`).toBe(0);
     const data = JSON.parse(r.stdout) as {
-      apiConsumers: { unreferenced: Array<{ method: string; path: string }> };
+      apiConsumers: {
+        endpoints: Array<{ method: string; path: string }>;
+        unreferenced: Array<{ method: string; path: string }>;
+      };
     };
-    const keys = data.apiConsumers.unreferenced.map((e) => `${e.method} ${e.path}`);
-    expect(keys).toContain('GET /api/v1/sessions/:sessionId/artifacts');
-    expect(keys).toContain('GET /api/v1/sessions/:sessionId/artifacts/:id');
+    // 正向锚：合并清单非空（扫描器失效返回空数组时 not.toContain 不得恒真）
+    const all = [
+      ...data.apiConsumers.endpoints.map((e) => `${e.method} ${e.path}`),
+      ...data.apiConsumers.unreferenced.map((e) => `${e.method} ${e.path}`),
+    ];
+    expect(all.length).toBeGreaterThan(0);
+    // 批次 2.3 裁决裁撤：anchors 3 + artifacts 2 + checkpoints pin 1，端点本身已不存在，
+    // 既不在 endpoints 也不在 unreferenced（不是为洗绿而摘掉）。
+    for (const retired of [
+      'GET /api/v1/anchors',
+      'GET /api/v1/anchors/:slug',
+      'DELETE /api/v1/anchors/session/:sessionId',
+      'GET /api/v1/sessions/:sessionId/artifacts',
+      'GET /api/v1/sessions/:sessionId/artifacts/:id',
+      'POST /api/v1/checkpoints/:id/pin',
+    ]) {
+      expect(all, `已裁撤端点不得再产出：${retired}`).not.toContain(retired);
+    }
   });
 
   it('client 已消费的端点被标为已引用（rsi product coverage）', () => {
@@ -222,21 +241,30 @@ describe('R28-C8 · apiConsumers 口径收窄（BASE 前缀分离 / health 真�
     expect(health!.clientFiles.some((f) => f.includes('api-providers.ts'))).toBe(true);
   });
 
-  it('未引用清单仍然诚实：artifacts 2 端点保留；已裁撤的 plugins 5 端点不再产出', () => {
+  it('未引用清单仍然诚实：anchors / artifacts / checkpoints pin 已撤、plugins 已撤，未引用清单仍含真实未引用端点', () => {
     const data = loadApi();
     const keys = data.apiConsumers.unreferenced.map((e) => `${e.method} ${e.path}`);
     // 批次 2.1：服务端 /plugins API 已裁撤（plugins.routes 已删除），扫描器不再产出这 5 个端点：
+    // 批次 2.3：anchors 3 + artifacts 2 + checkpoints pin 1 已裁撤，扫描器不再产出这 6 个端点。
     // 既不在 endpoints 也不在 unreferenced —— 不是为洗绿而摘掉，是端点本身不存在了。
     const all = [
       ...data.apiConsumers.endpoints.map((e) => `${e.method} ${e.path}`),
       ...keys,
     ];
+    expect(all.length).toBeGreaterThan(0);
     expect(all).not.toContain('GET /api/v1/plugins');
     expect(all).not.toContain('POST /api/v1/plugins');
     expect(all).not.toContain('POST /api/v1/plugins/import');
     expect(all).not.toContain('DELETE /api/v1/plugins/:id');
     expect(all).not.toContain('PATCH /api/v1/plugins/:id/toggle');
-    expect(keys).toContain('GET /api/v1/sessions/:sessionId/artifacts');
-    expect(keys).toContain('GET /api/v1/sessions/:sessionId/artifacts/:id');
+    expect(all).not.toContain('GET /api/v1/anchors');
+    expect(all).not.toContain('GET /api/v1/anchors/:slug');
+    expect(all).not.toContain('DELETE /api/v1/anchors/session/:sessionId');
+    expect(all).not.toContain('GET /api/v1/sessions/:sessionId/artifacts');
+    expect(all).not.toContain('GET /api/v1/sessions/:sessionId/artifacts/:id');
+    expect(all).not.toContain('POST /api/v1/checkpoints/:id/pin');
+    // 诚实性正向锚：未引用清单不能被洗空后让上面的 not.toContain 恒真。
+    expect(keys).toContain('GET /api/v1/runs');
+    expect(keys).toContain('GET /api/v1/rsi/contract');
   });
 });

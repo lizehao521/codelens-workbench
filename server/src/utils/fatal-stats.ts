@@ -1,5 +1,5 @@
 /**
- * 进程级「致命错误」读数（utils 层，零依赖、无副作用除计数）。
+ * 进程级「致命错误」读数（utils 层，仅依赖同层 logger/request-context，无副作用除计数与单行日志）。
  *
  * 存在理由：`app.ts` 的全局兜底**刻意不退出**（产品要求：别让单个请求把服务打死）。
  * 但 Node 的语义是 `uncaughtException` 之后进程状态不可信 ——「不退出」如果不留痕迹，
@@ -13,7 +13,13 @@
  *
  * 为什么不放在 app.ts 里：health.controller 若 import app.ts 会形成
  * app → routes → controllers → app 的循环依赖；放到 utils 两边都能拿。
+ *
+ * 日志形态（可观测性·请求侧）：recordFatal 以单行 JSON（event='fatal'、kind、errName/
+ * errMessage/stack）经 utils/logger.ts 输出到 console.error，替代旧 `[FATAL]` 裸行；
+ * 先更新计数再落日志，日志路径全程 try/catch，绝不向「已经出事」的调用方再抛。
  */
+
+import { errorToLogFields, logError } from './logger.js';
 
 export type FatalKind = 'uncaughtException' | 'unhandledRejection';
 
@@ -27,12 +33,15 @@ export interface FatalStats {
 
 const state: Omit<FatalStats, 'total'> = { uncaughtException: 0, unhandledRejection: 0, lastAt: 0 };
 
-/** 记录一次致命错误。绝不再抛——调用点本来就处在「已经出事」的路径上。 */
+/** 记录一次致命错误（计数先更新；日志失败不影响计数）。绝不再抛——调用点本来就处在「已经出事」的路径上。 */
 export function recordFatal(kind: FatalKind, payload: unknown): void {
   state[kind] += 1;
   state.lastAt = Date.now();
-  // eslint-disable-next-line no-console
-  console.error(`[FATAL] ${kind}:`, payload);
+  try {
+    logError('fatal', { kind, ...errorToLogFields(payload, true) });
+  } catch {
+    /* 日志失败绝不影响计数与调用方 */
+  }
 }
 
 /** 读数快照（结构拷贝，调用方改不动内部状态）。 */

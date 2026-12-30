@@ -365,10 +365,6 @@
       "ceiling": 334
     },
     {
-      "file": "server/tests/self-upgrade/anchor.test.ts",
-      "ceiling": 580
-    },
-    {
       "file": "server/tests/self-upgrade/dispatch-channel-fidelity.test.ts",
       "ceiling": 331
     },

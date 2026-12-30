@@ -16,3 +16,4 @@ export * from './api-judge';
 export * from './api-rsi';
 export * from './api-proactive';
 export * from './api-policy';
+export * from './api-plans';

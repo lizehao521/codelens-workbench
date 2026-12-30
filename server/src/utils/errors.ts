@@ -47,7 +47,7 @@ export const ErrorCode = {
   CHECKPOINT_MANIFEST_INVALID: 'CHECKPOINT_MANIFEST_INVALID',
   SKILL_ALREADY_EXISTS: 'SKILL_ALREADY_EXISTS',
   SKILL_NOT_FOUND: 'SKILL_NOT_FOUND',
-  // ---- 制品（artifacts）面板：读单条 artifact 的错误面（轮 14 登记，原为未登记字符串码）----
+  // ---- 制品（artifacts）面板：批次 2.3：服务端 artifacts 只读 API 已裁撤，码保留（注册表向后兼容）----
   ARTIFACT_NOT_FOUND: 'ARTIFACT_NOT_FOUND',
   ARTIFACT_PATH_ESCAPE: 'ARTIFACT_PATH_ESCAPE',
   ARTIFACT_TOO_LARGE: 'ARTIFACT_TOO_LARGE',
@@ -115,7 +115,7 @@ const STATUS_BY_CODE: Record<ErrorCodeValue, number> = {
   CHECKPOINT_MANIFEST_INVALID: 400,
   SKILL_ALREADY_EXISTS: 409,
   SKILL_NOT_FOUND: 404,
-  // 制品面板：不存在 404 / 路径越界 400 / 超出读取上限 413
+  // 制品面板：批次 2.3：服务端 artifacts 只读 API 已裁撤，码保留（注册表向后兼容）
   ARTIFACT_NOT_FOUND: 404,
   ARTIFACT_PATH_ESCAPE: 400,
   ARTIFACT_TOO_LARGE: 413,

@@ -4,9 +4,11 @@
  * 挂在 /api/v1 下：
  *  - GET  /checkpoints?sessionId=
  *  - POST /checkpoints/:id/rollback
+ *  - GET  /checkpoints/runs/:runId
+ *  - POST /checkpoints/runs/:runId/rollback
  *
- * 回滚是唯一的写端点：路由层不做任何「自动确认」的兜底，
- * 确认头必须由客户端显式带上（见 controller 的双重闸门说明）。
+ * 两条写端点（rollback / rollbackRun）都要求显式确认头，路由层不做「自动确认」的兜底
+ * （见 controller 的双重闸门说明）。批次 2.3：pin 端点无消费者已裁撤。
  */
 
 import { Router } from 'express';
@@ -29,6 +31,5 @@ export function createCheckpointsRoutes(deps: { checkpoints: CheckpointsControll
     '/checkpoints/runs/:runId/rollback',
     asyncHandler((req, res) => deps.checkpoints.rollbackRun(req, res)),
   );
-  router.post('/checkpoints/:id/pin', (req, res) => deps.checkpoints.pin(req, res));
   return router;
 }

@@ -10,7 +10,7 @@ import { bootstrapSchema } from './repositories/db-bootstrap.js'; import { confi
 import { SessionRepository } from './services/memory/session.repository.js'; import { MessageRepository } from './services/memory/message.repository.js';
 import { ToolCallRepository } from './services/memory/tool-call.repository.js'; import { ToolResultRepository } from './services/memory/tool-result.repository.js';
 import { ApprovalRepository } from './services/memory/approval.repository.js'; import { ProviderCapabilityRepository } from './services/memory/provider-capability.repository.js';
-import { AnchorService } from './services/memory/anchor.service.js'; import { ProviderModelRepository, ModelSyncLogRepository } from './repositories/provider-model.repository.js';
+import { ProviderModelRepository, ModelSyncLogRepository } from './repositories/provider-model.repository.js';
 import { ModelSyncService, type ValidateUrl } from './services/model-sync/model-sync.service.js'; import { ToolRegistry } from './services/tools/registry.service.js';
 import { BUILTIN_TOOLS } from './tools/builtin/index.js'; import { AbortRegistry } from './services/agent/abort-registry.js';
 import { AgentLoopService } from './services/agent/agent-loop.service.js'; import { UpdateService } from './services/agent/update.service.js';
@@ -19,7 +19,7 @@ import { JudgeController } from './controllers/judge.controller.js'; import { Po
 import { RsiController } from './controllers/rsi.controller.js'; import { RsiApplyController } from './controllers/rsi-apply.controller.js';
 import { RsiVerifyController } from './controllers/rsi-verify.controller.js'; import { RsiProposalsController } from './controllers/rsi-proposals.controller.js';
 import { RsiReflectionController } from './controllers/rsi-reflection.controller.js';
-import { AnchorController } from './controllers/anchor.controller.js'; import { ApprovalService } from './services/agent/approval.service.js';
+import { ApprovalService } from './services/agent/approval.service.js';
 import { FallbackBudgetService } from './services/agent/fallback-budget.service.js'; import { TrialHealthService } from './services/agent/trial-health.service.js';
 import { startDbMaintenance } from './services/maintenance/db-maintenance.service.js'; import { resolveApprovalSecret } from './utils/approval-secret.js';
 import { setApprovalSecret } from './utils/hmac.js'; import { RecoveryService } from './services/recovery.service.js';
@@ -29,7 +29,7 @@ import { AgentController } from './controllers/agent.controller.js'; import { Ap
 import { SessionsController } from './controllers/sessions.controller.js'; import { ToolsController } from './controllers/tools.controller.js';
 import { McpController } from './controllers/mcp.controller.js'; import { ProvidersController } from './controllers/providers.controller.js';
 import { HealthController } from './controllers/health.controller.js'; import { SandboxPermissionsController } from './controllers/sandbox-permissions.controller.js';
-import { SandboxPermissionService } from './services/tools/sandbox-permission.service.js'; import { ArtifactsController } from './controllers/artifacts.controller.js'; import { ArtifactService } from './services/artifacts/artifact.service.js'; import { ContractAuthority } from './services/governance/contract-authority.js'; import { BudgetAuthority } from './services/governance/budget-authority.js'; import { createMonotonicApplyHookFromJudgeRepo } from './services/governance/monotonic-gate.js'; import { createHeldoutShadow } from './services/governance/heldout-executor.js';
+import { SandboxPermissionService } from './services/tools/sandbox-permission.service.js'; import { ContractAuthority } from './services/governance/contract-authority.js'; import { BudgetAuthority } from './services/governance/budget-authority.js'; import { createMonotonicApplyHookFromJudgeRepo } from './services/governance/monotonic-gate.js'; import { createHeldoutShadow } from './services/governance/heldout-executor.js';
 import { CapabilityRegistryService } from './services/capability/capability-registry.service.js'; import { CapabilitiesController } from './controllers/capabilities.controller.js';
 import { TraceService } from './services/observability/trace.service.js'; import { TracesController } from './controllers/traces.controller.js';
 import { SkillLibraryService } from './services/skills/skill-library.service.js'; import { BUILTIN_STRATEGY_SKILLS } from './services/skills/builtin-strategy-skills.js';
@@ -60,7 +60,7 @@ export interface Runtime {
   approvalService: ApprovalService;
   approvalController: ApprovalController;
   agentController: AgentController;
-  sessionsController: SessionsController; artifactsController: ArtifactsController;
+  sessionsController: SessionsController;
   toolsController: ToolsController;
   mcpController: McpController;
   providersController: ProvidersController;
@@ -73,7 +73,6 @@ export interface Runtime {
   rsiVerifyController: RsiVerifyController;
   rsiProposalsController: RsiProposalsController;
   rsiReflectionController: RsiReflectionController;
-  anchorController: AnchorController;
   judge: JudgeService;
   policy: UpdateService;
   rsi?: RsiBridgeService;
@@ -163,8 +162,6 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     retentionMaxRuns: config.checkpointMaxRuns,
     retentionMaxMb: config.checkpointRetentionMb,
   });
-  // Anchor service: extraction, storage, and retrieval of context anchors.
-  const anchorService = new AnchorService(db);
   // ── fullstack-adapt 服务装配（在 CheckpointService 之后追加，依赖 checkpointService 供回滚）──
   const adaptConfig = loadAdaptConfig(process.env);
   const adaptRepository = new AdaptRepository(db);
@@ -347,7 +344,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     approvals,
     recovery,
   );
-  const toolsController = new ToolsController(registry, config.sandboxRoot); const artifactsController = new ArtifactsController(sessions, new ArtifactService(toolResults, config.sandboxRoot));
+  const toolsController = new ToolsController(registry, config.sandboxRoot);
 
   const mcpStore = new McpConfigStore(config.mcpConfigPath || undefined);
   const mcpManager = new McpManagerService(mcpStore, registry, { heartbeatIntervalMs: config.mcpHeartbeatIntervalMs });
@@ -396,7 +393,6 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   const rsiVerifyController = new RsiVerifyController(db);
   const rsiProposalsController = new RsiProposalsController(db);
   const rsiReflectionController = new RsiReflectionController(db);
-  const anchorController = new AnchorController(anchorService, sessions);
 
   // 能力目录 = 状态面（只读）；轨迹 / 技能库已接进 loop 执行路径（trace / skillLibrary，DEBATE-C4）。
   // 能力目录每个事实都用 getter 现算而不是构造期快照 —— 否则「刚禁用工具、能力目录仍写已启用」会误导。
@@ -456,7 +452,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     approvalService,
     approvalController,
     agentController,
-    sessionsController, artifactsController,
+    sessionsController,
     toolsController,
     mcpController,
     providersController,
@@ -469,7 +465,6 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     rsiVerifyController,
     rsiProposalsController,
     rsiReflectionController,
-    anchorController,
     judge,
     policy,
     rsi,

@@ -1,8 +1,21 @@
-/** Unified error handler: { "error": { code, message } }. Never leaks apiKey or upstream bodies. */
+/**
+ * Unified error handler: { "error": { code, message, details? } }. Never leaks apiKey or upstream bodies.
+ *
+ * 批次 2.4（可观测性）5xx 日志策略：
+ *   - 只有 5xx（未知错误 500 INTERNAL_ERROR、status >= 500 的 AppError，含 headersSent 的 SSE 路径）
+ *     才落一条结构化 error 日志（event = 'http_error'）；4xx（ZodError 400、AppError < 500、
+ *     payloadTooLargeHandler 的 413/400）不记 error 日志，避免噪声。
+ *   - 日志**只入服务端日志**（单行 JSON 到 console.error），绝不出网；响应的 message/stack 保持
+ *     原壳不变（未知错误仍只回 `服务内部错误 (name)`）。errMessage/stack 只存在于服务端日志里。
+ *   - 查询串经 redactUrl 脱敏（token/secret 等置 ***）；requestId 由 logger 从 AsyncLocalStorage
+ *     自动补齐。日志调用被 try/catch 包裹，自身绝不抛、绝不影响响应流程。
+ */
 
 import type { ErrorRequestHandler, Response } from 'express';
 import { ZodError } from 'zod';
 import { AppError, ErrorCode, isAppError } from '../utils/errors.js';
+import { errorToLogFields, logError } from '../utils/logger.js';
+import { redactUrl } from './request-log.js';
 import type { SseErrorPayload } from '../types/agent-events.js';
 
 interface ErrorBody {
@@ -73,18 +86,53 @@ function sendError(
   res.status(status).json(body);
 }
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+/** 从 req 里安全取 method/path（测试替身可能是 `{}`：非字符串一律空串兜底，绝不抛）。 */
+function requestLogMeta(req: unknown): { method: string; path: string } {
+  const r = (req ?? {}) as { method?: unknown; originalUrl?: unknown; url?: unknown };
+  const method = typeof r.method === 'string' ? r.method : '';
+  const rawUrl =
+    typeof r.originalUrl === 'string' && r.originalUrl.length > 0
+      ? r.originalUrl
+      : typeof r.url === 'string'
+        ? r.url
+        : '';
+  let path = '';
+  if (rawUrl) {
+    try {
+      path = redactUrl(rawUrl);
+    } catch {
+      path = '';
+    }
+  }
+  return { method, path };
+}
+
+/** 5xx 落 error 日志（只入服务端日志，不出网）；4xx 静默。日志失败不影响响应。 */
+function logServerError(req: unknown, status: number, code: string, err: unknown): void {
+  if (status < 500) return;
+  try {
+    const { method, path } = requestLogMeta(req);
+    logError('http_error', { method, path, status, code, ...errorToLogFields(err, true) });
+  } catch {
+    // 日志通道故障不得改变错误响应
+  }
+}
+
+export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   if (err instanceof ZodError) {
     const first = err.issues[0];
     sendError(res, 400, ErrorCode.VALIDATION_ERROR, `请求参数校验失败: ${first?.path.join('.') ?? ''} ${first?.message ?? ''}`.trim());
     return;
   }
   if (isAppError(err)) {
+    logServerError(req, err.status, err.code, err);
     sendError(res, err.status, err.code, err.message, err.details);
     return;
   }
-  // Unknown error: log shape only, never the raw error (may contain upstream payloads/keys).
+  // Unknown error: the response only carries the shape (name), never the raw message/stack;
+  // the full detail (errMessage/stack) goes to the server-side error log only.
   const name = err instanceof Error ? err.name : 'UnknownError';
+  logServerError(req, 500, ErrorCode.INTERNAL_ERROR, err);
   sendError(res, 500, ErrorCode.INTERNAL_ERROR, `服务内部错误 (${name})`);
 };
 

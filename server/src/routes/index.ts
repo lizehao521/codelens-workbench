@@ -6,7 +6,6 @@
 import { Router } from 'express';
 import { createAgentRoutes } from './agent.routes.js';
 import { createSessionsRoutes } from './sessions.routes.js';
-import { createArtifactsRoutes } from './artifacts.routes.js';
 import { createToolsRoutes } from './tools.routes.js';
 import { createMcpRoutes } from './mcp.routes.js';
 import { createProvidersRoutes } from './providers.routes.js';
@@ -26,14 +25,12 @@ import { createCheckpointsRoutes } from './checkpoints.routes.js';
 import { createSandboxGrantsRoutes } from './sandbox-grants.routes.js';
 import { createRunsRoutes } from './runs.routes.js';
 import { createPlanRoutes } from './plan.routes.js';
-import { createAnchorRoutes } from './anchors.routes.js';
 import { createProactiveRoutes } from './proactive.routes.js';
 import type { ProactiveServices } from '../services/proactive/proactive-wiring.js';
 import type { Db } from '../repositories/db.js';
 import type { AgentController } from '../controllers/agent.controller.js';
 import type { ApprovalController } from '../controllers/approval.controller.js';
 import type { SessionsController } from '../controllers/sessions.controller.js';
-import type { ArtifactsController } from '../controllers/artifacts.controller.js';
 import type { ToolsController } from '../controllers/tools.controller.js';
 import type { McpController } from '../controllers/mcp.controller.js';
 import type { ProvidersController } from '../controllers/providers.controller.js';
@@ -52,13 +49,11 @@ import type { CheckpointsController } from '../controllers/checkpoints.controlle
 import type { SandboxGrantsController } from '../controllers/sandbox-grants.controller.js';
 import type { RunsController } from '../controllers/runs.controller.js';
 import type { PlanController } from '../controllers/plan.controller.js';
-import type { AnchorController } from '../controllers/anchor.controller.js';
 
 export interface ApiRouterDeps {
   agent: AgentController;
   approvals: ApprovalController;
   sessions: SessionsController;
-  artifacts: ArtifactsController;
   tools: ToolsController;
   mcp: McpController;
   providers: ProvidersController;
@@ -77,7 +72,6 @@ export interface ApiRouterDeps {
   sandboxGrants: SandboxGrantsController;
   runs: RunsController;
   plans: PlanController;
-  anchors: AnchorController;
   /** 主动型（A 例行任务 / B 工作提案）：service 在 runtime 里装配，controller 在这里现建。 */
   proactive: ProactiveServices;
   db: Db;
@@ -91,7 +85,6 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   v1.use(createPlanRoutes({ plans: deps.plans }));
   v1.use(createAgentRoutes(deps.agent, deps.approvals));
   v1.use(createSessionsRoutes(deps.sessions));
-  v1.use(createArtifactsRoutes({ artifacts: deps.artifacts }));
   v1.use(createToolsRoutes(deps.tools));
   v1.use(createMcpRoutes(deps.mcp));
   v1.use(createProvidersRoutes(deps.providers));
@@ -112,7 +105,6 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   v1.use(createCheckpointsRoutes({ checkpoints: deps.checkpoints }));
   v1.use(createSandboxGrantsRoutes({ grants: deps.sandboxGrants }));
   v1.use(createRunsRoutes({ runs: deps.runs }));
-  v1.use('/anchors', createAnchorRoutes({ anchors: deps.anchors }));
   v1.use(createProactiveRoutes(deps.proactive));
   router.use('/v1', v1);
 

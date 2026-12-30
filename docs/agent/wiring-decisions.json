@@ -146,9 +146,8 @@
     {
       "file": "Artifacts API（P1-6）",
       "ledger_status": "已写未接线",
-      "disposition": "defer",
-      "evidence": "端点已实现但无客户端消费方；接线需先定前端产物查看面板（属新功能，另立单）",
-      "expiry": "2027-01-24"
+      "disposition": "retire",
+      "evidence": "批次 2.3 裁决裁撤：服务端 artifacts 只读 API（2 端点）、ArtifactsController/ArtifactService 已删除；无客户端消费方（静态扫描 + 人工复核）；保留策略层不受影响"
     },
     {
       "file": "UI 插件后端 API（5 端点）",

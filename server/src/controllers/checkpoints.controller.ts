@@ -1,12 +1,15 @@
 /**
  * Checkpoints controller — 工作区快照的只读视图与回滚入口。
  *
- * 两条端点：
- *  - GET  /checkpoints?sessionId=  → { enabled, checkpoints }
- *  - POST /checkpoints/:id/rollback → { enabled: true, report }
+ * 四个端点：
+ *  - GET  /checkpoints?sessionId=            → { enabled, checkpoints }
+ *  - POST /checkpoints/:id/rollback          → { enabled: true, report }
+ *  - GET  /checkpoints/runs/:runId           → run 级证据链
+ *  - POST /checkpoints/runs/:runId/rollback  → 撤销某 run 的快照
  *
- * 回滚是本能力的主要写操作，走双重闸门（顺序固定）：pin / getRun / rollbackRun
+ * 回滚是本能力的主要写操作，走双重闸门（顺序固定）：getRun / rollbackRun
  * 与 rollback 同构地先判能力开关：
+ *  （批次 2.3：POST /checkpoints/:id/pin 无消费者已裁撤；CheckpointService.pin 保留供保留策略。）
  *  1. 能力未启用              → 409 { enabled: false, error: { code: 'CAPABILITY_DISABLED', message, hint } }
  *  2. 未带显式确认头           → 400 { error: { code: 'CONFIRM_HEADER_REQUIRED', message } }
  *  3. 两闸都过 → 执行回滚 → 200 { enabled: true, report: { ok, restored[], failed[] } }
@@ -168,26 +171,5 @@ export class CheckpointsController {
       : undefined;
     const report = await this.service.restoreRun(runId, { step, files });
     res.json({ enabled: true, report });
-  }
-
-  /** POST /checkpoints/:id/pin → 重要节点永久保留（不进 20 run / 200 MB 淘汰）。 */
-  pin(req: Request, res: Response): void {
-    // R29-C3：与 rollback / rollbackRun / getRun 同构的能力闸门（未启用 → 409）。
-    // 旧实现没有这道闸：未启用时对一个不存在的 id 报 404 CHECKPOINT_NOT_FOUND，
-    // 把「能力没开」说成「快照不存在」；且未启用时不应改写保留位。
-    if (!this.service.enabled) {
-      res.status(409).json({ enabled: false, error: { code: 'CAPABILITY_DISABLED', message: 'CHECKPOINT_ENABLED 未开启', hint: '在 server/.env 设置 CHECKPOINT_ENABLED=1 后重启服务即可启用工作区快照' } });
-      return;
-    }
-    const id = typeof req.params.id === 'string' ? req.params.id : '';
-    this.assertCheckpointOwned(id, req);
-    const body = (req.body ?? {}) as { pinned?: unknown };
-    const pinned = body.pinned !== false;
-    const ok = this.service.pin(id, pinned);
-    if (!ok) {
-      res.status(404).json({ error: { code: 'CHECKPOINT_NOT_FOUND', message: `快照不存在: ${id}` } });
-      return;
-    }
-    res.json({ ok: true, pinned });
   }
 }

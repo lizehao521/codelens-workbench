@@ -14,7 +14,7 @@ import { config } from './config/env.js';
 import { adminExposureWarning } from './config/admin-token.js';
 import { createApiRouter } from './routes/index.js';
 import { createHealthRoutes } from './routes/health.routes.js';
-import { requestLogger } from './middlewares/request-log.js';
+import { requestIdMiddleware, requestLogger } from './middlewares/request-log.js';
 import { errorHandler, payloadTooLargeHandler, JSON_BODY_LIMIT } from './middlewares/error-handler.js';
 import { notFoundHandler } from './middlewares/not-found.js';
 import { agentConcurrency } from './middlewares/agent-concurrency.js';
@@ -81,6 +81,12 @@ export function createApp(options: AppOptions = {}): Express {
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
+  // 可观测性（批次 2.4）：必须最先建立 requestId 上下文，供下游日志与所有错误路径（含
+  // express.json / payloadTooLargeHandler 拒绝的请求）拿到 requestId。
+  app.use(requestIdMiddleware);
+  // 必须在 helmet/cors/body parser 之前：413/400（express.json 与 payloadTooLargeHandler 拒绝）
+  // 以及 CORS 预检也要经过 requestLogger，finish 才能计数/记日志。
+  app.use(requestLogger);
   app.use(helmet({ contentSecurityPolicy: { directives: CSP_DIRECTIVES } }));
 
   if (config.allowedOrigins.length > 0) {
@@ -92,7 +98,6 @@ export function createApp(options: AppOptions = {}): Express {
   // body parsing and reaches zod — a 21k-CJK-char message encodes past 64kb.
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
   app.use(payloadTooLargeHandler);
-  app.use(requestLogger);
 
   // Concurrency guard applies to the SSE stream only (per-IP, default 3).
   app.use('/api/v1/agent/stream', agentConcurrency);
@@ -125,7 +130,6 @@ export function createApp(options: AppOptions = {}): Express {
       agent: runtime.agentController,
       approvals: runtime.approvalController,
       sessions: runtime.sessionsController,
-      artifacts: runtime.artifactsController,
       tools: runtime.toolsController,
       mcp: runtime.mcpController,
       providers: runtime.providersController,
@@ -144,7 +148,6 @@ export function createApp(options: AppOptions = {}): Express {
       sandboxGrants: runtime.sandboxGrantsController,
       runs: runtime.runsController,
       plans: createPlanController(runtime.db),
-      anchors: runtime.anchorController,
       proactive: runtime.proactive,
       db: runtime.db,
     }),

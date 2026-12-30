@@ -1,4 +1,11 @@
-/** Health controller: process + db + mcp + sandbox status (spec 5 / §3.3.1). */
+/**
+ * Health controller: process + db + mcp + sandbox status (spec 5 / §3.3.1).
+ *
+ * 批次 2.4（可观测性）：响应顶层新增 `http` 字段（5xx 指标 + 事件循环延迟摘要）：
+ *   total / errors5xx / errors4xx / rate5xx(=errors5xx/total，total=0 时为 0) / maxDurationMs
+ *   / eventLoopDelayMs{meanMs,p99Ms,maxMs}。全部为有限非负数；读数故障时兜底全 0。
+ *   注意：`status` 仍只由 db/sandbox/fatals 决定，**不**因 5xx 指标而降级（避免自激抖动）。
+ */
 
 import type { Request, Response } from 'express';
 import { existsSync, statSync } from 'node:fs';
@@ -8,8 +15,27 @@ import { REQUIRED_TABLES, REQUIRED_TABLES_MATCH_EXPECTED } from '../repositories
 import { APP_VERSION } from '../config/version.js';
 import { probeSandboxWritable } from '../utils/sandbox-probe.js';
 import { getFatalStats } from '../utils/fatal-stats.js';
+import { getHttpMetrics } from '../utils/http-metrics.js';
 import type { McpManagerService } from '../services/mcp/mcp-manager.service.js';
 import { getGitCommit, getBuildHash } from '../utils/build-info.js';
+
+import type { HttpMetrics } from '../utils/http-metrics.js';
+
+/** 健康面暴露的 http 指标块读数兜底（批次 2.4）：每次返回新对象，避免共享对象被调用方改写。 */
+function zeroHttpMetrics(): HttpMetrics {
+  return {
+    total: 0,
+    errors5xx: 0,
+    errors4xx: 0,
+    rate5xx: 0,
+    maxDurationMs: 0,
+    eventLoopDelayMs: { meanMs: 0, p99Ms: 0, maxMs: 0 },
+  };
+}
+
+function finiteNonNegative(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
+}
 
 export class HealthController {
   constructor(
@@ -62,8 +88,10 @@ export class HealthController {
     // 「不退出」的全局兜底会把带毒进程留在运行态：这里把致命错误读数抬到健康面，
     // 只要发生过一次就降级为 degraded——否则 /api/health 会一直报 ok（见 utils/fatal-stats.ts）。
     const fatals = getFatalStats();
+    const http = this.httpMetrics();
     // A configured-but-unwritable sandbox is a real degradation; an unconfigured
     // one is a deployment choice and is not penalised here.
+    // 注意：http 指标只做观测，不参与 status 判定（5xx 占比升高不自动降级健康面）。
     const status =
       degraded || !dbOk || (sandboxConfigured && !sandboxWritable) || fatals.total > 0
         ? 'degraded'
@@ -81,6 +109,7 @@ export class HealthController {
       pid: process.pid,
       uptimeMs: Math.round(process.uptime() * 1000),
       fatals,
+      http,
       db: {
         ok: dbOk,
         walSizeBytes,
@@ -98,6 +127,28 @@ export class HealthController {
       },
       mcp: { connected: mcpHealth.healthy, configured: mcpHealth.servers },
     });
+  }
+
+  /** 批次 2.4：HTTP 指标读数；任何异常/非有限值都兜底为 0，绝不拖垮健康面。 */
+  private httpMetrics(): HttpMetrics {
+    try {
+      const m = getHttpMetrics();
+      const d = m.eventLoopDelayMs;
+      return {
+        total: finiteNonNegative(m.total),
+        errors5xx: finiteNonNegative(m.errors5xx),
+        errors4xx: finiteNonNegative(m.errors4xx),
+        rate5xx: finiteNonNegative(m.rate5xx),
+        maxDurationMs: finiteNonNegative(m.maxDurationMs),
+        eventLoopDelayMs: {
+          meanMs: finiteNonNegative(d?.meanMs),
+          p99Ms: finiteNonNegative(d?.p99Ms),
+          maxMs: finiteNonNegative(d?.maxMs),
+        },
+      };
+    } catch {
+      return zeroHttpMetrics();
+    }
   }
 
   private getToolCount(): number {

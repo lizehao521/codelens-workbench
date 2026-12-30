@@ -166,17 +166,6 @@ if (hasNestedUnboundedQuantifier(pattern)) {
  *   node -e "const r=/((a+))*$/;for(const n of [16,18,20,22]){const s='a'.repeat(n)+'!';const t=Date.now();r.test(s);console.log(n,Date.now()-t+'ms')}"
  *   NEW14 实测：16→13.58ms、18→7.73ms、20→35.30ms、22→120.78ms（每 +2 字符约 ×3.5）。
  */
-/**
- * 把任意字符串转成「只匹配它自身」的正则源。
- *
- * 存在的理由（NEW17 / 审查项 1.3）：`anchor.repository.ts` 曾把用户检索词直接塞进
- * `new RegExp(term)` —— 词里带 `(` 会让整个请求抛 `SyntaxError`，带 `(a|aa)+` 则是
- * ReDoS 注入点。**用户词只能当字面量**，所以给出这个共享工具，避免各处各自手写转义。
- */
-export function escapeRegExp(input: string): string {
-  return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 /*
  * ── 测试运行备注（NEW17 / 审查项 1.1：重叠分支 ReDoS）────────────────────────────
  * 测试目的：

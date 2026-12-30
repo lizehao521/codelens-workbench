@@ -787,31 +787,72 @@ components:
               type: string
               example: 审批令牌不匹配，该请求已被拒绝并记录异常审计
 
+    # 字段与 controllers/health.controller.ts 的 res.json({...}) 实际返回对齐。
     HealthResponse:
       type: object
-      required: [status, uptime, db, mcp]
+      required: [status, version, gitCommit, buildHash, toolCount, pid, uptimeMs, fatals, http, db, sandbox, mcp]
       properties:
-        status: { type: string, enum: [ok, degraded] }
-        uptime: { type: integer, description: 秒 }
+        status:
+          { type: string, enum: [ok, degraded], description: '仅由 db/sandbox/fatals 决定；http 指标不参与降级' }
         version: { type: string, example: '2.1.0' }
+        gitCommit: { type: string, example: '9f2c1ab', description: 短 git commit；不可用时为 unknown }
+        buildHash: { type: string, description: 构建哈希；无构建产物时退化为 gitCommit }
+        toolCount: { type: integer, description: 当前注册表工具数 }
+        pid: { type: integer, description: 进程 PID }
+        uptimeMs: { type: integer, description: 进程已运行毫秒数（process.uptime()*1000 四舍五入） }
+        # 批次 2.4（可观测性）：进程级致命错误计数（发生任一即健康面降级）。
+        fatals:
+          type: object
+          required: [uncaughtException, unhandledRejection, lastAt, total]
+          properties:
+            uncaughtException: { type: integer, description: uncaughtException 次数 }
+            unhandledRejection: { type: integer, description: unhandledRejection 次数 }
+            lastAt: { type: number, description: 最近一次致命错误时间戳（ms），未发生为 0 }
+            total: { type: integer, description: 致命错误总数（>0 时 status=degraded） }
+        # 批次 2.4（可观测性）：HTTP 5xx 指标 + 事件循环延迟摘要（只做观测，不参与 status 判定）。
+        http:
+          type: object
+          required: [total, errors5xx, errors4xx, rate5xx, maxDurationMs, eventLoopDelayMs]
+          properties:
+            total: { type: integer, description: 已记录请求总数 }
+            errors5xx: { type: integer, description: 5xx 响应数 }
+            errors4xx: { type: integer, description: 4xx 响应数 }
+            rate5xx: { type: number, description: '5xx 占比 = errors5xx / total；total=0 时为 0' }
+            maxDurationMs: { type: number, description: 最大请求耗时（ms） }
+            eventLoopDelayMs:
+              type: object
+              required: [meanMs, p99Ms, maxMs]
+              properties:
+                meanMs: { type: number, description: 事件循环延迟均值（ms） }
+                p99Ms: { type: number, description: 事件循环延迟 p99（ms） }
+                maxMs: { type: number, description: 事件循环延迟最大值（ms） }
         db:
           type: object
-          required: [ok]
+          required: [ok, walSizeBytes, tables, expectedTables, actualTables, tableDelta, missingTables, sizeBytes]
           properties:
-            ok: { type: boolean }
-            sizeBytes: { type: integer }
-            degraded: { type: boolean }
+            ok: { type: boolean, description: 必需表齐全且数量不少于期望值 }
+            sizeBytes: { type: integer, description: 主库文件字节数；探测失败为 0 }
+            walSizeBytes: { type: integer, description: WAL 文件（<db>-wal）字节数；不存在为 0 }
             tables: { type: integer, example: 7 }
-        mcp:
-          type: object
-          properties:
-            servers: { type: integer }
-            healthy: { type: integer }
+            expectedTables: { type: integer, description: EXPECTED_TABLE_COUNT }
+            actualTables: { type: integer, description: 实际表数（同 tables） }
+            tableDelta: { type: integer, description: 'actualTables - expectedTables' }
+            missingTables:
+              type: array
+              items: { type: string }
+              description: 缺失的必需表名；空数组表示齐全
         sandbox:
           type: object
+          required: [rootConfigured, writable]
           properties:
-            rootConfigured: { type: boolean }
-            writable: { type: boolean }
+            rootConfigured: { type: boolean, description: 是否配置了 sandbox 根目录（非空串） }
+            writable: { type: boolean, description: 真实写入探针结果 }
+        mcp:
+          type: object
+          required: [connected, configured]
+          properties:
+            connected: { type: integer, description: 当前健康（已连接）的 MCP server 数 = health().healthy }
+            configured: { type: integer, description: 已配置的 MCP server 数 = health().servers }
 
     ProviderCapabilitiesBlock:
       type: object

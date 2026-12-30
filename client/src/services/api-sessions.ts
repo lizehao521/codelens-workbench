@@ -1,7 +1,7 @@
 // 会话端点（自 api.ts 拆出；公开导出面不变）
 import type { SessionDetail, SessionListResponse, ServerSession } from '../types';
 import type { PatchSessionInput } from '@contracts/session';
-import { get, send, withQuery } from './api-http';
+import { get, request, send, withQuery } from './api-http';
 
 /** GET /api/v1/sessions —— 列表（带 X-Device-Token 时只返回本设备会话）
  * 片4：project 过滤（按归档分组拉取）。 */
@@ -80,4 +80,42 @@ export async function recoverSession(recoveryCode: string, deviceToken: string):
   deviceToken: string;
 }> {
   return send('/sessions/recover', { recoveryCode, deviceToken });
+}
+
+/** GET /api/v1/sessions/:id/export.md —— 会话执行记录导出为 Markdown（text/markdown，非 JSON） */
+export async function exportSessionMarkdown(
+  sessionId: string,
+  deviceToken?: string | null,
+): Promise<string> {
+  return request<string>(`/sessions/${encodeURIComponent(sessionId)}/export.md`, {
+    method: 'GET',
+    deviceToken,
+    responseType: 'text',
+  });
+}
+
+/** 单条消息的 token 用量明细（与 GET /api/v1/sessions/:id/usage 的 byMessage 对齐） */
+export interface SessionUsageByMessage {
+  id: string;
+  seq: number;
+  role: string;
+  promptTokens: number;
+  completionTokens: number;
+}
+
+/** 会话 token 用量对账视图：总量 + 按消息明细 */
+export interface SessionUsage {
+  sessionId: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  byMessage: SessionUsageByMessage[];
+}
+
+/** GET /api/v1/sessions/:id/usage —— token 用量对账（只读，精确统计） */
+export async function getSessionUsage(
+  sessionId: string,
+  deviceToken?: string | null,
+): Promise<SessionUsage> {
+  return get<SessionUsage>(`/sessions/${encodeURIComponent(sessionId)}/usage`, { deviceToken });
 }

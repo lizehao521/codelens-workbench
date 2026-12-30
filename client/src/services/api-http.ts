@@ -179,6 +179,8 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** 透传给 fetch 的 cache 模式（如 `'no-store'`）；不传则不设置该字段。 */
   cache?: RequestCache;
+  /** 成功响应体解析方式：默认 `'json'`；`'text'` 用于 Markdown 导出等非 JSON 响应。 */
+  responseType?: 'json' | 'text';
 }
 
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -238,7 +240,10 @@ export async function request<T>(path: string, opts?: RequestOptions): Promise<T
       }
       throw netErr;
     }
-    if (res.ok) return readJsonBody<T>(res);
+    if (res.ok) {
+      if (opts?.responseType === 'text') return (await res.text()) as T;
+      return readJsonBody<T>(res);
+    }
     if (shouldRetryResponse(res.status, attempt, maxRetries)) {
       discardBody(res);
       await sleep(baseDelayMs * 2 ** attempt);

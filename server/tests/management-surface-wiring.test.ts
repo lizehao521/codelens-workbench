@@ -54,8 +54,6 @@ const MANAGEMENT_SURFACES = [
  */
 const DATA_PLANE_BY_DESIGN = [
   'agent.routes.ts',
-  'anchors.routes.ts',
-  'artifacts.routes.ts',
   'capabilities.routes.ts',
   'health.routes.ts',
   'index.ts',

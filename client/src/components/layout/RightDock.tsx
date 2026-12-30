@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { RunInspector } from '../product/RunInspector';
 import { WorkProposalsSection } from '../product/WorkProposalsSection';
+import { SessionUsageSection } from '../product/SessionUsageSection';
+import { SessionPlansSection } from '../product/SessionPlansSection';
 import { PluginDock } from '../../plugins/PluginDock';
 import { listCheckpoints, listTraces, type CheckpointSummary, type TraceSummary } from '../../services/api';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -149,6 +151,8 @@ function CapabilityPanel() {
 
       <WorkProposalsSection />
       <CheckpointsSection sessionId={sessionId} />
+      <SessionUsageSection sessionId={sessionId} />
+      <SessionPlansSection sessionId={sessionId} />
       <TracesSection />
     </div>
   );
