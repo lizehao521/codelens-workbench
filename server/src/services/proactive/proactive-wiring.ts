@@ -7,7 +7,7 @@
  */
 
 import type { Db } from '../../repositories/db.js';
-import type { SessionRepository } from '../memory/session.repository.js';
+import type { SessionRepository } from '../../repositories/session.repository.js';
 import type { AgentLoopService } from '../agent/agent-loop.service.js';
 import { RoutineRepository } from '../../repositories/routine.repository.js';
 import { WorkProposalRepository } from '../../repositories/work-proposal.repository.js';

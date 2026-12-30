@@ -1,6 +1,6 @@
 /** Context manager (AC-09): L1 工具结果外置 / L2 九段摘要（75% 触发 + 保真自检）/ L2b 80% 硬限裁剪 / L3 保留最近 6 轮；P2-4：锚定式压缩，摘要落盘为 is_summary 并在后续 buildView 复用。 */
 
-import type { MessageRepository, MessageRow } from '../memory/message.repository.js';
+import type { MessageRepository, MessageRow } from '../../repositories/message.repository.js';
 import type { SseWriter } from './sse-writer.js';
 import { estimateMessagesTokens, estimateTextTokens, latestPromptUsage, occupancyRatio, applyContextBudget, CONTEXT_HARD_LIMIT } from './token-estimator.js';
 import { buildCompactionPrompt, checkFidelity } from './fidelity-checker.js';

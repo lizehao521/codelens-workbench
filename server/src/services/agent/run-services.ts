@@ -6,7 +6,7 @@
  * 生命周期与控制流，装配细节（审批去重、复核回写、上下文窗口来源）
  * 在这里集中，改装配不会再把 run() 顶过行数闸。
  */
-import type { MessageRepository } from '../memory/message.repository.js';
+import type { MessageRepository } from '../../repositories/message.repository.js';
 import type { OpenAICompatibleAdapter } from '../../providers/openai-compatible.adapter.js';
 import { ToolExecutor, type ExecutorDeps } from '../tools/executor.service.js';
 import { ApprovalDedupService } from './approval-dedup.service.js';

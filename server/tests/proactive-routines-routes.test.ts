@@ -71,7 +71,7 @@ describe('预算闸（硬闸 2）', () => {
   it('当天用量 ≥ 上限 → 不触发 + 记 lastSkipReason', async () => {
     const svc = makeService({ ROUTINE_DAILY_TOKEN_BUDGET: '100' });
     const created = svc.create({ title: 't', prompt: 'p', cron: '* * * * *' });
-    db.run('UPDATE routines SET nextRunAt = 1'); // 强制到期（真实时钟下 nextRunAt 在下一分钟）
+    db.run('UPDATE routines SET next_run_at = 1'); // 强制到期（真实时钟下 nextRunAt 在下一分钟）
     // 造出当天 120 token 的用量
     const session = sessions.create({ provider: 'openai', model: 'gpt-4o-mini' });
     messages.insert({ sessionId: session.id, role: 'assistant', content: 'x', tokens: 120 });
@@ -88,7 +88,7 @@ describe('预算闸（硬闸 2）', () => {
   it('上限 0 = 不限（有用量也照常触发）', async () => {
     const svc = makeService({ ROUTINE_DAILY_TOKEN_BUDGET: '0' });
     svc.create({ title: 't', prompt: 'p', cron: '* * * * *' });
-    db.run('UPDATE routines SET nextRunAt = 1');
+    db.run('UPDATE routines SET next_run_at = 1');
     const session = sessions.create({ provider: 'openai', model: 'gpt-4o-mini' });
     messages.insert({ sessionId: session.id, role: 'assistant', content: 'x', tokens: 999_999 });
     const result = await svc.tick();

@@ -6,7 +6,7 @@
  *   GET  /api/v1/rsi/proposals/:id    -> 读取提案制品（前端/Minis 查询）
  *
  * 存储位置：.self-upgrade/proposals/{id}.json
- * 复用 rsi-apply.routes.ts 中的 storeProposalArtifact 内部逻辑。
+ * 本模块为提案读写与 storeProposalArtifact 单一事实源（批次 2.6 收口）。
  */
 
 import { mkdirSync, writeFileSync, readFileSync, existsSync, appendFileSync } from 'node:fs';
@@ -21,6 +21,7 @@ const SERVER = fileURLToPath(new URL('../..', import.meta.url));
 const WORK = path.resolve(SERVER, '..', '.self-upgrade');
 const PROPOSALS_DIR = path.join(WORK, 'proposals');
 const LEDGER = path.join(WORK, 'ledger.jsonl');
+const PROPOSAL_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 
 const StoreProposalSchema = z.object({
   id: z.string().min(1).max(128),
@@ -81,7 +82,7 @@ export class RsiProposalsController {
   // GET /api/v1/rsi/proposals/:id - 读取提案制品
   getProposal(req: Request, res: Response): void {
     const id = req.params.id;
-    if (!id || id.length > 128) {
+    if (typeof id !== 'string' || !PROPOSAL_ID_RE.test(id)) {
       res.status(400).json({ error: { code: ErrorCode.VALIDATION_ERROR, message: '无效的 proposalId' } });
       return;
     }
@@ -97,13 +98,20 @@ export class RsiProposalsController {
       const proposal = JSON.parse(content);
       res.json(proposal);
     } catch (e) {
+      console.warn(
+        `[rsi-proposals] 读取提案失败 id=${id} path=${proposalPath}:`,
+        e instanceof Error ? e.message : String(e),
+      );
       res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: '读取提案失败' } });
     }
   }
 }
 
 // 导出内部函数供 rsi-apply.routes.ts 复用（避免循环依赖）
-export async function storeProposalArtifact(proposalId: string, artifact: unknown): Promise<void> {
+export async function storeProposalArtifact(proposalId: string, artifact: Record<string, unknown>): Promise<void> {
+  if (!PROPOSAL_ID_RE.test(proposalId)) {
+    throw new Error(`INVALID_PROPOSAL_ID: ${proposalId}`);
+  }
   mkdirSync(PROPOSALS_DIR, { recursive: true });
   const proposalPath = path.join(PROPOSALS_DIR, `${proposalId}.json`);
   writeFileSync(proposalPath, JSON.stringify(artifact, null, 2), 'utf8');

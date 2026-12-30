@@ -4,6 +4,7 @@
  * 状态机：pending → approved / rejected（approved 之后 run 完成可回写 done）。
  * 去重由 (source, title) 唯一索引兜底（service 侧先查后插，索引是硬闸）：
  * 重复扫描插不进来，被拒的条目也不会被下一轮扫描复活。
+ * 物理列 created_at / decided_at 为 snake_case，SELECT 用 AS 别名映射回 camelCase。
  */
 
 import type { Db } from './db.js';
@@ -28,7 +29,7 @@ export interface InsertProposalInput {
   createdAt: number;
 }
 
-const COLUMNS = 'id, title, why, source, status, createdAt, decidedAt';
+const COLUMNS = 'id, title, why, source, status, created_at AS createdAt, decided_at AS decidedAt';
 
 export class WorkProposalRepository {
   constructor(private readonly db: Db) {}
@@ -37,11 +38,11 @@ export class WorkProposalRepository {
   list(status: ProposalStatus | null = null): WorkProposalRow[] {
     if (status) {
       return this.db.all<WorkProposalRow>(
-        `SELECT ${COLUMNS} FROM work_proposals WHERE status = ? ORDER BY createdAt DESC, id ASC`,
+        `SELECT ${COLUMNS} FROM work_proposals WHERE status = ? ORDER BY created_at DESC, id ASC`,
         [status],
       );
     }
-    return this.db.all<WorkProposalRow>(`SELECT ${COLUMNS} FROM work_proposals ORDER BY createdAt DESC, id ASC`);
+    return this.db.all<WorkProposalRow>(`SELECT ${COLUMNS} FROM work_proposals ORDER BY created_at DESC, id ASC`);
   }
 
   get(id: string): WorkProposalRow | undefined {
@@ -62,7 +63,7 @@ export class WorkProposalRepository {
     if (this.existsBySourceTitle(input.source, input.title)) return undefined;
     try {
       this.db.run(
-        `INSERT INTO work_proposals (id, title, why, source, status, createdAt, decidedAt)
+        `INSERT INTO work_proposals (id, title, why, source, status, created_at, decided_at)
          VALUES (?, ?, ?, ?, 'pending', ?, NULL)`,
         [input.id, input.title, input.why, input.source, input.createdAt],
       );
@@ -76,7 +77,7 @@ export class WorkProposalRepository {
   /** 决策落库（approve / reject）；已是终态时不改动。 */
   decide(id: string, status: Exclude<ProposalStatus, 'pending'>, at: number): WorkProposalRow | undefined {
     this.db.run(
-      `UPDATE work_proposals SET status = ?, decidedAt = ? WHERE id = ? AND status = 'pending'`,
+      `UPDATE work_proposals SET status = ?, decided_at = ? WHERE id = ? AND status = 'pending'`,
       [status, at, id],
     );
     return this.get(id);
@@ -85,7 +86,7 @@ export class WorkProposalRepository {
   /** approve 后后台 run 收尾回写 done（不强求，失败忽略）。 */
   markDone(id: string, at: number): void {
     this.db.run(
-      `UPDATE work_proposals SET status = 'done', decidedAt = COALESCE(decidedAt, ?) WHERE id = ?`,
+      `UPDATE work_proposals SET status = 'done', decided_at = COALESCE(decided_at, ?) WHERE id = ?`,
       [at, id],
     );
   }
@@ -93,7 +94,7 @@ export class WorkProposalRepository {
   /** approve 发起 run 失败时回滚到 pending（否则提案会卡在已批准但没跑的状态）。 */
   reopen(id: string): WorkProposalRow | undefined {
     this.db.run(
-      `UPDATE work_proposals SET status = 'pending', decidedAt = NULL WHERE id = ? AND status = 'approved'`,
+      `UPDATE work_proposals SET status = 'pending', decided_at = NULL WHERE id = ? AND status = 'approved'`,
       [id],
     );
     return this.get(id);

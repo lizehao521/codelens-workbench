@@ -2,12 +2,12 @@
 
 import type { Request } from 'express';
 import type { JudgeService } from '../services/judge/judge.service.js';
-import type { SessionRepository } from '../services/memory/session.repository.js';
+import type { SessionRepository } from '../repositories/session.repository.js';
 import { assertSessionOwned, ownedSessionIds } from '../services/memory/session-access.js';
 import { AppError } from '../utils/errors.js';
 import { inspectUrl } from '../utils/ssrf-guard.js';
 
-export type { SessionRepository } from '../services/memory/session.repository.js';
+export type { SessionRepository } from '../repositories/session.repository.js';
 
 /** run 所属会话必须属于当前设备令牌；未注入 sessions 仓储时保持既有单测直构行为。 */
 export function assertRunOwned(sessions: SessionRepository | undefined, runSessionId: string, req: Request): void {

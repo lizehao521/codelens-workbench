@@ -241,7 +241,7 @@ describe('RoutineScheduler 心跳', () => {
     const slowService = new RoutineService({ repo, db, runner: slowRunner });
     slowService.create({ title: 't', prompt: 'p', cron: '* * * * *' });
     // 让 nextRunAt 立刻到期
-    db.run('UPDATE routines SET nextRunAt = 1');
+    db.run('UPDATE routines SET next_run_at = 1');
     const scheduler = new RoutineScheduler({ service: slowService, intervalMs: 5_000, env: {} });
     const first = scheduler.tickOnce();
     const second = await scheduler.tickOnce();

@@ -6,6 +6,8 @@
  *   GET    /proposals/:id       -> RsiProposalsController.getProposal
  *   GET    /reflection          -> RsiReflectionController.getReflection
  *   GET    /failed-runs         -> RsiReflectionController.getFailedRuns
+ *
+ * `GET /proposals/:id` 唯一路由归属（批次 2.6 移除 rsi-apply 重复注册）。
  */
 
 import { Router } from 'express';

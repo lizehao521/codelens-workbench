@@ -7,7 +7,7 @@
 import type { Request, Response } from 'express';
 import { listProviders } from '../providers/registry.js';
 import { capabilitiesFor, limitsFor } from '../providers/capabilities.js';
-import type { ProviderCapabilityRow } from '../services/memory/provider-capability.repository.js';
+import type { ProviderCapabilityRow } from '../repositories/provider-capability.repository.js';
 import type { ModelSyncService } from '../services/model-sync/model-sync.service.js';
 import type { ProviderModelRepository } from '../repositories/provider-model.repository.js';
 import type { ProbeStatus } from '../types/index.js';

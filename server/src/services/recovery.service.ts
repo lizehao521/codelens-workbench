@@ -9,7 +9,7 @@
  */
 
 import { randomInt, timingSafeEqual } from 'node:crypto';
-import type { SessionRepository, SessionRow } from './memory/session.repository.js';
+import type { SessionRepository, SessionRow } from '../repositories/session.repository.js';
 import { randomHex, sha256Hex } from '../utils/hash.js';
 import { AppError } from '../utils/errors.js';
 

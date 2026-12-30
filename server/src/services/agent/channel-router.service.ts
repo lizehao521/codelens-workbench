@@ -14,7 +14,7 @@ import type { OpenAICompatibleAdapter, ProbeOutcome } from '../../providers/open
 import { capabilitiesFor } from '../../providers/capabilities.js';
 import { getProvider } from '../../providers/registry.js';
 import type { ProviderCapabilities, ProviderModel, ProbeStatus } from '../../types/index.js';
-import type { ProviderCapabilityRepository } from '../memory/provider-capability.repository.js';
+import type { ProviderCapabilityRepository } from '../../repositories/provider-capability.repository.js';
 import type { ProviderModelRepository } from '../../repositories/provider-model.repository.js';
 
 import type { ChannelMode } from '../../types/contracts/session.js'; export type { ChannelMode };

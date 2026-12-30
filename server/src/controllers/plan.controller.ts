@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { Request, Response } from 'express';
 
 import { AppError } from '../utils/errors.js';
-import type { SessionRepository, SessionRow } from '../services/memory/session.repository.js';
+import type { SessionRepository, SessionRow } from '../repositories/session.repository.js';
 import { assertSessionOwned } from '../services/memory/session-access.js';
 import { PlanService, PlanInvalidTransitionError } from '../services/plan/plan.service.js';
 import type { PlanStatus } from '../repositories/plan.repository.js';

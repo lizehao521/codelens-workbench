@@ -13,7 +13,7 @@
  */
 
 import type { Db } from '../../repositories/db.js';
-import type { SessionRepository } from '../memory/session.repository.js';
+import type { SessionRepository } from '../../repositories/session.repository.js';
 import type { AgentLoopService } from '../agent/agent-loop.service.js';
 import { runHeadless } from '../agent/headless-run.service.js';
 import { resolveRunTarget } from './run-target.js';

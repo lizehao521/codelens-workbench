@@ -173,12 +173,13 @@ try {
 }
 
 // ── V5：单一 head（schema_migrations 编号序列）
-// 本仓库的迁移不是独立 .sql 目录，而是 schema.ts 单一入口及其分片模块内的编号序列。
-// 批次 2.5 拆分后：001 基础 DDL 在 `schema-ddl-*.ts`，002+ 增量步骤在 `schema-migration-steps-*.ts`，
-// 故 V5 合并读取 schema.ts 与这些迁移分片（去重排序），避免外提迁移后漏扫成全空假红。
+// 本仓库的迁移不是独立 .sql 目录，而是 schema.ts 单一入口及其 DDL 分片 + migrations/ 目录内的编号序列。
+// 批次 2.6 收口后：001 基础 DDL 在 `schema-ddl-*.ts`，002+ 内联迁移步骤在 `repositories/migrations/*.ts`，
+// 故 V5 合并读取 schema.ts、DDL 分片与 migrations 目录（去重排序），避免外提迁移后漏扫成全空假红。
 // 「分叉」在这里的等价定义：同一个编号被两条记录复用，或出现「新编号 ≤ 已应用最大编号」的回填。
 const schemaRel = 'server/src/repositories/schema.ts';
 const schemaDir = path.join(ROOT, 'server/src/repositories');
+const migrationsDir = path.join(schemaDir, 'migrations');
 if (!existsSync(path.join(ROOT, schemaRel))) {
   add('V5', 'FAIL', `${schemaRel} 不存在，无法断言迁移 head`);
 } else {
@@ -187,7 +188,13 @@ if (!existsSync(path.join(ROOT, schemaRel))) {
     .filter((n) => n !== 'schema.ts' && /^schema-(?:ddl|migration-steps)-[a-z0-9-]+\.ts$/.test(n))
     .sort()
     .map((n) => `server/src/repositories/${n}`);
-  const src = [schemaRel, ...shardRels].map((rel) => read(rel)).join('\n');
+  const migrationRels = existsSync(migrationsDir)
+    ? readdirSync(migrationsDir)
+      .filter((n) => n.endsWith('.ts') && !n.endsWith('.d.ts') && !n.endsWith('.test.ts'))
+      .sort()
+      .map((n) => `server/src/repositories/migrations/${n}`)
+    : [];
+  const src = [schemaRel, ...shardRels, ...migrationRels].map((rel) => read(rel)).join('\n');
   const names = [...src.matchAll(/VALUES \(\s*(\d+)\s*,\s*'(\d{3}-[a-z0-9-]+)'/g)];
   const ids = names.map((m) => m[2].split('-')[0]).sort();
   const vers = names.map((m) => Number(m[1])).sort((a, b) => a - b);

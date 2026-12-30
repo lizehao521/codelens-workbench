@@ -1,27 +1,20 @@
 /**
- * RSI Apply/Verify/Proposals Routes — Minis 侧写入/验收闭环的 HTTP 端点。
+ * RSI Apply/Verify Routes — Minis 侧写入/验收闭环的 HTTP 端点。
  *
  * 挂载点：/api/v1/rsi
  *   POST   /apply-patch     -> RsiApplyController.applyPatch
  *   POST   /verify          -> RsiVerifyController.verify
- *   GET    /proposals/:id   -> 查看提案详情（从共享存储读取）
+ *
+ * 提案读写端点（含 GET /proposals/:id）已统一收口到 rsi-proposals.routes.ts（批次 2.6）。
  */
 
 import { Router } from 'express';
 import type { RsiApplyController } from '../controllers/rsi-apply.controller.js';
 import type { RsiVerifyController } from '../controllers/rsi-verify.controller.js';
 import type { Db } from '../repositories/db.js';
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { managementGuard } from '../middlewares/management-guard.js';
 
-const SERVER = fileURLToPath(new URL('../..', import.meta.url));
-const WORK = path.resolve(SERVER, '..', '.self-upgrade');
-const PROPOSALS_DIR = path.join(WORK, 'proposals');
-
-/** 提案 id 的唯一合法形态：同时用于 HTTP 参数与内部写盘，两处必须同一判据。 */
-const PROPOSAL_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+export { storeProposalArtifact } from '../controllers/rsi-proposals.controller.js';
 
 /**
  * Minis 推送通道令牌（可选）。
@@ -65,54 +58,5 @@ export function createRsiApplyRoutes(
   // POST /api/v1/rsi/verify
   router.post('/verify', pushGuard, (req, res) => verifyController.verify(req, res));
 
-  // GET /api/v1/rsi/proposals/:id
-  router.get('/proposals/:id', (req, res) => {
-    const id = req.params.id;
-    // 路径参数会直接拼文件名：锚定安全字符集，拦目录穿越（../../x）
-    if (!id || !PROPOSAL_ID_RE.test(id)) {
-      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: '无效的 proposalId' } });
-      return;
-    }
-
-    const proposalPath = path.join(PROPOSALS_DIR, `${id}.json`);
-    if (!existsSync(proposalPath)) {
-      res.status(404).json({ error: { code: 'NOT_FOUND', message: `提案不存在：${id}` } });
-      return;
-    }
-
-    try {
-      const content = readFileSync(proposalPath, 'utf8');
-      const proposal = JSON.parse(content);
-      res.json(proposal);
-    } catch (error) {
-      // 对外仍只回一句通用话术（不给外部探路径/探格式），但把真实原因写进服务端日志：
-      // 原实现把 JSON 解析失败与读盘失败合并成同一句「读取提案失败」，排障时无从下手。
-      console.warn(
-        `[rsi-apply] 读取提案失败 id=${id} path=${proposalPath}:`,
-        error instanceof Error ? error.message : String(error),
-      );
-      res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: '读取提案失败' } });
-    }
-  });
-
   return router;
-}
-
-/**
- * 供 Minis 推送提案制品时调用的内部函数（不暴露为 HTTP 端点）。
- * 将提案完整制品写入 .self-upgrade/proposals/{id}.json
- */
-export async function storeProposalArtifact(
-  proposalId: string,
-  artifact: Record<string, unknown>
-): Promise<void> {
-  // 内部函数同样要锚定 id：它拼的是同一条 `${id}.json` 路径，
-  // 若只把校验放在 HTTP handler，内部调用方（推送落盘）就能把文件写到 proposals/ 之外。
-  if (!PROPOSAL_ID_RE.test(proposalId)) {
-    throw new Error(`INVALID_PROPOSAL_ID: ${proposalId}`);
-  }
-  const { mkdirSync, writeFileSync } = await import('node:fs');
-  mkdirSync(PROPOSALS_DIR, { recursive: true });
-  const proposalPath = path.join(PROPOSALS_DIR, `${proposalId}.json`);
-  writeFileSync(proposalPath, JSON.stringify(artifact, null, 2), 'utf8');
 }

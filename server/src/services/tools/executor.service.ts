@@ -8,8 +8,8 @@
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { ToolCallRow } from '../memory/tool-call.repository.js';
-import type { ToolResultRepository } from '../memory/tool-result.repository.js';
+import type { ToolCallRow } from '../../repositories/tool-call.repository.js';
+import type { ToolResultRepository } from '../../repositories/tool-result.repository.js';
 import type { EffectItem, EffectPreview, ReviewFacts, ReviewResult, ToolDefinition, ToolExecutionContext, ToolOutcome, RiskVerdict } from '../../types/tool.js';
 import type { SseWriter } from '../agent/sse-writer.js';
 import type { ApprovalService } from '../agent/approval.service.js';
@@ -33,7 +33,7 @@ export interface ExecuteItemInput {
   iteration: number;
 }
 export interface ExecutorDeps {
-  toolCalls: import('../memory/tool-call.repository.js').ToolCallRepository;
+  toolCalls: import('../../repositories/tool-call.repository.js').ToolCallRepository;
   toolResults: ToolResultRepository;
   approvals: ApprovalService;
   sse: SseWriter;
@@ -78,7 +78,7 @@ export interface ExecutionOutcome {
   callId: string;
   toolCallId: string;
   toolName: string;
-  status: import('../memory/tool-call.repository.js').ToolCallStatus;
+  status: import('../../repositories/tool-call.repository.js').ToolCallStatus;
   summary: string;
   observation: string;
   errorKind: string | null;

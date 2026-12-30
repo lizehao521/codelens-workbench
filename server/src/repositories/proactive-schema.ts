@@ -14,23 +14,21 @@
 /** 主动型两表的 DDL（插入到 SCHEMA_SQL 末尾）。 */
 export const PROACTIVE_SCHEMA_DDL = `
 -- ── A 例行任务（Routines）─────────────────────────────────────────────────────
--- 用户显式创建的定时触发器：到点（nextRunAt 到期 且 enabled=1）才创建一个新会话
+-- 用户显式创建的定时触发器：到点（next_run_at 到期 且 enabled=1）才创建一个新会话
 -- 并把 prompt 作为 user message 发起一次 agent run。表空 / 全 disabled = 零行为。
--- nextRunAt 由 service 用 cron 表达式递推写入；lastSkipReason 记录最近一次「到期但没跑」的原因（预算闸等）。
+-- next_run_at 由 service 用 cron 表达式递推写入；last_skip_reason 记录最近一次「到期但没跑」的原因（预算闸等）。
 CREATE TABLE IF NOT EXISTS routines (
   id             TEXT    PRIMARY KEY,
   title          TEXT    NOT NULL,
   prompt         TEXT    NOT NULL,
   cron           TEXT    NOT NULL,
   enabled        INTEGER NOT NULL DEFAULT 1,
-  lastRunAt      INTEGER,
-  nextRunAt      INTEGER,
-  lastSkipReason TEXT,
-  createdAt      INTEGER NOT NULL,
-  updatedAt      INTEGER NOT NULL
+  last_run_at      INTEGER,
+  next_run_at      INTEGER,
+  last_skip_reason TEXT,
+  created_at     INTEGER NOT NULL,
+  updated_at     INTEGER NOT NULL
 );
-
-CREATE INDEX IF NOT EXISTS idx_routines_due ON routines(enabled, nextRunAt);
 
 -- ── B 自生工作提案（Work Proposals）──────────────────────────────────────────
 -- 机会发现 → 待批。status 只走 pending → approved / rejected（→ done 由 approve 后的 run 回写）。
@@ -43,11 +41,10 @@ CREATE TABLE IF NOT EXISTS work_proposals (
   source     TEXT    NOT NULL,
   status     TEXT    NOT NULL DEFAULT 'pending'
                      CHECK (status IN ('pending', 'approved', 'rejected', 'done')),
-  createdAt  INTEGER NOT NULL,
-  decidedAt  INTEGER
+  created_at INTEGER NOT NULL,
+  decided_at INTEGER
 );
 
-CREATE INDEX IF NOT EXISTS idx_work_proposals_status ON work_proposals(status, createdAt DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_work_proposals_source_title ON work_proposals(source, title);
 `;
 
@@ -56,6 +53,25 @@ export interface ProactiveMigrationDb {
   exec(sql: string): void;
   get<T>(sql: string): T | undefined;
   run(sql: string, params: unknown[]): void;
+  all<T>(sql: string): T[];
+}
+
+/**
+ * 按表当前实际列名幂等补齐 idx_routines_due 与 idx_work_proposals_status。
+ * 索引不进 SCHEMA_SQL 模板：避免 bootstrap 先跑 DDL 时老 camelCase 表缺索引导致解析 next_run_at 失败。
+ * 021（重命名前）与 023（重命名后）共用此 helper，因此同时兼容 camelCase 与 snake_case。
+ */
+export function ensureProactiveIndexes(db: ProactiveMigrationDb): void {
+  const cols = db.all<{ name: string }>('PRAGMA table_info(routines)');
+  if (cols.length > 0) {
+    const nextCol = cols.some((c) => c.name === 'next_run_at') ? 'next_run_at' : 'nextRunAt';
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_routines_due ON routines(enabled, ${nextCol})`);
+  }
+  const pcols = db.all<{ name: string }>('PRAGMA table_info(work_proposals)');
+  if (pcols.length > 0) {
+    const createdCol = pcols.some((c) => c.name === 'created_at') ? 'created_at' : 'createdAt';
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_work_proposals_status ON work_proposals(status, ${createdCol} DESC)`);
+  }
 }
 
 /**
@@ -64,9 +80,9 @@ export interface ProactiveMigrationDb {
  * 旧库升上来后不会漏（并且老用户库空表 → 零行为，见共同硬闸 3）。
  * @returns 本次新应用了 version=21 则返回 [21]，否则空数组。
  */
+// 021 先于 023 执行：ensureProactiveIndexes 按当前列名自适应建索引，023 重命名后再次保证索引。
 export function applyProactiveMigration(db: ProactiveMigrationDb): number[] {
-  db.exec('CREATE INDEX IF NOT EXISTS idx_routines_due ON routines(enabled, nextRunAt)');
-  db.exec('CREATE INDEX IF NOT EXISTS idx_work_proposals_status ON work_proposals(status, createdAt DESC)');
+  ensureProactiveIndexes(db);
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS uq_work_proposals_source_title ON work_proposals(source, title)');
   const v21 = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM schema_migrations WHERE version = 21');
   if ((v21?.n ?? 0) === 0) {

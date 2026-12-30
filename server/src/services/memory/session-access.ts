@@ -9,7 +9,7 @@
 import type { Request } from 'express';
 import { AppError } from '../../utils/errors.js';
 import { sha256Hex } from '../../utils/hash.js';
-import type { SessionRepository, SessionRow } from './session.repository.js';
+import type { SessionRepository, SessionRow } from '../../repositories/session.repository.js';
 
 /** 请求头 `X-Device-Token` 的哈希；缺失/空白返回 null。 */
 export function deviceTokenHashOf(req: Request): string | null {

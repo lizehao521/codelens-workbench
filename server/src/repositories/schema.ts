@@ -1,9 +1,9 @@
 /**
  * Schema DDL — single source of truth（对外单一入口 facade）。
  *
- * 纯 SQL DDL 拆在 schema-ddl-core.ts / schema-ddl-extra.ts；增量迁移步骤拆在
- * schema-migration-steps-a.ts / schema-migration-steps-b.ts，由
- * schema-migration-runner.ts 按原顺序编排。本模块继续导出同一份 SCHEMA_SQL
+ * 纯 SQL DDL 拆在 schema-ddl-core.ts / schema-ddl-extra.ts；增量迁移收口在
+ * migrations/ 目录的顺序数组（MIGRATIONS），由 schema-migration-runner.ts
+ * 按原顺序遍历执行。本模块继续导出同一份 SCHEMA_SQL
  * 字符串、同一个 applyMigrations 函数引用与 EXPECTED_TABLE_COUNT，
  * 「DB 与审阅文档同源、不可漂移」的不变量仍由这里的 SCHEMA_SQL 保证。
  * 单一口径入口仍为 schema.ts 的 SCHEMA_SQL；DDL 分片为纯 SQL 片段，改动须保持拼接字节与同步注记。

@@ -5,8 +5,8 @@
 
 import type { Request, Response } from 'express';
 import { AppError } from '../utils/errors.js';
-import type { SessionRepository, SessionRow } from '../services/memory/session.repository.js'; import type { MessageRepository } from '../services/memory/message.repository.js';
-import type { ToolCallRepository } from '../services/memory/tool-call.repository.js'; import type { ApprovalRepository } from '../services/memory/approval.repository.js';
+import type { SessionRepository, SessionRow } from '../repositories/session.repository.js'; import type { MessageRepository } from '../repositories/message.repository.js';
+import type { ToolCallRepository } from '../repositories/tool-call.repository.js'; import type { ApprovalRepository } from '../repositories/approval.repository.js';
 import type { ChannelRouter } from '../services/agent/channel-router.service.js';
 import type { RecoveryService } from '../services/recovery.service.js';
 import { generateRecoveryCode, recoveryCodeHash } from '../services/recovery.service.js';

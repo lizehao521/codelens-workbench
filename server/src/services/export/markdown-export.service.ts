@@ -16,9 +16,9 @@
  *    philosophy: one bad field must not 500 the whole export).
  */
 
-import type { MessageRow } from '../memory/message.repository.js';
-import type { SessionRow } from '../memory/session.repository.js';
-import type { ToolCallRow } from '../memory/tool-call.repository.js';
+import type { MessageRow } from '../../repositories/message.repository.js';
+import type { SessionRow } from '../../repositories/session.repository.js';
+import type { ToolCallRow } from '../../repositories/tool-call.repository.js';
 
 /** Per-block (message content / tool args / tool result) character cap. */
 export const MAX_BLOCK_CHARS = 8_000;

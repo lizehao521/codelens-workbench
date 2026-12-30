@@ -37,7 +37,7 @@ import {
   CheckpointNotFoundError,
   type CheckpointService,
 } from '../services/tx/checkpoint.service.js';
-import type { SessionRepository } from '../services/memory/session.repository.js';
+import type { SessionRepository } from '../repositories/session.repository.js';
 import { assertSessionOwned, ownedSessionIds } from '../services/memory/session-access.js';
 
 /** 回滚确认头：值必须严格等于它，否则视为未确认。 */

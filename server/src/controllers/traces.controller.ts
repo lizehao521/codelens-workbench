@@ -13,7 +13,7 @@
 
 import type { Request, Response } from 'express';
 import type { TraceService } from '../services/observability/trace.service.js';
-import type { SessionRepository } from '../services/memory/session.repository.js';
+import type { SessionRepository } from '../repositories/session.repository.js';
 import { assertSessionOwned, ownedSessionIds } from '../services/memory/session-access.js';
 import { parseShadowVerdict } from '../services/observability/shadow-verdict.parser.js';
 

@@ -17,8 +17,8 @@
 import { sha256Hex, safeEqualHex } from '../../utils/hash.js';
 import { APPROVAL_TTL_MS, issueApprovalToken, verifyApprovalToken } from '../../utils/hmac.js';
 import { argsDigest } from '../../utils/digest.js';
-import type { ApprovalRepository, ApprovalRow } from '../memory/approval.repository.js';
-import type { ToolCallRepository, ToolCallRow } from '../memory/tool-call.repository.js';
+import type { ApprovalRepository, ApprovalRow } from '../../repositories/approval.repository.js';
+import type { ToolCallRepository, ToolCallRow } from '../../repositories/tool-call.repository.js';
 import type { ToolRegistry } from '../tools/registry.service.js';
 import type { SseWriter } from './sse-writer.js';
 import { runGateway, type GatewayContext } from '../tools/security-gateway.js';

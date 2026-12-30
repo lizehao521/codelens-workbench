@@ -12,7 +12,7 @@
  * - keywords：逐词检索 + 上层合并（次数 ≤ maxKeywords），避免自然语言消息整句零命中。
  */
 
-import type { SearchHit, SessionRepository } from '../memory/session.repository.js';
+import type { SearchHit, SessionRepository } from '../../repositories/session.repository.js';
 import { consolidateRecall } from '../memory/recall-consolidation.js';
 import { selectRetained, type MemoryRecord } from '../memory/retention-policy.js';
 import {
