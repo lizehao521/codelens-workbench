@@ -1126,7 +1126,9 @@
     "client/tests/device-scope-client.test.ts": "184509fa5cf1c5b89724ab6ef386fdd6a1d54ee87a54b40be761c2c154aa368a",
     "tests/device-scope.test.ts": "e774cd91640a0f6faeabd0e3953877d6a43aa35e9d6e713396dbfa6380f30105",
     "tests/checkpoint-gates.test.ts": "d2e0ce37c23cedaea1eb0904ebcd5aef0a9006d12a864ddd67469169a848110e",
-    "tests/session-controller-slim.test.ts": "0d722b9687ffd47452316e896bf4b015c0231fc40f02c5a1d06b7da268f7deea"
+    "tests/session-controller-slim.test.ts": "0d722b9687ffd47452316e896bf4b015c0231fc40f02c5a1d06b7da268f7deea",
+    "client/tests/redaction-parity.test.ts": "c805f04ba6b3cee029ae322ac499975ca787e02ba9654167811e7f51d2f95f8d",
+    "tests/redaction-patterns.test.ts": "e34001b3efb795737f2df088e8469ceb6d4b35b990c21cd6f6487ebf495f8ad9"
   },
   "preexistingDirty": [
     "src/services/agent/react-parser.ts",
