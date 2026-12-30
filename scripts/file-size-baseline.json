@@ -165,10 +165,6 @@
       "ceiling": 399
     },
     {
-      "file": "server/src/repositories/schema.ts",
-      "ceiling": 800
-    },
-    {
       "file": "server/src/runtime.ts",
       "ceiling": 534
     },
@@ -282,7 +278,7 @@
     },
     {
       "file": "server/src/services/tx/checkpoint.service.ts",
-      "ceiling": 1437
+      "ceiling": 915
     },
     {
       "file": "server/src/tools/builtin/expression-parser.ts",

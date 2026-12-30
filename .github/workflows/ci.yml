@@ -232,9 +232,10 @@ jobs:
           sarif_file: review-report/cross-review.sarif
           category: cross-review
 
-      - name: 棘轮与一致性闸（file-size / arch-drift / eval-config）
+      - name: 棘轮与一致性闸（file-size / code-shape / arch-drift / eval-config）
         run: |
           node scripts/check-file-size.mjs
+          node scripts/check-code-shape.mjs
           node scripts/check-arch-drift.mjs
           node scripts/check-eval-config.mjs
 

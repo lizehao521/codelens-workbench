@@ -19,7 +19,7 @@
  * 用法：node scripts/check-version-ssot.mjs [--json]
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -173,14 +173,21 @@ try {
 }
 
 // ── V5：单一 head（schema_migrations 编号序列）
-// 本仓库的迁移不是独立 .sql 目录，而是 schema.ts 内 applyMigrations 的编号序列（002..022）。
+// 本仓库的迁移不是独立 .sql 目录，而是 schema.ts 单一入口及其分片模块内的编号序列。
+// 批次 2.5 拆分后：001 基础 DDL 在 `schema-ddl-*.ts`，002+ 增量步骤在 `schema-migration-steps-*.ts`，
+// 故 V5 合并读取 schema.ts 与这些迁移分片（去重排序），避免外提迁移后漏扫成全空假红。
 // 「分叉」在这里的等价定义：同一个编号被两条记录复用，或出现「新编号 ≤ 已应用最大编号」的回填。
 const schemaRel = 'server/src/repositories/schema.ts';
+const schemaDir = path.join(ROOT, 'server/src/repositories');
 if (!existsSync(path.join(ROOT, schemaRel))) {
   add('V5', 'FAIL', `${schemaRel} 不存在，无法断言迁移 head`);
 } else {
   // 迁移名形如 `002-judge-deep-parent-run`，写入 schema_migrations(version, name)
-  const src = read(schemaRel);
+  const shardRels = readdirSync(schemaDir)
+    .filter((n) => n !== 'schema.ts' && /^schema-(?:ddl|migration-steps)-[a-z0-9-]+\.ts$/.test(n))
+    .sort()
+    .map((n) => `server/src/repositories/${n}`);
+  const src = [schemaRel, ...shardRels].map((rel) => read(rel)).join('\n');
   const names = [...src.matchAll(/VALUES \(\s*(\d+)\s*,\s*'(\d{3}-[a-z0-9-]+)'/g)];
   const ids = names.map((m) => m[2].split('-')[0]).sort();
   const vers = names.map((m) => Number(m[1])).sort((a, b) => a - b);

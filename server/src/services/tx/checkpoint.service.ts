@@ -85,7 +85,7 @@
  *   那一侧管的是**捕获范围**（谁会被自动快照），本节管的是**回滚语义**
  *   （能还原什么、不能还原什么）。同一句话抄两遍，两处就会各自漂移 ——
  *   这正是本轮反复在消灭的那类问题。各管各的，边界事实一致但表述不共用。
- *   （能力目录那一侧的口径以它的 detail 为准；本节的机制说明以本文件为准。）
+ *   （能力目录口径以其 detail 为准；本文件保留服务入口与捕获/回滚编排，路径与差异恢复原语在 checkpoint-path-utils.ts / checkpoint-diff-utils.ts。）
  *
  * 【三】为什么沙箱探针文件（`.health-probe-*.tmp`）可能被拍进快照，且不修
  *
@@ -107,26 +107,36 @@
  *         正常回滚需求将无法满足。
  */
 
-import {
-  copyFile, lstat, mkdir, readFile, readdir, realpath, rm, stat, unlink,
-} from 'node:fs/promises';
+import { lstat, mkdir, readdir, realpath, rm, stat } from 'node:fs/promises';
 // Dirent / Stats 是**类型**，它们由 node:fs 声明（node:fs/promises 只在运行时导出函数，
 // 不重新导出这两个类型）；从 promises 里 import type 会直接编译失败。
 import type { Dirent, Stats } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import type { Db } from '../../repositories/db.js';
 import { CheckpointRepository } from '../../repositories/checkpoint.repository.js';
 import { AppError } from '../../utils/errors.js';
 import { prefixedId } from '../../utils/hash.js';
-import { lineDiff, renderUnified } from '../../tools/builtin/text-diff.tool.js';
 import { orderSnapshotsForRestore } from './checkpoint-restore-order.js';
 import { resolveRetentionLimits, pruneLimit } from './checkpoint-retention.js';
 import {
   ensureBlobRoot, recordCapture, removeBlobDir, storeCandidate,
   type CaptureCandidate, type CaptureState,
 } from './checkpoint-capture.js';
-import { bump, buildLabel, DEFAULT_LABEL, isCredentialPath, sha256File, skippedReport, toPosix } from './checkpoint-util.js';
+import { bump, DEFAULT_LABEL, sha256File, toPosix } from './checkpoint-util.js';
+import {
+  CheckpointDisabledError, CheckpointNotFoundError, CheckpointPathError,
+} from './checkpoint-errors.js';
+import {
+  defaultBlobRoot, buildFileFilter, isInside, resolveExplicitPath, safeRealpath,
+} from './checkpoint-path-utils.js';
+import {
+  buildAfterDiffForEntry, buildCreatedDiff, deleteCreatedFiles,
+  parseDiffs, parseManifest, restoreManifestEntries,
+} from './checkpoint-diff-utils.js';
+
+export {
+  CheckpointDisabledError, CheckpointNotFoundError, CheckpointPathError, CheckpointManifestError,
+} from './checkpoint-errors.js';
 
 /**
  * 快照清单条目：DB 只存这些，不存正文。
@@ -253,41 +263,8 @@ export interface CheckpointServiceOptions {
   blobRoot?: string;
 }
 
-/** 能力未启用。code 稳定，调用方据此决定「跳过」还是「报错」。 */
-export class CheckpointDisabledError extends AppError {
-  constructor(message = 'CHECKPOINT_DISABLED: CHECKPOINT_ENABLED 未开启') {
-    super('CHECKPOINT_DISABLED', message, 409);
-    this.name = 'CheckpointDisabledError';
-  }
-}
-
-/** 快照 id 不存在。 */
-export class CheckpointNotFoundError extends AppError {
-  constructor(id: string) {
-    super('CHECKPOINT_NOT_FOUND', `快照不存在: ${id}`, 404);
-    this.name = 'CheckpointNotFoundError';
-  }
-}
-
-/** 路径逃逸（`..` 穿越 / 绝对路径 / 指向工作区外的符号链接）。 */
-export class CheckpointPathError extends AppError {
-  constructor(message: string) {
-    super('CHECKPOINT_PATH_ESCAPE', message, 400);
-    this.name = 'CheckpointPathError';
-  }
-}
-
-/** 清单损坏（DB 里的 manifest_json 解析不出来）。 */
-export class CheckpointManifestError extends AppError {
-  constructor(message = '快照清单不是合法 JSON') {
-    super('CHECKPOINT_MANIFEST_INVALID', message, 500);
-    this.name = 'CheckpointManifestError';
-  }
-}
-
 /** 一律跳过的目录名（任意层级）。 */
 const SKIP_DIR_NAMES = new Set(['node_modules']);
-
 export class CheckpointService {
   readonly repo: CheckpointRepository;
   private readonly sandboxRoot: string;
@@ -934,373 +911,4 @@ export class CheckpointService {
     // 即使判定之后软链被换成别的目标，复制到的仍是判定时那个区内文件。
     return real;
   }
-}
-
-/**
- * 解析调用方点名的路径。
- *  - `..` 穿越 / 空路径 → 抛 CheckpointPathError；
- *  - **绝对路径（R127-C1，与 R120-C2/R124-C1 根解析同族）**：落在工作区根之内 →
- *    接受（path.resolve 已把盘符大小写/分隔符归一）；越出根 → 按真实原因拒绝。
- *    原实现一律抛「只接受相对路径」，把区外/区内两种情形混成同一条误导信息，
- *    导致区内绝对路径的写前快照被无谓拒绝（本轮回滚点缺失）。
- */
-function resolveExplicitPath(rootAbs: string, raw: string): string {
-  if (typeof raw !== 'string' || raw.trim() === '') {
-    throw new CheckpointPathError('文件路径不能为空');
-  }
-  const rel = raw.trim();
-  if (path.isAbsolute(rel) || /^[a-zA-Z]:[\\/]/.test(rel) || rel.startsWith('\\\\')) {
-    const abs = path.resolve(rel);
-    if (!isInside(path.resolve(rootAbs), abs)) {
-      throw new CheckpointPathError(`绝对路径越出工作区，已拒绝: ${rel}`);
-    }
-    return abs;
-  }
-  const parts = rel.split(/[\\/]+/).filter((p) => p !== '' && p !== '.');
-  if (parts.some((p) => p === '..')) {
-    throw new CheckpointPathError(`路径不允许包含 ".." 段: ${rel}`);
-  }
-  if (parts.length === 0) {
-    throw new CheckpointPathError(`路径不能为空: ${rel}`);
-  }
-  const abs = path.resolve(rootAbs, ...parts);
-  if (!isInside(path.resolve(rootAbs), abs)) {
-    throw new CheckpointPathError(`路径越出工作区: ${rel}`);
-  }
-  return abs;
-}
-
-/**
- * 解析回滚的写入目标。
- *  - relPath 含 `..` → 拒绝；
- *  - 最近的**已存在**祖先目录 realpath 必须落在工作区内（防软链目录越界）；
- *  - 目标本身若是软链，先删掉再写（否则写穿软链会写到工作区外）。
- *
- * 返回的是**解析后**的父目录 + 文件名：写入落在已确认安全的父目录下，
- * 避免「判定之后父目录被换成软链」的 TOCTOU 窗口。
- */
-async function resolveWriteTarget(rootAbs: string, realRoot: string, relPath: string): Promise<string> {
-  if (typeof relPath !== 'string' || relPath.trim() === '') {
-    throw new CheckpointPathError('清单条目路径为空');
-  }
-  const parts = relPath.split(/[\\/]+/).filter((p) => p !== '' && p !== '.');
-  if (parts.some((p) => p === '..')) {
-    throw new CheckpointPathError(`路径不允许包含 ".." 段: ${relPath}`);
-  }
-  if (parts.length === 0) {
-    throw new CheckpointPathError(`路径不能为空: ${relPath}`);
-  }
-  const target = path.resolve(rootAbs, ...parts);
-  if (!isInside(path.resolve(rootAbs), target)) {
-    throw new CheckpointPathError(`路径越出工作区: ${relPath}`);
-  }
-
-  // 目标本身是软链 → 先删，否则写穿软链会写到工作区外。
-  // 必须在任何提前 return 之前做，否则「写穿软链」这条防护会被绕过。
-  const lst = await lstat(target).catch((err) => { console.debug('[checkpoint] lstat 失败，按非软链处理:', String(err)); return null; });
-  if (lst?.isSymbolicLink()) {
-    await unlink(target);
-  }
-
-  // 祖先目录 realpath 校验：防止 `工作区/link -> /etc` 这种「目录软链越界」。
-  let ancestor = path.dirname(target);
-  while (!(await pathExists(ancestor))) {
-    const parent = path.dirname(ancestor);
-    if (parent === ancestor) break;
-    ancestor = parent;
-  }
-  if (await pathExists(ancestor)) {
-    const realAncestor = await safeRealpath(ancestor);
-    // 祖先可能就是工作区根本身（目标直接位于根下），这种情况必须放行。
-    if (realAncestor !== realRoot && !isInside(realRoot, realAncestor)) {
-      throw new CheckpointPathError(`写入目标越出工作区: ${relPath}`);
-    }
-    // 写入落在**解析后**的父目录下：判定后父目录被换成软链也写不到区外。
-    const suffix = path.relative(ancestor, target);
-    return path.join(realAncestor, suffix);
-  }
-
-  return target;
-}
-
-/** 解析落库的 diff_json；损坏/缺失一律当空（不影响撤销主流程）。 */
-function parseDiffs(raw: string | null): RunFileDiff[] {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as RunFileDiff[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-/** 解析 DB 里的清单；损坏即抛错（静默当成空清单会让回滚「假装成功」）。 */
-function parseManifest(raw: string): CheckpointManifestEntry[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    throw new CheckpointManifestError('快照清单不是合法 JSON');
-  }
-  if (!Array.isArray(parsed)) {
-    throw new CheckpointManifestError('快照清单格式错误：应为数组');
-  }
-  const out: CheckpointManifestEntry[] = [];
-  for (const item of parsed) {
-    if (!item || typeof item !== 'object') continue;
-    const e = item as Partial<CheckpointManifestEntry>;
-    if (typeof e.relPath !== 'string' || typeof e.sha256 !== 'string') continue;
-    if (typeof e.blobPath !== 'string' || typeof e.size !== 'number') continue;
-    out.push({ relPath: e.relPath, sha256: e.sha256, size: e.size, blobPath: e.blobPath });
-  }
-  return out;
-}
-
-/** 路径是否位于 root 之内（严格：root 自身不算「在内」）。 */
-function isInside(root: string, target: string): boolean {
-  const rel = path.relative(path.resolve(root), path.resolve(target));
-  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return false;
-  return true;
-}
-
-/** realpath 失败时退回原路径（目标可能尚不存在）。 */
-async function safeRealpath(p: string): Promise<string> {
-  try {
-    return await realpath(p);
-  } catch {
-    return path.resolve(p);
-  }
-}
-
-/** 路径是否存在（异步版 exists）。 */
-async function pathExists(p: string): Promise<boolean> {
-  try {
-    await stat(p);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * 默认快照正文目录：<db 同级>/checkpoints。
- * 内存库（:memory:）没有同级目录 → 落到系统临时目录（此时 DB 本身也是临时的）。
- */
-function defaultBlobRoot(db: Db): string {
-  let location: string | null = null;
-  try {
-    location = db.raw.location();
-  } catch {
-    location = null;
-  }
-  if (location && location !== ':memory:') {
-    return path.join(path.dirname(path.resolve(location)), 'checkpoints');
-  }
-  return path.join(os.tmpdir(), 'codelens-checkpoints');
-}
-
-/** 回滚 / 回填共用的文件过滤集合（`opts.files` 非空才生效；路径统一 POSIX 归一）。 */
-function buildFileFilter(files: string[] | undefined): Set<string> | null {
-  if (!files || files.length === 0) return null;
-  return new Set(files.map((f) => toPosix(f).replace(/\\/g, '/')));
-}
-
-/** 读文件；不存在/不可读返回 null（回填 diff 时 before 缺失是正常状态）。 */
-async function readFileOrNull(file: string): Promise<Buffer | null> {
-  try {
-    return await readFile(file);
-  } catch {
-    return null;
-  }
-}
-
-/** stat；不存在返回 null。 */
-async function statOrNull(file: string): Promise<Stats | null> {
-  try {
-    return await stat(file);
-  } catch {
-    return null;
-  }
-}
-
-/** 二进制或超大文件（>512KB）判定：不做行级 diff（含 NUL 字节或超阈值）。 */
-function isBinaryOrLarge(buf: Buffer | null): boolean {
-  if (!buf) return false;
-  return buf.includes(0) || buf.length > 512 * 1024;
-}
-
-/** 行级 diff 渲染（二进制/大文件直接给占位文本；普通文本截到 8000 字符）。 */
-function renderEntryDiff(beforeBuf: Buffer | null, afterBuf: Buffer | null): { added: number; removed: number; diff: string } {
-  if (isBinaryOrLarge(beforeBuf) || isBinaryOrLarge(afterBuf)) {
-    return { added: 0, removed: 0, diff: '[二进制或大文件：未做行级 diff]' };
-  }
-  const left = beforeBuf ? beforeBuf.toString('utf8').split('\n') : [];
-  const right = afterBuf ? afterBuf.toString('utf8').split('\n') : [];
-  const rendered = renderUnified(lineDiff(left, right), 3);
-  return { added: rendered.additions, removed: rendered.deletions, diff: rendered.text.slice(0, 8000) };
-}
-
-/** 回滚：撤销本 run 通过 create 新建的文件（仅删内容仍等于记录 after sha 的；其余记 kept）。 */
-async function deleteCreatedFiles(
-  rootAbs: string,
-  realRoot: string,
-  diffs: RunFileDiff[],
-  filter: Set<string> | null,
-): Promise<{ deleted: string[]; kept: string[] }> {
-  const deleted: string[] = [];
-  const kept: string[] = [];
-  for (const file of diffs) {
-    if (file.operation !== 'create' || !file.afterSha256) continue;
-    if (filter && !filter.has(file.path)) continue;
-    const relPath = file.path;
-    try {
-      const target = await resolveExplicitPath(rootAbs, relPath);
-      const real = await realpath(target);
-      if (!isInside(realRoot, real)) throw new CheckpointPathError(`删除目标越出工作区: ${relPath}`);
-      const lst = await lstat(target);
-      if (!lst.isFile()) {
-        kept.push(relPath);
-        continue;
-      }
-      const digest = await sha256File(target);
-      if (digest !== file.afterSha256) {
-        kept.push(relPath);
-        continue;
-      }
-      await unlink(target);
-      deleted.push(relPath);
-    } catch {
-      // 文件已不存在 → 无需删除（也不记 kept：撤销目标状态已满足）。
-      // 其余异常一律按「保留」处理，绝不静默删除。
-      if (await pathExists(path.resolve(rootAbs, ...relPath.split('/')))) kept.push(relPath);
-    }
-  }
-  return { deleted, kept };
-}
-
-/** 回滚：把清单里的每个文件写回快照内容（写回后逐个 sha256 校验；单文件失败不中断）。 */
-async function restoreManifestEntries(
-  rootAbs: string,
-  realRoot: string,
-  blobRoot: string,
-  manifest: CheckpointManifestEntry[],
-): Promise<{ restored: string[]; failed: string[] }> {
-  const restored: string[] = [];
-  const failed: string[] = [];
-  for (const entry of manifest) {
-    const relPath = entry.relPath;
-    try {
-      const target = await resolveWriteTarget(rootAbs, realRoot, relPath);
-      const blobAbs = path.join(blobRoot, ...entry.blobPath.split('/'));
-      if (!isInside(blobRoot, blobAbs)) {
-        throw new CheckpointPathError(`快照正文路径越界: ${entry.blobPath}`);
-      }
-      await mkdir(path.dirname(target), { recursive: true });
-      await copyFile(blobAbs, target);
-      // 写回后校验：正文被篡改/拷贝出错都必须被看见，不能报「成功」。
-      const digest = await sha256File(target);
-      if (digest !== entry.sha256) {
-        throw new Error(`写回后 sha256 校验失败: ${relPath}`);
-      }
-      restored.push(relPath);
-    } catch {
-      // 单文件失败不中断整批：其余文件照常回滚。
-      failed.push(relPath);
-    }
-  }
-  return { restored, failed };
-}
-
-interface AfterDiffResult {
-  diff: RunFileDiff;
-  afterEntry: CheckpointManifestEntry | null;
-}
-
-/** 回填：对 before 清单里的一个文件计算 after sha256 + 行级 diff（文件被删则 after 为 null）。 */
-async function buildAfterDiffForEntry(
-  entry: CheckpointManifestEntry,
-  rootAbs: string,
-  blobRoot: string,
-): Promise<AfterDiffResult | null> {
-  const abs = path.join(rootAbs, ...entry.relPath.split('/'));
-  if (!isInside(rootAbs, abs)) return null;
-
-  const beforeAbs = path.join(blobRoot, ...entry.blobPath.split('/'));
-  const beforeBuf = await readFileOrNull(beforeAbs);
-  const afterStat = await statOrNull(abs);
-  let afterBuf: Buffer | null = null;
-  let afterSha: string | null = null;
-  let afterBytes: number | null = null;
-  let afterEntry: CheckpointManifestEntry | null = null;
-  if (afterStat?.isFile()) {
-    try {
-      const buf = await readFile(abs);
-      const sha = await sha256File(abs);
-      afterBuf = buf;
-      afterSha = sha;
-      afterBytes = afterStat.size;
-      afterEntry = { relPath: entry.relPath, sha256: sha, size: afterBytes, blobPath: '' };
-    } catch {
-      afterBuf = null;
-    }
-  }
-
-  const rendered = renderEntryDiff(beforeBuf, afterBuf);
-  return {
-    afterEntry,
-    diff: {
-      path: entry.relPath,
-      operation: 'write',
-      beforeSha256: entry.sha256,
-      afterSha256: afterSha,
-      beforeBytes: entry.size,
-      afterBytes,
-      added: rendered.added,
-      removed: rendered.removed,
-      diff: rendered.diff,
-    },
-  };
-}
-
-/** 回填：新建文件（create）——before 为空、after 为实际落盘内容；不存在/不可读返回 null。 */
-async function buildCreatedDiff(
-  relPath: string,
-  rootAbs: string,
-  before: CheckpointManifestEntry[],
-  diffs: RunFileDiff[],
-): Promise<{ diff: RunFileDiff; afterEntry: CheckpointManifestEntry } | null> {
-  if (isCredentialPath(relPath)) return null;
-  if (before.some((entry) => entry.relPath === relPath)) return null;
-  if (diffs.some((d) => d.path === relPath)) return null;
-  const abs = path.join(rootAbs, ...relPath.split('/'));
-  if (!isInside(rootAbs, abs)) return null;
-
-  const afterStat = await statOrNull(abs);
-  if (!afterStat?.isFile()) return null;
-
-  let afterBuf: Buffer | null = null;
-  let afterSha: string;
-  try {
-    afterBuf = await readFile(abs);
-    afterSha = await sha256File(abs);
-  } catch {
-    return null;
-  }
-  const afterEntry: CheckpointManifestEntry = { relPath, sha256: afterSha, size: afterStat.size, blobPath: '' };
-
-  const rendered = renderEntryDiff(null, afterBuf);
-  return {
-    afterEntry,
-    diff: {
-      path: relPath,
-      operation: 'create',
-      beforeSha256: null,
-      beforeBytes: null,
-      afterSha256: afterSha,
-      afterBytes: afterStat.size,
-      added: rendered.added,
-      removed: 0,
-      diff: rendered.diff,
-    },
-  };
 }

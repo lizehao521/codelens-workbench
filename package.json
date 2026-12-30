@@ -18,6 +18,7 @@
     "check:self-upgrade-staged": "node scripts/check-self-upgrade-staged.mjs",
     "check:config": "node scripts/check-eval-config.mjs",
     "check:arch-drift": "node scripts/check-arch-drift.mjs",
+    "check:code-shape": "node scripts/check-code-shape.mjs",
     "check:env-docs": "node scripts/assert-env-docs.mjs",
     "changelog": "node scripts/gen-changelog.mjs --write",
     "changelog:release": "node scripts/gen-changelog.mjs --release",
