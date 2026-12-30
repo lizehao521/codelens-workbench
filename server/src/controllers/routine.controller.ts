@@ -6,7 +6,28 @@
  */
 
 import type { Request, Response } from 'express';
+import { z } from 'zod';
 import type { RoutineService } from '../services/routine/routine.service.js';
+import { AppError } from '../utils/errors.js';
+
+const EnabledSchema = z.union([
+  z.boolean(),
+  z.enum(['true', 'false']).transform((v) => v === 'true'),
+]);
+
+const CreateRoutineSchema = z.object({
+  title: z.string().min(1),
+  prompt: z.string().min(1),
+  cron: z.string().min(1),
+  enabled: EnabledSchema.optional(),
+}).strict();
+
+const PatchRoutineSchema = z.object({
+  title: z.string().min(1).optional(),
+  prompt: z.string().min(1).optional(),
+  cron: z.string().min(1).optional(),
+  enabled: EnabledSchema.optional(),
+}).strict().refine((v) => Object.keys(v).length > 0, '至少提供一个字段');
 
 export class RoutineController {
   constructor(private readonly service: RoutineService) {}
@@ -21,28 +42,24 @@ export class RoutineController {
     res.json(this.service.budget());
   }
 
-  /** POST /api/v1/routines —— 新建（cron 非法 400）。 */
+  /** POST /api/v1/routines —— 新建（shape 与 cron 非法均 400）。 */
   create(req: Request, res: Response): void {
-    const body = (req.body ?? {}) as Record<string, unknown>;
+    const parsed = CreateRoutineSchema.safeParse(req.body ?? {});
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', '例程参数不合法', 400);
     const routine = this.service.create({
-      title: String(body.title ?? ''),
-      prompt: String(body.prompt ?? ''),
-      cron: String(body.cron ?? ''),
-      enabled: body.enabled === undefined ? true : body.enabled === true || body.enabled === 'true',
+      title: parsed.data.title,
+      prompt: parsed.data.prompt,
+      cron: parsed.data.cron,
+      enabled: parsed.data.enabled ?? true,
     });
     res.status(201).json({ routine });
   }
 
   /** PATCH /api/v1/routines/:id —— 改 title/prompt/cron/enabled。 */
   patch(req: Request, res: Response): void {
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const routine = this.service.update(String(req.params.id ?? ''), {
-      title: body.title === undefined ? undefined : String(body.title),
-      prompt: body.prompt === undefined ? undefined : String(body.prompt),
-      cron: body.cron === undefined ? undefined : String(body.cron),
-      enabled:
-        body.enabled === undefined ? undefined : body.enabled === true || body.enabled === 'true',
-    });
+    const parsed = PatchRoutineSchema.safeParse(req.body ?? {});
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', '例程参数不合法', 400);
+    const routine = this.service.update(String(req.params.id ?? ''), parsed.data);
     res.json({ routine });
   }
 

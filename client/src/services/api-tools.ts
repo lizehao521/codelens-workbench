@@ -1,6 +1,7 @@
 // 工具注册表与审批端点（自 api.ts 拆出；公开导出面不变）
 import type { ApprovalSubmitRequest, ToolDefinitionPublic } from '../types';
 import { get, send } from './api-http';
+import { currentDeviceToken } from '../lib/device-store';
 
 /** GET /api/v1/tools —— 双轨名 + 风险分组 */
 export async function listTools(): Promise<{
@@ -11,8 +12,8 @@ export async function listTools(): Promise<{
 }
 
 /** PATCH /api/v1/tools/:name —— 启用 / 禁用 */
-export async function patchTool(name: string, enabled: boolean): Promise<{ name: string; enabled: boolean }> {
-  return send(`/tools/${encodeURIComponent(name)}`, { enabled }, 'PATCH');
+export async function patchTool(name: string, enabled: boolean, deviceToken?: string | null): Promise<{ name: string; enabled: boolean }> {
+  return send(`/tools/${encodeURIComponent(name)}`, { enabled }, 'PATCH', deviceToken ?? currentDeviceToken());
 }
 
 // ── 审批（独立端点，不走 SSE 同流） ─────────────────────────

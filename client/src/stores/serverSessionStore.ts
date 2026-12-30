@@ -10,7 +10,7 @@ import {
   createSession,
   deleteSession,
   getSessionDetail,
-  listSessions,
+  listSessionsForTokens,
   patchSession,
 } from '../services/api';
 import { ApiError } from '../services/api-http';
@@ -75,15 +75,12 @@ async function loadListAction(set: StoreSet, get: StoreGet): Promise<void> {
   const token = loadDeviceToken(activeId);
   set({ listLoading: true, lastError: null, deviceToken: token });
   try {
-    // BUG-8：服务端列表按单一令牌哈希过滤，方案 A 时期每会话独立令牌会让
-    // 一次查询只剩 1 个会话（实测：刷新后侧栏只剩当前会话）。聚合本设备全部
-    // 已知令牌（_legacy + 每会话映射，见 device-store.loadAllDeviceTokens）
-    // 逐个查询、按 id 去重合并，侧栏才能看到本设备名下的全部会话。
+    // BUG-8 / F-10：一次请求透传本设备全部已知令牌（_legacy + 每会话映射，
+    // 见 device-store.loadAllDeviceTokens），由服务端按 X-Device-Tokens 聚合，
+    // 替代原先 N 次串行扇出；本地仍按 id 去重并按 updatedAt 降序。
+    const data = await listSessionsForTokens(loadAllDeviceTokens());
     const merged = new Map<string, ServerSession>();
-    for (const t of loadAllDeviceTokens()) {
-      const data = await listSessions(t);
-      for (const s of data.items) merged.set(s.id, s);
-    }
+    for (const s of data.items) merged.set(s.id, s);
     const items = [...merged.values()].sort((a, b) => b.updatedAt - a.updatedAt);
     set({ sessions: items, listLoading: false });
     const active = get().activeSessionId;

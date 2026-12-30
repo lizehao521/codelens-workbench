@@ -18,9 +18,7 @@ import { ADMIN_TOKEN_HEADER, getAdminToken } from './admin-token';
 
 export { NetworkError } from './api-network';
 export type { NetworkErrorCode, RetryOptions } from './api-network';
-
 export const BASE = '/api/v1';
-
 /**
  * 拼查询串：跳过 undefined 与空串，返回带 `?` 的后缀（无参数时原样返回 path）。
  *
@@ -42,7 +40,6 @@ export function withQuery(
   const suffix = qs.toString();
   return suffix ? `${path}?${suffix}` : path;
 }
-
 export class ApiError extends Error {
   code: string;
   status: number;
@@ -102,7 +99,6 @@ export function redactSecrets<T>(value: T): T {
   }
   return value;
 }
-
 export async function parseErrorResponse(res: Response): Promise<ApiError> {
   try {
     const raw = (await res.json()) as {
@@ -129,7 +125,6 @@ export async function parseErrorResponse(res: Response): Promise<ApiError> {
     return new ApiError(`HTTP_${res.status}`, `请求失败（HTTP ${res.status}）`, res.status);
   }
 }
-
 /** D5：fetch 无超时会让 UI 在挂起请求上永久等待；统一 60s 上限（导出类慢请求可按需外提）。 */
 export const REQUEST_TIMEOUT_MS = 60_000;
 
@@ -163,6 +158,8 @@ export interface RequestOptions {
   body?: unknown;
   /** 真值时带 `X-Device-Token`（空串不发，与旧 `send` 一致）。 */
   deviceToken?: string | null;
+  /** 多设备令牌：单次请求带 `X-Device-Tokens`（去重、最多 32 个，不覆盖显式同名头）。 */
+  deviceTokens?: readonly string[];
   /**
    * 管理面令牌覆盖：不传时取 getAdminToken()（sessionStorage/内存）；
    * 传 null/'' 表示本次不带；传字符串表示本次覆盖。
@@ -192,7 +189,10 @@ const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 function buildAttemptHeaders(opts?: RequestOptions): Record<string, string> {
   const headers: Record<string, string> = { ...(opts?.headers ?? {}) };
   const hasHeader = (name: string) => Object.keys(headers).some((k) => k.toLowerCase() === name);
-  if (opts?.deviceToken) headers['X-Device-Token'] = opts.deviceToken;
+  if (opts?.deviceToken && !hasHeader('x-device-token')) headers['X-Device-Token'] = opts.deviceToken;
+  // 去重后截断到 32，与服务端 MAX_DEVICE_TOKENS 对齐，防止第 33 个会话静默丢失
+  const multiTokens = [...new Set(opts?.deviceTokens?.filter(Boolean) ?? [])].slice(0, 32);
+  if (multiTokens.length > 0 && !hasHeader('x-device-tokens')) headers['X-Device-Tokens'] = JSON.stringify(multiTokens);
   if (opts?.body !== undefined && !hasHeader('content-type')) headers['Content-Type'] = 'application/json';
   const adminHeaderKey = ADMIN_TOKEN_HEADER.toLowerCase();
   for (const key of Object.keys(headers)) if (key.toLowerCase() === adminHeaderKey) delete headers[key];
@@ -253,8 +253,8 @@ export async function request<T>(path: string, opts?: RequestOptions): Promise<T
   }
 }
 
-export async function get<T>(path: string, opts?: { timeoutMs?: number; deviceToken?: string | null }): Promise<T> {
-  return request<T>(path, { method: 'GET', timeoutMs: opts?.timeoutMs, deviceToken: opts?.deviceToken });
+export async function get<T>(path: string, opts?: { timeoutMs?: number; deviceToken?: string | null; deviceTokens?: readonly string[] }): Promise<T> {
+  return request<T>(path, { method: 'GET', timeoutMs: opts?.timeoutMs, deviceToken: opts?.deviceToken, deviceTokens: opts?.deviceTokens });
 }
 
 export async function send<T>(path: string, body?: unknown, method = 'POST', deviceToken?: string | null, opts?: { timeoutMs?: number }): Promise<T> {

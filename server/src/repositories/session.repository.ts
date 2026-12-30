@@ -106,17 +106,17 @@ export class SessionRepository {
     return this.db.get<SessionRow>('SELECT * FROM sessions WHERE id = ?', [id]);
   }
 
-  /**
-   * Lists sessions, optionally filtered by device token hash.
-   * null token = 内部无过滤（仅 RecoveryService.recover 用于按恢复码全表扫描）；
-   * REST 层的设备过滤在 SessionsController.list 强制（AUDIT-018 fail-closed）。
-   */
-  list(limit: number, offset: number, deviceTokenHash?: string | null, project?: string | null): { items: SessionRow[]; total: number } {
+  /** Lists sessions by device token hash(es); null = 内部无过滤（RecoveryService.recover 全表扫描）。 */
+  list(limit: number, offset: number, deviceTokenHash?: string | readonly string[] | null, project?: string | null): { items: SessionRow[]; total: number } {
     const conditions: string[] = [];
     const params: Array<string | number> = [];
-    if (deviceTokenHash) {
-      conditions.push('device_token_hash = ?');
-      params.push(deviceTokenHash);
+    const hashes = Array.isArray(deviceTokenHash)
+      ? deviceTokenHash
+      : deviceTokenHash ? [deviceTokenHash] : null;
+    if (hashes !== null) {
+      if (hashes.length === 0) return { items: [], total: 0 };
+      conditions.push(`device_token_hash IN (${hashes.map(() => '?').join(', ')})`);
+      params.push(...hashes);
     }
     if (project) {
       conditions.push('project = ?');
@@ -129,6 +129,11 @@ export class SessionRepository {
       [...params, limit, offset],
     );
     return { items, total: totalRow?.n ?? 0 };
+  }
+
+  /** 多设备令牌单次查询（F-10）：空数组 fail-closed 空集，绝不退化成全表查询。 */
+  listByDeviceTokenHashes(limit: number, offset: number, hashes: readonly string[], project?: string | null): { items: SessionRow[]; total: number } {
+    return this.list(limit, offset, hashes, project);
   }
 
   /** 某设备令牌哈希名下的会话 id 列表（只读枚举面过滤用）。 */
@@ -229,7 +234,7 @@ export class SessionRepository {
    * 摘要命中优先于正文命中（知识沉淀的结论比流水账更值得召回）；同会话只取最佳片段。
    * 失败/空结果返回空数组，绝不抛错（检索是增强项，不是链路依赖）。
    */
-  search(query: string, deviceTokenHash: string | null, limit = 10): SearchHit[] {
+  search(query: string, deviceTokenHash: string | readonly string[] | null, limit = 10): SearchHit[] {
     return searchSessions(this.db, query, deviceTokenHash, limit);
   }
 

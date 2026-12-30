@@ -91,6 +91,11 @@ export function loadAllDeviceTokens(): string[] {
   return [...seen];
 }
 
+/** F-07：当前设备令牌（优先 active/_legacy，再兜底首个每会话映射，覆盖恢复流程）。 */
+export function currentDeviceToken(): string | null {
+  return loadDeviceToken() ?? loadAllDeviceTokens()[0] ?? null;
+}
+
 /** 清除本机全部设备令牌（每会话映射 + legacy 兜底）。 */
 export function clearDeviceTokens(): void {
   try {

@@ -7,15 +7,19 @@
  *   POST /api/v1/proposals/:id/reject  → 拒绝（不再出现）
  *
  * generate 与 /:id/approve 是两件不同的事：扫描只产待批条目，**永不自动执行**（硬闸 1）。
- * 信任边界同 /api/v1/agent/stream，不挂 managementGuard（理由见 routines.routes.ts）。
+ * 信任边界（F-07）：deviceScope —— 有效设备令牌 ∨ 有效管理令牌/回环（理由见 routines.routes.ts）；
+ * 非回环且无有效凭据一律 403 MANAGEMENT_FORBIDDEN。`runs.routes.ts` 由并发流负责，本批不触碰。
  */
 
 import { Router } from 'express';
+import type { RequestHandler } from 'express';
 import type { WorkProposalController } from '../controllers/work-proposal.controller.js';
 import { asyncHandler } from '../utils/async-handler.js';
+import { deviceScope } from '../services/memory/session-access.js';
 
-export function createProposalsRoutes(controller: WorkProposalController): Router {
+export function createProposalsRoutes(controller: WorkProposalController, scope: RequestHandler = deviceScope()): Router {
   const router = Router();
+  router.use(scope);
   router.get('/proposals', (req, res) => controller.list(req, res));
   router.post('/proposals/generate', (req, res) => controller.generate(req, res));
   // R16-C1（P-01）：approve 是异步的，统一经 asyncHandler 包装。

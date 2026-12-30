@@ -6,6 +6,7 @@
  */
 
 import { get, send, withQuery } from './api-http';
+import { currentDeviceToken } from '../lib/device-store';
 
 export interface PolicyThresholdChange {
   key: string;
@@ -51,8 +52,8 @@ export async function getPolicyVersions(limit = 20): Promise<PolicyVersionsRespo
 }
 
 /** POST /api/v1/policy/rollback —— 回滚到指定版本（追加式，可再回滚回来）。 */
-export async function rollbackPolicy(version: number): Promise<{ rolledBackTo: number; currentVersion: number }> {
-  return send<{ rolledBackTo: number; currentVersion: number }>('/policy/rollback', { version });
+export async function rollbackPolicy(version: number, deviceToken?: string | null): Promise<{ rolledBackTo: number; currentVersion: number }> {
+  return send<{ rolledBackTo: number; currentVersion: number }>('/policy/rollback', { version }, 'POST', deviceToken ?? currentDeviceToken());
 }
 
 /** E3：该版本是否由回滚动作产生（source_judgment 机械标记 rollback:from-vX-to-vY）。 */

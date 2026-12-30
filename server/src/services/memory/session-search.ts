@@ -6,7 +6,8 @@
  *
  * 口径要点（沿用原实现，未改语义）：
  * - 转义 LIKE 通配符与 ESCAPE 字符本身（红蓝对抗 FIX：[%_\\] 三字符）；
- * - INSTR 用原始词定位片段、LIKE 用转义模式过滤，7 占位符对应 7 参数；
+ * - INSTR 用原始词定位片段、LIKE 用转义模式过滤，n 个设备令牌哈希时为
+ *   `5 + 2n` 个占位符对应 `5 + 2n` 个参数（单令牌时 7）；
  * - 摘要命中优先于正文命中，同会话只取最佳片段；
  * - 失败/空结果返回空数组且留痕，绝不抛错（检索是增强项，非链路依赖）。
  *
@@ -23,11 +24,15 @@ import type { SearchHit } from './session.repository.js';
 export function searchSessions(
   db: Db,
   query: string,
-  deviceTokenHash: string | null,
+  deviceTokenHash: string | readonly string[] | null,
   limit: number,
 ): SearchHit[] {
   const q = query.trim();
-  if (!q || !deviceTokenHash) return [];
+  const hashes = Array.isArray(deviceTokenHash)
+    ? deviceTokenHash
+    : deviceTokenHash ? [deviceTokenHash] : [];
+  if (!q || hashes.length === 0) return [];
+  const inClause = `s.device_token_hash IN (${hashes.map(() => '?').join(', ')})`;
   const like = `%${q.replace(/[%_\\]/g, (m) => '\\' + m)}%`;
   try {
     const rows = db.all<{
@@ -40,14 +45,14 @@ export function searchSessions(
                  SUBSTR(s.summary, MAX(1, INSTR(LOWER(s.summary), LOWER(?)) - 40), 160) AS snippet,
                  0 AS rank, 0 AS hit_at
             FROM sessions s
-           WHERE s.device_token_hash = ? AND s.summary IS NOT NULL AND s.summary LIKE ? ESCAPE '\\'
+           WHERE ${inClause} AND s.summary IS NOT NULL AND s.summary LIKE ? ESCAPE '\\'
           UNION ALL
           SELECT s.id AS session_id, s.title, s.project, s.updated_at,
                  'message' AS source,
                  SUBSTR(m.content, MAX(1, INSTR(LOWER(m.content), LOWER(?)) - 40), 160) AS snippet,
                  1 AS rank, m.created_at AS hit_at
             FROM messages m JOIN sessions s ON s.id = m.session_id
-           WHERE s.device_token_hash = ? AND m.role IN ('user', 'assistant') AND m.content LIKE ? ESCAPE '\\'
+           WHERE ${inClause} AND m.role IN ('user', 'assistant') AND m.content LIKE ? ESCAPE '\\'
         ),
         best AS (
           SELECT hits.*,
@@ -59,7 +64,7 @@ export function searchSessions(
          WHERE rn = 1
          ORDER BY rank ASC, updated_at DESC
          LIMIT ?`,
-      [q, deviceTokenHash, like, q, deviceTokenHash, like, limit],
+      [q, ...hashes, like, q, ...hashes, like, limit],
     );
     const seen = new Set<string>();
     const hits: SearchHit[] = [];

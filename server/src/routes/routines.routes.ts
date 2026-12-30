@@ -8,17 +8,21 @@
  *   DELETE /api/v1/routines/:id        → 删除
  *   POST   /api/v1/routines/:id/run    → 立刻触发一次（受预算闸约束）
  *
- * 信任边界与 /api/v1/agent/stream 相同（能访问端口的人本来就能发起 run），
- * 因此不额外挂 managementGuard —— 否则反代部署下设置页会静默 403。
+ * 信任边界（F-07）：deviceScope —— 有效设备令牌 ∨ 有效管理令牌/回环；
+ * 非回环且无有效凭据一律 403 MANAGEMENT_FORBIDDEN（原「与 /agent/stream 同信任边界」已升级）。
+ * 第二参数可注入自定义 scope（测试用，默认 deviceScope()）；`runs.routes.ts` 由并发流负责，本批不触碰。
  * 注意 '/routines/budget' 必须注册在 '/routines/:id' 之前，否则 :id 会把 'budget' 吃掉。
  */
 
 import { Router } from 'express';
+import type { RequestHandler } from 'express';
 import type { RoutineController } from '../controllers/routine.controller.js';
 import { asyncHandler } from '../utils/async-handler.js';
+import { deviceScope } from '../services/memory/session-access.js';
 
-export function createRoutinesRoutes(controller: RoutineController): Router {
+export function createRoutinesRoutes(controller: RoutineController, scope: RequestHandler = deviceScope()): Router {
   const router = Router();
+  router.use(scope);
   router.get('/routines/budget', (req, res) => controller.budget(req, res));
   router.get('/routines', (req, res) => controller.list(req, res));
   router.post('/routines', (req, res) => controller.create(req, res));

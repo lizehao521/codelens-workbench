@@ -12,7 +12,7 @@ import type { RecoveryService } from '../services/recovery.service.js';
 import { generateRecoveryCode, recoveryCodeHash } from '../services/recovery.service.js';
 import { randomBytes } from 'node:crypto';
 import { sha256Hex } from '../utils/hash.js';
-import { assertSessionOwned } from '../services/memory/session-access.js';
+import { assertSessionOwned, deviceTokenHashesOf, DEVICE_TOKEN_RE } from '../services/memory/session-access.js';
 import { exportFilename, renderSessionMarkdown } from '../services/export/markdown-export.service.js';
 import { CreateSessionSchema, PatchSessionSchema, RecoverSessionSchema, SessionIdParamSchema, SessionListQuerySchema } from '../validators/session.schema.js';
 import { PATCH_SESSION_FIELDS } from '../types/contracts/session.js';
@@ -47,13 +47,6 @@ function safeParseSummary(value: string | null): { at: number; text: string } | 
   }
 }
 
-/**
- * 设备令牌格式白名单：`dt_` 前缀 + 16..64 位十六进制（create() 签发 24 位、
- * recover() 签发 32 位，均在此范围）。BUG-8 方案 B 在 create() 复用请求头
- * 令牌前先过此校验，避免把任意杂串（如 "undefined"/"null"）绑定为设备令牌。
- */
-const DEVICE_TOKEN_RE = /^dt_[0-9a-f]{16,64}$/;
-
 /** 损坏的 JSON 字段返回 null 而非抛出，避免整条会话详情 500（AUDIT-017）。 */
 function safeParseJson(value: string | null): unknown {
   if (!value) return null;
@@ -76,14 +69,15 @@ export class SessionsController {
   list(req: Request, res: Response): void {
     const parsed = SessionListQuerySchema.safeParse(req.query);
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', '分页参数不合法', 400);
-    const deviceHeader = req.header('X-Device-Token');
-    // AUDIT-018 fail-closed：无设备标识时不返回任何会话，否则列表越权泄露他人会话。
-    if (!deviceHeader) {
+    const hashes = deviceTokenHashesOf(req);
+    // AUDIT-018 fail-closed：无有效设备标识时不返回任何会话，否则列表越权泄露他人会话。
+    if (hashes.length === 0) {
       res.json({ items: [], total: 0, limit: parsed.data.limit, offset: parsed.data.offset, hasMore: false });
       return;
     }
-    const deviceTokenHash = sha256Hex(deviceHeader);
-    const { items, total } = this.sessions.list(parsed.data.limit, parsed.data.offset, deviceTokenHash, parsed.data.project ?? null);
+    const { items, total } = this.sessions.listByDeviceTokenHashes(
+      parsed.data.limit, parsed.data.offset, hashes, parsed.data.project ?? null,
+    );
     res.json({
       items: items.map(publicSession),
       total,
@@ -104,15 +98,15 @@ export class SessionsController {
       res.json({ items: [] });
       return;
     }
-    const deviceHeader = req.header('X-Device-Token');
-    if (!deviceHeader) {
+    const hashes = deviceTokenHashesOf(req);
+    if (hashes.length === 0) {
       res.json({ items: [] });
       return;
     }
     // R38-C2：LIMIT 只收整数（小数 → datatype mismatch → 被检索降级吞成空数组）→ 截断；非正回落 10。
     const rawLimit = Number(req.query.limit ?? 10);
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(20, Math.max(1, Math.trunc(rawLimit))) : 10;
-    const items = this.sessions.search(q, sha256Hex(deviceHeader), limit);
+    const items = this.sessions.search(q, hashes, limit);
     res.json({ items });
   }
 
