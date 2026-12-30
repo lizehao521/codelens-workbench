@@ -572,14 +572,14 @@
     "src/services/rsi/iteration-gate.rollback-headline.test.ts": "f586b90dff9c5daa11e0707c1cfcc06c96702cb3ac439c918dea1bdce1d300be",
     "src/services/rsi/iteration-gate.ts": "bb86aab8ff337a758e7f815089b324df1b1c74c7eb3ad11a3a1d62c5ed4fb50c",
     "src/services/rsi/iteration-store.ts": "85174ef6f8ea4f545154d0554f3e8252bfd383e9108575450eda167b10076693",
-    "src/services/rsi/ledger-migrate.ts": "f13afa38191de565e74c0ef07febff35035435919729b4e97425f726681b8ef3",
+    "src/services/rsi/ledger-migrate.ts": "8032477c30ac293e407b3ac4fc9e3c5387f1aab74ce8a55bd74842fb3a16d7ce",
     "src/services/rsi/ledger-verify.ts": "891a6043525f9df9c1688cca5a93bc17b74912ea076ca1d962009eb2e687f7d9",
     "src/services/rsi/manifest-builder.ts": "1dc02dd0a03092c042bc9d696af6ccc48cbc51ad14292048410586cf8bf4e072",
     "src/services/rsi/manifest-types.ts": "0ec2b13ed2d761681b998293b968661b0e3d9363fa844be1e3ecfe6c5f71e57b",
     "src/services/rsi/patch-false-green.ts": "8f1dc37355630934390804ad024434a48b790a9455d8dd3f0bc1dd6b7d0f5595",
     "src/services/rsi/rsi-attributor.ts": "4bfda2e10b529897b75500585665f097d473e737bd64c11f37f963dbdcb53b85",
     "src/services/rsi/rsi-bridge.service.ts": "96c40020306dafcf9f3977fca0e898a51ace4740279b02dd72e46eec52710c0d",
-    "src/services/rsi/rsi-overview.service.ts": "a1f3016c85369f2d4b9a95f9ee962a95e2537d0627c4f59aa7083b4f280de83b",
+    "src/services/rsi/rsi-overview.service.ts": "ca2c607008793220773c20a700ca2f975cf0cdc51392596f03379b6fd1dd65af",
     "src/services/rsi/rsi-reconstruction.ts": "b20c928bf9460a6b03c74f3e664b30b7b70419d6a24ddd30fd5b36802494ae09",
     "src/services/rsi/rules-contract.ts": "2a81a62a6b0ad5dd1b56b6977590e72af01b7add8156fdfaf9f205ee98411e57",
     "src/services/rsi/scheduler-verdict.test.ts": "6f032745b22767448344fe16af15fe7355d28320577e92f4cdbbb14ef4cccd80",
@@ -1128,7 +1128,9 @@
     "tests/checkpoint-gates.test.ts": "d2e0ce37c23cedaea1eb0904ebcd5aef0a9006d12a864ddd67469169a848110e",
     "tests/session-controller-slim.test.ts": "0d722b9687ffd47452316e896bf4b015c0231fc40f02c5a1d06b7da268f7deea",
     "client/tests/redaction-parity.test.ts": "c805f04ba6b3cee029ae322ac499975ca787e02ba9654167811e7f51d2f95f8d",
-    "tests/redaction-patterns.test.ts": "e34001b3efb795737f2df088e8469ceb6d4b35b990c21cd6f6487ebf495f8ad9"
+    "tests/redaction-patterns.test.ts": "e34001b3efb795737f2df088e8469ceb6d4b35b990c21cd6f6487ebf495f8ad9",
+    "tests/any-cleanup.test.ts": "bebbe83416e99e667b24a070bfd965c806849ecb7305b3be90d6e1867afd9404",
+    "client/tests/api-export-surface.test.ts": "c9ff44ea0c7ed6390f5934d41f8062442709e2172cea91ea88720fe6cc2a854d"
   },
   "preexistingDirty": [
     "src/services/agent/react-parser.ts",
