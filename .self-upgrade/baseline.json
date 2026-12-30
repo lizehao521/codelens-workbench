@@ -289,7 +289,7 @@
     "tests/sandbox-probe.test.ts": "8a45e2109400dddfd52606223e0b200bf7713bc3f8e6bfffabe144f8b54f4c4f",
     "tests/scheduler-config-migration.test.ts": "2d5e8483f854e5a887b376524cab9de8d66ba2471636b7025bd32395d24b316a",
     "tests/scripts/assert-env-docs.test.ts": "e3a796370db19c7b4667b330d23f6bd094e456a9dd15840a337fe08ce06e5b5c",
-    "tests/scripts/gate-self-tests.test.ts": "63d811988d2f7e73251d30a8d356dac6db0ad67eedefe041e999044ea36eaaca",
+    "tests/scripts/gate-self-tests.test.ts": "6345c7f3e92c202afa52a88dda22cae83657ab40dbedd8db7df47cfe801e632c",
     "tests/scripts/propose-guard.test.ts": "3ae97b8eae4023f3fab5039c8bd04640b9552ec1ac88b69b55f7c5e7b647995b",
     "tests/scripts/scan-capabilities-class-methods.test.ts": "702e4c0d971124469f02954e9cc34a21d39164ec0dc4251c2e7981da39aebf1f",
     "tests/scripts/scan-capabilities-client-exports.test.ts": "cb54c0a77a261da2b24759646fb1ac98f2533770d6ef02f4c9499c603dc14acc",
@@ -1116,7 +1116,10 @@
     "tests/observability-health-error-edge.test.ts": "4720200a7be534407d637cdf293834cf0ccaceb6edad851f1f1b0b37b82a47df",
     "tests/observability-health-error.test.ts": "087cf8937345bbe25107ce776391b3ae177ff8a4fc0edbd2dfa440afbb5cc484",
     "tests/observability-logger-hardening.test.ts": "685e15479c8c81e98e0193d071cca029f7af83334443281e533ac08a40141a73",
-    "tests/observability-request-logging.test.ts": "a2383444f04c6f6377f52c57e25ca1463be850b2c7a67836d5c35b4ce73f5d80"
+    "tests/observability-request-logging.test.ts": "a2383444f04c6f6377f52c57e25ca1463be850b2c7a67836d5c35b4ce73f5d80",
+    "tests/checkpoint-split-wiring.test.ts": "9e2ca5096454b0974a7bddb9c7a247d5097a45fee9b2228119a1fd52c07b6faf",
+    "tests/schema-split-equivalence.test.ts": "47fd53ecd31319b92d08033aa7e7cbcc55f4559a8cff0c8f75b7827168d78613",
+    "tests/scripts/code-shape-ratchet.test.ts": "b32843cd69671f03f17ca6320aebc9b659269eed1be51ea54eae4cc994baaeda"
   },
   "preexistingDirty": [
     "src/services/agent/react-parser.ts",
