@@ -1122,7 +1122,9 @@
     "tests/scripts/code-shape-ratchet.test.ts": "b32843cd69671f03f17ca6320aebc9b659269eed1be51ea54eae4cc994baaeda",
     "tests/migrations-consolidation.test.ts": "ef44a333b1aee1746ab5a38e6678b5beb4e23cdcfdd3654512d139b2aa068b00",
     "tests/repository-consolidation.test.ts": "519888e4f08355a4f00870b75d4e38a8e4e800050c08faeec2119789621ebc2b",
-    "tests/rsi-route-merge.test.ts": "4cbfd9cdd15585e12ecf1a3d55b5b6a954af1d4722b921b1672b35aabcfd2084"
+    "tests/rsi-route-merge.test.ts": "4cbfd9cdd15585e12ecf1a3d55b5b6a954af1d4722b921b1672b35aabcfd2084",
+    "client/tests/device-scope-client.test.ts": "184509fa5cf1c5b89724ab6ef386fdd6a1d54ee87a54b40be761c2c154aa368a",
+    "tests/device-scope.test.ts": "e774cd91640a0f6faeabd0e3953877d6a43aa35e9d6e713396dbfa6380f30105"
   },
   "preexistingDirty": [
     "src/services/agent/react-parser.ts",
