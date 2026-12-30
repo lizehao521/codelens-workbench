@@ -153,10 +153,6 @@
       "ceiling": 379
     },
     {
-      "file": "server/src/controllers/sessions.controller.ts",
-      "ceiling": 350
-    },
-    {
       "file": "server/src/providers/openai-compatible.adapter.ts",
       "ceiling": 710
     },

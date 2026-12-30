@@ -1,61 +1,23 @@
 /**
- * Sessions controller: CRUD + recovery codes + cross-browser recovery (AC-05).
- * The recovery code is returned in plaintext EXACTLY once (on create / regenerate).
+ * Sessions controller: HTTP 适配层（CRUD + 恢复码 + 跨浏览器恢复，AC-05）。
+ * 批次 3.2 / F-17：纯 DTO 映射下沉至 services/session/session.mapper.ts，
+ * 设备令牌签发与详情组装下沉至 services/session/session.service.ts；5 参构造签名不变。
+ * 恢复码明文仅在 create / regenerate 时返回一次。
  */
 
 import type { Request, Response } from 'express';
 import { AppError } from '../utils/errors.js';
-import type { SessionRepository, SessionRow } from '../repositories/session.repository.js'; import type { MessageRepository } from '../repositories/message.repository.js';
-import type { ToolCallRepository } from '../repositories/tool-call.repository.js'; import type { ApprovalRepository } from '../repositories/approval.repository.js';
-import type { ChannelRouter } from '../services/agent/channel-router.service.js';
+import type { SessionRepository, SessionRow } from '../repositories/session.repository.js';
+import type { MessageRepository } from '../repositories/message.repository.js';
+import type { ToolCallRepository } from '../repositories/tool-call.repository.js';
+import type { ApprovalRepository } from '../repositories/approval.repository.js';
 import type { RecoveryService } from '../services/recovery.service.js';
-import { generateRecoveryCode, recoveryCodeHash } from '../services/recovery.service.js';
-import { randomBytes } from 'node:crypto';
-import { sha256Hex } from '../utils/hash.js';
-import { assertSessionOwned, deviceTokenHashesOf, DEVICE_TOKEN_RE } from '../services/memory/session-access.js';
+import { assertSessionOwned, deviceTokenHashesOf } from '../services/memory/session-access.js';
 import { exportFilename, renderSessionMarkdown } from '../services/export/markdown-export.service.js';
 import { CreateSessionSchema, PatchSessionSchema, RecoverSessionSchema, SessionIdParamSchema, SessionListQuerySchema } from '../validators/session.schema.js';
 import { PATCH_SESSION_FIELDS } from '../types/contracts/session.js';
-
-function publicSession(row: SessionRow) {
-  return {
-    id: row.id,
-    title: row.title,
-    provider: row.provider,
-    model: row.model,
-    channelMode: row.channel_mode,
-    degraded: row.degraded === 1,
-    messageCount: row.message_count,
-    totalTokens: row.total_tokens,
-    thinkingLevel: row.thinking_level,
-    project: row.project,
-    summary: row.summary ? safeParseSummary(row.summary) : null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-/** 摘要列是 JSON 文本（{ at, text }）；坏 JSON 降级为原文，绝不 500。 */
-function safeParseSummary(value: string | null): { at: number; text: string } | string | null {
-  if (!value) return null;
-  try {
-    const parsed = JSON.parse(value);
-    if (parsed && typeof parsed === 'object' && typeof parsed.text === 'string') return parsed;
-    return value;
-  } catch {
-    return value;
-  }
-}
-
-/** 损坏的 JSON 字段返回 null 而非抛出，避免整条会话详情 500（AUDIT-017）。 */
-function safeParseJson(value: string | null): unknown {
-  if (!value) return null;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return null;
-  }
-}
+import { publicSession } from '../services/session/session.mapper.js';
+import { buildSessionDetail, createSessionForDevice } from '../services/session/session.service.js';
 
 export class SessionsController {
   constructor(
@@ -128,30 +90,8 @@ export class SessionsController {
   create(req: Request, res: Response): void {
     const parsed = CreateSessionSchema.safeParse(req.body);
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'provider/model 必填', 400);
-    // BUG-8（Round 4 回归，方案 B）：请求头携带有效旧设备令牌时复用而非新签发。
-    // 一台设备（同浏览器）多会话共享同一令牌——GET /sessions 按令牌哈希聚合，
-    // 若每次 create() 都轮换令牌，列表只剩「当前令牌归属」的会话（方案 A 时期
-    // 实测只剩 1 个）。无令牌 / 格式非法 = 新设备首次创建，仍走新签发。
-    // 复用不引入越权：新会话绑定的仍是调用方自己令牌的哈希，他人无法借此触达
-    // 既有会话；fail-closed 的 assertOwned 口径（AUDIT-018/D22）不受影响。
     const presented = (req.header('X-Device-Token') ?? '').trim();
-    const deviceToken = DEVICE_TOKEN_RE.test(presented)
-      ? presented
-      // NEW15 P-11：设备令牌是**可转让凭证**（按哈希过滤/鉴权会话），必须来自 CSPRNG。
-        // Math.random 是 PRNG（内部状态可由少量输出反推），且仓库其它 ID 一律 randomUUID——
-        // 这里曾是唯一的例外。12 字节 = 24 hex，长度与旧格式完全一致（dt_ + 24 hex）。
-        : `dt_${randomBytes(12).toString('hex')}`;
-    const recoveryCode = generateRecoveryCode();
-    // 单条 INSERT 原子写入：恢复码哈希由回调按真实 session id 加盐计算（无占位哈希/二次 UPDATE）。
-    const session = this.sessions.createWithRecoveryCode(
-      {
-        provider: parsed.data.provider,
-        model: parsed.data.model,
-        title: parsed.data.title,
-        deviceTokenHash: sha256Hex(deviceToken),
-      },
-      (id) => recoveryCodeHash(recoveryCode, id),
-    );
+    const { session, recoveryCode, deviceToken } = createSessionForDevice(this.sessions, parsed.data, presented);
     res.status(201).json({ session: publicSession(session), recoveryCode, deviceToken });
   }
 
@@ -188,63 +128,7 @@ export class SessionsController {
     const session = this.sessions.get(params.data.id);
     if (!session) throw new AppError('SESSION_NOT_FOUND', '会话不存在或已被删除', 404);
     this.assertOwned(session, req);
-    const messages = this.messages.listBySession(session.id).map((row) => ({
-      id: row.id,
-      seq: row.seq,
-      role: row.role,
-      content: row.content, reasoningContent: row.reasoning_content,
-      segments: safeParseJson(row.segments_json),
-      tokens: row.tokens,
-      isSummary: row.is_summary === 1,
-      createdAt: row.created_at,
-    }));
-    const toolCalls = this.toolCalls.listBySession(session.id).map((row) => ({
-      id: row.id,
-      callId: row.call_id,
-      // message_id 即「segments 含该 tool 段的 assistant 消息」——前端回看时按它
-      // 把审计行挂回消息（P1-6）；删消息时 ON DELETE SET NULL，为空即无所属消息。
-      messageId: row.message_id,
-      toolName: row.tool_name,
-      displayName: row.display_name,
-      category: row.category,
-      source: row.source,
-      risk: row.risk,
-      approvalMode: row.approval_mode,
-      channel: row.channel,
-      iteration: row.iteration,
-      arguments: safeParseJson(row.args_json),
-      argsRepairedFrom: row.args_repaired_from,
-      status: row.status,
-      resultSummary: row.result_summary,
-      resultRef: row.result_ref,
-      durationMs: row.duration_ms,
-      truncated: row.truncated === 1,
-      startedAt: row.started_at,
-      endedAt: row.ended_at,
-      errorKind: row.error_kind,
-      errorMessage: row.error_msg,
-    }));
-    const approvals = this.approvals.listBySession(session.id).map((row) => ({
-      id: row.id,
-      toolCallId: row.tool_call_id,
-      toolName: row.tool_name,
-      status: row.status,
-      decision: row.decision,
-      decidedAt: row.decided_at,
-    }));
-    // AUDIT-028 投影：精确 token 用量（messages.usage_json 聚合），与 total_tokens 估值并存。
-    const usage = this.messages.usageBySession(session.id);
-    res.json({
-      session: publicSession(session),
-      messages,
-      toolCalls,
-      approvals,
-      usage: {
-        promptTokens: usage.promptTokens,
-        completionTokens: usage.completionTokens,
-        totalTokens: usage.promptTokens + usage.completionTokens,
-      },
-    });
+    res.json(buildSessionDetail(this.messages, this.toolCalls, this.approvals, session));
   }
 
   /** AUDIT-028 对账端点：只读，返回精确 token 用量总量 + 按消息明细。 */

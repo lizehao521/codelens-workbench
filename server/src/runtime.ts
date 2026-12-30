@@ -49,6 +49,7 @@ import { setMergeAdaptService } from './tools/builtin/merge-adapt.tool.js'; impo
 import { VerifyRepository } from './services/post-sync-verify/report.repository.js'; import { loadVerifyConfig } from './services/post-sync-verify/config.js';
 import { setPostSyncVerifyService } from './tools/builtin/post-sync-verify.tool.js';
 import { assembleCodeReview } from './services/code-review/assembly.js'; import { resolveChallengerCreds } from './services/code-review/challenger-creds.js';
+import { createPlanController } from './plan-wiring.js';
 
 export interface Runtime {
   db: Db;
@@ -88,6 +89,7 @@ export interface Runtime {
   checkpointsController: CheckpointsController;
   sandboxGrantsController: SandboxGrantsController;
   runsController: RunsController;
+  planController: ReturnType<typeof createPlanController>;
   close(): Promise<void>;
 }
 
@@ -441,6 +443,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   const sandboxGrantsController = new SandboxGrantsController(sandboxGrants);
   const runResumeService = new RunResumeService(runStateService, checkpointService);
   const runsController = new RunsController(runStateService, checkpointService, runResumeService, sessions);
+  const planController = createPlanController(db);
 
   let closed = false; const proactive = createProactive({ db, loop, sessions }); // 主动型：装配 service + 60s 心跳（默认不启动）
   return {
@@ -480,6 +483,7 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
     checkpointsController,
     sandboxGrantsController,
     runsController,
+    planController,
     close: async () => {
       if (closed) return;
       closed = true;

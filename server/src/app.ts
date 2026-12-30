@@ -23,7 +23,6 @@ import { createSpaFallback } from './middlewares/spa-fallback.js';
 import { createRuntime, type Runtime } from './runtime.js';
 import { migrateSchedulerConfig } from './config/scheduler-config.js';
 import { recordFatal } from './utils/fatal-stats.js';
-import { createPlanController } from './plan-wiring.js';
 import { sweepStaleRuns } from './services/agent/stale-run-sweeper.js';
 import { mountMergedEntries } from './merged-entry.js';
 
@@ -147,7 +146,7 @@ export function createApp(options: AppOptions = {}): Express {
       checkpoints: runtime.checkpointsController,
       sandboxGrants: runtime.sandboxGrantsController,
       runs: runtime.runsController,
-      plans: createPlanController(runtime.db),
+      plans: runtime.planController,
       proactive: runtime.proactive,
       db: runtime.db,
     }),

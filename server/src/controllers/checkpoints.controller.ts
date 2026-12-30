@@ -7,8 +7,8 @@
  *  - GET  /checkpoints/runs/:runId           → run 级证据链
  *  - POST /checkpoints/runs/:runId/rollback  → 撤销某 run 的快照
  *
- * 回滚是本能力的主要写操作，走双重闸门（顺序固定）：getRun / rollbackRun
- * 与 rollback 同构地先判能力开关：
+ * 闸门收敛至 middlewares/checkpoint-gates.ts（顺序固定：先能力、后确认头）；
+ * getRun / rollbackRun 与 rollback 同构地先判能力开关，直调与路由挂载逐字节等价：
  *  （批次 2.3：POST /checkpoints/:id/pin 无消费者已裁撤；CheckpointService.pin 保留供保留策略。）
  *  1. 能力未启用              → 409 { enabled: false, error: { code: 'CAPABILITY_DISABLED', message, hint } }
  *  2. 未带显式确认头           → 400 { error: { code: 'CONFIRM_HEADER_REQUIRED', message } }
@@ -39,16 +39,24 @@ import {
 } from '../services/tx/checkpoint.service.js';
 import type { SessionRepository } from '../repositories/session.repository.js';
 import { assertSessionOwned, ownedSessionIds } from '../services/memory/session-access.js';
+import {
+  checkpointGatesBlocked,
+  ROLLBACK_CONFIRM_HEADER,
+  ROLLBACK_CONFIRM_VALUE,
+} from '../middlewares/checkpoint-gates.js';
 
-/** 回滚确认头：值必须严格等于它，否则视为未确认。 */
-export const ROLLBACK_CONFIRM_HEADER = 'x-codelens-confirm';
-export const ROLLBACK_CONFIRM_VALUE = 'rollback';
+export { ROLLBACK_CONFIRM_HEADER, ROLLBACK_CONFIRM_VALUE };
 
 export class CheckpointsController {
   constructor(
     private readonly service: CheckpointService,
     private readonly sessions: SessionRepository,
   ) {}
+
+  /** 只读能力开关，供 routes 层挂载闸门中间件（不重复解析 env）。 */
+  get capabilityEnabled(): boolean {
+    return this.service.enabled;
+  }
 
   /** 按快照 id 校验归属；快照不存在时交给 service 报 404（不在此处区分）。 */
   private assertCheckpointOwned(id: string, req: Request): void {
@@ -97,24 +105,8 @@ export class CheckpointsController {
    * 闸门是同步判定（不碰 IO），但真正的回滚是异步的（文件 IO 走 node:fs/promises）。
    */
   async rollback(req: Request, res: Response): Promise<void> {
-    // 闸门 1：能力未启用。
-    if (!this.service.enabled) {
-      res.status(409).json({ enabled: false, error: { code: 'CAPABILITY_DISABLED', message: 'CHECKPOINT_ENABLED 未开启', hint: '在 server/.env 设置 CHECKPOINT_ENABLED=1 后重启服务即可启用工作区快照' } });
-      return;
-    }
-
-    // 闸门 2：缺显式确认头（值必须严格是 rollback）。
-    const rawConfirm = req.headers[ROLLBACK_CONFIRM_HEADER];
-    const confirm = Array.isArray(rawConfirm) ? rawConfirm[0] : rawConfirm;
-    if (typeof confirm !== 'string' || confirm.trim() !== ROLLBACK_CONFIRM_VALUE) {
-      res.status(400).json({
-        error: {
-          code: 'CONFIRM_HEADER_REQUIRED',
-          message: `需要显式头 ${ROLLBACK_CONFIRM_HEADER}: ${ROLLBACK_CONFIRM_VALUE} 以确认回滚`,
-        },
-      });
-      return;
-    }
+    // 双重闸门（先能力、后确认头）收敛至 middlewares/checkpoint-gates.ts。
+    if (checkpointGatesBlocked({ enabled: this.service.enabled, confirmHeader: req.headers[ROLLBACK_CONFIRM_HEADER] }, res)) return;
 
     const id = typeof req.params.id === 'string' ? req.params.id : '';
     this.assertCheckpointOwned(id, req);
@@ -136,10 +128,7 @@ export class CheckpointsController {
 
   /** GET /checkpoints/runs/:runId → 按 run 查「改了什么 + 来自哪一步」。 */
   getRun(req: Request, res: Response): void {
-    if (!this.service.enabled) {
-      res.status(409).json({ enabled: false, error: { code: 'CAPABILITY_DISABLED', message: 'CHECKPOINT_ENABLED 未开启', hint: '在 server/.env 设置 CHECKPOINT_ENABLED=1 后重启服务即可启用工作区快照' } });
-      return;
-    }
+    if (checkpointGatesBlocked({ enabled: this.service.enabled }, res)) return;
     const runId = typeof req.params.runId === 'string' ? req.params.runId : '';
     this.assertRunOwned(runId, req);
     res.json({ enabled: true, evidence: this.service.getRun(runId) });
@@ -147,21 +136,7 @@ export class CheckpointsController {
 
   /** POST /checkpoints/runs/:runId/rollback → run 粒度（可带 step / files）。 */
   async rollbackRun(req: Request, res: Response): Promise<void> {
-    if (!this.service.enabled) {
-      res.status(409).json({ enabled: false, error: { code: 'CAPABILITY_DISABLED', message: 'CHECKPOINT_ENABLED 未开启', hint: '在 server/.env 设置 CHECKPOINT_ENABLED=1 后重启服务即可启用工作区快照' } });
-      return;
-    }
-    const rawConfirm = req.headers[ROLLBACK_CONFIRM_HEADER];
-    const confirm = Array.isArray(rawConfirm) ? rawConfirm[0] : rawConfirm;
-    if (typeof confirm !== 'string' || confirm.trim() !== ROLLBACK_CONFIRM_VALUE) {
-      res.status(400).json({
-        error: {
-          code: 'CONFIRM_HEADER_REQUIRED',
-          message: `需要显式头 ${ROLLBACK_CONFIRM_HEADER}: ${ROLLBACK_CONFIRM_VALUE} 以确认回滚`,
-        },
-      });
-      return;
-    }
+    if (checkpointGatesBlocked({ enabled: this.service.enabled, confirmHeader: req.headers[ROLLBACK_CONFIRM_HEADER] }, res)) return;
     const runId = typeof req.params.runId === 'string' ? req.params.runId : '';
     this.assertRunOwned(runId, req);
     const body = (req.body ?? {}) as { step?: unknown; files?: unknown };

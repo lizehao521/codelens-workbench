@@ -1,4 +1,4 @@
-// 集中装配 plan 依赖，供 app.ts 调用以避开 runtime.ts 行数上限
+// 集中装配 plan 依赖，现由 runtime.ts 装配调用并注入 app.ts；保留本导出供既有外部引用兼容
 import type { Db } from './repositories/db.js';
 import { SessionRepository } from './repositories/session.repository.js';
 import { PlanRepository } from './repositories/plan.repository.js';
