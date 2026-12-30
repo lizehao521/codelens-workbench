@@ -237,8 +237,8 @@
     "tests/post-sync-verify.workbench-version.test.ts": "9cb44fda34ec83a4b69294ebc18f50477d5cb24dd458eaf8d957a0ec4349fcda",
     "tests/proactive-proposals-routes.test.ts": "ec3cb1bc9be441c480047c6bbadda9091ff64c82da5dc0262577bed91f2247e5",
     "tests/proactive-proposals.test.ts": "add3d45d35801173c627643074fb4caee32bdffdbae9808be11ec981f4c3ce45",
-    "tests/proactive-routines-routes.test.ts": "0253cc7b0348f02f1d77ea0e20a7743b4a68b43f0aa375192e3986b79293bec6",
-    "tests/proactive-routines.test.ts": "3c41174beae3f830c00ae107f451fa4b0e0c09bb4abccd47c26cbbbc5252edc7",
+    "tests/proactive-routines-routes.test.ts": "cb89bcd046c831adac82a6f0ba73b1605216dba480a6a82a66623bcc6118c27a",
+    "tests/proactive-routines.test.ts": "f4524cd334ff2560bd825c84999c248fa2b274f18e215ee8efc02bb02a74a3fb",
     "tests/proactive-run-target.test.ts": "418de9b63469c0060722c734c51fe581637da43dd44cd7efc75484698b53ca7b",
     "tests/proactive-runner.test.ts": "1d504c2de58b310733472f435298bfa80c7deb358070deddea36b3a2b3c74a56",
     "tests/proactive-wiring.test.ts": "9bd97bb852c602a026d63c68d4bc6ad8fdbc5b852b9336ed092ef4f47ffd210e",
@@ -1118,8 +1118,11 @@
     "tests/observability-logger-hardening.test.ts": "685e15479c8c81e98e0193d071cca029f7af83334443281e533ac08a40141a73",
     "tests/observability-request-logging.test.ts": "a2383444f04c6f6377f52c57e25ca1463be850b2c7a67836d5c35b4ce73f5d80",
     "tests/checkpoint-split-wiring.test.ts": "9e2ca5096454b0974a7bddb9c7a247d5097a45fee9b2228119a1fd52c07b6faf",
-    "tests/schema-split-equivalence.test.ts": "47fd53ecd31319b92d08033aa7e7cbcc55f4559a8cff0c8f75b7827168d78613",
-    "tests/scripts/code-shape-ratchet.test.ts": "b32843cd69671f03f17ca6320aebc9b659269eed1be51ea54eae4cc994baaeda"
+    "tests/schema-split-equivalence.test.ts": "8a6e004269a660375da42311c5e55d3d7934cf9567634d59ca199e16a3ba5fe4",
+    "tests/scripts/code-shape-ratchet.test.ts": "b32843cd69671f03f17ca6320aebc9b659269eed1be51ea54eae4cc994baaeda",
+    "tests/migrations-consolidation.test.ts": "ef44a333b1aee1746ab5a38e6678b5beb4e23cdcfdd3654512d139b2aa068b00",
+    "tests/repository-consolidation.test.ts": "519888e4f08355a4f00870b75d4e38a8e4e800050c08faeec2119789621ebc2b",
+    "tests/rsi-route-merge.test.ts": "4cbfd9cdd15585e12ecf1a3d55b5b6a954af1d4722b921b1672b35aabcfd2084"
   },
   "preexistingDirty": [
     "src/services/agent/react-parser.ts",
