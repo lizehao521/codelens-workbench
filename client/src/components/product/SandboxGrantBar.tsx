@@ -10,7 +10,7 @@ import { FolderLock, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useRunStore } from '../../stores/runStore';
 import { cn } from '../../lib/cn';
-import { send } from '../../services/api-http';
+import { send } from '../../services/api';
 
 export function SandboxGrantBar() {
   const pending = useRunStore((s) => s.pendingGrant);

@@ -2,7 +2,7 @@
 // 只读展示，不复制 ToolsZone 的编辑逻辑；数据来自 GET /api/v1/tools。
 
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { listTools } from '../../services/api-tools';
+import { listTools } from '../../services/api';
 import { cn } from '../../lib/cn';
 import { Boxes, ShieldAlert, ShieldCheck, TriangleAlert } from 'lucide-react';
 

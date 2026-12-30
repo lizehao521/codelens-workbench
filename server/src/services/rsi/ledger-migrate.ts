@@ -27,6 +27,17 @@ export interface MigrateReport {
   content: string;
 }
 
+/** JSON.parse 出来的一行账本：只认「普通对象且 type === 'anchor'」。 */
+interface AnchorRecord {
+  type: 'anchor';
+  hash_version?: unknown;
+  [key: string]: unknown;
+}
+
+function isAnchorRecord(v: unknown): v is AnchorRecord {
+  return typeof v === 'object' && v !== null && (v as { type?: unknown }).type === 'anchor';
+}
+
 /** 给缺 `hash_version` 的 anchor 行补显式 v1 标记；幂等。 */
 export function stampMissingHashVersion(text: string): MigrateReport {
   const endsWithNewline = text.endsWith('\n');
@@ -43,14 +54,14 @@ export function stampMissingHashVersion(text: string): MigrateReport {
   const out = lines.map((raw) => {
     const line = raw.trim();
     if (!line) return raw;
-    let parsed: any;
+    let parsed: unknown;
     try {
       parsed = JSON.parse(line);
     } catch {
       invalid += 1;
       return raw;
     }
-    if (parsed?.type !== 'anchor') {
+    if (!isAnchorRecord(parsed)) {
       nonAnchor += 1;
       return raw;
     }

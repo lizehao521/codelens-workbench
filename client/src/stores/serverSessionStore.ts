@@ -7,13 +7,13 @@
 import { create } from 'zustand';
 import type { SessionMessageRow, ServerSession } from '../types';
 import {
+  ApiError,
   createSession,
   deleteSession,
   getSessionDetail,
   listSessionsForTokens,
   patchSession,
 } from '../services/api';
-import { ApiError } from '../services/api-http';
 import { useToolCallStore } from './toolCallStore';
 import { useComposerStore } from './composerStore';
 import { normalizeThinkingLevel } from '../types/orchestration';

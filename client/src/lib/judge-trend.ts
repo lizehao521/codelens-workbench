@@ -8,7 +8,7 @@
  *   · 纵轴用「值域 0-1」还是「0-max」由调用方给定，本文件只做映射。
  */
 
-import type { JudgeStatsBucket } from '../services/api-judge';
+import type { JudgeStatsBucket } from '../services/api';
 
 export interface TrendPoint {
   t: number;

@@ -37,6 +37,42 @@ export function parseJsonColumn(raw: unknown): unknown {
 const EVAL_CRITERION = 'task.test_pass_rate';
 
 /**
+ * judge_verdicts 一行在本服务里的形状：SELECT 的列 + 已解析的 `data`。
+ * `data_json` 在装配时被解析进 `data` 后删除（响应体里不存在该键）。
+ */
+interface OverviewVerdictRow {
+  run_id: number;
+  layer: string;
+  criterion: string;
+  status: string;
+  score: number | null;
+  detail: string | null;
+  data_json?: string | null;
+  data?: unknown;
+}
+
+/** judge_runs 汇总行（看板整行透出；本文件只读 id / created_at）。 */
+interface OverviewJudgeRunRow {
+  id: number;
+  verdict: string;
+  score: number;
+  coverage: number;
+  executed: number;
+  total: number;
+  created_at: number;
+}
+
+/**
+ * 对对象与数组等价于 `source?.[key]`（不会因 data 是 null / 原始值而抛错）；
+ * 字符串 / 数字 / 布尔等原始值一律返回 undefined —— 与 `'abc'?.['length']` 不同，
+ * 但本文件取的 8 个键均为自建 JSON 字段，不与 String.prototype 冲突。
+ */
+function readField(source: unknown, key: string): unknown {
+  if (typeof source !== 'object' || source === null) return undefined;
+  return (source as Record<string, unknown>)[key];
+}
+
+/**
  * 把 task.test_pass_rate 的判决行整理成看板可直接消费的形状。
  *
  * 兼容策略：优先用带结构化 data 的**最新**判决；如果该会话还没有任何结构化行
@@ -44,11 +80,11 @@ const EVAL_CRITERION = 'task.test_pass_rate';
  * 此时数值字段为 null、suites 为空 —— 前端据此走旧路径，不会拿到假数字。
  */
 export function buildEvalSummary(
-  verdicts: any[],
+  verdicts: OverviewVerdictRow[],
   judgeRuns: Array<{ id: number; created_at: number }>,
 ): Record<string, unknown> | null {
-  let latest: any = null;
-  let latestStructured: any = null;
+  let latest: OverviewVerdictRow | null = null;
+  let latestStructured: OverviewVerdictRow | null = null;
   for (const v of verdicts) {
     if (v.criterion !== EVAL_CRITERION) continue;
     latest = v;
@@ -57,11 +93,18 @@ export function buildEvalSummary(
   const chosen = latestStructured ?? latest;
   if (!chosen) return null;
 
-  const data = (chosen.data ?? null) as Record<string, any> | null;
-  const num = (key: string): number | null =>
-    typeof data?.[key] === 'number' ? (data[key] as number) : null;
+  // data 是 data_json 的解析结果：可能是任意 JSON 值（甚至原始值），逐字段按类型收窄。
+  const data: unknown = chosen.data ?? null;
+  const num = (key: string): number | null => {
+    const value = readField(data, key);
+    return typeof value === 'number' ? value : null;
+  };
   const total = num('total');
   const run = judgeRuns.find((r) => r.id === chosen.run_id);
+  const suites = readField(data, 'suites');
+  const failureKinds = readField(data, 'failureKinds');
+  const evalSetFingerprint = readField(data, 'evalSetFingerprint');
+  const reliability = readField(data, 'reliability');
 
   return {
     runId: chosen.run_id,
@@ -72,18 +115,17 @@ export function buildEvalSummary(
     passed: num('passed'),
     total,
     denominator: num('denominator') ?? total,
-    suites: Array.isArray(data?.suites) ? data!.suites : [],
+    suites: Array.isArray(suites) ? (suites as unknown[]) : [],
     source: data ? 'structured' : 'detail_only',
     // 评测运行元数据：旧行没有这些字段时给中性缺省值，前端据此显示「未标注」，
     // 绝不把缺失伪装成 0 或已测量（与 detail_only 的兼容策略同一口径）。
-    evalSetFingerprint:
-      typeof data?.evalSetFingerprint === 'string' ? data.evalSetFingerprint : null,
+    evalSetFingerprint: typeof evalSetFingerprint === 'string' ? evalSetFingerprint : null,
     failureKinds:
-      data?.failureKinds && typeof data.failureKinds === 'object' && !Array.isArray(data.failureKinds)
-        ? (data.failureKinds as Record<string, number>)
+      failureKinds && typeof failureKinds === 'object' && !Array.isArray(failureKinds)
+        ? (failureKinds as Record<string, number>)
         : {},
     samples: num('samples') ?? 1,
-    reliability: typeof data?.reliability === 'string' ? data.reliability : 'unmeasured',
+    reliability: typeof reliability === 'string' ? reliability : 'unmeasured',
   };
 }
 
@@ -102,13 +144,13 @@ export function buildRsiOverview(db: Db, sessionId: string): RsiOverviewOutcome 
   if (!session) return { ok: false, status: 404, error: 'session not found' };
 
   // 每代 judge_run 汇总 + 其 verdicts
-  const judgeRuns = db.all(
+  const judgeRuns = db.all<OverviewJudgeRunRow>(
     `SELECT id, verdict, score, coverage, executed, total, created_at
        FROM judge_runs WHERE session_id = ? ORDER BY id ASC`,
     [sessionId],
   );
-  const verdictsByRun = new Map<number, any[]>();
-  const allVerdicts = db.all<any>(
+  const verdictsByRun = new Map<number, OverviewVerdictRow[]>();
+  const allVerdicts = db.all<OverviewVerdictRow>(
     `SELECT run_id, layer, criterion, status, score, detail, data_json
        FROM judge_verdicts WHERE session_id = ? ORDER BY run_id, id ASC`,
     [sessionId],
@@ -140,7 +182,7 @@ export function buildRsiOverview(db: Db, sessionId: string): RsiOverviewOutcome 
 
   // Map 不能直接交给 res.json：JSON.stringify(new Map()) 是 {}，
   // 前端会拿到空对象，趋势图和指标条永远是空的。这里显式转成普通对象。
-  const verdictsByRunJson: Record<string, any[]> = Object.fromEntries(verdictsByRun);
+  const verdictsByRunJson: Record<string, OverviewVerdictRow[]> = Object.fromEntries(verdictsByRun);
 
   return {
     ok: true,
@@ -150,7 +192,7 @@ export function buildRsiOverview(db: Db, sessionId: string): RsiOverviewOutcome 
       verdictsByRun: verdictsByRunJson,
       rsiRuns,
       attributions,
-      eval: buildEvalSummary(allVerdicts, judgeRuns as Array<{ id: number; created_at: number }>),
+      eval: buildEvalSummary(allVerdicts, judgeRuns),
       rules: buildRsiRulesContract(),
     },
   };

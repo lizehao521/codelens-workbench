@@ -23,7 +23,8 @@ interface MonacoEditorInstance {
   getModel: () => MonacoTextModel | null;
   updateOptions: (options: Record<string, any>) => void;
   onDidChangeModelContent: (listener: () => void) => { dispose: () => void };
-  onKeyDown: (listener: (e: any) => void) => { dispose: () => void };
+  // 本组件不订阅键盘事件；监听参数在挂载时由 Monaco 回调传入，这里只需「接受任意事件对象」。
+  onKeyDown: (listener: (e: unknown) => void) => { dispose: () => void };
 }
 
 interface MonacoTextModel {
@@ -117,7 +118,7 @@ const MonacoEditor = forwardRef<MonacoEditorRef, MonacoEditorProps>(
       },
     }));
 
-    const handleEditorMount = useCallback((editor: MonacoEditorInstance, _monacoInstance: any) => {
+    const handleEditorMount = useCallback((editor: MonacoEditorInstance) => {
       editorRefInternal.current = editor;
 
       // Set up change listener
@@ -134,8 +135,9 @@ const MonacoEditor = forwardRef<MonacoEditorRef, MonacoEditorProps>(
       }
     }, [onMount]);
 
-    const handleEditorDidMount = useCallback((editor: MonacoEditorInstance, _monacoInstance: any) => {
-      handleEditorMount(editor, _monacoInstance);
+    // 第二个入参是 @monaco-editor/react 的 monaco 命名空间，本组件不使用。
+    const handleEditorDidMount = useCallback((editor: MonacoEditorInstance, _monacoInstance: unknown) => {
+      handleEditorMount(editor);
       setIsMounted(true);
     }, [handleEditorMount]);
 

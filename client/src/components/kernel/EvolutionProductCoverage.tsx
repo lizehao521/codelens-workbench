@@ -5,7 +5,7 @@
  * 不编造数据：后端未就绪时显示错误与重试（C4 unexec≠pass）。
  */
 import { Layers, ArrowRight, TriangleAlert, RefreshCw } from 'lucide-react';
-import { getProductCoverage, getUpdateChainEvidence } from '../../services/api-rsi-product';
+import { getProductCoverage, getUpdateChainEvidence } from '../../services/api';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { cn } from '../../lib/cn';
 

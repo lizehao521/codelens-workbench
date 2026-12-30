@@ -89,8 +89,17 @@ export class RsiController {
       // 与 rules 一致禁用缓存：否则浏览器缓存旧 overview 会让两个出口分叉。
       res.setHeader('Cache-Control', 'no-store');
       res.json(out.payload);
-    } catch (e: any) {
-      res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: e?.message ?? 'rsi overview failed' } });
+    } catch (e) {
+      // 与原 `e?.message ?? 'rsi overview failed'` 并非处处等价：仅 Error 或带 string message
+      // 的对象等价；非 string message（如 {message:5}、{message:{}}）或原始值抛出物一律
+      // 回落到固定文案。本 try 块只调 buildRsiOverview(db) 与 res.json，实际只会抛 Error。
+      const message =
+        e instanceof Error
+          ? e.message
+          : typeof e === 'object' && e !== null && typeof (e as { message?: unknown }).message === 'string'
+            ? (e as { message: string }).message
+            : 'rsi overview failed';
+      res.status(500).json({ error: { code: 'INTERNAL_ERROR', message } });
     }
   }
 

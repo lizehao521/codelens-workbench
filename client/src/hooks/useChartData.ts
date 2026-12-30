@@ -3,7 +3,7 @@
 // 使用 Comlink 风格的简单 postMessage 请求/响应，主线程不阻塞。
 import { useState, useCallback, useEffect, useRef } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
-import type { JudgeStats } from '../services/api-judge';
+import type { JudgeStats } from '../services/api';
 import type { RsiPassSeries } from '../lib/rsi-series';
 
 type ChartKind = 'trend' | 'passrate';

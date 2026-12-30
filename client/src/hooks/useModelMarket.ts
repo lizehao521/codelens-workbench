@@ -4,7 +4,7 @@
 import { useMemo, useState, useCallback } from 'react';
 import type { ProviderModel } from '../types';
 import { useSettingsStore } from '../stores/settingsStore';
-import { get } from '../services/api-http';
+import { get } from '../services/api';
 
 export interface ModelMarketModel extends ProviderModel {
   providerId: string;

@@ -29,6 +29,11 @@ import { buildCleanEnv } from './spawn-env.js';
 import { killProcessTree } from './process-tree.js';
 import type { ToolDefinition, ToolOutcome } from '../../types/tool.js';
 
+/** vitest `--reporter=json` 输出里本工具实际读取的最小形状（单行声明以守住本文件 300 行上限）。 */
+interface VitestAssertionResult { fullName?: string; title?: string; status?: string; failureMessages?: string[] }
+interface VitestFileResult { assertionResults?: VitestAssertionResult[] }
+interface VitestJsonReport { testResults?: VitestFileResult[] }
+
 function extractAssertionMessage(failureMessages: string[]): string {
   for (const msg of failureMessages) {
     const lines = msg.split('\n');
@@ -63,8 +68,6 @@ function extractAssertionMessage(failureMessages: string[]): string {
   }
   return 'Test failed';
 }
-
-
 
 export const testRunTool: ToolDefinition = {
   name: 'test.run',
@@ -214,10 +217,10 @@ export const testRunTool: ToolDefinition = {
     }
 
     // Read results
-    let report: any;
+    let report: VitestJsonReport | null;
     try {
       const content = await readFile(outputFile, 'utf8');
-      report = JSON.parse(content);
+      report = JSON.parse(content) as VitestJsonReport | null;
     } catch {
       return {
         ok: false,

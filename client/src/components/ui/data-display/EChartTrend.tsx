@@ -7,7 +7,7 @@
 //
 // 所有数据→option 转换在 Worker 中完成，主线程仅渲染。
 
-import type { JudgeStats } from '../../../services/api-judge';
+import type { JudgeStats } from '../../../services/api';
 import { EChart } from './EChart';
 import { useChartData } from '../../../hooks/useChartData';
 
