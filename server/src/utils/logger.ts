@@ -12,6 +12,7 @@
  */
 
 import { getRequestId } from './request-context.js';
+import { CREDENTIAL_TEXT_PATTERNS } from './redaction-patterns.js';
 
 export type LogLevel = 'info' | 'warn' | 'error';
 export type LogFields = Record<string, unknown>;
@@ -28,19 +29,12 @@ const MAX_STACK_CHARS = 4000;
 const RESERVED_LOG_KEYS = new Set(['ts', 'level', 'event']);
 const FALLBACK_TS = '1970-01-01T00:00:00.000Z';
 
-/** 轻量凭据掩码：只替换明确的凭据形态，不触碰普通英文/中文消息。 */
-const CREDENTIAL_PATTERNS: Array<[RegExp, string]> = [
-  [/\b(Bearer)\s+[A-Za-z0-9._~+/=-]+/gi, '$1 ***'],
-  [/\bsk-[A-Za-z0-9_-]{8,}/g, 'sk-***'],
-  [
-    /(\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password|authorization)\b["']?\s*[:=]\s*["']?)([^\s&"',;)}\]]+)/gi,
-    '$1***',
-  ],
-];
+/** 轻量凭据掩码：只替换明确的凭据形态，不触碰普通英文/中文消息。
+ *  F-15：清单收敛到 utils/redaction-patterns.ts 的 CREDENTIAL_TEXT_PATTERNS（服务端单一来源）。 */
 
 function maskCredentials(value: string): string {
   let out = value;
-  for (const [pattern, replacement] of CREDENTIAL_PATTERNS) {
+  for (const [pattern, replacement] of CREDENTIAL_TEXT_PATTERNS) {
     out = out.replace(pattern, replacement);
   }
   return out;

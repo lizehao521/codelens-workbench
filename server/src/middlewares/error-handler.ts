@@ -15,6 +15,7 @@ import type { ErrorRequestHandler, Response } from 'express';
 import { ZodError } from 'zod';
 import { AppError, ErrorCode, isAppError } from '../utils/errors.js';
 import { errorToLogFields, logError } from '../utils/logger.js';
+import { SENSITIVE_FIELD_RE } from '../utils/redaction-patterns.js';
 import { redactUrl } from './request-log.js';
 import type { SseErrorPayload } from '../types/agent-events.js';
 
@@ -30,8 +31,10 @@ interface ErrorBody {
  * 客户端有能力消费、中间层把它扔了。放开它之前必须先收紧：本文件头承诺
  * 「Never leaks apiKey or upstream bodies」，所以只放行**扁平标量**与**标量数组**，
  * 嵌套对象一律丢弃（上游 payload 通常是嵌套的），键名命中密钥形态一律丢弃。
+ * F-15：密钥形态的判定收敛到 utils/redaction-patterns.ts 的 SENSITIVE_FIELD_RE
+ * （整名锚定）—— 旧版本地未锚定正则会把 promptTokens / totalTokens 这类合法指标键
+ * 也整键丢弃；现在它们会被保留。
  */
-const SECRET_KEY_RE = /(api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password|passwd|authorization|credential|private[_-]?key)/i;
 const MAX_DETAIL_ARRAY = 50;
 
 function isScalar(value: unknown): value is string | number | boolean | null {
@@ -42,7 +45,7 @@ function sanitizeDetails(details: Record<string, unknown> | undefined): Record<s
   if (!details) return undefined;
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(details)) {
-    if (SECRET_KEY_RE.test(key)) continue;
+    if (SENSITIVE_FIELD_RE.test(key)) continue;
     if (isScalar(value)) {
       out[key] = value;
     } else if (Array.isArray(value)) {

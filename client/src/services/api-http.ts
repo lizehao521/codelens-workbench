@@ -69,13 +69,32 @@ export class ApiError extends Error {
   }
 }
 
-// D6：与服务端 C1 清单对齐（补 credential/passwd/private_key）。
-// 字段级判定：`.*` 允许驼峰前缀（myApiKey/clientSecret/accessToken），但锚定结尾，
-// 因此 tokenCount/promptTokens/tokens 这类统计字段不会命中。
-const SECRET_FIELD_RE = /^.*(api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password|passwd|authorization|credential|private[_-]?key)$/i;
+// F-15：字段级脱敏清单的客户端镜像（服务端单一来源：redaction-patterns.ts 的 SENSITIVE_FIELD_RE）。
+// 客户端无跨包 alias 不能 import，故保留同语义字面量；redaction-parity.test.ts 钉住两端 source/flags 逐字一致。
+const SECRET_FIELD_BASE = [
+  'api[_-]?key', 'access[_-]?token', 'refresh[_-]?token', 'id[_-]?token',
+  'device[_-]?token', 'recovery[_-]?code', 'client[_-]?secret', 'private[_-]?key',
+  'token', 'secret', 'password', 'passwd',
+  'authorization', 'credential', 'signature', 'sig',
+  'auth',
+].join('|');
+// 语义（与服务端逐字一致）：整名锚定 + 排除式前缀（分页游标词头除外）+ 可选凭据后缀。
+export const SECRET_FIELD_RE = new RegExp(
+  `^(?!(?:page|next|prev|continuation|cursor)[_-]?)(?:[a-z0-9]+[_-]?)?(?:${SECRET_FIELD_BASE})(?:[_-]?(?:key|hash|id|token|secret))?$`,
+  'i',
+);
 
-/** 文本里的密钥片段：兼容 `apiKey=sk`、`"apiKey":"sk"`、`token: 'a b'` 三种常见回显。 */
-const SECRET_TEXT_RE = /(["']?(?:api[_-]?key|secret|token|password|passwd|authorization|credential|private[_-]?key)\s*["']?\s*[:=]\s*)(["'][^"']*["']|[^\s,}]+)/gi;
+// 文本掩码：占位符 `***REDACTED***` vs 服务端 `***` 是设计选择；键名 = 服务端 7 个 + 更严的 passwd/credential/private_key。
+const SECRET_TEXT_KEYS = [
+  'api[_-]?key', 'access[_-]?token', 'refresh[_-]?token', 'token',
+  'secret', 'password', 'authorization', 'passwd', 'credential', 'private[_-]?key',
+].join('|');
+export const SECRET_TEXT_RE = new RegExp(
+  `(["']?\\b(?:${SECRET_TEXT_KEYS})\\b["']?\\s*[:=]\\s*)(["'][^"']*["']|[^\\s,}]+)`,
+  'gi',
+);
+/** 裸形态 Bearer 令牌 / sk- 密钥：服务端会掩码，客户端同范围覆盖（保留 `Bearer ` 与 `sk-` 前缀）。 */
+export const SECRET_BARE_TOKEN_RE = /\b(Bearer\s+)[A-Za-z0-9._~+/=-]+|\b(sk-)[A-Za-z0-9_-]{8,}/g;
 
 /**
  * 递归打码疑似密钥字段：字段名匹配 apiKey/token/secret/password/authorization 时值置为脱敏占位。
@@ -83,7 +102,8 @@ const SECRET_TEXT_RE = /(["']?(?:api[_-]?key|secret|token|password|passwd|author
  */
 export function redactSecrets<T>(value: T): T {
   if (typeof value === 'string') {
-    return value.replace(SECRET_TEXT_RE, '$1***REDACTED***') as unknown as T;
+    const masked = value.replace(SECRET_TEXT_RE, '$1***REDACTED***');
+    return masked.replace(SECRET_BARE_TOKEN_RE, '$1$2***REDACTED***') as unknown as T;
   }
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = Array.isArray(value)
@@ -268,19 +288,11 @@ export async function send<T>(path: string, body?: unknown, method = 'POST', dev
   });
 }
 /*
- * ── 测试运行备注（C1 回归面）────────────────────────────────────────────
- * 测试目的：成功响应的**空体**必须按 `undefined` 返回，不能抛异常。
- *   重点一条端到端不变量：DELETE /api/v1/sessions/:id（204）之后，
- *   `removeOnServer` 必须继续执行到本地列表退场，而不是停在 await。
- * 运行方式（仓库根）：
- *   1) 前端全套：cd client && npm test
- *   2) 类型面：cd client && npx tsc --noEmit
- *   3) 服务端回执面（确认 204 不被改成 200/空 JSON）：
- *      cd server && npx vitest run tests/sessions.test.ts
- * 预期结果：
- *   - 删除成功后本地会话列表立即少一项，活动会话切到下一个（无「删了还在」）；
- *   - `send<void>` / `get<void>` 拿到 204 → resolve(undefined)，不产生 ApiError；
- *   - 若把 readJsonBody 的 204 分支删掉，第 1 条必须转红（否则用例只是装饰）。
- * 已知边界：200 + 空 body 同样返回 undefined（与 204 同语义）；200 + 非法 JSON
- *   仍抛 SyntaxError —— 那是服务端契约破坏，属于应当暴露的错误。
+ * 测试运行备注（C1 回归面）：成功响应的**空体**必须按 `undefined` 返回，不能抛异常。
+ * 端到端不变量：DELETE /api/v1/sessions/:id（204）之后 `removeOnServer` 必须继续执行到本地列表退场。
+ * 运行（仓库根）：1) cd client && npm test；2) cd client && npx tsc --noEmit；
+ *   3) cd server && npx vitest run tests/sessions.test.ts（确认 204 不被改成 200/空 JSON）。
+ * 预期：删除后本地会话立即少一项且活动会话切到下一个；`send<void>` / `get<void>` 拿 204 → resolve(undefined)；
+ *   删掉 readJsonBody 的 204 分支时第 1 条必须转红（否则用例只是装饰）。
+ * 已知边界：200 + 空 body 同样返回 undefined；200 + 非法 JSON 仍抛 SyntaxError（服务端契约破坏，应暴露）。
  */

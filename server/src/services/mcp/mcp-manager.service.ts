@@ -18,6 +18,7 @@ import { adaptMcpTool, dedupeMcpCanonicalNames } from './mcp-tool-adapter.js';
 import { connectEnabledServers } from './mcp-autoconnect.js';
 import { detectCapabilities } from './mcp-capabilities.js';
 import { resolveSpawnEntry } from './mcp-path-discipline.js';
+import { SENSITIVE_ENV_RE } from '../../utils/redaction-patterns.js';
 
 export type McpStatus = 'disconnected' | 'connecting' | 'connected' | 'failed';
 
@@ -336,15 +337,15 @@ export class McpManagerService {
  * A23-A-4：机密键匹配用词边界，避免误杀 MONKEY / KEYBOARD_LAYOUT / AUTHOR_NAME / XAUTHORITY 等
  * 仅「包含」敏感子串的正常变量。匹配形如 API_KEY / TOKEN / xxx_SECRET / PASSWORD / AUTH_TOKEN：
  * 敏感词须为整个键、或以 _ 分隔的独立段。
+ * F-15：正则本体收敛到 utils/redaction-patterns.ts 的 SENSITIVE_ENV_RE（服务端单一来源）。
  */
-const SECRET_KEY_RE = /(^|[_-])(key|token|secret|password|auth|credential)([_-]|$)/i;
 
 /** Strips secrets from the inherited environment before spawning a child. */
 function scrubEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(env)) {
     if (value === undefined) continue;
-    if (SECRET_KEY_RE.test(key)) continue;
+    if (SENSITIVE_ENV_RE.test(key)) continue;
     out[key] = value;
   }
   // Keep PATH and platform essentials so `npx` resolves.
