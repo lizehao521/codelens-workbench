@@ -34,7 +34,7 @@ import { attributeFailure, toLedgerFields, LAYER_META } from './failure-attribut
 import { startLoopService } from './loop-service.js';
 import { bumpVersion } from './version-bump.js';
 import { parseResult, proposeStatusLine } from './lib/propose-result.js';
-import { filterServableRotation, readToolCallEvidence } from './lib/dispatch-fidelity.mjs';
+import { filterServableRotation, pickProbeModel, readToolCallEvidence } from './lib/dispatch-fidelity.mjs';
 import { DISPATCH_HEADROOM_MS, dispatchTimeoutMs, timeoutMarker } from './lib/dispatch-timeout.mjs';
 import { readSseDump, waitForSseDump } from './lib/dispatch-evidence.mjs';
 import { pickFenceEvidence } from './lib/fence-diag.mjs'; import { loadPriorDiagnosis } from './lib/prior-diagnosis.js'; export { loadPriorDiagnosis }; import { resolveModel } from './lib/resolve-model.js'; import { getNextKey } from './lib/api-key-pool.js';
@@ -443,14 +443,14 @@ async function preflightUpstream(): Promise<{
       }
     }
 
-    // 第二跳：极小 chat 探针（max_tokens:1）。额度耗尽时这个请求不计费，
-    // 却能拿到带重置时间的 429 —— 这正是「可达但没额度」的唯一可靠信号。
+    // 第二跳：极小 chat 探针（max_tokens:1）——额度耗尽不计费却能拿到带重置时间的 429，是「可达但没额度」的唯一可靠信号。R137-C1：探针模型经 pickProbeModel 选（口径见 dispatch-fidelity.mjs）。
+    const { model: probeModel, switched } = pickProbeModel(MODEL, servedModels, MODEL_ROTATION);
     try {
       const probe = await fetch(`${base}/chat/completions`, {
         method: 'POST',
         headers: { ...auth, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: MODEL,
+          model: probeModel,
           messages: [{ role: 'user', content: 'ping' }],
           max_tokens: 1,
           stream: false,
@@ -472,11 +472,11 @@ async function preflightUpstream(): Promise<{
         };
       }
       if (!probe.ok) {
-        return { ok: false, reason: `chat 探针 HTTP ${probe.status}：${txt.slice(0, 200)}`, base };
+        return { ok: false, reason: `chat 探针 HTTP ${probe.status}（模型 ${probeModel}）｜上游${servedModels?.length ? `服务 ${servedModels.length} 个 ID` : '无模型列表'}：${txt.slice(0, 200)}`, base, servedModels };
       }
       return {
         ok: true,
-        reason: `${hasModelList ? `/models HTTP ${r.status}` : `/models HTTP ${r.status}（无列表接口，按可达处理）`} / chat ${probe.status}`,
+        reason: `${hasModelList ? `/models HTTP ${r.status}` : `/models HTTP ${r.status}（无列表接口，按可达处理）`} / chat ${probe.status}${switched ? `｜探针换用候选 ${probeModel}（主模型 ${MODEL} 不在列表）` : ''}`,
         base,
         servedModels,
       };

@@ -439,6 +439,19 @@
       "verdict": "私人自用",
       "recheck_date": "2027-01-31",
       "exempt": false
+    },
+    {
+      "id": "R137-C1",
+      "round": 137,
+      "type": "修复",
+      "title": "self-upgrade-loop 预检探针模型选错：preflightUpstream 第一跳已拿到 /models 列表，第二跳却仍用硬编码默认 MODEL 发 chat 探针；主模型不在列表即 404 → ok:false → 整轮停机，filterServableRotation（剔除不服务候选）永远执行不到。ledger 累计 206 条 aborted/infra/UPSTREAM_UNREACHABLE，自主提议链（propose→author-task→auto-adopt）从未启动。修：dispatch-fidelity.mjs 新增纯函数 pickProbeModel（主模型在列表→原样；不在且候选里有→换候选里第一个在列表的；都没有/无列表→仍用主模型让 404 原样暴露，不拿 served[0] 掩盖配置错）；loop 第二跳改用它，404 reason 带「模型 X｜上游服务 N 个 ID」、换用带「探针换用候选 Y」。补判据 dispatch-channel-fidelity.test.ts 7 例（既有 35 例零改动）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不修则每次预检 404 都只能看到 knows no model，要人肉 curl /v1/models 对照候选表才知道漂移在哪；且 filterServableRotation 这道已写好的闸永远到不了。替代是每个实例手改 RSI_MODEL 并祈祷上游目录不再变",
+      "verdict": "私人自用",
+      "recheck_date": "2027-02-07",
+      "exempt": false
     }
   ],
   "since": "R10-C1"

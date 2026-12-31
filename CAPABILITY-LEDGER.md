@@ -91,6 +91,7 @@
 | MCP manager | `mcp/mcp-manager.service.ts`（runtime） | runtime.ts；`controllers/mcp.controller.ts`（6 端点，`managementGuard()`） | 扫描：importedBy runtime；R25-C1 接线 `MCP_HEARTBEAT_INTERVAL_MS` → `McpManagerService { heartbeatIntervalMs }`（心跳间隔按 env 生效；判据 4 例）；R26-C1/C2/C3 契约面收口：`PATCH enabled=false` 真断开（摘表 + 注销工具）、connect 成功持久化 `enabled=true` / disconnect 持久化 `false`、视图 `statusOf` 四态 + `lastError`/`connectedAt` 真值（判据 8 例 `mcp-connector-view`） | 2026-12-22 | 无观测 | 高 | 自用中 |
 | 率限流 | `middlewares/rate-limit.ts`（app.ts 挂载） | app.ts | 静态可达 | 2026-12-22 | 无观测 | 高 | 自用中 |
 | SSE 保活 | `utils/sse.ts`（app / runtime / merged-entry 引用） | app.ts 等 | 静态可达 | 2026-12-22 | 无观测 | 高 | 自用中 |
+| RSI 派单预检 · 探针模型选取（R137-C1） | `scripts/lib/dispatch-fidelity.mjs#pickProbeModel` ← `scripts/self-upgrade-loop.ts` `preflightUpstream` 第二跳；调度器 `scheduler.service.ts` spawn loop 时进入 | `self-upgrade-loop.ts` `main` → `preflightUpstream` → `ledger()`；`scheduler/trigger` → loop | R137 修前：探针用硬编码 `MODEL`，magpie 只服务 `group/group` 时恒 404 → ledger **206 条** `aborted/UPSTREAM_UNREACHABLE`，`filterServableRotation` 从未执行。修后真实预检三组对照（隔离 ledger）：默认候选仍 404 但 reason 带「模型 X｜上游服务 2 个 ID」；候选含 `group/group` → `/models 200 / chat 200｜探针换用候选 group/group` → `filterServableRotation` 首次执行（剔除 1）→ 进入题源分支，ledger 0 aborted。判据 `tests/self-upgrade/probe-model-selection.test.ts` 7 例 HEAD 0/7 → 7/7 | 2026-12-31 | 无观测 | 低 | 自用中（验用；实例 env 需 `RSI_MODEL_ROTATION` 含 `group/group` 才能通预检，backlog S1） |
 
 ## 4. CLI / 闸门 / 扫描工具
 
