@@ -1,0 +1,12 @@
+{
+  "cwd": "server",
+  "args": [
+    "node_modules/vitest/vitest.mjs", "run", "--reporter=default",
+    "tests/merged-entry.test.ts",
+    "tests/persona-codelens.test.ts",
+    "tests/version-ssot-check.test.ts",
+    "tests/agent/playbook-injection.test.ts",
+    "tests/scripts/check-defects.test.ts",
+    "tests/scripts/check-doc-refs.test.ts"
+  ]
+}

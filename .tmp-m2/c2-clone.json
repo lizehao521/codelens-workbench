@@ -1,0 +1,13 @@
+{
+  "cwd": "C:\\Users\\Admin\\AppData\\Local\\Temp\\r133-clone-BdsoNi\\server",
+  "args": [
+    "node_modules/vitest/vitest.mjs",
+    "run",
+    "--reporter=default",
+    "tests/persona-codelens.test.ts",
+    "tests/version-ssot-check.test.ts",
+    "tests/agent/playbook-injection.test.ts",
+    "tests/scripts/check-doc-refs.test.ts",
+    "tests/scripts/check-defects.test.ts"
+  ]
+}
