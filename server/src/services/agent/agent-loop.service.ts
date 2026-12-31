@@ -492,9 +492,10 @@ export class AgentLoopService {
   private async runLoop(p: RunLoopParams): Promise<void> {
     const thinkingLevel = this.resolveThinkingLevel(p);
     const prelude = await this.runPreludeSlots(p, thinkingLevel);
-    if (!prelude) return;
-    const state = this.buildLoopState(p, prelude, thinkingLevel);
-    await this.runTurnLoop(p, state);
+    if (prelude) {
+      const state = this.buildLoopState(p, prelude, thinkingLevel);
+      await this.runTurnLoop(p, state);
+    }
   }
 
   /** 思考档位三层融合（请求级 > 会话级 > 环境变量 > 默认值(1)）并 clamp；落库只写 clamp 值。 */

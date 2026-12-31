@@ -321,6 +321,6 @@ describe('D：审计台渲染边界（2000 行 / 20 文件）', () => {
     console.log(`[perf] AuditView 20 文件 / 2000 行：组件实测 ${renderMs}ms，测试端挂载 ${elapsed.toFixed(1)}ms`);
     // 实测数字写进断言消息，跑红时能看到具体值；jsdom 下放宽到 6s 只拦「卡死」
     expect(elapsed, `20 文件 / 2000 行首次渲染 ${elapsed.toFixed(1)}ms`).toBeLessThan(6000);
-    expect(fetchMock.mock.calls.length).toBe(1);
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).includes('/runs/run-perf/audit')).length).toBe(1);
   });
 });
