@@ -156,7 +156,7 @@ describe('R128-C3 · docs/review 批量同构脚本根解析契约（批量同�
     // 仓库根下默认 JSON 是文本文件（非 JSON）→ exit 1；关键断言是读的文件真在 ROOT 下。
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('file:///');
-    expect(r.stderr.replace(/\\/g, '/')).toContain('C:/Users/Admin/Desktop/codelens-wt-a/docs/review/_r127_full_before.json');
+    expect(r.stderr.replace(/\\/g, '/')).toContain(join(ROOT, 'docs', 'review', '_r127_full_before.json').replace(/\\/g, '/'));
     expect(r.stderr).not.toContain('server\\docs\\review');
   });
 });

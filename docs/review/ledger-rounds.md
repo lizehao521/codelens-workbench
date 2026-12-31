@@ -59,3 +59,11 @@
 - 红→绿：C1 1/2→2/2（夹具 3/3 KILLED）；C2 探针加载真实实现（正常 PASS / 破坏桩 FAIL）；C3+C4 6/9→9/9。
 - 回归：tsc 0 错；`probe-root-anchor.test.ts` 8/8；全量 server 套件 UNEXEC（>600s）。
 - 明细：`docs/review/round130-rsi-round.md`。
+
+## 轮 131（R131-C1..C4 · 记录方分工）
+
+- 基线 `48c5ff3`；由记录方直接实现（用户裁决「分担它一部分任务」），非 CodeLens 自主产出。
+- C1 `--flag=<值>` 只认显式相对前缀（`./` `../` `.\` `..\`），不再误改 `--accept=text/html` 等；C2 探针用合成样例真验绝对/相对 cwd；C3 guard 测试补 Node 类型剥离环境提示；C4 `probe-root-anchor.test.ts:159` 去硬编码本机路径。
+- 红→绿：C1 回退实现 1 failed/9 passed → 10/10；C2 探针 violations [] + PASS；C4 8/8。
+- 回归：tsc 0 错；定向 7 文件 38/38；探针 PASS；夹具 3/3 KILLED；三闸 PASS；全量 server 套件 UNEXEC（>600s）。
+- 明细：`docs/review/round131-share-fix.md`。

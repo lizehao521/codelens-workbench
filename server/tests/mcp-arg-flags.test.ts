@@ -92,6 +92,14 @@ describe('R130-C4 args 边界与 --flag=<值> 契约', () => {
     expect(resolved.args[5]).toBe('--empty=');
   });
 
+  it('R131-C1：--flag=<值> 只认显式相对路径前缀（./ ../ .\\ ..\\），其余斜杠值原样保留', () => {
+    const args = ['--accept=text/html', '--header=X-A/B', '--path=sub/x', '--date=2026/12/31', '--path=./x', '--cfg=..\\y'];
+    const resolved = resolveServerEntryPaths({ command: 'node', args, env: {} }, CWD);
+    expect(resolved.args.slice(0, 4)).toEqual(args.slice(0, 4));
+    expect(resolved.args[4]).toBe(`--path=${path.resolve(CWD, './x')}`);
+    expect(resolved.args[5]).toBe(`--cfg=${path.resolve(CWD, '..\\y')}`);
+  });
+
   it('显式 cwd 下：路径按显式 cwd 解析，flag 原样保留', () => {
     const explicit = path.resolve(CWD, 'sub');
     const resolved = resolveServerEntryPaths(

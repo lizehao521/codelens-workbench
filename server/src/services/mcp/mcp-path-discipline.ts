@@ -22,12 +22,16 @@ function hasUriScheme(value: string): boolean {
   return URI_SCHEME_RE.test(value);
 }
 
+/** 显式「相对路径前缀」：./x、../x、.\x、..\x（只有这四种形态才认作路径值）。 */
+const EXPLICIT_RELATIVE_RE = /^\.\.?[\\/]/;
+
 /**
- * argv 项 → 解析后的 argv 项。契约（R130-C3/C4）：
- * - 空串 / `scheme:` 项（含 file://）→ 原样保留；
+ * argv 项 → 解析后的 argv 项。契约（R130-C3/C4；R131-C1 收紧）：
+ * - 空串 / `scheme:` 项（含 file://、node:fs）→ 原样保留；
  * - 不含 `=` 的 `-x` / `--flag` / `--` → 原样保留；
- * - `--flag=<值>` → 仅当右侧「像相对路径」（含分隔符、非绝对、无 scheme）才归一为 `<cwd>/<值>`，
- *   裸值（`--config=x.json`、`--mode=production`）语义不明，不猜，原样保留；
+ * - `--flag=<值>` → 仅当右侧是**显式相对路径前缀**（`./` `../` `.\` `..\`）且无 scheme 才归一为
+ *   `<cwd>/<值>`；其余一律原样保留 —— 裸相对值（`--config=x.json`、`--path=sub/x`）与含 `/` 的
+ *   非路径值（`--accept=text/html`、`--header=X-A/B`）都不猜（R131-C1：按「含分隔符」猜会误改后者）；
  * - 其余非空项 → 相对路径按 cwd 解析，绝对路径原样。
  */
 function resolveArg(arg: string, cwd: string): string {
@@ -36,7 +40,7 @@ function resolveArg(arg: string, cwd: string): string {
     const eq = arg.indexOf('=');
     if (eq < 0) return arg;
     const value = arg.slice(eq + 1);
-    if (value.length === 0 || path.isAbsolute(value) || hasUriScheme(value) || !PATH_LIKE_RE.test(value)) return arg;
+    if (value.length === 0 || path.isAbsolute(value) || hasUriScheme(value) || !EXPLICIT_RELATIVE_RE.test(value)) return arg;
     return `${arg.slice(0, eq)}=${path.resolve(cwd, value)}`;
   }
   return path.isAbsolute(arg) ? arg : path.resolve(cwd, arg);

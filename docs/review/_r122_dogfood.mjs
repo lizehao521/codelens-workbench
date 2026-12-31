@@ -79,8 +79,10 @@ for (const s of cfg.servers) {
     if (a !== rawArgs[i] && !path.isAbsolute(a)) violations.push(`${s.id}:args[${i}] 换 cwd 后既非原样也非绝对: ${a}`);
   });
   const sameAcrossCwd = JSON.stringify(alt.args) === JSON.stringify(resolved.args);
-  const cwdIndependent = s.cwd ? sameAcrossCwd : null;
-  if (cwdIndependent === false) violations.push(`${s.id}: 声明了 cwd 但解析结果随基 cwd 漂移`);
+  // 声明了绝对 cwd 的 server，结果必须与基 cwd 无关；声明相对 cwd 时按 base 解析、随 base 变化属设计语义。
+  const cwdIndependent = s.cwd && path.isAbsolute(s.cwd) ? sameAcrossCwd : null;
+  if (s.cwd && resolved.cwd !== path.resolve(base, s.cwd)) violations.push(`${s.id}: 声明 cwd 解析结果异常 -> ${resolved.cwd}`);
+  if (cwdIndependent === false) violations.push(`${s.id}: 声明了绝对 cwd 但解析结果随基 cwd 漂移`);
 
   servers.push({
     id: s.id,
@@ -106,6 +108,20 @@ const wiring = {
 const sample = resolveServerEntryPaths({ command: 'node', args: ['--stdio', 'mcp-servers/codelens-knowledge-mcp.cjs'], env: {} }, base);
 if (sample.args[0] !== '--stdio') violations.push(`契约样例: flag 被改写 -> ${sample.args[0]}`);
 if (sample.args[1] !== path.resolve(base, 'mcp-servers/codelens-knowledge-mcp.cjs')) violations.push(`契约样例: 相对路径未归一 -> ${sample.args[1]}`);
+
+// R131-C2：声明了绝对 cwd 的 server，解析结果必须与基 cwd 无关（真实配置没有 cwd，用合成样例走一遍该分支）；
+// 声明相对 cwd 时按「base/cwd」解析——换 base 本来就会变，但仍须归一到各自 base 下。
+const cwdEntry = { command: 'node', args: ['--stdio', 'x.cjs'], env: { KB: 'kb.json' }, cwd: path.resolve(base, 'sub') };
+const c1 = resolveServerEntryPaths(cwdEntry, base);
+const c2 = resolveServerEntryPaths(cwdEntry, altBase);
+if (c1.cwd !== c2.cwd || c1.cwd !== path.resolve(base, 'sub')) violations.push(`契约样例: 声明绝对 cwd 的 server cwd 漂移 -> ${c1.cwd} / ${c2.cwd}`);
+if (JSON.stringify(c1.args) !== JSON.stringify(c2.args)) violations.push(`契约样例: 声明绝对 cwd 的 server args 随基 cwd 漂移 -> ${JSON.stringify(c1.args)} / ${JSON.stringify(c2.args)}`);
+if (JSON.stringify(c1.env) !== JSON.stringify(c2.env)) violations.push(`契约样例: 声明绝对 cwd 的 server env 随基 cwd 漂移`);
+const relEntry = { command: 'node', args: ['--stdio', 'x.cjs'], env: {}, cwd: 'sub' };
+const r1 = resolveServerEntryPaths(relEntry, base);
+if (r1.cwd !== path.resolve(base, 'sub') || r1.args[1] !== path.resolve(base, 'sub', 'x.cjs')) {
+  violations.push(`契约样例: 声明相对 cwd 的 server 未按 base/cwd 解析 -> ${r1.cwd} / ${JSON.stringify(r1.args)}`);
+}
 
 console.log(JSON.stringify({ resolver: resolverPath, configFile: cfgPath, servers, absolutePathsInConfig, wiring, violations }, null, 2));
 const ok =

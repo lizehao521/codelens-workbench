@@ -116,6 +116,58 @@
       "exempt": false
     },
     {
+      "id": "R131-C1",
+      "round": 131,
+      "type": "修复",
+      "title": "--flag=<值> 只认显式相对路径前缀（./ ../ .\\ ..\\），不再误改 --accept=text/html 等含斜杠的非路径值",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "当前配置无带值 flag；不修是潜在误改（含 / 的非路径值被拼成 cwd 路径）",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
+      "id": "R131-C2",
+      "round": 131,
+      "type": "修复",
+      "title": "_r122_dogfood 合成样例真验「声明 cwd 的 server 解析结果」；相对 cwd 按 base/cwd 解析、绝对 cwd 与基无关",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "只影响自用探针判据完整性；替代是继续留 null 分支无验证",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
+      "id": "R131-C3",
+      "round": 131,
+      "type": "修复",
+      "title": "r130-dogfood-probe-guard 失败时给出 Node 类型剥离环境前提提示（可辨识环境原因）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "只影响失败信息可读性；替代是遇到旧 Node 时面对 ERR_UNKNOWN_FILE_EXTENSION 猜原因",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
+      "id": "R131-C4",
+      "round": 131,
+      "type": "修复",
+      "title": "probe-root-anchor.test.ts 去掉硬编码本机绝对路径，改由 ROOT 计算（换机器/换目录不再假红）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "只影响该测试在别的机器/路径的可移植性；替代是每换环境手改断言",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
       "id": "R12-1",
       "round": 12,
       "type": "增强",
