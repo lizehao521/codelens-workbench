@@ -38,6 +38,32 @@
   },
   "entries": [
     {
+      "id": "R129-C1",
+      "round": 129,
+      "type": "修复",
+      "title": "MCP 路径纪律不再把 --flag / URL 当相对路径解析（args 误拼路径）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "高",
+      "alt_cost_reason": "替代只能靠人不在配置里写 flag——做不到，MCP 启动参数普遍含 --stdio/-y，下游 spawn 会收到 <cwd>/--stdio",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
+      "id": "R129-C2",
+      "round": 129,
+      "type": "修复",
+      "title": "_r122_dogfood.mjs 自用探针接线字符串口径同步 + ROOT 语义对齐仓库根",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "替代是手工跑 tests/mcp-spawn-entry.test.ts；探针本身只供自用验用回读",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
       "id": "R12-1",
       "round": 12,
       "type": "增强",

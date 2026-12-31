@@ -16,6 +16,12 @@ import type { McpServerConfig } from './mcp-config.store.js';
 /** 看起来像「文件路径」的 env 值：含路径分隔符且不含协议头。 */
 const PATH_LIKE_RE = /[\\/]/;
 
+/** argv 里不该按路径解析的：空串 / CLI 短横 flag / 带协议的 URL。 */
+function isResolvableArg(arg: string): boolean {
+  if (arg.length === 0 || arg.startsWith('-')) return false;
+  return !/^[a-z][a-z0-9+.-]*:\/\//i.test(arg);
+}
+
 /** env 值是否是路径（用于决定要不要按 cwd 解析）。 */
 function isPathLike(value: string): boolean {
   if (value.length === 0) return false;
@@ -37,7 +43,7 @@ export function resolveServerEntryPaths(
   baseCwd: string,
 ): Pick<McpServerConfig, 'command' | 'args' | 'env' | 'cwd'> {
   const cwd = entry.cwd ? path.resolve(baseCwd, entry.cwd) : baseCwd;
-  const args = entry.args.map((arg) => (path.isAbsolute(arg) ? arg : path.resolve(cwd, arg)));
+  const args = entry.args.map((arg) => (!path.isAbsolute(arg) && isResolvableArg(arg) ? path.resolve(cwd, arg) : arg));
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(entry.env)) {
     env[key] = path.isAbsolute(value) || !isPathLike(value) ? value : path.resolve(cwd, value);
