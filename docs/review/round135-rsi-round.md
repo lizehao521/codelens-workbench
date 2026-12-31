@@ -47,5 +47,6 @@
 
 - `docs/review` 下 42 处 `server/scripts/_r…` 历史流水引用未改写（历史事实不改写；文件删除后如需复现按 git 历史取回，见上）。
 - 同目录 `docs/review/_r*.mjs` 探针脚本未动（仍在被 `probe-root-anchor` / `r124-probe-tighten-reason` 等测试夹具使用）。
-- 本地分支 `rsi-a` / `rsi-b` 保留，未删；8080 实例（pid 162808，`group/group`@magpie 3425）未受影响。
-- S2 剩余：未在 12 片 × 3 并发下做「复现负载失败 → 自动重试转绿」的实战复现（本轮以定向 + 辅助单测钉口径；全量回归读数见下）。
+- 本地分支 `rsi-a` / `rsi-b` 保留，未删；8080 实例（pid 162808）于 01:10 左右宿主重启时被杀，01:22 已重拉（pid 158588，tsx 直跑 src，`group/group`@magpie 3425，health ok / 32 tools / db ok / sandbox writable，日志 `server/logs/dual-r136-root-8080.log`）。
+- S2 剩余：未在 12 片 × 3 并发下做「复现负载失败 → 自动重试转绿」的实战复现（本轮以定向 + 辅助单测钉口径）。
+- **全量回归（12 片）UNEXEC**：01:10–01:13 两次启动（r135b / r135d）均被宿主重启打断——8080 与跑器同刻被杀、分片读数不完整（r135b 7 文件 / 61 用例作废；r135d 仅 2 文件 / 20 用例且其中 16 条为宿主重启窗口内子进程异常码 5），两轮均不作为读数。宿主重启后复核：受波及的 `check-change-forms-f57` / `check-doc-figures` + `spawn-retry` 三文件 **26/26** 绿（20.9s）；轮 135 验收证据 = 定向 61/61 + 92/92 + 四闸 + tsc，全量读数由下一轮开工基线补。
