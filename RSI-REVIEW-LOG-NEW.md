@@ -6559,3 +6559,19 @@ v5.2 §14.5 要求 5 个必需产出文件，实测 3 个缺失（`EVOLUTION-BUD
 - **【小瑕疵】§16.2 表格 13 行**（tsconfig.json / tsconfig.server.json 合并为一行）vs 驱动 14 项——合并行仍覆盖两个路径，可接受。
 - **模型表现**：group/group-2，32 轮 / 39 工具调用 / 813.1 秒 / prompt 1,085,910 / completion 34,827（本轮上下文累积较大，因 CodeLens 做了多轮自检脚本）。
 - **结论**：轮 78 守护确认通过（§16 落地 · 边界值零编造 · 逐字保留 · 零代码），附带 1 条偏差（token 账部分合规）+ 1 条风险（node 脚本 fs 绕过白名单）。
+
+
+---
+
+### 轮 129 · 自主 RSI 单轮闭环（R129-C1 / R129-C2 修复 · MCP 路径纪律 + 自用探针口径）
+
+**轮次记录**：`docs/review/round129-rsi-round.md`（双清单 / 变更单表 / 判据塔 L0–L3 / 交付物 / backlog）。
+**提交**：`aee408a`（分支 `rsi-a`）。
+
+| 编号 | 类型 | 来源 | 位置 | 处理 | 验收 |
+|---|---|---|---|---|---|
+| **R129-C1** | 修复 | 空转#D1-1 | `server/src/services/mcp/mcp-path-discipline.ts` | `args` 一律 `path.resolve(cwd, arg)` → `--stdio` / `-y` 被拼成 `<cwd>/--stdio`；新增 `isResolvableArg`（空串 / `-` 开头 / `^scheme://` 不解析），判据 `server/tests/mcp-arg-flags.test.ts` 3 例（红 3 → 绿 3） | 验收绿 |
+| **R129-C2** | 修复 | 空转#D1-2、D1-3 | `docs/review/_r122_dogfood.mjs` | 探针校验的接线字符串仍是 `resolveServerEntryPaths(config, process.cwd())`（管理器已改 `resolveSpawnEntry(config, scrubEnv)`）→ 恒 FAIL；`ROOT` 语义为 `server/` 与同批 6 脚本（仓库根）冲突 → `--root=<仓库根>` ENOENT。修法：接线字符串同步 + `ROOT` 统一仓库根，判据 `server/tests/r122-dogfood-root.test.ts` 2 例（红 2 → 绿 2） | 验收绿 |
+
+**回归读数**：typecheck 0 错误；靶区 3/3 + 2/2；调用方 `mcp-path-discipline.test.ts` 6/6、`mcp-spawn-entry.test.ts` 8/8；行数棘轮 1688/1688 exit 0；`check:change-forms` 8/8；`check:value` 6/6（`R129-C1 alt_cost` 越枚举已改「高」）；全量 `agent.verify(server, test)` 600s 超时 → **UNEXEC**（不记通过）。
+**新增 backlog**：`probe-root-anchor.test.ts:159` 硬编码本机绝对路径；全量 `npm test` 需拆 unit / integration。
