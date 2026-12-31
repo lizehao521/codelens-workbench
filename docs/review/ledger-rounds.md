@@ -82,7 +82,7 @@
 ## 轮 133（R133-C1..C2 · safe-delete 根因定位 + 字节钉死载体 eol=lf）
 
 - 基线 `7a1cf76`。定向重派单（上一会话因 354 次空转被终止）。本通道宿主垫片未注入（三项 env 全空）。
-- C1 **零代码改动**：11 涉事文件同进程实跑 48/48 绿、0 处 `SAFE_DELETE`；读垫片 `state.json` 证实计数按宿主工具调用（`requests[callId].count`，scope=turn）累计、按仓库路径分桶，`fs-read-default-doc` 是受害者（`targetCount:1, count:50`）而非加害者——任务单前提不成立，按单改 cleanup 不会绿。
+- C1 **零代码改动**：11 涉事文件同批实跑（每文件 1 worker）48/48 绿、0 处 `SAFE_DELETE`；读垫片 `state.json` 证实计数按宿主工具调用（`requests[callId].count`，scope=turn）累计、按仓库路径分桶，`fs-read-default-doc` 是受害者（`targetCount:1, count:50`）而非加害者——任务单前提不成立，按单改 cleanup 不会绿。
 - C2 `.gitattributes` +3 条 `text eol=lf`（persona ×2 6024B、v4.1 手册 34071B）。fresh clone 复现红 3（persona 1 + doc-refs D0 2）→ 加属性重检出后 42/42 绿；零断言改动。
 - 132 报的其余 7 条（version-ssot ×3、check-defects ×1、merged-entry ×2、playbook ×1）在 HEAD 已不红（`c3ba4d5` / `sync-version.mjs` 归一 / 自带夹具），无可修对象。
 - 明细：`docs/review/round133-rsi-round.md`。

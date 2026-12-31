@@ -6,12 +6,12 @@
 
 | 单号 | 类型 | 位置 | 现状 → 目标 | 判据 | 闸门 |
 |---|---|---|---|---|---|
-| R133-C1 | 修复（诊断） | 无代码改动 | 任务单假设「9 文件夹具删 50+ 文件」→ 实证：垫片按宿主工具调用计数、受害者 ≠ 加害者，当前通道红不可复现 | 11 文件同进程实跑 | vitest |
+| R133-C1 | 修复（诊断） | 无代码改动 | 任务单假设「9 文件夹具删 50+ 文件」→ 实证：垫片按宿主工具调用计数、受害者 ≠ 加害者，当前通道红不可复现 | 11 文件同批实跑（每文件 1 worker） | vitest |
 | R133-C2 | 修复 | `.gitattributes`（+10 行） | 三份字节钉死载体 `text/eol=unspecified` → `text eol=lf`；fresh clone 6024/6024/34071 == blob | persona 1 + doc-refs D0 2 | vitest + `check:doc-refs` |
 
 ## R133-C1 · 读数与根因（零改动）
 
-- **复现尝试**：11 个涉事文件（任务单 9 + `write-occupancy-executor` / `.test`）同一 vitest 进程：**11 文件 / 48 用例 / 48 passed / rc=0**（76.8s）。日志全文 0 处 `SAFE_DELETE`。
+- **复现尝试**：11 个涉事文件（任务单 9 + `write-occupancy-executor` / `.test`）同一 vitest 命令批量实跑（输出 `11 workers spawned`，即 isolate 默认按文件各起 1 个 worker，并非单进程）：**11 文件 / 48 用例 / 48 passed / rc=0**（76.8s）。日志全文 0 处 `SAFE_DELETE`。记录方复核复跑同读数（34.1s，`11 workers spawned`）。故本条结论依据的是垫片 `state.json` 证据 + 当前通道 env 为空，而非「同进程不累计」的负结果。
 - **为什么本环境不红**：本会话进程环境里垫片三项变量全空（实跑 `process.env` 读数）。状态目录 `%TEMP%\codebuddy-safe-delete-bulk` 存在（22 个分桶），证明宿主在本机运行过，只是没注入到本通道。
 - **根因（读垫片状态文件，只读）**：`state.json` 形如 `requests[callId].count`——按**宿主工具调用**累计、按仓库路径 sha256 分桶；`signal-call_00_CmS7….json` 载荷 `{count:50, threshold:50, scope:"turn", targets:["…codelens-wt-a\\server\\fs-read-default-lAV4vR"], targetCount:1}`。即：`fs-read-default-doc.test.ts` 的临时目录是**第 50 次删除的受害者**，它自己只删 1 个目录；计数来自同一宿主 turn 内此前所有工具调用（含 Agent 自身的 `fs.write`/`sys.exec`），与 vitest 进程内删了多少文件无关。
 - **结论**：任务单前提（「同一进程跨文件累计删除数顶到阈值」）不成立；按单改 9 个文件的 cleanup 不会让 132 的红转绿，故**不改**。红只在「垫片注入 + 同一宿主 turn 内累计 50 次删除」的工作流下出现，属宿主态而非仓库态。
