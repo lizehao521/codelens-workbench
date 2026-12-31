@@ -23,9 +23,9 @@ import { POST_SYNC_VERIFY_SCHEMA } from '../services/post-sync-verify/config.js'
  */
 function loadDotEnv(): void {
   // VITEST 也要挡：vitest 只在 NODE_ENV 未设置时才补 'test'；宿主带着
-  // NODE_ENV=development 跑全量回归时，这里会把整份 .env 读进单测进程。
-  // 实测症状：workspace-context 断言「默认沙箱目录」拿到本机 SANDBOX_ROOT
-  // （basename=codelens-workbench），同一条用例单文件直跑却是绿的。
+  // NODE_ENV=development 跑全量回归时，这里会把整份 .env 读进单测进程（实测：
+  // workspace-context 拿到本机 SANDBOX_ROOT）。注意本守卫只挡 .env，不挡 NODE_ENV
+  // 本身 —— 后者的测试态口径在 default-sandbox-root.ts 对齐（R134-C1）。
   if (process.env.NODE_ENV === 'test' || process.env.VITEST) return;
   const packageRoot = findPackageRoot(currentModuleDir());
   const envPath = path.join(packageRoot, '.env');
