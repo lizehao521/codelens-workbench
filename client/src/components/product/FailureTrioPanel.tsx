@@ -77,7 +77,8 @@ export function FailureTrioPanel({
           data-testid="failure-trio-recover"
           disabled={disabled || !onRecover}
           onClick={() => onRecover?.(trio)}
-          className="rounded border border-danger px-2.5 py-1 text-xs font-medium text-danger transition-colors hover:bg-danger hover:text-bg-primary disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded border border-danger px-2.5 py-1 text-xs font-medium text-danger transition-colors hover:bg-danger hover:text-bg-primary
+            disabled:cursor-not-allowed disabled:opacity-50"
         >
           {trio.recovery.label}
         </button>

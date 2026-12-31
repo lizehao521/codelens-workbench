@@ -829,15 +829,12 @@ export class AgentLoopService {
         // ── tool-call turn ─────────────────────────────────────────────────────
         const assistant = insertAssistantToolCallMessage(this.deps, session, turn);
 
-        const resolved = await resolver.resolve(
-          turn.toolCalls,
-          session.id,
-          assistant.id,
-          budget.iteration,
-          channel,
-        );
+        const resolved = await resolver.resolve(turn.toolCalls, session.id, assistant.id, budget.iteration, channel);
         const { observations, blockedToolName, invalidArgs } = collectCircuitFeedback(resolved, reportedCircuit);
-        invalidArgs.forEach((bad, seq) => { void this.deps.runState?.tool(runId, invalidArgsToolRecord({ ...bad, iteration: budget.iteration }, seq)).catch((err) => console.warn(`[agent-loop] 参数失败记录落库失败 runId=${runId}:`, err)); });
+        invalidArgs.forEach((bad, seq) => {
+          const record = invalidArgsToolRecord({ ...bad, iteration: budget.iteration }, seq);
+          void this.deps.runState?.tool(runId, record).catch((err) => console.warn(`[agent-loop] 参数失败记录落库失败 runId=${runId}:`, err));
+        });
         if (blockedToolName) {
           this.finish(sse, session, 'circuit_open', budget.iteration, usage, `工具 ${blockedToolName} 已熔断，任务中止`, undefined, budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt);
           return { terminated: true };
@@ -1033,7 +1030,8 @@ export class AgentLoopService {
         });
         if (conv.kind) {
           this.finish(
-            sse, session, conv.kind, budget.iteration, usage, conv.message, undefined, budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt, true, conv.kind === 'stalled' ? conv.stallCause : undefined,
+            sse, session, conv.kind, budget.iteration, usage, conv.message, undefined, budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt, true,
+            conv.kind === 'stalled' ? conv.stallCause : undefined,
           );
           return { terminated: true };
         }

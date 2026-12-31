@@ -292,7 +292,7 @@ export class RunStateService {
       const endedAt = Date.now();
       state.endedAt = endedAt;
       state.status = status;
-      state.finishReason = finishReason; if (stallCause) state.stallCause = stallCause;
+      Object.assign(state, { finishReason }, stallCause ? { stallCause } : {});
       // R50-C2 口径 + R52-C3：durationMs 也并入 sanitizeCost（旧直写把 NaN / 负值落 state_json；legacy 缺 startedAt → 0）。
       state.cost = sanitizeCost({ ...state.cost, promptTokens: usage.promptTokens, completionTokens: usage.completionTokens, durationMs: endedAt - state.startedAt });
 
