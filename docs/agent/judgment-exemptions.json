@@ -1,4 +1,20 @@
 {
   "_comment": "判据先行（v4 A5/A2）豁免登记（R5-C2 · v2.82.0）。check:change-forms 的 F4 在 PR 上要求：改了 server/src 或 client/src 的非测试文件，必须同批出现测试文件变更。确有不需新判据的改动（纯类型重命名、注释、常量搬移等）时在此登记：path 必须与 git diff 的路径逐字一致，且必须写 reason 与 review_by——到期由主实例复核并清空。",
-  "exemptions": []
+  "exemptions": [
+    {
+      "path": "client/src/components/product/FailureTrioPanel.tsx",
+      "reason": "仅把一个超长 className 换行拆开以清零 code-shape 棘轮，无行为改动；T-12 判据在 t12-false-converge-and-trio.test.ts 已覆盖",
+      "review_by": "2027-01-31"
+    },
+    {
+      "path": "server/src/services/agent/agent-loop.service.ts",
+      "reason": "仅拆行/合行（forEach 展开、resolver.resolve 收行、finish 调用换行）以清零 code-shape 棘轮，无行为改动；T-12 判据在同批测试已覆盖",
+      "review_by": "2027-01-31"
+    },
+    {
+      "path": "server/src/services/agent/run-state.service.ts",
+      "reason": "把 stallCause 双语句合并为单条 Object.assign 以清零 code-shape 棘轮，语义等价；T-12 判据已覆盖",
+      "review_by": "2027-01-31"
+    }
+  ]
 }
