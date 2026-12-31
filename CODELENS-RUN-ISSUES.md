@@ -275,3 +275,13 @@ I-3（编码不校验）、I-4（审批重复行）、I-5（会话按令牌聚�
   已启动，进程 pid 23736，父进程为计划任务的 `cmd.exe`，不依赖任何会话 shell。
 - 只注册主服务；`/evo/` 仍 503（evo 前端/后端未构建），需要时另行构建。
 - 卸载：`Unregister-ScheduledTask -TaskName CodeLens-Main -Confirm:$false`
+
+## 十四、双开轮 128 启动与守护（2026-12-31）
+
+- 双开实例（magpie `http://127.0.0.1:3425/v1`，key `magpie`）：A 8080 `group/group`（pid 146984，wt-a，`server/data/codelens.db`）、B 8081 `group/spread-evenly`（pid 129480，wt-b，`server/data/codelens-b.db`）；均 health ok / v2.88.7 / 32 tools / db ok / sandbox writable。
+- 启动修复：① `scripts/start-dual-codelens.ps1` 模型配置过期（`qwenwork/deepseek-flash`、`capy/particle/particle-1` 不在上游清单）→ 改为 `group/group` + `group/spread-evenly`；② 两个 worktree 缺 `node_modules` 导致 A 侧 `type.check` 失败 → 为 `server/node_modules`、`client/node_modules` 建 junction 指向主仓（运行中热修，未改受控文件）；③ 启动脚本的 `Tee-Object` 日志 UTF-16/NativeCommandError 噪声 → 本次改用后台进程 UTF-8 重定向日志。
+- RSI v5.2 提示词已派发到 A（8080）：`round-v52-driver.mjs`，会话 `ac1ff3f9-1ecc-4738-8a09-d1bbf472927d`，channel=native，ctx=128000；状态记录 `docs/review/dual-open-r128-status.md`。
+- RSI 轮 128 执行实况：A 首段 92 次工具调用后于 15:54 UTC+8 遭上游账号级 429（商汤小浣熊 [200109]，暂停 3 小时→18:54 解限）；切 `group/spread-evenly` 续跑 1 完成但提前 stop（+52 调用，仅计划未执行）；续跑 2 于 16:19 再 429（+20 调用，累计 164，解限顺延至 19:19）。实测 magpie 全 5 模型均 429 → 暂停投递，守望脚本 `codelens-run/watch-and-resume-r128.mjs` 于 19:21 后探针通过自动同会话续跑（session `ac1ff3f9-1ecc-4738-8a09-d1bbf472927d`）。A pid 121408（8080，TRIAL_MODEL=group/spread-evenly）、B pid 129480（8081）在线。
+- 轮 128 上游恢复（16:26 提前于原定 18:54）：magpie 现仅剩 `group/group`（`group/spread-evenly` 被移除、`raccoon` provider 关闭）；守望进程已终止，A 切回 `group/group` 重启（pid 116880），同会话续跑 3 已开流。
+- 16:28 按用户要求关闭 B（8081，wt-b），仅保留 A（8080，pid 116880，wt-a，`group/group`）继续执行 RSI 轮 128；双实例降为单实例。
+- 轮 130 派发波折（17:03–17:05）：①同会话重发 2 次均因「129 已收口」自述锚定（上下文 90% 满）只回计划不动手；改新会话 `41fe31d8…`；②新会话首段模型用旧 fs.read 参数（offset/limit）4 连败触发 `RUN_STALLED`；记录方给正确 schema 续跑后正常开工，正在做 R130-C1..C4。基线 `9259c4f`。

@@ -16,10 +16,10 @@ $desktop = Split-Path $root -Parent
 $wtA = Join-Path $desktop 'codelens-wt-a'
 $wtB = Join-Path $desktop 'codelens-wt-b'
 
-$argsA = $common + @('-Port', '8080', '-Model', 'qwenwork/deepseek-flash', '-DbPath', $dbA, '-SandboxRoot', $wtA)
-$argsB = $common + @('-Port', '8081', '-Model', 'capy/particle/particle-1', '-DbPath', $dbB, '-SandboxRoot', $wtB)
+$argsA = $common + @('-Port', '8080', '-Model', 'group/group', '-DbPath', $dbA, '-SandboxRoot', $wtA)
+$argsB = $common + @('-Port', '8081', '-Model', 'group/group', '-DbPath', $dbB, '-SandboxRoot', $wtB)
 
 Start-Process -FilePath 'powershell.exe' -ArgumentList $argsA -WorkingDirectory $root
 Start-Process -FilePath 'powershell.exe' -ArgumentList $argsB -WorkingDirectory $root
-Write-Host '[Codelens] dual windows launched: 8080=qwenwork/deepseek-flash (A, wt-a), 8081=capy/particle/particle-1 (B, wt-b)'
+Write-Host '[Codelens] dual windows launched: 8080=group/group (A, wt-a), 8081=group/group (B, wt-b)'
 
