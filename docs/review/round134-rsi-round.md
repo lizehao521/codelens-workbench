@@ -66,3 +66,19 @@ C1 修复后 `suite-env-hermetic` 自身转绿（C1 复验 34/34 含它）：它
 ### R134-C3 · 待办 · 新立（C1 验收中发现的第二层）
 
 `NODE_ENV=development` 击穿的第二层：`requestLogger` 与系统提示词合成器**各自独立**读 `NODE_ENV` 判「测试态」，不共用 `defaultSandboxRoot` 的判定。C1 的 `VITEST` 补丁覆盖不到。5 条红：`observability-request-logging` ×1、`project-instructions` ×3、`memory-convention-versioning` ×1。方向 = 测试态判定单点（抽一个共用函数，三处共用）。本轮不开——先把 C1 提交落定；C3 进下一轮 backlog。价值三问已落 `value-check.json`（`R134-C3`）。
+
+### R134-C3 · 修复 · 裸奔（C1 验收中发现，C1 提交后开单）
+
+**诊断修正**：立单时写的「`requestLogger` 与合成器各自独立读 `NODE_ENV`」方向对、位置错——代码里写的是 `config.nodeEnv`，`git grep NODE_ENV` 搜不到。精确读数：`server/src` 以 `config.nodeEnv === 'test'` 判测试态的共 **9 处**（`app.ts` ×4 / `runtime.ts` ×2 / `agent-loop.service.ts` / `system-prompt.ts:135` / `request-log.ts:132`），全部源自 `env.ts:395 nodeEnv: env.NODE_ENV`。直接致红的 2 处：`system-prompt.ts:135` 决定是否注入 exemplar 块（宿主 development 下读真实 `.self-upgrade/exemplars.jsonl`，`buildRuntimeSections` 多出一块 → `project-instructions` ×3 / `memory-convention-versioning` ×1）；`request-log.ts:132` 测试态静默（→ `observability-request-logging` ×1）。仓库里 `defect-ledger-guard.ts:30` 已写对口径（`NODE_ENV==='test' || VITEST!==undefined`）。
+
+**① 判据 / 红**：新建 `server/tests/test-runtime-node-env.test.ts`（4 例，override env + `vi.resetModules()` 重 import config）。修复前：**4 用例 / 2 passed / 2 failed**，红的是 ①②（`VITEST` 真值 → `nodeEnv` 须为 `'test'`），③④（无 `VITEST` 保持原值 / `NODE_ENV=test` 原契约）绿。
+
+**② 实现**：`env.ts:395` 一行——`nodeEnv: source.VITEST ? 'test' : env.NODE_ENV`。在 config 出口归一，**9 处消费点零改动**自动对齐；不动 `app.ts`/`runtime.ts`（避开调度器启动的行为面）。
+
+**第 1 次验收：打回（实现读错对象）**。首版写 `env.VITEST`——但 `env = parsed.data` 是 zod strip 后的对象，`VITEST` 不在 `BASE_ENV_SCHEMA` 里 → 恒 `undefined`，归一从未触发；新判据 ①② 仍红、5 条同因红原样。改为读 `source.VITEST`（原始 `process.env`，与 `loadDotEnv` 同源）。
+
+**③ 复验绿**：9 文件 **74 用例 / 74 passed / 0 failed**（rc=0，26.7s）。含：新判据 4/4；基线 7 条同因红**全部转绿**（`workspace-context` / `project-instructions` ×3 / `memory-convention-versioning` / `observability-request-logging` / `suite-env-hermetic`）；config 重 import 的两个调用方回归（`env-shadow-config` / `checkpoint-default-on`）全绿。tsc 0 错（10.4s）。三闸：`check-file-size` PASS（1804/1804；`env.ts` 一行改写净增 0，**未抬 ceiling**）、`check-change-forms --base=10027c7` 8/8、`scan-capabilities` 死导出仍恰为 3 protected / 零引用仍 1（无新增）。
+
+**与 C1 的关系**：`defaultSandboxRoot` 的 `isVitestWorker()` 补丁保留为防御层——它是导出函数，调用方可不经 `config` 直传原始 `NODE_ENV`（C1 判据 ② 正是这样调的）；两层同口径无冲突。
+
+**④ 对账**：状态 = 验收绿（打回 1 次后）；模型 = 执行（GLM-5.4 / 温度随宿主）/ 验证（同模型切视角，单模型兜底，证据先落盘再判）。

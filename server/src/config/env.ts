@@ -392,7 +392,7 @@ function buildConfig(source: NodeJS.ProcessEnv): AppConfig {
     port: env.PORT,
     host: env.HOST.trim(),
     adminToken: env.ADMIN_TOKEN.trim(),
-    nodeEnv: env.NODE_ENV,
+    nodeEnv: source.VITEST ? 'test' : env.NODE_ENV, // 测试态单点归一（R134-C3）；VITEST 不在 schema，读 source
     allowedOrigins: parseAllowedOrigins(env.ALLOWED_ORIGINS),
     // 池首即兜底 key：现有所有读 config.serverApiKey 的调用点自动获得轮换能力。
     serverApiKey: apiKeyPool[0] ?? '',
