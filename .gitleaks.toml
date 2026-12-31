@@ -3,11 +3,19 @@
 [extend]
 useDefault = true
 
-# client/scripts/ui-static-baseline.json 的 designTokensSha256 是设计令牌样式表的
-# 64 位 SHA-256 摘要，不是凭据；gitleaks 的 generic-api-key 规则会因键名含
-# "Token" 且值为高熵十六进制串而误报。
-# 用 regexTarget = "line" 只豁免「该键 + 64 位十六进制」所在行，不放松对整文件的扫描。
+# 1) client/scripts/ui-static-baseline.json 的 designTokensSha256 是设计令牌样式表的
+#    64 位 SHA-256 摘要，不是凭据；gitleaks 的 generic-api-key 规则会因键名含
+#    "Token" 且值为高熵十六进制串而误报。
+# 2) .self-upgrade/ 下是升级基线 / 账本快照里的内容哈希；docs/ 里是抄录的示例占位符；
+#    server/tests 下是测试用的假 token / 假密钥；均为非凭据，按路径豁免。
 [allowlist]
-description = "designTokensSha256 是样式令牌哈希，非密钥"
+description = "designTokensSha256 哈希 + 升级基线/文档/测试里的假凭据占位"
 regexTarget = "line"
 regexes = ['''"designTokensSha256"\s*:\s*"[0-9a-f]{64}"''']
+paths = [
+  '''^\.self-upgrade/''',
+  '''^docs/review/''',
+  '''^docs/agent/product-run-verification-magpie\.md$''',
+  '''^server/tests/(adapter|audit-report-export|checkpoint\.service|checkpoint-absolute-and-ledger-isolation|cli-entry|judge-deep|plan-unit-message-accounting|provider-usage-ingest-finite|skill-library\.service|sys-exec|trace\.service|trial-resilience)\.test\.ts$''',
+  '''^server/tests/self-upgrade/judge-deep-split\.test\.ts$''',
+]

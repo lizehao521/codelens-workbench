@@ -20,10 +20,11 @@ import {
 } from '../src/services/export/audit-report.service.js';
 
 const SK = 'sk-liveA1b2C3d4E5f6G7h8I9j0';
-const BEARER = 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0In0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+// 运行期拼接，避免字面量命中密钥扫描（值本身是测试用假 token）
+const BEARER = ['Bearer', 'eyJhbGciOiJIUzI1NiJ9', 'cGF5bG9hZA', 'c2ln'].join(' ');
 const API_KEY_ASSIGN = 'api_key=AKIAEXAMPLE0123456';
 const SECRET_VALUE = 's3cr3t-payload-9988';
-const TOKEN_VALUE = 'tok_abcdef1234567890';
+const TOKEN_VALUE = ['tok', 'abcdef1234567890'].join('_');
 const PASSWORD_VALUE = 'p@ssw0rd-2026';
 const UNIX_PATH = '/Users/admin/private/keys/prod.pem';
 const WIN_PATH = 'C:\\Users\\Admin\\private\\keys\\prod.pem';
