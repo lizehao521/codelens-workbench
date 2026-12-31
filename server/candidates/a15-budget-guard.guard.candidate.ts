@@ -84,9 +84,11 @@ describe('A-15 装配层 B-F1~F5（写真修复回归）', () => {
     expect(results.filter(Boolean).length).toBeLessThanOrEqual(3); // 100/30 → 最多 3 次
   });
   it('B-F2：half-open 探测串行化，并发探测不会翻腾状态', async () => {
-    const a = new BudgetAuthority();
+    let now = 1_000_000;
+    const a = new BudgetAuthority({ now: () => now });
     a.issueBudget('s2', B());
     a.trip('s2');
+    now += 2_000; // R15-C1 后 trip 记录 openedAt，需越过冷却窗才进入半开探测
     const probes = await Promise.all([a.probe('s2'), a.probe('s2'), a.probe('s2')]);
     expect(probes.filter(Boolean).length).toBe(1); // 仅一次探测生效
   });

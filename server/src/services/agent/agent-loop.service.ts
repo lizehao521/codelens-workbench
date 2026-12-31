@@ -578,13 +578,14 @@ export class AgentLoopService {
   /** run 级循环状态：通道（可降级）、预算、工具表与系统提示（含 π 注入）。 */
   private buildLoopState(p: RunLoopParams, prelude: PreludeSections, thinkingLevel: 0 | 1 | 2 | 3): LoopState {
     const { session, req, budget, decision, isFallback } = p;
+    let budgetAdaptCount = 0;
     const state: LoopState = {
       channel: decision.channel,
       degraded: decision.degraded,
       degradedReason: decision.degradedReason,
       thinkingLevel,
       maxTokens: req.maxTokens,
-      budgetAdaptCount: 0,
+      budgetAdaptCount,
       executedCalls: 0,
       toolDefs: this.selectTools(req.tools),
       systemPrompt: '',

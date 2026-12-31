@@ -36,6 +36,13 @@ class PagedSessions {
     return true;
   }
   rebindDevice(id: string, hash: string) { this.store.get(id)!.device_token_hash = hash; }
+  recoverCode(id: string, deviceTokenHash: string) {
+    const s = this.store.get(id);
+    if (!s || s.recovery_code_used_at !== null) return false;
+    s.recovery_code_used_at = Date.now();
+    s.device_token_hash = deviceTokenHash;
+    return true;
+  }
   registerRecoveryFailure(id: string, lockedUntil: number | null) {
     const s = this.store.get(id)!; s.recovery_failed_count += 1; s.recovery_locked_until = lockedUntil;
   }

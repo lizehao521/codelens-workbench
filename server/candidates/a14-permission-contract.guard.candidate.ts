@@ -150,7 +150,7 @@ describe('A-14 决策点 + 审计链（落地判据）', () => {
     expect(deny.kind).toBe('deny');
     const noAllow = decide(contract, req('fs.read' as never, 'etc.passwd'), digest, 'app') as never as Record<string, unknown>;
     expect(noAllow.reason).toBe('deny-by-default');
-    const ask = decide(contract, req('shell.exec' as never, 'repo.src.index'), digest, 'app') as never as Record<string, unknown>;
+    const ask = decide(contract, req('shell.exec' as never, 'git.status'), digest, 'app') as never as Record<string, unknown>;
     expect(ask.kind).toBe('ask');
   });
 
@@ -210,7 +210,7 @@ describe('A-14 撤销登记簿 + gateway 叠加校验（落地判据）', () => 
     const forged = { ...rootSigned.contract, capabilities: ['shell.exec' as never] };
     expect(a1.signer.verify(canonicalPayload(forged), guess.sign(canonicalPayload(forged))!)).toBe(false);
     // 写真真 bug：带点内置工具名不能误判为 mcp.call
-    expect(toolToCapability('calc.evaluate')).toBe('other');
+    expect(toolToCapability('calc.evaluate')).toBe('compute');
     expect(toolToCapability('mcp__foo__bar')).toBe('mcp.call');
     // A-5：资源路径不加 cap 前缀，自定义 allowPaths 可匹配
     const r = toolToResource('fs.read', { path: 'repo/src/a.ts' });

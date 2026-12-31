@@ -14,6 +14,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createRuntime, type Runtime } from '../src/runtime.js';
 import { FakeLlm } from '../tests/fixtures/fake-llm.js';
+import { sha256Hex } from '../src/utils/hash.js';
+
+const DEVICE_TOKEN = 'a43-deep-judge-device-token';
+const AUTH_HEADERS = { 'X-Device-Token': DEVICE_TOKEN };
 
 let runtime: Runtime;
 let fake: FakeLlm;
@@ -25,7 +29,7 @@ let sessionId: string;
 async function post(urlPath: string, body: unknown): Promise<{ status: number; body: any }> {
   const res = await fetch(`${base}${urlPath}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...AUTH_HEADERS },
     body: JSON.stringify(body),
   });
   return { status: res.status, body: await res.json() };
@@ -43,9 +47,9 @@ beforeEach(async () => {
   sessionId = 'sess-a43-1';
   const now = Date.now();
   runtime.db.run(
-    `INSERT INTO sessions (id, title, provider, model, channel_mode, degraded, message_count, total_tokens, created_at, updated_at)
-     VALUES (?, ?, 'custom', 'fake-model', 'auto', 0, 2, 0, ?, ?)`,
-    [sessionId, 'baseUrl 审计', now, now],
+    `INSERT INTO sessions (id, title, provider, model, channel_mode, degraded, message_count, total_tokens, created_at, updated_at, device_token_hash)
+     VALUES (?, ?, 'custom', 'fake-model', 'auto', 0, 2, 0, ?, ?, ?)`,
+    [sessionId, 'baseUrl 审计', now, now, sha256Hex(DEVICE_TOKEN)],
   );
   runtime.db.run(
     `INSERT INTO messages (id, session_id, seq, role, content, tokens, is_summary, created_at)
