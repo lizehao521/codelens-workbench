@@ -3,8 +3,9 @@
 
 /** 清洗文件名主干：去除控制字符，替换非法字符与空白为 `_`，去首尾下划线/点，空则回退，按码点截断 60 字符。 */
 export function sanitizeFilename(raw: string, fallback = 'session'): string {
-  const cleaned = raw
-    .replace(/[\u0000-\u001f\u007f]/g, '')
+  const cleaned = Array.from(raw)
+    .filter((ch) => (ch.codePointAt(0) ?? 0) > 0x1f && (ch.codePointAt(0) ?? 0) !== 0x7f)
+    .join('')
     .replace(/[\\/:*?"<>|]/g, '_')
     .replace(/\s+/g, '_')
     .replace(/^[_.]+|[_.]+$/g, '');

@@ -15,6 +15,11 @@
       "path": "server/src/services/agent/run-state.service.ts",
       "reason": "把 stallCause 双语句合并为单条 Object.assign 以清零 code-shape 棘轮，语义等价；T-12 判据已覆盖",
       "review_by": "2027-01-31"
+    },
+    {
+      "path": "client/src/lib/download.ts",
+      "reason": "仅把控制字符正则换成等价 filter 以清零 client ESLint no-control-regex 错误，行为不变；现有文件名清洗用例覆盖",
+      "review_by": "2027-01-31"
     }
   ]
 }
