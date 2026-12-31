@@ -7,6 +7,9 @@ WORKDIR /app/client
 COPY client/package.json client/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY client/ ./
+# client 通过 @contracts/* 别名引用共享类型（tsconfig paths 指向 ../server/src/types/contracts），
+# 只 COPY client/ 会导致镜像内 tsc -b 解析不到模块而构建失败。
+COPY server/src/types/contracts/ /app/server/src/types/contracts/
 RUN npm run build
 
 # ---- 阶段 2：构建服务端 ----
