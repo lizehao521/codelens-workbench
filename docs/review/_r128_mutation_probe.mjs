@@ -79,7 +79,7 @@ results.push(
   probe(
     'M3 _r122_dogfood ROOT 回到裸相对 "server"',
     '_r122_dogfood.mjs',
-    "const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.join(path.resolve(HERE, '../..'), 'server');",
+    "const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.resolve(HERE, '../..');",
     "const ROOT = 'server'; // M3",
   ),
 );

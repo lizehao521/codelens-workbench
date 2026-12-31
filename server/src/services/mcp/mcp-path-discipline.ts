@@ -13,19 +13,38 @@
 import path from 'node:path';
 import type { McpServerConfig } from './mcp-config.store.js';
 
-/** 看起来像「文件路径」的 env 值：含路径分隔符且不含协议头。 */
+/** 看起来像「文件路径」的值：含路径分隔符。 */
 const PATH_LIKE_RE = /[\\/]/;
 
-/** argv 里不该按路径解析的：空串 / CLI 短横 flag / 带协议的 URL。 */
-function isResolvableArg(arg: string): boolean {
-  if (arg.length === 0 || arg.startsWith('-')) return false;
-  return !/^[a-z][a-z0-9+.-]*:\/\//i.test(arg);
+/** 单点 URI scheme 判定（args 与 env 共用）：`scheme:` 前缀，含 http:// / file:// / node:fs / mailto: / data: / urn:。 */
+const URI_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+function hasUriScheme(value: string): boolean {
+  return URI_SCHEME_RE.test(value);
+}
+
+/**
+ * argv 项 → 解析后的 argv 项。契约（R130-C3/C4）：
+ * - 空串 / `scheme:` 项（含 file://）→ 原样保留；
+ * - 不含 `=` 的 `-x` / `--flag` / `--` → 原样保留；
+ * - `--flag=<值>` → 仅当右侧「像相对路径」（含分隔符、非绝对、无 scheme）才归一为 `<cwd>/<值>`，
+ *   裸值（`--config=x.json`、`--mode=production`）语义不明，不猜，原样保留；
+ * - 其余非空项 → 相对路径按 cwd 解析，绝对路径原样。
+ */
+function resolveArg(arg: string, cwd: string): string {
+  if (arg.length === 0 || hasUriScheme(arg)) return arg;
+  if (arg.startsWith('-')) {
+    const eq = arg.indexOf('=');
+    if (eq < 0) return arg;
+    const value = arg.slice(eq + 1);
+    if (value.length === 0 || path.isAbsolute(value) || hasUriScheme(value) || !PATH_LIKE_RE.test(value)) return arg;
+    return `${arg.slice(0, eq)}=${path.resolve(cwd, value)}`;
+  }
+  return path.isAbsolute(arg) ? arg : path.resolve(cwd, arg);
 }
 
 /** env 值是否是路径（用于决定要不要按 cwd 解析）。 */
 function isPathLike(value: string): boolean {
-  if (value.length === 0) return false;
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return false; // http:// https:// file:// …
+  if (value.length === 0 || hasUriScheme(value)) return false;
   return PATH_LIKE_RE.test(value);
 }
 
@@ -33,8 +52,8 @@ function isPathLike(value: string): boolean {
  * 把一条 MCP server 配置里的相对路径解析成绝对路径。
  *
  * - `cwd`：显式声明则原样（解析为绝对），否则用 `baseCwd`（进程 cwd）。
- * - `args`：相对路径按 cwd 解析；绝对路径不动。
- * - `env`：只有「像路径」的值才解析 —— 开关 / 数字 / URL 一律不碰。
+ * - `args`：相对路径按 cwd 解析；绝对路径不动；flag 与 URI 按 resolveArg 的契约原样保留。
+ * - `env`：只有「像路径」的值才解析 —— 开关 / 数字 / URI 一律不碰。
  *
  * 不修改入参（返回新对象），保证调用方持有的配置不被就地改写。
  */
@@ -43,7 +62,7 @@ export function resolveServerEntryPaths(
   baseCwd: string,
 ): Pick<McpServerConfig, 'command' | 'args' | 'env' | 'cwd'> {
   const cwd = entry.cwd ? path.resolve(baseCwd, entry.cwd) : baseCwd;
-  const args = entry.args.map((arg) => (!path.isAbsolute(arg) && isResolvableArg(arg) ? path.resolve(cwd, arg) : arg));
+  const args = entry.args.map((arg) => resolveArg(arg, cwd));
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(entry.env)) {
     env[key] = path.isAbsolute(value) || !isPathLike(value) ? value : path.resolve(cwd, value);

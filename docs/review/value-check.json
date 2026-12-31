@@ -64,6 +64,58 @@
       "exempt": false
     },
     {
+      "id": "R130-C1",
+      "round": 130,
+      "type": "修复",
+      "title": "_r128_mutation_probe.mjs M3 find 串与 _r122_dogfood ROOT 行同构（修 FIXTURE-ERROR 退化）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不修只让破坏夹具从 3/3 退化为 2/3；替代是人工核对 find 串，不影响产品行为",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
+      "id": "R130-C2",
+      "round": 130,
+      "type": "修复",
+      "title": "_r122_dogfood.mjs 改为加载真实解析器按行为断言（去掉手工复算假绿 + 死码）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "高",
+      "alt_cost_reason": "探针是「自用痕迹=验收」的取证面；字符串复算假绿时没有替代物，只有人工读源码",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
+      "id": "R130-C3",
+      "round": 130,
+      "type": "修复",
+      "title": "isResolvableArg 单点 URI scheme 判定（node:/mailto:/data:/urn:，与 env 侧同口径）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "高",
+      "alt_cost_reason": "不修则非 http 的 scheme 实参被拼成 <cwd>/node:fs 传给 spawn；替代只有人不在配置里写这类参数",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
+      "id": "R130-C4",
+      "round": 130,
+      "type": "修复",
+      "title": "args 的 --flag=<路径> 右侧按 cwd 归一（裸值明确豁免并写清契约）+ 边界用例",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "只影响 --path=./x 这类带值 flag 的归一；替代是在配置里写绝对路径（又会引入路径漂移）",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
       "id": "R12-1",
       "round": 12,
       "type": "增强",

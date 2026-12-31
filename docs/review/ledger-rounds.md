@@ -52,3 +52,10 @@
   （理由见 `docs/review/round21-dogfooding-ledger.md`、`docs/review/round22-dogfooding-wiring.md`、`docs/review/round24-dead-exports.md`、`docs/review/round25-config-wiring.md`、`docs/review/round26-mcp-connector.md`、`docs/review/round32-token-governance.md`、`docs/review/round33-token-governance.md`、`docs/review/round34-token-governance.md`、`docs/review/round35-token-governance.md`）。
 
 - **轮 129 · R129-C1 / R129-C2（修复 ×2 · MCP 路径纪律 flag 误解析 + _r122_dogfood 自用探针口径）**：**R129-C1** —— `resolveServerEntryPaths` 对 `args` 一律 `path.resolve(cwd, arg)`，`--stdio` / `-y` 被拼成 `<cwd>/--stdio` → 新增 `isResolvableArg`（空串 / 短横开头 / 带协议 URL 都不解析），判据 `tests/mcp-arg-flags.test.ts` 3 例（红 3 → 绿 3），调用方 `mcp-path-discipline.test.ts` 6/6、`mcp-spawn-entry.test.ts` 8/8 未回退。**R129-C2** —— `docs/review/_r122_dogfood.mjs` 校验的接线字符串仍是旧写法（管理器已改 `resolveSpawnEntry(config, scrubEnv)`）→ 探针恒 FAIL；且 `ROOT` 语义为 `server/` 与同批 6 脚本（仓库根）冲突 → `--root=<仓库根>` ENOENT。修法：接线字符串同步 + `ROOT` 统一仓库根（`--root=` 覆盖 || 锚定 `import.meta.url`），判据 `tests/r122-dogfood-root.test.ts` 2 例（红 2 → 绿 2）。全量门：typecheck 0 错误、行数棘轮 1688/1688 exit 0、`check:change-forms` 8/8、`check:value` V1「alt_cost=中」越枚举已改「高」；`agent.verify(server, test)` 600s 超时 → 全量回归 UNEXEC（不冒充通过）。
+
+## 轮 130（R130-C1..C4 · 修复 4 条 P1）
+
+- 基线 `9259c4f`。修：破坏夹具 M3 find 串失配（FIXTURE-ERROR）、自用探针假绿/死码、URI scheme 口径（args/env 单点判定）、`--flag=<路径>` 右侧归一。
+- 红→绿：C1 1/2→2/2（夹具 3/3 KILLED）；C2 探针加载真实实现（正常 PASS / 破坏桩 FAIL）；C3+C4 6/9→9/9。
+- 回归：tsc 0 错；`probe-root-anchor.test.ts` 8/8；全量 server 套件 UNEXEC（>600s）。
+- 明细：`docs/review/round130-rsi-round.md`。
