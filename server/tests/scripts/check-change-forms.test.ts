@@ -15,13 +15,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeTicketId } from '../../../scripts/lib/value-facts.mjs';
+import { spawnGateSync } from '../helpers/spawn-retry.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..');
 const script = path.join(repoRoot, 'scripts', 'check-change-forms.mjs');
 
+// 单次子进程 timeout 45s；负载态 status=null 时由 spawnGateSync 按 2 倍 timeout 重试（R135-C1）。
+const RUN_TIMEOUT = 45_000;
+// 用例上限须覆盖「多次 spawn 首跑 + 重试」的最坏路径，避免 vitest 60s 全局超时误杀。
+const TEST_TIMEOUT = 240_000;
 const run = (args: string[], cwd = repoRoot) =>
-  spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8', timeout: 90_000 });
+  spawnGateSync(process.execPath, [script, ...args], { cwd, timeoutMs: RUN_TIMEOUT });
 
 const FIVE = '| 需求 | 为什么搁置 | 缺哪段回路 | 登记轮次 | 状态 |\n| --- | --- | --- | --- | --- |\n';
 const ROW5 = '| a | b | c | R5 | 搁置 |\n';
@@ -49,14 +54,14 @@ describe('check:change-forms · 变更单表单', () => {
     // 反假绿：真实仓库里需求池必须有 ≥3 条，否则"五列齐"可能只是个空壳
     const n = Number(/F1 需求池 (\d+) 条/.exec(r.stdout)?.[1] ?? 0);
     expect(n).toBeGreaterThanOrEqual(3);
-  });
+  }, TEST_TIMEOUT);
 
   it('F1 负例：没有「## 需求池（搁置）」段 → exit 1', () => {
     const root = mkRoot(`# log\n\n${SEVEN}${ROW7}`);
     const r = run([`--root=${root}`]);
     expect(r.status, r.stdout).toBe(1);
     expect(r.stdout).toContain('缺「## 需求池（搁置）」段');
-  });
+  }, TEST_TIMEOUT);
 
   it('F1 负例：需求池是空表 / 缺「缺哪段回路」列 → exit 1（空壳不算落地）', () => {
     const emptyPool = `# log\n\n## 需求池（搁置）\n\n${FIVE}\n${SEVEN}${ROW7}`;
@@ -68,14 +73,14 @@ describe('check:change-forms · 变更单表单', () => {
     const r2 = run([`--root=${mkRoot(noCol)}`]);
     expect(r2.status, r2.stdout).toBe(1);
     expect(r2.stdout).toContain('缺列：缺哪段回路');
-  });
+  }, TEST_TIMEOUT);
 
   it('F2 负例：七列对账表某行只有 6 列 → exit 1', () => {
     const log = `# log\n\n## 需求池（搁置）\n\n${FIVE}${ROW5}\n${SEVEN}${ROW7}| R1-C2 | 1 | 增强 | 未接线 | 加闸 | 自用中 |\n`;
     const r = run([`--root=${mkRoot(log)}`]);
     expect(r.status, r.stdout).toBe(1);
     expect(r.stdout).toContain('行对账表不是 7 列');
-  });
+  }, TEST_TIMEOUT);
 
   it('F3：R99-9（无 -C 写法）缺三问 → 认出并 FAIL；R99-C9 补齐 → PASS；两种写法归一等价', () => {
     // 等价性：`R99-9` ≡ `R99-C9`（全仓唯一 id 正则在 value-facts.mjs）
@@ -100,7 +105,7 @@ describe('check:change-forms · 变更单表单', () => {
     const r4 = run([`--root=${mkRoot(noTickets)}`]);
     expect(r4.status, r4.stdout).toBe(0);
     expect(r4.stdout).toContain('三问闸未生效');
-  });
+  }, TEST_TIMEOUT);
 
   it('F3：--base 通道按日志 diff 新增行认单；R99-9 新增行缺三问 → FAIL', () => {
     const root = mkRoot(`# log\n\n${SEVEN}${ROW7}\n## 需求池（搁置）\n\n${FIVE}${ROW5}`);
@@ -120,7 +125,7 @@ describe('check:change-forms · 变更单表单', () => {
     expect(r.status, r.stdout).toBe(1);
     expect(r.stdout).toContain('R99-9');
     expect(r.stdout).toContain('缺「判据= / 闸门= / 账本=」三问');
-  });
+  }, TEST_TIMEOUT);
 
   it('F4：判据先行 —— src 改动无同批测试 → exit 1；带测试或登记豁免 → PASS', () => {
     const root = mkRoot(`# log\n\n${SEVEN}${ROW7}\n## 需求池（搁置）\n\n${FIVE}${ROW5}`);
@@ -185,5 +190,5 @@ describe('check:change-forms · 变更单表单', () => {
     const r5b = run([`--root=${root}`, `--base=${git(['rev-parse', 'HEAD~1']).stdout.trim()}`]);
     expect(r5b.status, r5b.stdout).toBe(1);
     expect(r5b.stdout).toContain('条豁免不合规');
-  });
+  }, 360_000);
 });

@@ -115,21 +115,35 @@ describe('掐断信号：真超时探针（行为，不是文本扫描）', () =
    * 再把捕获到的错误喂给**真实的** timeoutMarker。平台语义靠实测，不靠假设。
    */
   const captureRealTimeout = (): { err: unknown; stdout: string; timeoutMs: number } => {
-    const file = path.join(tmpdir(), `cl-timeout-probe-${process.pid}-${Date.now()}.cjs`);
-    writeFileSync(file, "console.log('EARLY_STDOUT_LINE');setTimeout(()=>console.log('LATE'),2000);\n", 'utf8');
-    const timeoutMs = 700;
+    const file = path.join(tmpdir(), `cl-timeout-probe-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.cjs`);
+    writeFileSync(file, "console.log('EARLY_STDOUT_LINE');setTimeout(()=>console.log('LATE'),10000);\n", 'utf8');
+    // 负载态下子进程启动本身可能慢于超时：若 stdout 连 EARLY_STDOUT_LINE 都没有，那是
+    // 「探针没跑起来」而非「平台丢了早打 stdout」——按 2 倍 timeout 重试（R135-C1 · S2）。
+    let timeoutMs = 1500;
+    let used = timeoutMs;
+    let last: { err: unknown; stdout: string } = { err: null, stdout: '' };
     try {
-      execFileSync('node', [file], {
-        encoding: 'utf8',
-        timeout: timeoutMs,
-        shell: process.platform === 'win32',
-        stdio: 'pipe',
-      });
-      throw new Error('探针子进程竟然没被掐断 —— 平台语义变了，本判据的前提失效');
-    } catch (e) {
-      const err = e as { stdout?: string; code?: string; signal?: string; message?: string };
-      if (err.message?.includes('探针子进程')) throw e;
-      return { err, stdout: err.stdout ?? '', timeoutMs };
+      for (let i = 0; i < 3; i += 1) {
+        used = timeoutMs;
+        try {
+          execFileSync('node', [file], {
+            encoding: 'utf8',
+            timeout: timeoutMs,
+            shell: process.platform === 'win32',
+            stdio: 'pipe',
+          });
+          throw new Error('探针子进程竟然没被掐断 —— 平台语义变了，本判据的前提失效');
+        } catch (e) {
+          const err = e as { stdout?: string; code?: string; signal?: string; message?: string };
+          if (err.message?.includes('探针子进程')) throw e;
+          const stdout = err.stdout ?? '';
+          last = { err, stdout };
+          // 只有「已打印早打行后被掐断」才是平台语义证据；否则放大 timeout 重试。
+          if (stdout.includes('EARLY_STDOUT_LINE')) return { err, stdout, timeoutMs: used };
+          timeoutMs *= 2;
+        }
+      }
+      return { ...last, timeoutMs: used };
     } finally {
       rmSync(file, { force: true });
     }
@@ -142,7 +156,7 @@ describe('掐断信号：真超时探针（行为，不是文本扫描）', () =
     expect(marker).toContain('kill=');
     expect(stdout).toContain('EARLY_STDOUT_LINE');
     expect(stdout).not.toContain('LATE');
-  });
+  }, 120_000);
 
   it('端到端：掐断 + 无 run_report ⇒ infra / DISPATCH_TIMEOUT_NO_REPORT / 不计入 Agent', () => {
     const { err, stdout, timeoutMs } = captureRealTimeout();
@@ -154,7 +168,7 @@ describe('掐断信号：真超时探针（行为，不是文本扫描）', () =
     expect(a.owner).toBe('scheduler');
     expect(a.nextAction).toBe('retry_same');
     expect(a.note).toContain('AGENT_TASK_BUDGET_MS');
-  });
+  }, 120_000);
 
   it('非超时错误一律不留痕（反向：不许把别的失败洗成超时）', () => {
     expect(timeoutMarker({ code: 'ENOENT' }, 700)).toBe('');

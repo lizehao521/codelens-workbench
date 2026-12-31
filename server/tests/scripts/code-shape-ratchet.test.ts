@@ -1,15 +1,19 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnGateSync } from '../helpers/spawn-retry.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..');
 const scriptPath = path.join(repoRoot, 'scripts', 'check-code-shape.mjs');
 const RULES = { maxLineLength: 180, maxStatementsPerLine: 1, maxFunctionLines: 60 };
-const T = 30_000;
+// 单次子进程 timeout：正常 1–2s；分片负载下会被饿到超时返回 status=null（R135-C1）。
+// 首跑 45s，未跑起来时由 spawnGateSync 按 2 倍 timeout 重试一次。
+const T = 45_000;
+// 用例上限：必须覆盖「首跑 + 重试」的最坏路径，避免 vitest 60s 全局超时误杀。
+const TEST_T = 240_000;
 const tempRoots: string[] = [];
 
 afterEach(() => {
@@ -51,7 +55,7 @@ function readBase(root: string): { files: Record<string, Counts> } {
 
 function runCli(root?: string, extra: string[] = [], cwd = repoRoot) {
   const args = root === undefined ? [...extra] : [`--root=${root}`, ...extra];
-  const r = spawnSync(process.execPath, [scriptPath, ...args], { cwd, encoding: 'utf8', timeout: T });
+  const r = spawnGateSync(process.execPath, [scriptPath, ...args], { cwd, timeoutMs: T });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
@@ -74,7 +78,7 @@ describe('code-shape 代码形态组合棘轮', () => {
     const fail = runCli(clean);
     expect(fail.status).toBe(1);
     expect(fail.stderr).toContain('[FAIL] 代码形态棘轮未通过');
-  }, T);
+  }, TEST_T);
 
   it.each([
     ['longLines', longLine('onlyLong') + '\n'],
@@ -87,7 +91,7 @@ describe('code-shape 代码形态组合棘轮', () => {
     expect(r.status, r.stderr).toBe(1);
     expect(r.stderr).toContain('unbaselined');
     expect(r.stderr).toContain(metric);
-  }, T);
+  }, TEST_T);
 
   it('AST 反误判：字符串分号、模板跨行、单行 if-return、跨行语句都不算一行多语句', () => {
     const cleanAst = [
@@ -104,7 +108,7 @@ describe('code-shape 代码形态组合棘轮', () => {
       `const a = 1; const b = 2;\nexport { a, b };\n${arrow}${longArrow(62).replaceAll('longFn', 'longFn2')}`, 'utf8');
     expect(runCli(root, ['--init']).status).toBe(0);
     expect(readBase(root).files['server/src/real.ts']).toEqual(counts(0, 1, 2));
-  }, T);
+  }, TEST_T);
 
   it('CRLF 行尾先剥 \\r 再量长度；排除测试声明与隐藏目录文件', () => {
     const exact180 = `const s = "${'x'.repeat(167)}";`;
@@ -123,7 +127,7 @@ describe('code-shape 代码形态组合棘轮', () => {
     const r = runCli(root);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('longLines');
-  }, T);
+  }, TEST_T);
 
   it('已入基线只减不增：等于/小于基线通过，超过基线或手工压低基线后超限 exit 1', () => {
     const rel = 'server/src/base.ts';
@@ -138,7 +142,7 @@ describe('code-shape 代码形态组合棘轮', () => {
     expect(exceeded.status).toBe(1);
     expect(exceeded.stderr).toContain('exceeded');
     expect(exceeded.stderr).toContain('当前 2 > 基线 1');
-  }, T);
+  }, TEST_T);
 
   it('孤儿与三项归零条目不失败，并给出 --tighten / 毕业提示', () => {
     const rel = 'server/src/grad.ts';
@@ -148,7 +152,7 @@ describe('code-shape 代码形态组合棘轮', () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('已不存在');
     expect(r.stdout).toContain('已可毕业移除');
-  }, T);
+  }, TEST_T);
 
   it('--init 仅收录非零违规文件、稳定排序，重复 --init exit 1 且逐字节不变', () => {
     const root = makeRoot({
@@ -165,7 +169,7 @@ describe('code-shape 代码形态组合棘轮', () => {
     const second = runCli(root, ['--init']);
     expect(second.status).toBe(1);
     expect(readFileSync(baseFile(root), 'utf8')).toBe(raw);
-  }, T);
+  }, TEST_T);
 
   it('--tighten 缺/空 --reason 或无基线均 exit 2 且不改盘', () => {
     const root = makeRoot({ 'server/src/a.ts': `${longLine('a')}\n` });
@@ -177,7 +181,7 @@ describe('code-shape 代码形态组合棘轮', () => {
     expect(runCli(root, ['--tighten', '--reason=']).status).toBe(2);
     expect(readFileSync(baseFile(root), 'utf8')).toBe(raw);
     expect((() => { try { readFileSync(auditFile(root)); return false; } catch { return true; } })()).toBe(true);
-  }, T);
+  }, TEST_T);
 
   it('--tighten 只降不升、清孤儿与归零项、写 .bak 与 human 审计；noop 不写审计', () => {
     const root = makeRoot({
@@ -213,7 +217,7 @@ describe('code-shape 代码形态组合棘轮', () => {
     expect(noop.status).toBe(0);
     expect(noop.stdout).toContain('无需下调');
     expect(readFileSync(auditFile(root), 'utf8').trim().split('\n')).toHaveLength(1);
-  }, T);
+  }, TEST_T);
 
   it('UNEXEC exit 2：根异常、0 扫描、缺/坏基线、语法错误、未知参数与互斥参数', () => {
     const root = makeRoot({ 'server/src/ok.ts': 'export const ok = 1;\n' });
@@ -243,7 +247,7 @@ describe('code-shape 代码形态组合棘轮', () => {
     const sr = runCli(syntax);
     expect(sr.status).toBe(2);
     expect(sr.stderr).toContain('server/src/syntax.ts');
-  }, T);
+  }, TEST_T);
 
   it('相对 --root 按 cwd 解析，typescript 不依赖夹具 node_modules', () => {
     const parent = makeRoot();
@@ -253,9 +257,9 @@ describe('code-shape 代码形态组合棘轮', () => {
     mkdirSync(path.join(relDir, 'scripts'), { recursive: true });
     writeFileSync(path.join(relDir, 'server/src/ok.ts'), 'export const ok = 1;\n', 'utf8');
     writeBase(relDir, {});
-    const r = spawnSync(process.execPath, [scriptPath, `--root=${rel}`], { cwd: parent, encoding: 'utf8' });
+    const r = spawnGateSync(process.execPath, [scriptPath, `--root=${rel}`], { cwd: parent, timeoutMs: T });
     expect(r.status, r.stderr).toBe(0);
-  }, T);
+  }, TEST_T);
 
   it('--tighten 审计写失败时回滚基线（exit 2）、基线逐字节不变且无 .tmp 残留', () => {
     const rel = 'server/src/shrink.ts';
@@ -267,7 +271,7 @@ describe('code-shape 代码形态组合棘轮', () => {
     expect(r.status).toBe(2);
     expect(readFileSync(baseFile(root), 'utf8')).toBe(beforeRaw);
     expect(readdirSync(path.join(root, 'scripts')).filter((n) => n.includes('.tmp'))).toEqual([]);
-  }, T);
+  }, TEST_T);
 
   it('基线 JSON 同层重复 key（files 键或条目 longLines）一律拒绝 exit 2', () => {
     const rel = 'server/src/a.ts';
@@ -286,5 +290,5 @@ describe('code-shape 代码形态组合棘轮', () => {
       expect(r.status, r.stderr).toBe(2);
       expect(r.stderr).toContain('duplicate key');
     }
-  }, T);
+  }, TEST_T);
 });

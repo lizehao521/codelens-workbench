@@ -18,16 +18,18 @@
  *      是「复现成立」语义而非通过）→ 证明 --verify exit 0 未被做成恒绿装饰。
  */
 import { describe, expect, it } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnGateSync } from '../helpers/spawn-retry.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..');
 const cliFile = path.join(repoRoot, 'scripts', 'review', 'repro-test.mjs');
 const realManifest = path.join(repoRoot, 'docs', 'review', 'repro', 'manifest.json');
+const RUN_TIMEOUT = 45_000;
+const TEST_TIMEOUT = 180_000;
 
 type ClosedEntry = { slug: string; closedAt?: string; reason?: string; spec?: { file: string; line: number; rule: string } };
 type ManifestShape = { entries: unknown[]; closed?: ClosedEntry[]; counts?: Record<string, number> };
@@ -54,15 +56,14 @@ describe('R107-C1 · 复现判据销账闭环（R105-C2 / R106-C2）', () => {
   });
 
   it('② 真 manifest `--verify` exit 0，counts 全 0（闭环归零，不再永久 exit 1）', () => {
-    const r = spawnSync(process.execPath, [cliFile, '--verify', '--json'], {
+    const r = spawnGateSync(process.execPath, [cliFile, '--verify', '--json'], {
       cwd: repoRoot,
-      encoding: 'utf8',
-      timeout: 60_000,
+      timeoutMs: RUN_TIMEOUT,
     });
     expect(r.status, r.stderr).toBe(0);
     const out = JSON.parse(r.stdout) as { counts: { entries: number; stillRed: number; fixed: number; error: number } };
     expect(out.counts).toEqual({ entries: 0, stillRed: 0, fixed: 0, error: 0 });
-  });
+  }, TEST_TIMEOUT);
 
   it('③ 反向探针：未修的无据空 catch 若仍在 entries，verify 仍判 still-red（非恒绿）', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'codelens-r107-'));
@@ -81,14 +82,13 @@ describe('R107-C1 · 复现判据销账闭环（R105-C2 / R106-C2）', () => {
         ],
       }),
     );
-    const r = spawnSync(process.execPath, [cliFile, '--verify', '--manifest', mf, '--json'], {
+    const r = spawnGateSync(process.execPath, [cliFile, '--verify', '--manifest', mf, '--json'], {
       cwd: repoRoot,
-      encoding: 'utf8',
-      timeout: 60_000,
+      timeoutMs: RUN_TIMEOUT,
     });
     expect(r.status).toBe(0); // 全仍红 exit 0 = 复现成立
     const out = JSON.parse(r.stdout) as { counts: { stillRed: number }; entries: Array<{ state: string }> };
     expect(out.counts.stillRed).toBe(1);
     expect(out.entries[0]?.state).toBe('still-red');
-  });
+  }, TEST_TIMEOUT);
 });
