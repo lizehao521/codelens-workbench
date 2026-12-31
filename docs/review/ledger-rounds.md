@@ -96,3 +96,12 @@
 - C3 `env.ts` buildConfig 出口 `nodeEnv: source.VITEST ? 'test' : NODE_ENV`，9 处消费点零改动；新判据 `test-runtime-node-env.test.ts` 4 例红 2 → 绿（首版误读 zod strip 后的 `env.VITEST`，打回 1 次）；9 文件 74/74，7 条同因红全部转绿。提交 `6d37e0d`。
 - 未动：3 条独立既有红（`check-change-forms-f57` / `repro-manifest-closed` / `dispatch-timeout-coupling`）；结构债 S1 = `server/scripts/_rNN_*.mjs` 224 个入库轮次脚本（被 baseline hash / 测试夹具 / 63 份流水锁住）。
 - 明细：`docs/review/round134-rsi-round.md`。
+
+## 轮 135（R135-C1..C2 · backlog 收口：S1 轮次脚本退场 + S2 spawn 型判据负载假红）
+
+- 基线 `6bbfa24`（main）。记录方直接处理（未派 CodeLens 实例）+ 用户裁决删旧 worktree。
+- C1（S2，`92ca757`）：新增 `server/tests/helpers/spawn-retry.ts`——真实退出码（含非 0）一次即回**不重试**；仅 `status===null` 且非 spawn 失败（ENOENT/EACCES/E2BIG）时按 2 倍 timeout 重试（默认 2 次）；全部被掐断才返回 null 并追加 `[gate-spawn] … UNEXEC（尺子没跑起来），不是判据失败` 诊断。接入 5 个案件文件：`code-shape-ratchet.test.ts`（timeout 30s→45s、用例 240s）、`check-change-forms.test.ts`（用例 240s、F4 360s）、`check-change-forms-f57.test.ts`（240s）、`repro-manifest-closed.test.ts`（180s）、`dispatch-timeout-coupling.test.ts`（探针 sleep 2s→10s / timeout 700ms→1500ms，无早打行则 2 倍 timeout 重试 ≤3 次，用例 120s）。新判据 `server/tests/scripts/spawn-retry.test.ts` 6 例。定向 6 文件 **61/61** 绿（39.0s）；`change-forms --base=6bbfa24` F4「本次无 src 改动」PASS；四闸 PASS。
+- C2（S1，`3ccc61f` + `b9506d7`）：`git rm` 退场 `server/scripts/_rNN_*.mjs` **224 个 / 467,311B**（轮 87–120 探针/汇总脚本；`server/src`、`server/tests`、其它 scripts 运行期零引用，仅注释与 docs/review 历史流水引用 45 份/42 份）；`git show 92ca757:server/scripts/_rNN_xxx.mjs` 可取证。重锚 `.self-upgrade/baseline.json`：`protected` 1123→914（−224 脚本 + 吸收轮 130–134 文件变动 15 件）、`scripts/_r*` 224→0、`preexistingDirty` 归空。`check-self-upgrade`：受保护路径 914/914 零改动、判据指纹 `ee70413c818b…` 未变、判据自证与 fs-read-observation 通过、tsc 通过（「靶子未被改动」FAIL 为非升级场景预期）。定向 18 文件 **92/92** 绿（31.7s）；四闸 PASS（file-size 扫 1582 文件 / 0 越线）。
+- 清理：`git worktree remove --force` 删 `codelens-wt-a`（rsi-a @ 05fc746）与 `codelens-wt-b`（rsi-b @ a14428c），两者 HEAD 均 main 祖先；`git worktree prune` 清 `.capy` 失效记录；wt-a 未跟踪日志备份 `.tmp-r134/wt-a-backup/`；`node_modules` 符号链接只删链接本身（主仓库 413 项完好）；本地分支 `rsi-a`/`rsi-b` 保留。
+- 未决：docs/review 历史流水对已删脚本的文本引用不改写；本地分支可另行删；S2 未做「负载失败→重试转绿」实战复现（以辅助单测钉口径）。
+- 明细：`docs/review/round135-rsi-round.md`；账本：`docs/review/value-check.json` R135-C1/C2（30 条）。

@@ -400,6 +400,32 @@
       "verdict": "私人自用",
       "recheck_date": "2027-02-07",
       "exempt": false
+    },
+    {
+      "id": "R135-C1",
+      "round": 135,
+      "type": "修复",
+      "title": "backlog S2：spawn 型判据负载态假红。新增 tests/helpers/spawn-retry.ts（真实退出码一次即回不重试；仅 status===null 且非 spawn 失败时 2 倍 timeout 重试；全掐断追加 [gate-spawn] UNEXEC 诊断），接入 code-shape-ratchet / check-change-forms / check-change-forms-f57 / repro-manifest-closed / dispatch-timeout-coupling，重型用例显式声明上限（240s/360s/120s）；新判据 spawn-retry.test.ts 6 例",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不修则全量 12 片并发下持续出现 expected null to be N 的假红，每次都需人工定向复跑剔除；替代是给每个判据逐个人工放大 timeout 且无法区分 UNEXEC 与判据红",
+      "verdict": "私人自用",
+      "recheck_date": "2027-02-07",
+      "exempt": false
+    },
+    {
+      "id": "R135-C2",
+      "round": 135,
+      "type": "治理",
+      "title": "backlog S1：退场 server/scripts/_rNN_*.mjs 224 个 / 467KB 入库轮次脚本（运行期零依赖），重锚 .self-upgrade/baseline.json（protected 1123→914、scripts/_r* 224→0、preexistingDirty 归空）；附带删旧 worktree wt-a/wt-b 并 prune .capy 失效记录",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不删则 server/scripts 长期混着 224 个历史临时脚本（456KB），基线 hash 与目录扫描持续被噪声占据；替代是每次看 scripts 目录都人工过滤 _rNN 前缀",
+      "verdict": "私人自用",
+      "recheck_date": "2027-02-07",
+      "exempt": false
     }
   ],
   "since": "R10-C1"
