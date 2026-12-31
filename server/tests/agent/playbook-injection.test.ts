@@ -32,7 +32,8 @@ import { envSchema } from '../../src/config/env.js';
 import { mapAgentSliceConfig } from '../../src/config/env-agent-slice.js';
 import { REL, fixtureFromText, manglePlaybook, placeholderPlaybook, realPlaybook, repoRoot } from './fixtures/playbook-mangle.js';
 
-const sha12 = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 12);
+// attribution=human（2026-12-31）：与 loadPlaybook 的 CRLF→LF 归一保持一致，避免跨平台指纹漂移。
+const sha12 = (text: string): string => createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex').slice(0, 12);
 
 /** 临时仓夹具：复制真实手册到独立目录，避免测试间 mtime 缓存串味。 */
 function fixturePlaybook(): { dir: string; rel: string } {

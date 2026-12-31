@@ -184,6 +184,12 @@ function finishReasonLabel(reason: string): string {
       return '已中止';
     case 'circuit_open':
       return '工具熔断中止';
+    case 'stalled':
+      return '受阻停止（持续失败或无进展）';
+    case 'context_full':
+      return '上下文已满（会话与产物保留）';
+    case 'stream_interrupted':
+      return '流式输出中断';
     default:
       return reason;
   }

@@ -60,16 +60,22 @@ start_proc() {
   echo $! > "$pidfile"
 }
 
-# 停进程：先 kill，失败再 taskkill（Git Bash 的 kill 对 Windows 原生进程不可靠）
+# 停进程：Git Bash 的 kill 对 Windows 原生进程可能「返回成功却没杀掉」，所以按序尽力并确认。
 stop_pid() {
   [ -n "$1" ] || return 0
-  kill "$1" 2>/dev/null || taskkill //PID "$1" //F >/dev/null 2>&1 || true
+  kill "$1" 2>/dev/null || true
+  sleep 1
+  if command -v powershell >/dev/null 2>&1; then
+    powershell -NoProfile -Command "if (Get-Process -Id $1 -ErrorAction SilentlyContinue) { Stop-Process -Id $1 -Force -ErrorAction SilentlyContinue }" >/dev/null 2>&1 || true
+  fi
+  taskkill //PID "$1" //F >/dev/null 2>&1 || true
 }
 
 wait_health() {
   i=0
-  while [ $i -lt 30 ]; do
-    if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$PORT/api/health"; then return 0; fi
+  while [ $i -lt 90 ]; do
+    code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 2 "http://127.0.0.1:$PORT/api/health" 2>/dev/null)
+    if [ "$code" = "200" ]; then return 0; fi
     i=$((i + 1))
     sleep 1
   done
@@ -78,6 +84,8 @@ wait_health() {
 
 case "$1" in
   start)
+    # 启动前环境自动设置（幂等、尽力而为）：npm/npx shim、git unshallow、清理 symlink 测试残留
+    node "$DIR/scripts/env-autosetup.mjs" 2>&1 | sed 's/^/[env-autosetup] /' >>"$LOG" || true
     if running; then echo "main already running pid $(cat $PIDFILE)"; else
       # 端口先查归属：别的入口起的实例还占着 8789 时，直接起新进程只会 EADDRINUSE 后静默退出。
       port_owner=$(port_pid "$PORT")
@@ -87,7 +95,7 @@ case "$1" in
       fi
       entry=$(entry_for "$DIR/server")
       start_proc "$DIR/server" "$entry" "$LOG" "$PIDFILE"
-      real=$(wait_port_pid "$PORT" 30) || { echo "启动失败：端口 $PORT 30s 未就绪，见 $LOG"; exit 1; }
+      real=$(wait_port_pid "$PORT" 90) || { echo "启动失败：端口 $PORT 90s 未就绪，见 $LOG"; exit 1; }
       echo "$real" > "$PIDFILE"
       echo "main starting pid $real entry $entry"
     fi
@@ -106,13 +114,13 @@ case "$1" in
     fi
     ;;
   stop)
-    # pid 文件可能过期（例如服务是别的入口起的）：端口仍被占就明确报错，
+    # pid 文件可能过期（例如服务是别的入口起的）：停完后端口仍被占就明确报错，
     # 不要打印 stopped 却让下一次 start 静默撞 EADDRINUSE。
-    port_owner=$(powershell -NoProfile -Command "(Get-NetTCPConnection -LocalPort $PORT -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess" 2>/dev/null | tr -d '\r\n ')
     stop_pid "$(cat $PIDFILE 2>/dev/null)"
     stop_pid "$(cat $EVO_PIDFILE 2>/dev/null)"
     rm -f "$PIDFILE" "$EVO_PIDFILE"
     sleep 1
+    port_owner=$(port_pid "$PORT")
     if [ -n "$port_owner" ] && [ "$port_owner" != "" ]; then
       echo "warning: 端口 $PORT 仍被 pid $port_owner 占用（不是本脚本记录的进程），请先确认归属再处理"
     fi

@@ -10,7 +10,8 @@ import { Activity, FilePen, ShieldCheck, Wallet } from 'lucide-react';
 import { useRunStore } from '../../stores/runStore';
 import { cn } from '../../lib/cn';
 import { visibleTriggers } from '../../lib/run-report-view';
-import type { RunOutcome } from '../../types';
+import type { FailureTrio, RunOutcome } from '../../types';
+import { FailureTrioPanel, resolveFailureTrio } from './FailureTrioPanel';
 
 /** A-3：完成 / 预算耗尽 / 收敛 / 中止 / 出错必须使用不同文案与颜色。 */
 const OUTCOME_COPY: Record<RunOutcome, { label: string; tone: string }> = {
@@ -20,6 +21,7 @@ const OUTCOME_COPY: Record<RunOutcome, { label: string; tone: string }> = {
   max_iterations: { label: '轮次上限 · 未完成', tone: 'text-warning' },
   aborted: { label: '已中止', tone: 'text-text-secondary' },
   error: { label: '出错', tone: 'text-danger' },
+  stalled: { label: '受阻停止 · 未完成', tone: 'text-danger' },
 };
 
 function fmt(n: number): string {
@@ -28,20 +30,24 @@ function fmt(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
 }
 
-export function RunReportCard() {
+export function RunReportCard({ onRecover, disabled }: { onRecover?: (trio: FailureTrio) => void; disabled?: boolean } = {}) {
   const report = useRunStore((s) => s.report);
   if (!report) return null;
 
+  const trio = resolveFailureTrio(report);
+
   const totalTokens = report.promptTokens + report.completionTokens;
   const reviewTokens = report.reviewPromptTokens + report.reviewCompletionTokens;
-  const outcome = OUTCOME_COPY[report.outcome] ?? OUTCOME_COPY.error;
+  const outcome = trio?.code === 'RUN_FALSE_CONVERGED'
+    ? { label: '疑似假收敛 · 0 文件改动', tone: 'text-danger' }
+    : OUTCOME_COPY[report.outcome] ?? OUTCOME_COPY.error;
   const triggers = visibleTriggers(report.triggers);
 
   return (
     <div
       className="mx-3 mt-2 shrink-0 rounded-lg border border-border bg-bg-inset px-3 py-2"
-      role="status"
-      aria-live="polite"
+      role={trio ? undefined : 'status'}
+      aria-live={trio ? undefined : 'polite'}
       data-outcome={report.outcome}
       data-status-code={report.statusCode}
     >
@@ -130,6 +136,7 @@ export function RunReportCard() {
           槽位降级：{report.degradedSlots.map((d) => `${d.slot}（${d.reason}）`).join('、')}
         </div>
       )}
+      {trio && <FailureTrioPanel trio={trio} onRecover={onRecover} disabled={disabled} />}
     </div>
   );
 }

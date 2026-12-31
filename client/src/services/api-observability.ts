@@ -69,6 +69,22 @@ export async function getRunAudit(runId: string): Promise<RunAuditResponse> {
 }
 
 /**
+ * D：按 run 导出审计判据报告（Markdown / JSON）。
+ * 响应是脱敏后的文件字节流，直接返回 Blob，不做 JSON.parse。
+ */
+export async function exportRunAudit(
+  runId: string,
+  format: 'md' | 'json',
+  deviceToken?: string | null,
+): Promise<Blob> {
+  return request<Blob>(`/runs/${encodeURIComponent(runId)}/audit/export?format=${format}`, {
+    method: 'GET',
+    responseType: 'blob',
+    deviceToken,
+  });
+}
+
+/**
  * C：按 runId 续跑。409 不是异常而是「冲突/不可续跑」的业务结果，
  * 因此这里不用 `send`（它会丢弃 409 body）。
  */

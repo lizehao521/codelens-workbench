@@ -3,14 +3,7 @@
 // 不用当前磁盘重算。每条 hunk 标注来源步骤 / 调用，点击可反查审批与快照版本，
 // 撤销复用既有 checkpoint rollback（run 级 + 文件级）。
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -26,6 +19,7 @@ import { getRunAudit, resumeRun, rollbackRun } from '../../services/api';
 import { useRunStore } from '../../stores/runStore';
 import { cn } from '../../lib/cn';
 import { computeDiffWindow, deriveAuditFiles } from './audit-window';
+import { AuditExportButton } from './AuditExportButton';
 
 const ROW_HEIGHT = 18;
 const VIEWPORT_HEIGHT = 360;
@@ -309,6 +303,7 @@ export function AuditView({ runId }: Props) {
           </span>
         )}
         <div className="ml-auto flex items-center gap-1">
+          <AuditExportButton runId={runId} />
           <button
             type="button"
             onClick={() => void load()}

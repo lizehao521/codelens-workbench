@@ -50,6 +50,8 @@ export interface FinishContext {
     runStartedAt?: number,
   ) => void;
   detail?: string;
+  /** T-12：受阻停止的结构化原因（仅 stalled 收尾传入）。 */
+  stallCause?: import('../../types/run-state.js').StallCause;
   messageId?: string;
   tokenBudget?: number;
   firstTokenMs?: number | null;
@@ -81,7 +83,7 @@ export function finishRun(
     finishReason === 'stop' ||
     finishReason === 'max_iterations' ||
     finishReason === 'budget_exhausted' ||
-    finishReason === 'converged';
+    finishReason === 'stalled' || finishReason === 'converged';
   // 本任务 forge 的义肢在 Judge/汇报之前回收；能力库 .codelens 不动。
   // （cleanupForgedTools 调用保留在 AgentLoopService.finish 薄壳，结构判据依赖该字面量。）
   // ── RunState 收尾 + 主动汇报卡 ──────────────────────────────────────────
@@ -102,7 +104,7 @@ export function finishRun(
       .stage(runId, finishReason === 'aborted' ? 'aborted' : 'done', detail ?? null)
       .catch((err) => console.warn(`[agent-finish] stage 落库失败 runId=${runId}:`, err));
     void deps.runState
-      .finish(runId, status, finishReason, usage, detail ?? null)
+      .finish(runId, status, finishReason, usage, detail ?? null, ctx.stallCause)
       .then((report) => {
         if (report && report.hasMaterialChange) {
           sse.emit('run_report', report);

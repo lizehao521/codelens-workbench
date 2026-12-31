@@ -44,6 +44,8 @@ export interface RunState {
   pendingGrant: SandboxGrantRequest | null;
   /** F：当前 runId（阶段/汇报任一到达即记录），审计台按它取数。 */
   runId: string | null;
+  /** T-12：上一轮 runId（beginRun 时快照），用于丢弃新一轮 stage 到达前迟到的旧 run_report。 */
+  previousRunId: string | null;
   /** F：阶段序列（右栏「它现在在干什么」），最多保留 30 条。 */
   stageHistory: AgentStagePayload[];
   /** F：续跑冲突态（C 的 409 结果），非空时展示冲突清单。 */
@@ -73,6 +75,7 @@ export const useRunStore = create<RunState>((set) => ({
   report: null,
   pendingGrant: null,
   runId: null,
+  previousRunId: null,
   stageHistory: [],
   resumeConflict: null,
   degradedSlots: [],
@@ -81,7 +84,7 @@ export const useRunStore = create<RunState>((set) => ({
     // FIX: H-3 — 新 run 启动前递增 detailSeq，使在途的 reconcileAfterRun/selectSession 失效，
     // 防止其晚到覆盖本轮已 appendLocalMessage 的本地消息。
     bumpDetailSeq();
-    return set({
+    return set((state) => ({
       streaming: true,
       run: null,
       error: null,
@@ -90,10 +93,11 @@ export const useRunStore = create<RunState>((set) => ({
       report: null,
       pendingGrant: null,
       runId: null,
+      previousRunId: state.runId,
       stageHistory: [],
       resumeConflict: null,
       degradedSlots: [],
-    });
+    }));
   },
 
   applyStage: (stage) =>
@@ -129,12 +133,17 @@ export const useRunStore = create<RunState>((set) => ({
     set({ streaming: false, acceptedAt: null, pendingGrant: null, run: { ...done, elapsedMs } }),
 
   applyRunReport: (report) =>
-    set((state) => ({
-      report,
-      runId: report.runId,
-      // 报告里的降级事实可能晚于 SSE 帧到达；有则以报告为准补齐，避免状态条丢失。
-      degradedSlots: report.degradedSlots?.length ? report.degradedSlots : state.degradedSlots,
-    })),
+    set((state) => {
+      // T-12：新一轮 streaming 期间丢弃上一轮迟到的 run_report（含新 runId 到达前的空档）。
+      if (state.streaming && report.runId === state.previousRunId) return state;
+      if (state.streaming && state.runId && report.runId !== state.runId) return state;
+      return {
+        report,
+        runId: report.runId,
+        // 报告里的降级事实可能晚于 SSE 帧到达；有则以报告为准补齐，避免状态条丢失。
+        degradedSlots: report.degradedSlots?.length ? report.degradedSlots : state.degradedSlots,
+      };
+    }),
 
   applySlotDegraded: (slot) =>
     set((state) => ({
@@ -160,6 +169,7 @@ export const useRunStore = create<RunState>((set) => ({
       report: null,
       pendingGrant: null,
       runId: null,
+      previousRunId: null,
       stageHistory: [],
       resumeConflict: null,
       degradedSlots: [],

@@ -1,6 +1,6 @@
 // AgentWorkbench —— 中栏主工作台（spec §7）：发送编排（本地校验→占位→SSE→reconcile）+ AC-10 干预（打断/重试/从某步重跑/改参数）。
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import type { AgentStreamRequest, SessionMessageRow, Task } from '../../types';
 import { buildAgentStreamRequest, rerunFromPatch } from '../../lib/agent-request';
@@ -19,6 +19,7 @@ import { AgentMessageList } from './AgentMessageList';
 import { AgentInput } from './AgentInput';
 import { RunStageBanner } from './RunStageBanner';
 import { RunReportCard } from './RunReportCard';
+import { resolveFailureTrio } from './FailureTrioPanel';
 import { ResumeConflictCard } from './ResumeConflictCard';
 import { AuditView } from './AuditView';
 import { SandboxGrantBar } from './SandboxGrantBar';
@@ -42,34 +43,19 @@ function guidanceFor(code: string, message: string): ErrorGuidance | null {
     return { hint: '这是本地配置问题，补齐设置后再发送即可。', action: '去设置补全' };
   }
   if (code === 'MISSING_API_KEY' || /认证失败|鉴权|无效.{0,6}key|401|403/i.test(message)) {
-    return {
-      hint: '当前上游拒绝了这份凭据。到「设置 → Provider」更新 API Key；若是免费试用，配自己的 Key 即可自由切换上游。',
-      action: '去配置自己的 Key',
-    };
+    return { hint: '当前上游拒绝了这份凭据。到「设置 → Provider」更新 API Key；若是免费试用，配自己的 Key 即可自由切换上游。', action: '去配置自己的 Key' };
   }
   if (code === 'NOT_FOUND' || /HTTP_40[34]|模型不存在|没有该模型|model.?(not.?found|unknown|does.?not.?exist)/i.test(message)) {
-    return {
-      hint: '上游不认识当前模型。试用期的上游与模型由服务端固定；需要换模型请自带 Key。',
-      action: '去配置自己的 Key',
-    };
+    return { hint: '上游不认识当前模型。试用期的上游与模型由服务端固定；需要换模型请自带 Key。', action: '去配置自己的 Key' };
   }
   if (code === 'UPSTREAM_TIMEOUT' || /超时|timeout/i.test(message)) {
-    return {
-      hint: '上游在限定时间内没有响应（不是本地故障）。可直接重试，或到设置换上游 / 调大超时（UPSTREAM_TIMEOUT_MS）。',
-      action: '去配置自己的 Key',
-    };
+    return { hint: '上游在限定时间内没有响应（不是本地故障）。可直接重试，或到设置换上游 / 调大超时（UPSTREAM_TIMEOUT_MS）。', action: '去配置自己的 Key' };
   }
   if (code === 'NETWORK_ERROR' || /无法连接|网络不可达|fetch failed|ECONN/i.test(message)) {
-    return {
-      hint: '本机到上游的网络不可达。先确认网络/代理，再把 Base URL 换成你能访问的端点。',
-      action: '去配置自己的 Key',
-    };
+    return { hint: '本机到上游的网络不可达。先确认网络/代理，再把 Base URL 换成你能访问的端点。', action: '去配置自己的 Key' };
   }
   if (code === 'BUDGET_EXCEEDED' || /试用额度|额度已用完/i.test(message)) {
-    return {
-      hint: '今日免费试用次数已用完；配置自己的 API Key 后可继续使用（不受每日次数限制）。',
-      action: '去配置自己的 Key',
-    };
+    return { hint: '今日免费试用次数已用完；配置自己的 API Key 后可继续使用（不受每日次数限制）。', action: '去配置自己的 Key' };
   }
   return null;
 }
@@ -95,6 +81,10 @@ export function AgentWorkbench() {
   // 错误条按「码 + 文案」归类：认证/模型不存在/超时/网络/额度 → 都给可行动入口
   const errorBar = sessionError ? { code: 'CONFIG_ERROR', message: sessionError } : error;
   const errorGuidance = errorBar ? guidanceFor(errorBar.code, errorBar.message) : null;
+  const reportHasTrio = useRunStore((st) => (st.report ? resolveFailureTrio(st.report) !== null : false));
+  // 错误条的一键恢复按钮与提示文案共用同一可见条件，避免文案引导点击不存在的按钮。
+  const canRetryFromErrorBar = errorBar !== null && !reportHasTrio && errorBar.code !== 'CONFIG_ERROR';
+  const recoveringRef = useRef(false);
 
   const buildRequest = useCallback((message: string, sessionId: string, patch?: Partial<AgentStreamRequest>) =>
     buildAgentStreamRequest(settings, message, sessionId, withOrchestration(patch)), [settings]);
@@ -181,6 +171,14 @@ export function AgentWorkbench() {
     ],
   );
 
+  const triggerRecovery = useCallback(async (prompt: string) => {
+    if (streaming || recoveringRef.current) return;
+    recoveringRef.current = true;
+    try {
+      await runTask(prompt || '继续未完成的任务', { taskKind: taskKind ?? undefined, executionMode: useComposerStore.getState().executionMode, thinkingLevel: useComposerStore.getState().thinkingLevel });
+    } finally { recoveringRef.current = false; }
+  }, [streaming, runTask, taskKind]);
+
   const handleSend = useCallback(
     (text: string) => {
       void runTask(text, { taskKind: taskKind ?? undefined, executionMode: useComposerStore.getState().executionMode, thinkingLevel: useComposerStore.getState().thinkingLevel });
@@ -257,21 +255,22 @@ export function AgentWorkbench() {
               {errorBar.code !== 'CONFIG_ERROR' && (
                 <p className="mt-0.5 text-[11px] text-text-secondary">错误代码：{errorBar.code}</p>
               )}
+              <p className="mt-1 whitespace-pre-line text-[11px] leading-relaxed text-text-secondary">
+                下一步：{errorGuidance?.hint ?? (canRetryFromErrorBar ? '可点击「一键恢复重试」在当前会话继续未完成任务；若反复失败请先按上方错误代码排查原因。' : '请先按上方错误代码与错误信息排查后再重试。')}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap justify-end gap-1">
+              {canRetryFromErrorBar && (
+                <button type="button" disabled={streaming} onClick={() => void triggerRecovery('上一轮运行因错误中断，请在当前会话盘点已完成进度并继续未完成的任务；若因参数错误失败请先修正参数。')} className="rounded border border-danger px-2 py-0.5 text-xs font-medium text-danger transition-colors duration-150 hover:bg-danger hover:text-bg-primary disabled:opacity-50">
+                  一键恢复重试
+                </button>
+              )}
               {errorGuidance && (
-                <p className="mt-1 whitespace-pre-line text-[11px] leading-relaxed text-text-secondary">
-                  建议：{errorGuidance.hint}
-                </p>
+                <button type="button" onClick={() => setSettingsOpen(true)} className="rounded border border-danger px-2 py-0.5 text-xs text-danger transition-colors duration-150 hover:bg-danger hover:text-bg-primary">
+                  {errorGuidance.action}
+                </button>
               )}
             </div>
-            {errorGuidance && (
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="shrink-0 rounded border border-danger px-2 py-0.5 text-xs text-danger transition-colors duration-150 hover:bg-danger hover:text-bg-primary"
-              >
-                {errorGuidance.action}
-              </button>
-            )}
           </div>
         </div>
       )}
@@ -281,7 +280,7 @@ export function AgentWorkbench() {
       <SandboxGrantBar />
       {/* C/F：续跑冲突态（只展示与阻止，不自动覆盖） */}
       <ResumeConflictCard />
-      <RunReportCard />
+      <RunReportCard disabled={streaming} onRecover={(trio) => void triggerRecovery(trio.recovery.prompt)} />
 
       {/* 输入区工具条：任务模式/执行方式/思考深度折叠为一行摘要，点击展开 */}
       <ComposerToolbar taskKind={taskKind} onTaskKindChange={setTaskKind} disabled={streaming} />

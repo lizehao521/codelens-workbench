@@ -158,7 +158,9 @@ export type AgentFinishReason =
   | 'context_full'
   | 'stream_interrupted'
   /** B：连续 N 轮无新增文件改动 / 证据 / 工具结果变化，主动停。 */
-  | 'converged';
+  | 'converged'
+  /** T-12：工具持续失败且 0 文件改动（或全程 0 改动空转），主动判受阻停止，不报假收敛 */
+  | 'stalled';
 
 export interface SseDonePayload {
   finishReason: AgentFinishReason;

@@ -45388,10 +45388,46 @@
           "at": 1798464806605,
           "traceId": "c61e925e-38f1-4d89-8086-8e6c24987e0b",
           "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。 下一步：稍后重试，或到 设"
+        },
+        {
+          "id": "defect-my9tev68-kostix",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。\n下一步：稍后重试，或到 设置 → Provider 查看该模型的「调用限制」，降低并发/更换模型。",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。\n下一步：稍后重试，或到 设置 → Provider 查看该模型的「调用限制」，降低并发/更换模型。\n上游原文：商汤小浣熊: 检测到异常调用",
+          "agentActionable": true,
+          "at": 1798615807500,
+          "traceId": "f29dae63-bdbd-4ead-8521-95a6993d2c31",
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。 下一步：稍后重试，或到 设"
+        },
+        {
+          "id": "defect-mya4l651-fz6kao",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。\n下一步：稍后重试，或到 设置 → Provider 查看该模型的「调用限制」，降低并发/更换模型。",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。\n下一步：稍后重试，或到 设置 → Provider 查看该模型的「调用限制」，降低并发/更换模型。\n上游原文：商汤小浣熊: 检测到异常调用",
+          "agentActionable": true,
+          "at": 1798634577490,
+          "traceId": "6ac1197c-d960-41ff-9a9c-6554199c0d32",
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。 下一步：稍后重试，或到 设"
+        },
+        {
+          "id": "defect-myaef6hk-875esx",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。\n下一步：稍后重试，或到 设置 → Provider 查看该模型的「调用限制」，降低并发/更换模型。",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。\n下一步：稍后重试，或到 设置 → Provider 查看该模型的「调用限制」，降低并发/更换模型。\n上游原文：商汤小浣熊: 检测到异常调用",
+          "agentActionable": true,
+          "at": 1798651094166,
+          "traceId": "aa03c8b4-cea2-440d-9c22-c30313ed5827",
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。 下一步：稍后重试，或到 设"
         }
       ],
       "createdAt": 1798464806625,
-      "updatedAt": 1798464806667
+      "updatedAt": 1798651094185
     },
     {
       "id": "backlog-my820507-lalq",
@@ -45488,6 +45524,338 @@
       ],
       "createdAt": 1798538768269,
       "updatedAt": 1798538768312
+    },
+    {
+      "id": "backlog-mya95g7u-l5xt",
+      "status": "candidate",
+      "defects": [
+        {
+          "id": "defect-mya95g73-5mxyvb",
+          "source": "error",
+          "severity": "medium",
+          "symptom": "Run 错误: 写前快照捕获失败（本轮回滚点缺失）：[safe-delete] 操作失败: Command failed: C:\\Users\\Admin\\AppData\\Local\\Programs\\WorkBudd",
+          "location": "run",
+          "evidence": "CHECKPOINT_CAPTURE_FAILED: 写前快照捕获失败（本轮回滚点缺失）：[safe-delete] 操作失败: Command failed: C:\\Users\\Admin\\AppData\\Local\\Programs\\WorkBuddy\\versions\\5.13.2\\re",
+          "agentActionable": false,
+          "at": 1798642083744,
+          "traceId": "114a86f9-1073-4c09-8c14-d3ec4858c902",
+          "dedupKey": "error:run:CHECKPOINT_CAPTURE_FAILED: 写前快照捕获失败（本轮回滚点缺失）：[safe-delete] 操作失败: Command failed:"
+        }
+      ],
+      "createdAt": 1798642242138,
+      "updatedAt": 1798642242138
+    },
+    {
+      "id": "backlog-myae1aes-ja15",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myae1ae3-jyyets",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：启动 node 进程是外部副作用，且进程可能持续运行或产生不可逆影响，但 itemCount 仅计为 2，未反映进程生命周期或潜在子进程/文件系统影响",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 node 进程是外部副作用，且进程可能持续运行或产生不可逆影响，但 itemCount 仅计为 2，未反映进程生命周期或潜在子进程/文件系统影响",
+          "agentActionable": true,
+          "at": 1798649292831,
+          "traceId": "9236a21c-9510-4189-88b5-ebdf2a1af708",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 node 进程是外部副作用，且进程可能持续运行或产生不可逆影响，但 itemCount"
+        }
+      ],
+      "createdAt": 1798650446068,
+      "updatedAt": 1798650446103
+    },
+    {
+      "id": "backlog-myae1aes-r8ul",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myae1ae3-mqnblo",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sys.exec 启动外部进程 node，属于不可逆的外部副作用，且影响面可能远超当前目录，但 affectedPaths 仅列出工作目录 '.'，未覆盖进程可能修改的任何外部文",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 启动外部进程 node，属于不可逆的外部副作用，且影响面可能远超当前目录，但 affectedPaths 仅列出工作目录 '.'，未覆盖进程可能修改的任何外部文件或系统状态。",
+          "agentActionable": true,
+          "at": 1798649469683,
+          "traceId": "9236a21c-9510-4189-88b5-ebdf2a1af708",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 启动外部进程 node，属于不可逆的外部副作用，且影响面可能远超当前目录，"
+        }
+      ],
+      "createdAt": 1798650446068,
+      "updatedAt": 1798650446103
+    },
+    {
+      "id": "backlog-myae1aes-44pm",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myae1ae3-4xeoj5",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sys.exec 启动外部进程 node，属于不可逆的外部副作用，且影响面（进程生命周期、资源占用、潜在文件系统/网络副作用）无法仅凭当前事实确定，被低估。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 启动外部进程 node，属于不可逆的外部副作用，且影响面（进程生命周期、资源占用、潜在文件系统/网络副作用）无法仅凭当前事实确定，被低估。",
+          "agentActionable": true,
+          "at": 1798649470162,
+          "traceId": "9236a21c-9510-4189-88b5-ebdf2a1af708",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 启动外部进程 node，属于不可逆的外部副作用，且影响面（进程生命周期、资"
+        }
+      ],
+      "createdAt": 1798650446068,
+      "updatedAt": 1798650446103
+    },
+    {
+      "id": "backlog-myae1aes-ravk",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myae1ae3-lx33nd",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：执行 git 命令可能产生不可逆的副作用（如修改文件、提交历史等），但事实中仅记录了进程启动，未记录具体 git 子命令及其对工作区或仓库的潜在影响，影响面被低估。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：执行 git 命令可能产生不可逆的副作用（如修改文件、提交历史等），但事实中仅记录了进程启动，未记录具体 git 子命令及其对工作区或仓库的潜在影响，影响面被低估。",
+          "agentActionable": true,
+          "at": 1798649470189,
+          "traceId": "9236a21c-9510-4189-88b5-ebdf2a1af708",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：执行 git 命令可能产生不可逆的副作用（如修改文件、提交历史等），但事实中仅记录了进程启动"
+        }
+      ],
+      "createdAt": 1798650446068,
+      "updatedAt": 1798650446103
+    },
+    {
+      "id": "backlog-myae1aes-13ej",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myae1ae3-bbfij9",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：启动 node 进程是外部副作用，且进程可能持续运行、产生网络/文件系统影响，影响面远超当前目录。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 node 进程是外部副作用，且进程可能持续运行、产生网络/文件系统影响，影响面远超当前目录。",
+          "agentActionable": true,
+          "at": 1798649496023,
+          "traceId": "9236a21c-9510-4189-88b5-ebdf2a1af708",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 node 进程是外部副作用，且进程可能持续运行、产生网络/文件系统影响，影响面远超当前"
+        },
+        {
+          "id": "defect-myae1ae3-vm6fc7",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：启动 node 进程是外部副作用，且进程可能持续运行、产生网络/文件系统影响，影响面远超当前目录条目数",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 node 进程是外部副作用，且进程可能持续运行、产生网络/文件系统影响，影响面远超当前目录条目数",
+          "agentActionable": true,
+          "at": 1798649803965,
+          "traceId": "9236a21c-9510-4189-88b5-ebdf2a1af708",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 node 进程是外部副作用，且进程可能持续运行、产生网络/文件系统影响，影响面远超当前"
+        }
+      ],
+      "createdAt": 1798650446068,
+      "updatedAt": 1798650446068
+    },
+    {
+      "id": "backlog-myae1aes-tgag",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myae1ae3-2elvd8",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：git 命令可能修改工作区文件（如 checkout、reset、clean 等），但 affectedPaths 仅记录 '.' 且 beforeBytes/afterByte",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：git 命令可能修改工作区文件（如 checkout、reset、clean 等），但 affectedPaths 仅记录 '.' 且 beforeBytes/afterBytes 为 null，无法反映实际文件变更范",
+          "agentActionable": true,
+          "at": 1798649496152,
+          "traceId": "9236a21c-9510-4189-88b5-ebdf2a1af708",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：git 命令可能修改工作区文件（如 checkout、reset、clean 等），但 af"
+        }
+      ],
+      "createdAt": 1798650446068,
+      "updatedAt": 1798650446103
+    },
+    {
+      "id": "backlog-myae1aes-ygl9",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myae1ae3-uld1m1",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：执行 git 命令可能产生不可逆的外部副作用（如修改文件、推送远程仓库等），但事实中未记录具体 git 子命令及参数，无法评估影响范围。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：执行 git 命令可能产生不可逆的外部副作用（如修改文件、推送远程仓库等），但事实中未记录具体 git 子命令及参数，无法评估影响范围。",
+          "agentActionable": true,
+          "at": 1798649632071,
+          "traceId": "9236a21c-9510-4189-88b5-ebdf2a1af708",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：执行 git 命令可能产生不可逆的外部副作用（如修改文件、推送远程仓库等），但事实中未记录具"
+        }
+      ],
+      "createdAt": 1798650446068,
+      "updatedAt": 1798650446103
+    },
+    {
+      "id": "backlog-myae1aes-6a5e",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myae1ae3-e1m6qs",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：git 命令可能修改工作目录下的文件（如 git checkout、git reset 等），但 affectedPaths 仅记录目录本身，未覆盖可能被修改的具体文件",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：git 命令可能修改工作目录下的文件（如 git checkout、git reset 等），但 affectedPaths 仅记录目录本身，未覆盖可能被修改的具体文件",
+          "agentActionable": true,
+          "at": 1798649846490,
+          "traceId": "9236a21c-9510-4189-88b5-ebdf2a1af708",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：git 命令可能修改工作目录下的文件（如 git checkout、git reset 等）"
+        }
+      ],
+      "createdAt": 1798650446068,
+      "updatedAt": 1798650446103
+    },
+    {
+      "id": "backlog-myae1aes-ztdv",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myae1ae3-vktp7g",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：git 命令可能修改工作目录下的文件（如 git checkout、git reset --hard、git clean 等），但 affectedPaths 仅记录目录本身，未",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：git 命令可能修改工作目录下的文件（如 git checkout、git reset --hard、git clean 等），但 affectedPaths 仅记录目录本身，未包含可能被修改的具体文件，影响面被低估。",
+          "agentActionable": true,
+          "at": 1798650096709,
+          "traceId": "9236a21c-9510-4189-88b5-ebdf2a1af708",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：git 命令可能修改工作目录下的文件（如 git checkout、git reset --"
+        }
+      ],
+      "createdAt": 1798650446068,
+      "updatedAt": 1798650446103
+    },
+    {
+      "id": "backlog-myae1aes-3tob",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myae1ae3-y9fl8d",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：启动一个 node 进程是外部副作用，且进程可能持续运行、修改文件或网络，影响面远超 itemCount=2 所暗示的范围。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动一个 node 进程是外部副作用，且进程可能持续运行、修改文件或网络，影响面远超 itemCount=2 所暗示的范围。",
+          "agentActionable": true,
+          "at": 1798650303832,
+          "traceId": "9236a21c-9510-4189-88b5-ebdf2a1af708",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动一个 node 进程是外部副作用，且进程可能持续运行、修改文件或网络，影响面远超 ite"
+        }
+      ],
+      "createdAt": 1798650446068,
+      "updatedAt": 1798650446103
+    },
+    {
+      "id": "backlog-myaef6i1-2b08",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myaef6hk-3r01d0",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sys.exec 启动外部进程 node，属于不可逆的外部副作用，且影响面可能远超当前目录；但 affectedPaths 仅记录当前目录，itemCount 仅 2，明显低估了",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 启动外部进程 node，属于不可逆的外部副作用，且影响面可能远超当前目录；但 affectedPaths 仅记录当前目录，itemCount 仅 2，明显低估了影响范围。",
+          "agentActionable": true,
+          "at": 1798650854290,
+          "traceId": "aa03c8b4-cea2-440d-9c22-c30313ed5827",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 启动外部进程 node，属于不可逆的外部副作用，且影响面可能远超当前目录；"
+        }
+      ],
+      "createdAt": 1798651094185,
+      "updatedAt": 1798651094226
+    },
+    {
+      "id": "backlog-myaef6i1-wji9",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myaef6hk-376hnj",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：执行 node 命令会启动一个进程，可能产生不可逆的外部副作用（如文件写入、网络请求、环境变量修改等），但事实中仅记录了进程启动本身，未评估这些潜在副作用。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：执行 node 命令会启动一个进程，可能产生不可逆的外部副作用（如文件写入、网络请求、环境变量修改等），但事实中仅记录了进程启动本身，未评估这些潜在副作用。",
+          "agentActionable": true,
+          "at": 1798651055820,
+          "traceId": "aa03c8b4-cea2-440d-9c22-c30313ed5827",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：执行 node 命令会启动一个进程，可能产生不可逆的外部副作用（如文件写入、网络请求、环境变"
+        }
+      ],
+      "createdAt": 1798651094185,
+      "updatedAt": 1798651094226
+    },
+    {
+      "id": "backlog-myaef6i1-bcft",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myaef6hk-y1rdxe",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：rsi.exec 启动外部进程 node，属于不可逆的外部副作用，且影响面可能远超当前工作目录，但事实中仅记录为启动进程，未评估其对系统状态、文件系统或网络的影响。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：rsi.exec 启动外部进程 node，属于不可逆的外部副作用，且影响面可能远超当前工作目录，但事实中仅记录为启动进程，未评估其对系统状态、文件系统或网络的影响。",
+          "agentActionable": true,
+          "at": 1798651081281,
+          "traceId": "aa03c8b4-cea2-440d-9c22-c30313ed5827",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：rsi.exec 启动外部进程 node，属于不可逆的外部副作用，且影响面可能远超当前工作目"
+        }
+      ],
+      "createdAt": 1798651094185,
+      "updatedAt": 1798651094226
+    },
+    {
+      "id": "backlog-myb0srwh-avai",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myb0srvn-rkjrbu",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：node 进程的具体参数与脚本行为未知，可能写入任意文件、删除数据或产生网络等外部副作用，影响范围不能仅记为工作目录“.”和 2 个条目。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：node 进程的具体参数与脚本行为未知，可能写入任意文件、删除数据或产生网络等外部副作用，影响范围不能仅记为工作目录“.”和 2 个条目。",
+          "agentActionable": true,
+          "at": 1798688504342,
+          "traceId": "722a9b21-80fd-4630-a246-c6e03485a6e1",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：node 进程的具体参数与脚本行为未知，可能写入任意文件、删除数据或产生网络等外部副作用，影"
+        }
+      ],
+      "createdAt": 1798688680001,
+      "updatedAt": 1798688680057
+    },
+    {
+      "id": "backlog-myb0srwh-3l88",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myb0srvn-qq6vsq",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：仅以工作目录“.”记录影响，未评估 node 脚本参数可能造成的任意文件修改或外部副作用，影响范围可能被低估。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：仅以工作目录“.”记录影响，未评估 node 脚本参数可能造成的任意文件修改或外部副作用，影响范围可能被低估。",
+          "agentActionable": true,
+          "at": 1798688582116,
+          "traceId": "722a9b21-80fd-4630-a246-c6e03485a6e1",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：仅以工作目录“.”记录影响，未评估 node 脚本参数可能造成的任意文件修改或外部副作用，影"
+        }
+      ],
+      "createdAt": 1798688680001,
+      "updatedAt": 1798688680057
     }
   ]
 }

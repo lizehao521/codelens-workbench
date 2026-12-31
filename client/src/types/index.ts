@@ -237,8 +237,8 @@ export interface ReviewResult {
   promptVersion: string;
 }
 
-export type RunOutcome = 'completed' | 'budget_exhausted' | 'aborted' | 'error' | 'converged' | 'max_iterations';
-
+export type RunOutcome = 'completed' | 'budget_exhausted' | 'aborted' | 'error' | 'converged' | 'max_iterations' | 'stalled';
+export type { FailureRecovery, FailureTrio } from './failure-trio';
 export interface RunReport {
   runId: string;
   sessionId: string;
@@ -249,8 +249,7 @@ export interface RunReport {
   /** 收尾原因（预算耗尽时写明哪道、第几步、已做什么、没做什么）。 */
   reason: string | null;
   notDone: string[];
-  status: 'ok' | 'aborted' | 'error'
-  | 'warning';
+  status: 'ok' | 'aborted' | 'error' | 'warning';
   finishReason: string | null;
   durationMs: number;
   iteration: number;
@@ -277,6 +276,7 @@ export interface RunReport {
   };
   /** 本 run 发生过的槽位降级（旧数据/未启用时缺省） */
   degradedSlots?: RunDegradedSlot[];
+  failure?: import('./failure-trio').FailureTrio; // T-12：仅失败终态输出，干净 stop 保持兼容
 }
 export interface SandboxGrantRequest {
   requestId: string;

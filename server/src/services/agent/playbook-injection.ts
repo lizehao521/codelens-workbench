@@ -106,7 +106,7 @@ function loadPlaybook(absPath: string): CachedPlaybook | null {
   if (cached && cached.mtimeMs === mtimeMs) return cached;
   let text: string;
   try {
-    text = readFileSync(absPath, 'utf8');
+    text = readFileSync(absPath, 'utf8').replace(/\r\n/g, '\n');
   } catch {
     return null;
   }

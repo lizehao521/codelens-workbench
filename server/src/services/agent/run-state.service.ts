@@ -20,7 +20,7 @@ import type {
   RunDegradedSlotRecord,
   RunErrorRecord,
   RunFileChangeRecord,
-  RunPlaybookRecord, RunRecallRecord, RunReport, RunStageName, RunStateData, RunThinkingDowngradeRecord, RunToolRecord,
+  RunPlaybookRecord, RunRecallRecord, RunReport, RunStageName, RunStateData, RunThinkingDowngradeRecord, RunToolRecord, StallCause,
 } from '../../types/run-state.js';
 
 export interface RunStateStartInput {
@@ -282,8 +282,8 @@ export class RunStateService {
     status: RunStateData['status'],
     finishReason: string | null,
     usage: { promptTokens: number; completionTokens: number },
-    /** 收尾原因的可读细节（如 context_full 的压缩自检失败项）；仅用于报告 reason 兜底。 */
-    detail?: string | null,
+    /** 收尾原因的可读细节（如 context_full 的压缩自检失败项）；stallCause = T-12 受阻停止的结构化原因（仅 stalled 传入）。 */
+    detail?: string | null, stallCause?: StallCause,
   ): Promise<RunReport | null> {
     // FIX: H-2 — 走写队列串行化，避免与并发写链丢失更新
     return this.enqueueWrite(runId, () => {
@@ -292,7 +292,7 @@ export class RunStateService {
       const endedAt = Date.now();
       state.endedAt = endedAt;
       state.status = status;
-      state.finishReason = finishReason;
+      state.finishReason = finishReason; if (stallCause) state.stallCause = stallCause;
       // R50-C2 口径 + R52-C3：durationMs 也并入 sanitizeCost（旧直写把 NaN / 负值落 state_json；legacy 缺 startedAt → 0）。
       state.cost = sanitizeCost({ ...state.cost, promptTokens: usage.promptTokens, completionTokens: usage.completionTokens, durationMs: endedAt - state.startedAt });
 

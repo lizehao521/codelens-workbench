@@ -60,10 +60,13 @@ for (const rel of generated) {
     continue;
   }
   const before = readFileSync(abs, 'utf8');
-  const data = JSON.parse(before);
+  // 换行归一：Windows 检出（core.autocrlf）是 CRLF，往返锚按 LF 比较、写回仍保留原 EOL（兼容 lone CR）。
+  const eol = before.includes('\r\n') ? '\r\n' : '\n';
+  const beforeLf = before.replace(/\r\n?/g, '\n');
+  const data = JSON.parse(beforeLf);
   // 往返字节锚：npm 的写盘格式必须能被 2 空格 + 结尾换行精确复现，否则拒绝改写
   const roundTrip = `${JSON.stringify(data, null, 2)}\n`;
-  if (roundTrip !== before) {
+  if (roundTrip !== beforeLf) {
     rows.push({ file: rel, status: 'REFUSE_ROUNDTRIP' });
     failed = true;
     continue;
@@ -84,7 +87,7 @@ for (const rel of generated) {
     continue;
   }
   const after = `${JSON.stringify(data, null, 2)}\n`;
-  if (after === before) {
+  if (after === beforeLf) {
     rows.push({ file: rel, status: 'IN_SYNC', points });
     continue;
   }
@@ -93,7 +96,7 @@ for (const rel of generated) {
     failed = true;
     continue;
   }
-  writeFileSync(abs, after, 'utf8');
+  writeFileSync(abs, eol === '\n' ? after : after.replace(/\n/g, '\r\n'), 'utf8');
   rows.push({ file: rel, status: 'WRITTEN', points });
 }
 

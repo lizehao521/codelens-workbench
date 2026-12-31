@@ -15,6 +15,8 @@ import type { CheckpointService, RunEvidenceStep } from '../services/tx/checkpoi
 import type { RunResumeService } from '../services/agent/run-resume.service.js';
 import type { SessionRepository } from '../services/memory/session.repository.js';
 import { assertSessionOwned } from '../services/memory/session-access.js';
+import { buildAuditExport } from '../services/export/audit-report.service.js';
+import { sanitizeFilenamePart } from '../services/export/markdown-export.service.js';
 
 export class RunsController {
   constructor(
@@ -40,13 +42,14 @@ export class RunsController {
    * 绝不用当前磁盘重算；每条 hunk 带 step / toolCallIds / checkpointId，
    * 供前端反向跳到审批、复核与快照版本。
    */
-  audit(req: Request, res: Response): void {
+  /** 404 / 归属校验 / 审计台 payload 构建，audit 与 exportAudit 共用。 */
+  private buildAuditPayload(req: Request, res: Response): Record<string, unknown> | null {
     const runId = typeof req.params.runId === 'string' ? req.params.runId : '';
     const state = this.service.get(runId);
     const evidence = this.checkpoints.getRun(runId);
     if (!state && evidence.steps.length === 0) {
       res.status(404).json({ error: { code: 'RUN_NOT_FOUND', message: `run 不存在: ${runId}` } });
-      return;
+      return null;
     }
     // 归属校验：优先用 run 自身的 session；run 已被清理时用证据链里的会话兜底。
     if (state) assertSessionOwned(this.sessions.get(state.sessionId), req);
@@ -82,7 +85,7 @@ export class RunsController {
       return { path, operation: lastOp ?? 'write', steps: history };
     });
 
-    res.json({
+    return {
       runId,
       report: this.service.getReport(runId),
       budget: state?.budget ?? null,
@@ -97,7 +100,52 @@ export class RunsController {
         runAvailable: steps.some((s) => s.status === 'active'),
         activeSnapshots: steps.filter((s) => s.status === 'active').length,
       },
-    });
+    };
+  }
+
+  audit(req: Request, res: Response): void {
+    const payload = this.buildAuditPayload(req, res);
+    if (!payload) return;
+    res.json(payload);
+  }
+
+  /** T-13：导出《任务审计报告》MD / JSON（5 段 + 自动脱敏 + 附件下载）。 */
+  exportAudit(req: Request, res: Response): void {
+    const rawFormat = req.query.format;
+    let format: 'md' | 'json' = 'md';
+    if (rawFormat !== undefined) {
+      if (rawFormat === 'md' || rawFormat === 'json') format = rawFormat;
+      else {
+        res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'format 仅支持 md 或 json' } });
+        return;
+      }
+    }
+    const payload = this.buildAuditPayload(req, res);
+    if (!payload) return;
+    const built = buildAuditExport(
+      {
+        runId: String(payload.runId ?? ''),
+        report: payload.report,
+        budget: payload.budget,
+        cost: payload.cost,
+        stages: Array.isArray(payload.stages) ? payload.stages : [],
+        approvals: Array.isArray(payload.approvals) ? payload.approvals : [],
+        files: Array.isArray(payload.files) ? payload.files : [],
+        steps: Array.isArray(payload.steps) ? payload.steps : [],
+      },
+      format,
+    );
+    const filename = built.filename;
+    const asciiFallback = filename.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+    const rfc5987 = encodeURIComponent(filename).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+    res
+      .status(200)
+      .setHeader('Content-Type', format === 'json' ? 'application/json; charset=utf-8' : 'text/markdown; charset=utf-8')
+      .setHeader('Content-Disposition', `attachment; filename="${asciiFallback}"; filename*=UTF-8''${rfc5987}`)
+      .setHeader('Cache-Control', 'no-store')
+      .setHeader('X-Content-Type-Options', 'nosniff');
+    if (built.degraded) res.setHeader('X-Audit-Degraded', '1');
+    res.send(built.content);
   }
 
   /** C：按 runId 续跑；冲突时 409 + 冲突清单，且不写盘。 */

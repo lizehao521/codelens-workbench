@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "frontier": "m5-fuse",
+  "nodes": [
+    {
+      "id": "root",
+      "label": "基线种子",
+      "fit": 0,
+      "branch": "seed",
+      "parent": null,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "createdAt": "2026-12-30T00:34:30.722Z",
+      "evidence": "seed / UNEXEC — 仅结构锚点，不代表验收"
+    },
+    {
+      "id": "m2-b1",
+      "label": "M2 批次1 · v5.5 提示词 Phase0-1 (T-01~T-08)",
+      "fit": 100,
+      "branch": "frontier-grow",
+      "parent": "root",
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "createdAt": "2026-12-30T00:34:31.107Z",
+      "evidence": "docs/prompt-book/v5.5-M2-phase1-proposal.md: 8 张变更单集成，交叉审查 P0x2/P1x3 已修；check:value 6/6、check-doc-refs 9/9、check:ledger 8/8、行数棘轮 PASS"
+    },
+    {
+      "id": "m2-b2",
+      "label": "M2 批次2 · P1/P2 遗留闭合",
+      "fit": 100,
+      "branch": "frontier-grow",
+      "parent": "m2-b1",
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "createdAt": "2026-12-30T00:34:31.488Z",
+      "evidence": "docs/prompt-book/v5.5-M2-batch2-proposal.md: 3 张补丁 + A 的 3 张单共 6 张集成，附录 3 条 P2 同步闭合；4 门禁 PASS"
+    },
+    {
+      "id": "m2-b3",
+      "label": "M2 批次3 · T-09 进化树 fit 留痕",
+      "fit": 100,
+      "branch": "frontier-grow",
+      "parent": "m2-b2",
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "createdAt": "2026-12-30T00:34:31.861Z",
+      "evidence": "scripts/evolution-tree.mjs + scripts/evolution-tree.test.mjs: 29/29 破坏夹具通过；本节点由 CLI add 实跑写入"
+    },
+    {
+      "id": "m2-t10",
+      "label": "M2 批次4 · T-10 生产落地检查单自动化",
+      "fit": 100,
+      "branch": "frontier-grow",
+      "parent": "m2-b3",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "createdAt": "2026-12-30T00:48:13.833Z",
+      "evidence": "scripts/production-check.mjs(300行) + scripts/production-check.test.mjs(28/28)；五项读数实跑全 PASS（含 Edge 浏览器零控制台错与 #root children=2），--skip-build → DEGRADED/exit 2"
+    },
+    {
+      "id": "m2-t13",
+      "label": "M2 批次5 · T-13 审计报告一键导出",
+      "fit": 100,
+      "branch": "frontier-grow",
+      "parent": "m2-t10",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "createdAt": "2026-12-30T01:42:31.784Z",
+      "evidence": "server/src/services/export/audit-report.service.ts + GET /runs/:runId/audit/export + client AuditExportButton；14/14 Vitest 判据、双端 typecheck、client 82 文件 460 用例、五项生产读数全 PASS"
+    },
+    {
+      "id": "m3-r1",
+      "label": "M2修复回归 + M3流水线轮",
+      "fit": 100,
+      "branch": "frontier-grow",
+      "parent": "m2-t13",
+      "passed": 112,
+      "failed": 0,
+      "skipped": 0,
+      "createdAt": "2026-12-30T17:42:28.704Z",
+      "evidence": "server 35 + client 20 + scripts 57 全绿；server/client tsc 0"
+    },
+    {
+      "id": "m3-fix",
+      "label": "M3修复回归（L1-L4 + Q1-Q2 + 棘轮回压）",
+      "fit": 100,
+      "branch": "frontier-grow",
+      "parent": "m3-r1",
+      "passed": 99,
+      "failed": 0,
+      "skipped": 0,
+      "createdAt": "2026-12-30T18:44:05.712Z",
+      "evidence": "server 专项 99 + client 504 + scripts 57 全绿；tsc 0/0；行数棘轮 1541/1543、356/357、AuditView 611/617"
+    },
+    {
+      "id": "m4-converge",
+      "label": "基线红修复 + M4并行汇聚验证",
+      "fit": 100,
+      "branch": "frontier-grow",
+      "parent": "m3-fix",
+      "passed": 150,
+      "failed": 0,
+      "skipped": 0,
+      "createdAt": "2026-12-31T02:30:13.214Z",
+      "evidence": "基线红修复 7 项后 server 专项 12 文件 150 通过；4 文件因本机缺 npm/npx 阻塞（环境项）"
+    },
+    {
+      "id": "m5-env",
+      "label": "env-autosetup 启动自动设置 + 全量红修复",
+      "fit": 100,
+      "branch": "frontier-grow",
+      "parent": "m4-converge",
+      "passed": 210,
+      "failed": 0,
+      "skipped": 0,
+      "createdAt": "2026-12-31T03:02:12.526Z",
+      "evidence": "19 个原失败/受影响 server 测试文件 210 用例通过；run.sh start 接入 env-autosetup"
+    },
+    {
+      "id": "m2-r2",
+      "label": "M2二轮：env-autosetup 复审 + 全量验证",
+      "fit": 100,
+      "branch": "frontier-grow",
+      "parent": "m5-env",
+      "passed": 4795,
+      "failed": 0,
+      "skipped": 2,
+      "createdAt": "2026-12-31T03:22:00.640Z",
+      "evidence": "server 全量 640 文件 / 4795 passed / 2 skipped；client 504；scripts 57；tsc 0/0"
+    },
+    {
+      "id": "m5-fuse",
+      "label": "M5 融合 DAG 一轮闭环",
+      "fit": 100,
+      "branch": "frontier-grow",
+      "parent": "m2-r2",
+      "passed": 4795,
+      "failed": 0,
+      "skipped": 2,
+      "createdAt": "2026-12-31T04:11:15.317Z",
+      "evidence": "production-check 4 PASS（build skipped=UNEXEC）；server 640/4795；client 504；scripts 62"
+    }
+  ]
+}

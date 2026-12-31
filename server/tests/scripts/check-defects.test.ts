@@ -100,7 +100,11 @@ describe('check:defects · 缺陷与证伪台账', () => {
     // 不再断言"open 0"这种一眼就过的读法：断**负债构成**（R14 用户要求"宁断构成不断 0"）。
     expect(r.stdout).toMatch(/D5[\s\S]*0 条到期未复核（含二次延期）、0 条语义不合规/);
     expect(r.stdout).toMatch(/D10[\s\S]*分摊合规：负债 44 条落在 7 个到期日/);
-    expect(r.stdout).toMatch(/负债 = open\+deferred 共 44 条（其中到期 ≤30 天 40 条；/);
+    // attribution=human（2026-12-31）：到期 ≤30 天是日期敏感读数，不钉死单值，只断言区间（0 < n ≤ 44）。
+    const dueSoon = /负债 = open\+deferred 共 44 条（其中到期 ≤30 天 (\d+) 条；/.exec(r.stdout);
+    expect(dueSoon).not.toBeNull();
+    expect(Number(dueSoon![1])).toBeGreaterThan(0);
+    expect(Number(dueSoon![1])).toBeLessThanOrEqual(44);
     expect(r.stdout).not.toContain('[FAIL]');
   });
 

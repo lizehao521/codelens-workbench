@@ -38,12 +38,8 @@ export const WRITE_GATE_OCCUPANCY = 0.9;
 
 /** 会触发写闸的异常收尾原因（与 AgentFinishReason 对齐的子集）。 */
 export const WRITE_GATE_FINISH_REASONS = new Set([
-  'context_full',
-  'circuit_open',
-  'budget_exhausted',
-  'max_iterations',
-  'aborted',
-  'stream_interrupted',
+  'context_full', 'circuit_open', 'budget_exhausted', 'max_iterations',
+  'aborted', 'stream_interrupted', 'stalled',
 ]);
 
 export interface WriteGateVerdict {

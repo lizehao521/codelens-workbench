@@ -9,6 +9,7 @@
 import type { RunBudgetRecord, RunOutcome, RunReport, RunStateData } from '../../types/run-state.js';
 import { sanitizeCost } from './run-cost-caliber.js';
 import { sanitizeBudgetRecord } from './run-budget-caliber.js';
+import { buildFailureTrio } from './failure-trio.js';
 
 const BUDGET_LABEL: Record<RunBudgetRecord['kind'], string> = {
   iterations: '迭代轮数预算',
@@ -32,6 +33,7 @@ function resolveOutcome(state: RunStateData, budget: RunBudgetRecord | null): { 
   if (state.finishReason === 'max_iterations') return { outcome: 'max_iterations', statusCode: 'RUN_MAX_ITERATIONS' };
   if (state.finishReason === 'converged') return { outcome: 'converged', statusCode: 'RUN_CONVERGED' };
   if (state.finishReason === 'aborted') return { outcome: 'aborted', statusCode: 'RUN_ABORTED' };
+  if (state.finishReason === 'stalled') return { outcome: 'stalled', statusCode: 'RUN_STALLED' };
   if (state.status === 'error') return { outcome: 'error', statusCode: 'RUN_ERROR' };
   return { outcome: 'completed', statusCode: 'RUN_COMPLETED' };
 }
@@ -88,29 +90,37 @@ export function buildRunReport(state: RunStateData, opts: BuildRunReportOptions)
   // R50-C3：成本超阈值（契约见 types/run-state.ts「triggers」与 agent-finish「默认只在有实质变化…」）。
   if (costThresholdHit(cost.promptTokens + cost.completionTokens, opts.costTokenThreshold)) triggers.push('成本超阈值');
   if (state.status === 'error' || state.status === 'aborted') {
-    // context_full 的 reason 已经写明「上下文已满…安全回退」，再挂通用「异常终止」
+    // context_full 的 reason 已经写明「上下文超出安全上限，会话与产物保留」，再挂通用「异常终止」
     // 会在同一张卡上出现互相冲突的措辞。换成同义但准确的标签，且保持 triggers
     // 非空 —— 否则 hasMaterialChange 变 false，汇报卡反而整个不显示。
-    triggers.push(state.finishReason === 'context_full' ? '上下文已满' : '异常终止');
+    triggers.push(state.finishReason === 'context_full' ? '上下文已满' : state.finishReason === 'stalled' ? '受阻停止' : '异常终止');
   }
   if (state.finishReason === 'converged') triggers.push('收敛判定');
+  if (state.finishReason === 'stalled' && !triggers.includes('受阻停止')) triggers.push('受阻停止');
 
-  const hasMaterialChange = everyRun || triggers.length > 0;
   // R53-C2：预算记录数值口径 = 有限非负 + kind 白名单（legacy/篡改 state_json 的 null/NaN 不得
   // 把原因打成「null/40000」或让 statusCode 缺字；未知 kind 不冒充预算触顶 → 回落 finishReason）。
   const budget = sanitizeBudgetRecord(state.budget);
   const { outcome, statusCode } = resolveOutcome(state, budget);
+  const fileChangeCount = new Set(state.fileChanges.map((f) => f.path)).size;
+  const failure = buildFailureTrio({
+    finishReason: state.finishReason, outcome, status: state.status, budget, detail,
+    fileChangeCount, tools: state.tools, stallCause: state.stallCause,
+  });
+  const hasMaterialChange = everyRun || triggers.length > 0 || failure !== null;
   const notDone = cutoffUnfinished(state);
   const reason = budget
     ? budgetReason(state, budget, notDone)
     : state.finishReason === 'converged'
       ? '连续多轮无新增文件改动 / 证据 / 工具结果变化，我判断已到头'
-      : state.finishReason === 'context_full'
-        ? detail?.trim() ||
-          '上下文已满：压缩自检未通过，任务已安全回退（未把超窗对话继续发给模型）。建议：新建会话，或把任务拆小后重试'
-        : state.finishReason === 'max_iterations'
-          ? detail?.trim() || '达到最大轮次上限，后续步骤未执行'
-          : null;
+      : state.finishReason === 'stalled'
+        ? detail?.trim() || '工具持续失败且 0 文件改动，判定受阻停止'
+        : state.finishReason === 'context_full'
+          ? detail?.trim() ||
+            '上下文超出安全上限，本轮已中止；当前会话与已落盘产物全部保留（无需新建会话）。建议：直接点击「一键恢复续跑」在当前会话继续，或把任务拆小后继续'
+          : state.finishReason === 'max_iterations'
+            ? detail?.trim() || '达到最大轮次上限，后续步骤未执行'
+            : null;
   // R-2：只有真正产生过槽位调用（或思考槽降级）才输出 slotCost。缺省单模型路径保持原报告形状，
   // 这样「零回归」可用报告逐字节比对来证明，而不是靠人眼确认。
   const hasRefine = cost.refineCalls > 0;
@@ -181,5 +191,7 @@ export function buildRunReport(state: RunStateData, opts: BuildRunReportOptions)
     ...(state.recall ? { recall: state.recall } : {}),
     // 片6：降档证据同理；键序固定在 recall 之后（DL-09）。
     ...(state.downgrades?.length ? { downgrades: state.downgrades } : {}),
+    // T-12：仅失败/未完成终态输出 failure，干净 stop 完成态保持逐字节兼容。
+    ...(failure ? { failure } : {}),
   };
 }

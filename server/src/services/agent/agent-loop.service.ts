@@ -13,7 +13,7 @@ import { resolveTrialTarget, selectFilesToSnapshot, selectCreatedFiles, type Tri
 import { CircuitBreaker } from './circuit-breaker.js'; import { executeBatchGuarded } from './tool-batch-deadline.js';
 import { unverifiedExecutionClaim } from './final-answer-evidence.js'; import { finalAnswerProblem } from './final-answer-verdict.js'; import { writeOccupancyForTurn } from './write-occupancy.js';
 import { ContextManager } from './context-manager.service.js'; import { LoopDetector } from './loop-detector.js';
-import { ConvergenceDetector, digestToolArgs } from './convergence-detector.js'; import { checkConvergence, collectCircuitFeedback, insertAssistantToolCallMessage } from './agent-tool-round.js';
+import { ConvergenceDetector, digestToolArgs } from './convergence-detector.js'; import { checkConvergence, collectCircuitFeedback, insertAssistantToolCallMessage, invalidArgsToolRecord } from './agent-tool-round.js';
 import { checkTermination, createBudget, deriveTokenBudget, extendTokenBudget, type BudgetHit, type BudgetState } from './loop-budget.js';
 import { runNativeTurn } from './native-channel.js'; import { renderToolCatalogue, runReactTurn } from './react-channel.js';
 import type { TurnIR } from './turn-ir.js'; import { SseWriter } from './sse-writer.js';
@@ -836,7 +836,8 @@ export class AgentLoopService {
           budget.iteration,
           channel,
         );
-        const { observations, blockedToolName } = collectCircuitFeedback(resolved, reportedCircuit);
+        const { observations, blockedToolName, invalidArgs } = collectCircuitFeedback(resolved, reportedCircuit);
+        invalidArgs.forEach((bad, seq) => { void this.deps.runState?.tool(runId, invalidArgsToolRecord({ ...bad, iteration: budget.iteration }, seq)).catch((err) => console.warn(`[agent-loop] 参数失败记录落库失败 runId=${runId}:`, err)); });
         if (blockedToolName) {
           this.finish(sse, session, 'circuit_open', budget.iteration, usage, `工具 ${blockedToolName} 已熔断，任务中止`, undefined, budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt);
           return { terminated: true };
@@ -1030,10 +1031,9 @@ export class AgentLoopService {
           fileOffset,
           rounds: config.agentConvergenceRounds,
         });
-        if (conv.converged) {
+        if (conv.kind) {
           this.finish(
-            sse, session, 'converged', budget.iteration, usage, conv.message, undefined,
-            budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt,
+            sse, session, conv.kind, budget.iteration, usage, conv.message, undefined, budget.tokenBudget, firstTokenMs(), undefined, budget.startedAt, true, conv.kind === 'stalled' ? conv.stallCause : undefined,
           );
           return { terminated: true };
         }
@@ -1362,7 +1362,7 @@ export class AgentLoopService {
     budgetHit?: BudgetHit,
     runStartedAt?: number,
     /** false = 只收口 DB/RunState（错误分支已单独发 error 帧），不再补 done 帧。 */
-    emitTerminal = true,
+    emitTerminal = true, stallCause?: import('../../types/run-state.js').StallCause,
   ): void {
     // 本任务 forge 的义肢在 Judge/汇报之前回收；能力库 .codelens 不动。
     cleanupForgedTools(session.id, this.deps.sandboxRoot);
@@ -1382,7 +1382,7 @@ export class AgentLoopService {
         measureSampleCounts: this.measureSampleCounts,
         maybeDepositLesson: (s, reason, it, u, budget, hit, started) =>
           this.maybeDepositLesson(s, reason, it, u, budget, hit, started),
-        detail,
+        detail, stallCause,
         messageId,
         tokenBudget,
         firstTokenMs,

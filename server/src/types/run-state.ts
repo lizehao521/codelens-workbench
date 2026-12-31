@@ -209,9 +209,16 @@ export interface RunStateData {
   downgrades?: RunThinkingDowngradeRecord[];
   /** R11：本 run 的手册注入事实（关闭/缺失时为缺省，保证零回归）。 */
   playbookInjected?: RunPlaybookRecord;
+  /** T-12：受阻停止（stalled）的结构化原因，收尾分类据此判错误码（不再嗅探文案）。 */
+  stallCause?: StallCause;
 }
 
-export type RunOutcome = 'completed' | 'budget_exhausted' | 'aborted' | 'error' | 'converged' | 'max_iterations';
+export type StallCause = 'no_progress' | 'tool_failures';
+
+export type RunOutcome = 'completed' | 'budget_exhausted' | 'aborted' | 'error' | 'converged' | 'max_iterations' | 'stalled';
+
+export interface FailureRecovery { kind: 'resume_text'; label: string; prompt: string; }
+export interface FailureTrio { code: string; reason: string; nextStep: string; recovery: FailureRecovery; }
 
 export interface RunReport {
   runId: string;
@@ -257,4 +264,6 @@ export interface RunReport {
   recall?: RunRecallRecord;
   /** 片6：思考降档证据（仅发生降档才输出；键序固定在 recall 之后）。 */
   downgrades?: RunThinkingDowngradeRecord[];
+  /** 仅失败/未完成终态输出，干净 stop 完成态不输出以保持报告逐字节兼容 */
+  failure?: FailureTrio;
 }

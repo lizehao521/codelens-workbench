@@ -6,11 +6,33 @@
  * 这里只做「给定输入产出判定」，副作用（`finish`）由调用方执行。
  */
 
-import { buildRoundSignature, type ConvergenceDetector } from './convergence-detector.js';
+import { buildRoundSignature, digestToolArgs, type ConvergenceDetector } from './convergence-detector.js';
+import { consecutiveFailedRounds, isFailedToolRecord, STALLED_FAIL_ROUND_LIMIT } from './stall-detector.js';
 import { estimateAssistantTokens } from './token-estimator.js';
 import type { TurnIR } from './turn-ir.js';
 // 类型导入编译期擦除，运行时依赖仍是单向 agent-loop.service → agent-tool-round。
 import type { AgentLoopDeps } from './agent-loop.service.js';
+import type { RunToolRecord, StallCause } from '../../types/run-state.js';
+
+export const TOOL_ARGS_INVALID_ERROR_CODE = 'TOOL_ARGS_INVALID';
+
+/** 参数 JSON 失败在 RunState 里的工具记录：字段口径与普通工具记录一致，errorCode 走全仓规范码。 */
+export function invalidArgsToolRecord(p: { callId: string; toolName: string; iteration: number }, seq: number): RunToolRecord {
+  return {
+    callId: p.callId,
+    name: p.toolName || '(invalid_args)',
+    iteration: p.iteration,
+    status: 'failed',
+    startedAt: Date.now(),
+    durationMs: 0,
+    risk: 'low',
+    approvalMode: 'none',
+    effectReversible: null,
+    resultSummary: '工具调用的参数 JSON 解析失败',
+    errorCode: TOOL_ARGS_INVALID_ERROR_CODE,
+    argsDigest: digestToolArgs({ round: p.iteration, seq }),
+  };
+}
 
 /** `buildRoundSignature` 的入参类型，避免重复声明 RunState 结构。 */
 type RoundState = Parameters<typeof buildRoundSignature>[0];
@@ -60,22 +82,31 @@ export function insertAssistantToolCallMessage(
  */
 export function collectCircuitFeedback(
   resolved: {
-    feedback: Array<{ callId: string; observation: string }>;
+    feedback: Array<{ callId: string; observation: string; errorKind?: string; toolName?: string }>;
     circuitBlocked: string[];
   },
   reportedCircuit: Set<string>,
-): { observations: Array<{ callId: string; content: string }>; blockedToolName: string | null } {
+): {
+  observations: Array<{ callId: string; content: string }>;
+  blockedToolName: string | null;
+  /** T-12：参数 JSON 失败的调用清单（纯数据），落库由调用方执行。 */
+  invalidArgs: Array<{ callId: string; toolName: string }>;
+} {
   const observations: Array<{ callId: string; content: string }> = [];
+  const invalidArgs: Array<{ callId: string; toolName: string }> = [];
   for (const feedback of resolved.feedback) {
     observations.push({ callId: feedback.callId, content: feedback.observation });
+    if (feedback.errorKind === 'invalid_args') {
+      invalidArgs.push({ callId: feedback.callId, toolName: feedback.toolName ?? '' });
+    }
   }
   for (const toolName of resolved.circuitBlocked) {
     if (reportedCircuit.has(toolName)) {
-      return { observations, blockedToolName: toolName };
+      return { observations, blockedToolName: toolName, invalidArgs };
     }
     reportedCircuit.add(toolName);
   }
-  return { observations, blockedToolName: null };
+  return { observations, blockedToolName: null, invalidArgs };
 }
 
 /**
@@ -83,6 +114,11 @@ export function collectCircuitFeedback(
  *
  * 返回判定与文案，`finish` 由调用方执行。
  */
+export type ConvergenceVerdict =
+  | { kind: 'converged'; message: string }
+  | { kind: 'stalled'; stallCause: StallCause; message: string }
+  | { kind: null; message: string };
+
 export function checkConvergence(p: {
   runState: { get(id: string): RoundState | null | undefined } | undefined;
   runId: string;
@@ -90,16 +126,35 @@ export function checkConvergence(p: {
   toolOffset: number;
   fileOffset: number;
   rounds: number;
-}): { converged: boolean; message: string } {
-  if (!p.runState || p.rounds <= 0) return { converged: false, message: '' };
+}): ConvergenceVerdict {
+  if (!p.runState) return { kind: null, message: '' };
   const afterState = p.runState.get(p.runId);
-  if (!afterState) return { converged: false, message: '' };
+  if (!afterState) return { kind: null, message: '' };
+  // stalled 判定不受 p.rounds<=0（关闭收敛阈值）影响，须在 rounds 提前 return 之前判。
+  const failRounds = consecutiveFailedRounds(afterState);
+  if (afterState.fileChanges.length === 0 && failRounds >= STALLED_FAIL_ROUND_LIMIT) {
+    const lastFailed = [...afterState.tools].reverse().find((t) => isFailedToolRecord(t));
+    const lastName = lastFailed?.name ?? '未知工具';
+    return {
+      kind: 'stalled',
+      stallCause: 'tool_failures',
+      message: `连续 ${failRounds} 轮工具调用全部失败（最后失败工具：${lastName}）且 0 文件改动，不再空转，判定受阻停止（stalled）；可点击「一键恢复续跑」在当前会话继续`,
+    };
+  }
+  if (p.rounds <= 0) return { kind: null, message: '' };
   const verdict = p.convergence.record(
     buildRoundSignature(afterState, p.toolOffset, p.fileOffset),
   );
-  if (!verdict.converged) return { converged: false, message: '' };
+  if (!verdict.converged) return { kind: null, message: '' };
+  if (afterState.fileChanges.length === 0) {
+    return {
+      kind: 'stalled',
+      stallCause: 'no_progress',
+      message: '连续多轮无新增文件改动 / 证据 / 工具结果变化且全程 0 文件改动，判定受阻停止（不报假收敛）',
+    };
+  }
   return {
-    converged: true,
+    kind: 'converged',
     message: `连续 ${p.rounds} 轮无新增文件改动 / 证据 / 工具结果变化，我判断已到头`,
   };
 }

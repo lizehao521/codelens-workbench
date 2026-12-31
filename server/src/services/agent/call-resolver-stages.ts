@@ -24,6 +24,7 @@ import type { BudgetAuthority } from '../governance/budget-authority.js';
 import { argsDigest } from '../../utils/digest.js';
 import { toolNotFoundObservation } from './system-prompt.js';
 import { repairJson } from '../../utils/json-repair.js';
+import { diagnoseJsonError } from './json-error-diagnostic.js';
 
 /** 阶段函数需要的最小依赖面（ResolverDeps 的结构子集）。 */
 export interface ResolverStageDeps {
@@ -77,13 +78,16 @@ export function tryRepairArguments(call: ToolCallIR): RepairOutcome {
   return { kind: 'failed', rawArgs, repaired: repairResult.repaired };
 }
 
-/** 参数 JSON 不可修的反馈文案（原样保留文案与换行；拆行只为过 220 列长行闸）。 */
-function invalidArgsObservation(rawArgs: string): string {
+/** 参数 JSON 不可修的反馈文案：精确诊断块置顶，后附原始片段与通用清单。 */
+function invalidArgsObservation(rawArgs: string, d: ReturnType<typeof diagnoseJsonError>): string {
   return (
-    `工具调用失败：参数 JSON 解析失败。\n\n原始参数（前200字符）：\n${rawArgs.slice(0, 200)}\n\n` +
-    `常见问题：\n1. 缺少引号（字符串必须用双引号包裹）\n2. 尾随逗号（JSON 不允许最后一个属性后有逗号）\n` +
-    `3. 缺少大括号/方括号闭合\n4. 字符串中未转义的引号或换行\n5. 单引号代替双引号\n\n` +
-    `请修正 JSON 格式后重新发起工具调用。原始参数片段：${rawArgs.slice(0, 100)}`
+    `工具调用失败：参数 JSON 解析失败。\n` +
+    `出错位置：第 ${d.line} 行第 ${d.column} 列（偏移 ${d.position}）\n` +
+    `错误上下文：\n${d.snippet}\n` +
+    `具体原因与修正指引：${d.hint}\n` +
+    `修正要求：必须修复上述第 ${d.line} 行第 ${d.column} 列处的语法错误，只输出一个合法 JSON 对象（全部键名/字符串用双引号，无尾随逗号），不要附带解释文字，然后重新发起工具调用。\n\n` +
+    `原始参数（前200字符）：\n${rawArgs.slice(0, 200)}\n\n` +
+    `常见问题核对：双引号包裹、无尾随逗号、括号闭合、换行/引号转义、无单引号。`
   );
 }
 
@@ -94,6 +98,7 @@ export function recordInvalidArgsFailure(
   failure: { rawArgs: string; repaired: boolean },
 ): FeedbackEntry {
   const { rawArgs, repaired } = failure;
+  const diag = diagnoseJsonError(rawArgs);
   const row = flow.deps.toolCalls.insert({
     sessionId: flow.sessionId, messageId: flow.messageId, callId: call.id,
     toolName: call.name || '(unknown)', toolWireName: call.name || 'unknown', displayName: call.name || '未知调用',
@@ -118,14 +123,14 @@ export function recordInvalidArgsFailure(
     error: {
       code: 'TOOL_ARGS_INVALID',
       kind: 'invalid_args',
-      message: repaired ? '参数 JSON 自动修复失败，请手动修正后重试' : '上游返回的工具调用参数 JSON 不完整，无法解析',
+      message: `${repaired ? '参数 JSON 自动修复失败，请手动修正后重试' : '上游返回的工具调用参数 JSON 不完整，无法解析'}（第 ${diag.line} 行第 ${diag.column} 列）`,
       retryable: false,
     },
   });
   return {
     callId: row.call_id,
     toolName: row.tool_name,
-    observation: invalidArgsObservation(rawArgs),
+    observation: invalidArgsObservation(rawArgs, diag),
     errorKind: 'invalid_args',
   };
 }
