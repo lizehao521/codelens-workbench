@@ -3,3 +3,13 @@
 *.service text eol=lf
 *.example text eol=lf
 *.css text eol=lf
+# R133-C2：被字节钉死的判据载体必须 LF 检出，否则 core.autocrlf=true 的
+# Windows fresh clone 会把它们 CRLF 化（6024→6134 / 34071→34561），判据必红。
+#   - PERSONA-CODELENS-V1.md / docs/review/persona-codelens-v1.md
+#       tests/persona-codelens.test.ts 逐字节 sha256 钉死（6024B）
+#   - docs/prompt-book/CODELENS-EVOLUTION-PLAYBOOK-v4.1.md
+#       scripts/check-doc-refs.mjs D0 字节钉死（34071B）
+# 不放宽断言：钉死值就是仓库 blob 的字节数，这里只保证检出 == blob。
+PERSONA-CODELENS-V1.md text eol=lf
+docs/review/persona-codelens-v1.md text eol=lf
+docs/prompt-book/CODELENS-EVOLUTION-PLAYBOOK-v4.1.md text eol=lf
