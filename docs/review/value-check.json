@@ -335,6 +335,32 @@
       "verdict": "私人自用",
       "recheck_date": "2027-01-25",
       "exempt": false
+    },
+    {
+      "id": "R133-C1",
+      "round": 133,
+      "type": "修复",
+      "title": "safe-delete 汇总阈值 50 根因定位：垫片按宿主工具调用分桶累计（scope=turn），非 vitest 进程内计数；当前通道垫片未注入、11 文件同进程 48/48 绿，红不可复现 → 零代码改动，仅落诊断证据",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "高",
+      "alt_cost_reason": "不定位就只能按任务单去改 9 个测试文件的 cleanup，而受害者（fs-read-default-doc）与加害者无关，改了也不会绿；替代是人工逐个猜哪个文件删得多",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-30",
+      "exempt": false
+    },
+    {
+      "id": "R133-C2",
+      "round": 133,
+      "type": "修复",
+      "title": "被字节钉死的判据载体补 .gitattributes eol=lf：persona 两份（6024B）+ v4.1 手册（34071B），Windows core.autocrlf=true fresh clone 不再 CRLF 化",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不修则每个新 clone / 旧工作树在 Windows 上 persona 1 条 + doc-refs D0 2 条必红，替代是人工 git checkout 前手动 renormalize 或改松断言",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-30",
+      "exempt": false
     }
   ],
   "since": "R10-C1"
