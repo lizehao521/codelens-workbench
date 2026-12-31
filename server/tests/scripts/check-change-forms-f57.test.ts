@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..');
 const GATE = path.join(repoRoot, 'scripts', 'check-change-forms.mjs');
+const GATE_ROOT_LIB = path.join(repoRoot, 'scripts', 'lib', 'gate-root.mjs');
 const ASSERT_LIB = path.join(repoRoot, 'scripts', 'lib', 'change-forms-asserts.mjs');
 const FACTS_LIB = path.join(repoRoot, 'scripts', 'lib', 'value-facts.mjs');
 
@@ -35,6 +36,7 @@ const fixture = (log: string) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'ccf-r12-'));
   mkdirSync(path.join(dir, 'scripts', 'lib'), { recursive: true });
   copyFileSync(GATE, path.join(dir, 'scripts', 'check-change-forms.mjs'));
+  copyFileSync(GATE_ROOT_LIB, path.join(dir, 'scripts', 'lib', 'gate-root.mjs'));
   copyFileSync(ASSERT_LIB, path.join(dir, 'scripts', 'lib', 'change-forms-asserts.mjs'));
   copyFileSync(FACTS_LIB, path.join(dir, 'scripts', 'lib', 'value-facts.mjs'));
   writeFileSync(path.join(dir, 'RSI-REVIEW-LOG-NEW.md'), log, 'utf8');

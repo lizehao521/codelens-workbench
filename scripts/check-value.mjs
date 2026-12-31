@@ -10,7 +10,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { rootFromHere } from './lib/gate-root.mjs';
+import { gateRootOrExit } from './lib/gate-root.mjs';
 import { evaluateMetricsLog, checkManualProjectConsistency } from './lib/value-metrics.mjs';
 import { recomputeTelemetry } from './lib/value-recompute.mjs';
 import {
@@ -20,8 +20,7 @@ import {
   resolvePointers,
 } from './lib/value-facts.mjs';
 
-const argRoot = process.argv.find((a) => a.startsWith('--root='));
-const ROOT = argRoot ? path.resolve(argRoot.slice('--root='.length)) : rootFromHere(import.meta.url);
+const ROOT = gateRootOrExit(process.argv, import.meta.url, 1, 'check-value');
 const json = process.argv.includes('--json');
 const projectMode = process.argv.includes('--project');
 const metricsMode = process.argv.includes('--metrics');

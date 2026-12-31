@@ -13,13 +13,47 @@
 import path from 'node:path';
 import type { McpServerConfig } from './mcp-config.store.js';
 
-/** 看起来像「文件路径」的 env 值：含路径分隔符且不含协议头。 */
+/** 看起来像「文件路径」的值：含路径分隔符。 */
 const PATH_LIKE_RE = /[\\/]/;
+
+/** 单点 URI scheme 判定（args 与 env 共用）：`scheme:` 前缀，含 http:// / file:// / node:fs / mailto: / data: / urn:。 */
+const URI_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+function hasUriScheme(value: string): boolean {
+  return URI_SCHEME_RE.test(value);
+}
+
+/** 单点判定：这个 argv 项该按路径解析，还是原样保留（flag / URI / 空串）。 */
+export function classifyMcpArg(arg: string): 'path' | 'verbatim' {
+  return arg.length > 0 && !arg.startsWith('-') && !hasUriScheme(arg) ? 'path' : 'verbatim';
+}
+
+/** 显式「相对路径前缀」：./x、../x、.\x、..\x（只有这四种形态才认作路径值）。 */
+const EXPLICIT_RELATIVE_RE = /^\.\.?[\\/]/;
+
+/**
+ * argv 项 → 解析后的 argv 项。契约（R130-C3/C4；R131-C1 收紧）：
+ * - 空串 / `scheme:` 项（含 file://、node:fs）→ 原样保留；
+ * - 不含 `=` 的 `-x` / `--flag` / `--` → 原样保留；
+ * - `--flag=<值>` → 仅当右侧是**显式相对路径前缀**（`./` `../` `.\` `..\`）且无 scheme 才归一为
+ *   `<cwd>/<值>`；其余一律原样保留 —— 裸相对值（`--config=x.json`、`--path=sub/x`）与含 `/` 的
+ *   非路径值（`--accept=text/html`、`--header=X-A/B`）都不猜（R131-C1：按「含分隔符」猜会误改后者）；
+ * - 其余非空项 → 相对路径按 cwd 解析，绝对路径原样。
+ */
+function resolveArg(arg: string, cwd: string): string {
+  if (classifyMcpArg(arg) !== 'path') {
+    if (!arg.startsWith('-')) return arg;
+    const eq = arg.indexOf('=');
+    if (eq < 0) return arg;
+    const value = arg.slice(eq + 1);
+    if (value.length === 0 || path.isAbsolute(value) || hasUriScheme(value) || !EXPLICIT_RELATIVE_RE.test(value)) return arg;
+    return `${arg.slice(0, eq)}=${path.resolve(cwd, value)}`;
+  }
+  return path.isAbsolute(arg) ? arg : path.resolve(cwd, arg);
+}
 
 /** env 值是否是路径（用于决定要不要按 cwd 解析）。 */
 function isPathLike(value: string): boolean {
-  if (value.length === 0) return false;
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return false; // http:// https:// file:// …
+  if (value.length === 0 || hasUriScheme(value)) return false;
   return PATH_LIKE_RE.test(value);
 }
 
@@ -27,8 +61,8 @@ function isPathLike(value: string): boolean {
  * 把一条 MCP server 配置里的相对路径解析成绝对路径。
  *
  * - `cwd`：显式声明则原样（解析为绝对），否则用 `baseCwd`（进程 cwd）。
- * - `args`：相对路径按 cwd 解析；绝对路径不动。
- * - `env`：只有「像路径」的值才解析 —— 开关 / 数字 / URL 一律不碰。
+ * - `args`：相对路径按 cwd 解析；绝对路径不动；flag 与 URI 按 resolveArg 的契约原样保留。
+ * - `env`：只有「像路径」的值才解析 —— 开关 / 数字 / URI 一律不碰。
  *
  * 不修改入参（返回新对象），保证调用方持有的配置不被就地改写。
  */
@@ -37,7 +71,7 @@ export function resolveServerEntryPaths(
   baseCwd: string,
 ): Pick<McpServerConfig, 'command' | 'args' | 'env' | 'cwd'> {
   const cwd = entry.cwd ? path.resolve(baseCwd, entry.cwd) : baseCwd;
-  const args = entry.args.map((arg) => (path.isAbsolute(arg) ? arg : path.resolve(cwd, arg)));
+  const args = entry.args.map((arg) => resolveArg(arg, cwd));
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(entry.env)) {
     env[key] = path.isAbsolute(value) || !isPathLike(value) ? value : path.resolve(cwd, value);

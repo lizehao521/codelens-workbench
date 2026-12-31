@@ -50,3 +50,32 @@
 - **废弃 1 项（轮 21）**：`services/agent/stale-run-reaper.ts` + 其专属测试（R21-C2；被已接线的 `stale-run-sweeper` 覆盖）。
 - **裁决登记（轮 21 复核，轮 22/23/24/25/26/30/31/32/33/34/35 复核 → 维持）**：D-01 接受现状 ｜ D-02 契约面（轮 32）+ 预算面（轮 33 执行结算、轮 34 预扣 / 淘汰 / 归类、轮 35 熔断 / 退款 / 装配补传）均已启用（默认关；委托面维持休眠） ｜ D-03 维持契约红线
   （理由见 `docs/review/round21-dogfooding-ledger.md`、`docs/review/round22-dogfooding-wiring.md`、`docs/review/round24-dead-exports.md`、`docs/review/round25-config-wiring.md`、`docs/review/round26-mcp-connector.md`、`docs/review/round32-token-governance.md`、`docs/review/round33-token-governance.md`、`docs/review/round34-token-governance.md`、`docs/review/round35-token-governance.md`）。
+
+- **轮 129 · R129-C1 / R129-C2（修复 ×2 · MCP 路径纪律 flag 误解析 + _r122_dogfood 自用探针口径）**：**R129-C1** —— `resolveServerEntryPaths` 对 `args` 一律 `path.resolve(cwd, arg)`，`--stdio` / `-y` 被拼成 `<cwd>/--stdio` → 新增 `isResolvableArg`（空串 / 短横开头 / 带协议 URL 都不解析），判据 `tests/mcp-arg-flags.test.ts` 3 例（红 3 → 绿 3），调用方 `mcp-path-discipline.test.ts` 6/6、`mcp-spawn-entry.test.ts` 8/8 未回退。**R129-C2** —— `docs/review/_r122_dogfood.mjs` 校验的接线字符串仍是旧写法（管理器已改 `resolveSpawnEntry(config, scrubEnv)`）→ 探针恒 FAIL；且 `ROOT` 语义为 `server/` 与同批 6 脚本（仓库根）冲突 → `--root=<仓库根>` ENOENT。修法：接线字符串同步 + `ROOT` 统一仓库根（`--root=` 覆盖 || 锚定 `import.meta.url`），判据 `tests/r122-dogfood-root.test.ts` 2 例（红 2 → 绿 2）。全量门：typecheck 0 错误、行数棘轮 1688/1688 exit 0、`check:change-forms` 8/8、`check:value` V1「alt_cost=中」越枚举已改「高」；`agent.verify(server, test)` 600s 超时 → 全量回归 UNEXEC（不冒充通过）。
+
+## 轮 130（R130-C1..C4 · 修复 4 条 P1）
+
+- 基线 `9259c4f`。修：破坏夹具 M3 find 串失配（FIXTURE-ERROR）、自用探针假绿/死码、URI scheme 口径（args/env 单点判定）、`--flag=<路径>` 右侧归一。
+- 红→绿：C1 1/2→2/2（夹具 3/3 KILLED）；C2 探针加载真实实现（正常 PASS / 破坏桩 FAIL）；C3+C4 6/9→9/9。
+- 回归：tsc 0 错；`probe-root-anchor.test.ts` 8/8；全量 server 套件 UNEXEC（>600s）。
+- 明细：`docs/review/round130-rsi-round.md`。
+
+## 轮 131（R131-C1..C4 · 记录方分工）
+
+- 基线 `48c5ff3`；由记录方直接实现（用户裁决「分担它一部分任务」），非 CodeLens 自主产出。
+- C1 `--flag=<值>` 只认显式相对前缀（`./` `../` `.\` `..\`），不再误改 `--accept=text/html` 等；C2 探针用合成样例真验绝对/相对 cwd；C3 guard 测试补 Node 类型剥离环境提示；C4 `probe-root-anchor.test.ts:159` 去硬编码本机路径。
+- 红→绿：C1 回退实现 1 failed/9 passed → 10/10；C2 探针 violations [] + PASS；C4 8/8。
+- 回归：tsc 0 错；定向 7 文件 38/38；探针 PASS；夹具 3/3 KILLED；三闸 PASS；全量 server 套件 UNEXEC（>600s）。
+- 明细：`docs/review/round131-share-fix.md`。
+
+## 轮 132（R132-C1..C4 · 全量读数 + 闸根单点 + 探针行为接线 + 副产物清理）
+
+- 基线 `0849d21`。四单派给 CodeLens A 实例（`qwen/qwen4-35b-a3b`），C2/C3/C4 主体成形；记录方 18:59 接手收尾（撤销 A 对 `_r127_scan.mjs` 的判据改动、修破坏桩、压行数、跑完 C1、落账本与提交）。
+- C1 全量 server 套件 12 片实跑：625 文件 / 4678 用例 / 4648 passed / 27 failed / 3 skipped（989s）。27 条拆解：10 条基线既存（6 文件，基线 worktree 定向复跑逐条同构）、17 条 `SAFE_DELETE_BULK_CONFIRM_REQUIRED` 环境态（6 文件断言级 + 3 文件 hook 级，定向复跑不复现）、**本轮回归 0**。
+- C2 `--root=` 单点进 `scripts/lib/gate-root.mjs`（`isRepoServerDir` 纠正 `<repo>/server` + warning、`gateRootOrExit` 统一 warning/拒绝），三闸接入；`check-change-forms.mjs` 304→298 行过行数棘轮。
+- C3 探针接线改行为断言（真调 `resolveSpawnEntry`，`classifyMcpArg` 单点导出，`resolveArg` 复用），删探针本地 `URI_SCHEME_RE` 拷贝；两破坏桩 exit 1。
+- C4 变异探针 JSON 写 `os.tmpdir()` 并清理；删 `_r128_mut.json`；两份 dogfood.txt 换行噪声还原；`codelens-run/`、`service-audit.jsonl` 不入库。
+- 红→绿：C2 `r132-gate-root-cli` 3 例 + 定向 21/21；C3 探针 PASS / 两破坏桩 FAIL；C4 夹具 3/3 KILLED 且仓库无残留；定向 8 文件 51/51。
+- 回归：tsc 0 错；三闸 PASS（value 6/6、file-size 无越线、change-forms 8/8）。
+- 遗留：基线既存 10 条（persona CRLF、手册指纹/字节、version-ssot roundtrip、check-defects 条数、merged-entry 502/CSP）；全量单进程 safe-delete 汇总阈值 50。
+- 明细：`docs/review/round132-rsi-round.md`。

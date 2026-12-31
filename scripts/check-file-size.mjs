@@ -23,7 +23,13 @@ import { resolveGateRoot } from './lib/gate-root.mjs';
  * 不能纯按脚本位置算——验用时把夹具建在临时目录，闸会读到**真实**清单，
  * `--tighten` 于是改写了真实 `scripts/file-size-baseline.json`（实测 33 条 ceiling 被下调）。
  */
-const { root: ROOT, source: ROOT_SOURCE, rejected: ROOT_REJECTED } = resolveGateRoot(process.argv.slice(2), import.meta.url);
+const {
+  root: ROOT,
+  source: ROOT_SOURCE,
+  rejected: ROOT_REJECTED,
+  warning: ROOT_WARNING,
+} = resolveGateRoot(process.argv.slice(2), import.meta.url);
+if (ROOT_WARNING) console.error(`[check-file-size] ${ROOT_WARNING}`);
 if (ROOT_REJECTED) {
   console.error(`[UNEXEC] ${ROOT_REJECTED} —— 拒绝回落真实仓库（防止误改真实清单）`);
   process.exit(2);

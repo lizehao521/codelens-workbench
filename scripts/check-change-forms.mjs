@@ -29,10 +29,10 @@ import {
   testHitsSymbol,
   ticketIdsFromAddedLines,
 } from './lib/change-forms-asserts.mjs';
+import { gateRootOrExit } from './lib/gate-root.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const argRoot = process.argv.find((a) => a.startsWith('--root='));
-const ROOT = argRoot ? path.resolve(argRoot.slice('--root='.length)) : path.resolve(HERE, '..');
+const ROOT = gateRootOrExit(process.argv, import.meta.url, 1, 'check-change-forms');
 const argBase = process.argv.find((a) => a.startsWith('--base='));
 const BASE = argBase ? argBase.slice('--base='.length) : '';
 const json = process.argv.includes('--json');
