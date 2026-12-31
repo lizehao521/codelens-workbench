@@ -105,3 +105,10 @@
 - 清理：`git worktree remove --force` 删 `codelens-wt-a`（rsi-a @ 05fc746）与 `codelens-wt-b`（rsi-b @ a14428c），两者 HEAD 均 main 祖先；`git worktree prune` 清 `.capy` 失效记录；wt-a 未跟踪日志备份 `.tmp-r134/wt-a-backup/`；`node_modules` 符号链接只删链接本身（主仓库 413 项完好）；本地分支 `rsi-a`/`rsi-b` 保留。
 - 未决：docs/review 历史流水对已删脚本的文本引用不改写；本地分支可另行删；S2 未做「负载失败→重试转绿」实战复现（以辅助单测钉口径）。
 - 明细：`docs/review/round135-rsi-round.md`；账本：`docs/review/value-check.json` R135-C1/C2（30 条）。
+
+## 轮 136（R136-C1 · 自己 RSI 进化自己：接线 reflection → gaps.jsonl）
+
+- 基线 `1c7ba46`（main，五轮连跑第 1 轮）。开工前两次 detached 实例子进程通道 exit 5 由记录方修复后重跑，那段诊断作废、未落仓库改动。开工基线：tsc 0 错；全量 12 片 649 文件 / 4838 用例 / 4835 passed / 2 skipped / 1 failed（唯一红为本单开发中间版判据被扫到，HEAD 不含该文件；最终版定向 7/7）；既有红 0。
+- C1（修复，空转 A1 + 裸奔 B1）：`GET /api/v1/rsi/reflection` 恒返空——controller 只认 ledger `type:'reflection'`（全历史 607 行 0 条、无写入者），真实数据 `.self-upgrade/gaps.jsonl`（15 条 / open 12）`server/src` 零引用，端点 0 判据。接线：新增 `readJsonl` + `RsiReflectionSources`（路径可注入、缺省不变），合并 gaps.jsonl（`status` 默认 open、`?status=` 过滤、severity→priority）与 ledger 旧读法按 `at` 倒序；响应外壳与 `limit` 缺省 1 不变；`getFailedRuns` 零改动。判据：新增 `server/tests/rsi-reflection-controller.test.ts` 7 例（attribution=human），HEAD 旧实现 **1/7**（6 条 `expected +0`）→ 新实现 **7/7**；tsc 0 错；四闸 PASS（value 6/6 31 条 / file-size 0 越线 / code-shape 0 / change-forms 8/8）。**自用痕迹**：经 CodeLens 自身 HTTP 入口 `GET /reflection?limit=100` 改前 total 0 → 改后 **total 12**（与 gaps.jsonl status 分布吻合；`status=resolved`→1、`verified`→1），痕迹 `.tmp-r136/out/c1-dogfood.json`（临时实例 18080 已杀，不碰 8080）。回滚点 commit:1c7ba46。
+- 未决：S1 调度器 `modelRotation` 含网关不存在模型（206 条 UPSTREAM_UNREACHABLE）；S2 8080 重启后复验 reflection=12；S3 12 条 open gap 可见但未派单（下轮靶区）；S4 轮末全量含本单改动 UNEXEC；S5 `/decisions` 2026-11-25 halt 是否已销账未核。
+- 明细：`docs/review/round136-rsi-round.md`；账本：`docs/review/value-check.json` R136-C1（31 条）。

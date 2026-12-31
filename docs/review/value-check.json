@@ -426,6 +426,19 @@
       "verdict": "私人自用",
       "recheck_date": "2027-02-07",
       "exempt": false
+    },
+    {
+      "id": "R136-C1",
+      "round": 136,
+      "type": "修复",
+      "title": "接线 GET /api/v1/rsi/reflection：controller 原只认 ledger.jsonl 的 type:'reflection'（全历史 607 行 0 条、server/src 无写入者），端点恒返回 {reflections:[],total:0}；真实反思数据在 .self-upgrade/gaps.jsonl（15 条/12 open，server/src 零引用）。改为读 gaps.jsonl（open 默认、?status= 过滤、severity→priority、finding/evidence→gaps[]/evidence[]），保留 ledger 旧读法兼容；数据源路径可注入（默认不变）。补判据 tests/rsi-reflection-controller.test.ts 6 例（此前端点 0 判据）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不接则 RSI 自己发现的 12 条 open gap 喂不回派单/账本，每轮诊断都要人工 cat .self-upgrade/gaps.jsonl 逐条筛 status；替代是每次手工 node -e 过滤 JSONL",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-31",
+      "exempt": false
     }
   ],
   "since": "R10-C1"

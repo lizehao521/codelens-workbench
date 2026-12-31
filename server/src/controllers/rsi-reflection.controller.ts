@@ -6,8 +6,13 @@
  *   GET /api/v1/rsi/failed-runs       -> 最近 N 条失败 run 摘要（基于 judge_runs）
  *
  * 数据源：
- *   - reflection: ledger.jsonl 中 type: 'reflection' 条目
+ *   - reflection: `.self-upgrade/gaps.jsonl`（RSI 巡检产出的 gap 条目，status 默认只取 open）
+ *                  ∪ ledger.jsonl 中 type: 'reflection' 条目（兼容潜在写入方；R136-C1 前曾是唯一来源，
+ *                  但该 type 在 ledger 全历史 0 条、server/src 无写入者，端点因此恒为空）
  *   - failed-runs: judge_repository (judge_runs 表)
+ *
+ * R136-C1（轮 136 · 自己 RSI 进化自己）：把真实反思数据（gaps.jsonl，此前 server/src 零引用）
+ * 接进端点——RSI 自己发现的 open gap 从此可经 HTTP 回到派单 / 账本，而不是只躺在磁盘上。
  */
 
 import { readFileSync, existsSync } from 'node:fs';
@@ -22,53 +27,96 @@ import { AppError, ErrorCode } from '../utils/errors.js';
 const SERVER = fileURLToPath(new URL('../..', import.meta.url));
 const WORK = path.resolve(SERVER, '..', '.self-upgrade');
 const LEDGER = path.join(WORK, 'ledger.jsonl');
+const GAPS = path.join(WORK, 'gaps.jsonl');
 
 const ReflectionQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(1),
+  // 默认只回 open：resolved / verified 是历史，不该混进「待派单」的视野。
+  status: z.enum(['open', 'verified', 'resolved']).default('open'),
 });
 
 type ReflectionQuery = z.infer<typeof ReflectionQuerySchema>;
 
+/** 可注入数据源路径（测试用）；缺省 = 仓库内 `.self-upgrade/` 下两份 JSONL。 */
+export interface RsiReflectionSources {
+  gapsPath?: string;
+  ledgerPath?: string;
+}
+
+type RawEntry = Record<string, unknown>;
+
+/** 逐行 JSON.parse；坏行返回 null（调用方过滤），不让一行脏数据拖垮整个端点。 */
+function readJsonl(file: string): RawEntry[] {
+  if (!existsSync(file)) return [];
+  try {
+    return readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((line) => line.trim().length > 0)
+      .map((line) => {
+        try {
+          const parsed: unknown = JSON.parse(line);
+          return parsed !== null && typeof parsed === 'object' ? (parsed as RawEntry) : null;
+        } catch {
+          return null;
+        }
+      })
+      .filter((entry): entry is RawEntry => entry !== null);
+  } catch {
+    return [];
+  }
+}
+
 export class RsiReflectionController {
-  constructor(private readonly db: Db) {}
+  private readonly gapsPath: string;
+  private readonly ledgerPath: string;
+
+  constructor(private readonly db: Db, sources: RsiReflectionSources = {}) {
+    this.gapsPath = sources.gapsPath ?? GAPS;
+    this.ledgerPath = sources.ledgerPath ?? LEDGER;
+  }
 
   // GET /api/v1/rsi/reflection - 最近 N 条 RSI 反思报告
   getReflection(req: Request, res: Response): void {
     const parse = ReflectionQuerySchema.safeParse(req.query);
     if (!parse.success) {
-      res.status(400).json({ error: { code: ErrorCode.VALIDATION_ERROR, message: 'limit 必须是 1-100 的整数' } });
+      res.status(400).json({ error: { code: ErrorCode.VALIDATION_ERROR, message: 'limit 必须是 1-100 的整数；status 只能是 open/verified/resolved' } });
       return;
     }
-    const { limit } = parse.data;
-
-    if (!existsSync(LEDGER)) {
-      res.json({ reflections: [], total: 0 });
-      return;
-    }
+    const { limit, status } = parse.data;
 
     try {
-      const content = readFileSync(LEDGER, 'utf8');
-      const lines = content.trim().split('\n').filter(Boolean);
-      const reflections = lines
-        .map(line => {
-          try {
-            return JSON.parse(line);
-          } catch {
-            return null;
-          }
-        })
-        .filter((entry): entry is { type: string; gaps?: unknown[]; at: string; [key: string]: unknown } =>
-          entry !== null && entry.type === 'reflection'
-        )
-        .slice(-limit)
-        .reverse()
-        .map(entry => ({
+      // ── 来源 1：gaps.jsonl（R136-C1 新接）──────────────────────────────────
+      const fromGaps = readJsonl(this.gapsPath)
+        .filter((g) => g.status === status)
+        .map((g) => ({
+          at: typeof g.at === 'string' ? g.at : '',
+          gaps: [{
+            area: g.area ?? null,
+            severity: g.severity ?? null,
+            status: g.status ?? null,
+            finding: g.finding ?? '',
+            nextAction: g.nextAction ?? null,
+          }],
+          priority: typeof g.severity === 'string' ? g.severity : 'medium',
+          evidence: typeof g.evidence === 'string' ? [g.evidence] : [],
+          raw: g,
+        }));
+
+      // ── 来源 2：ledger.jsonl 的 type:'reflection'（旧读法，保留兼容）──────
+      const fromLedger = readJsonl(this.ledgerPath)
+        .filter((entry) => entry.type === 'reflection')
+        .map((entry) => ({
           at: entry.at,
           gaps: entry.gaps ?? [],
           priority: entry.priority ?? 'medium',
           evidence: entry.evidence ?? [],
           raw: entry,
         }));
+
+      // 两源按时间倒序合并（最新在前；无 at 的排最后），再截 limit。
+      const reflections = [...fromGaps, ...fromLedger]
+        .sort((a, b) => String(b.at ?? '').localeCompare(String(a.at ?? '')))
+        .slice(0, limit);
 
       res.json({ reflections, total: reflections.length });
     } catch (e) {
