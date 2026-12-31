@@ -344,6 +344,7 @@ jobs:
         working-directory: server
 
       - name: 已知红断言 · check:rsi-contract（阻断待解锁，不是跳过）
+        working-directory: server
         run: |
           # R6-3：check:rsi-contract 当前 2/14 FAIL（C6 缺 client/src/components/agent/RsiDashboardModal.tsx；
           # C8 该看板未消费 reasonRuleIdPattern）——下游 client 资产未入库，本仓库无从修复。
