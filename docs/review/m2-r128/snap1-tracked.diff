@@ -1,0 +1,124 @@
+diff --git a/docs/review/_r122_dogfood.mjs b/docs/review/_r122_dogfood.mjs
+index 6adb162..dc645d3 100644
+--- a/docs/review/_r122_dogfood.mjs
++++ b/docs/review/_r122_dogfood.mjs
+@@ -1,23 +1,27 @@
+ /**
+- * 自用验用（轮 122 · C1）：CodeLens 自己拿真实仓库配置跑一遍路径纪律。
++ * 自用验用（轮 122 · C1；R129-C2 同步接线字符串与 ROOT 语义）：
++ * CodeLens 自己拿真实仓库配置跑一遍路径纪律。
+  * 用真实 server/config/mcp-servers.json，验证：
+  *   1. 配置里写的是相对路径（不是硬编码绝对路径）；
+  *   2. 解析后指向的文件在盘上真实存在（换环境不会 spawn 失败）；
+  *   3. 解析结果与进程 cwd 无关（换 cwd 得到同一绝对路径）。
++ *
++ * ROOT 口径与 docs/review 同批 6 个脚本一致：`--root=` 覆盖 || 仓库根（锚定 import.meta.url）。
+  */
+ import fs from 'node:fs';
+ import path from 'node:path';
+-import { fileURLToPath, pathToFileURL } from 'node:url';
++import { fileURLToPath } from 'node:url';
+ 
+ const HERE = path.dirname(fileURLToPath(import.meta.url));
+ const ROOT_ARG = process.argv.find((a) => a.startsWith('--root='));
+-const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.join(path.resolve(HERE, '../..'), 'server');
+-const cfgPath = path.join(ROOT, 'config', 'mcp-servers.json');
++const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.resolve(HERE, '../..');
++const SERVER = path.join(ROOT, 'server');
++const cfgPath = path.join(SERVER, 'config', 'mcp-servers.json');
+ const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+ 
+ // 直接用 TS 源码的编译产物不可得 → 用 vitest 的转换器太重，这里做等价逻辑复算并对照源码符号。
+-const src = fs.readFileSync(path.join(ROOT, 'src/services/mcp/mcp-path-discipline.ts'), 'utf8');
+-const wired = fs.readFileSync(path.join(ROOT, 'src/services/mcp/mcp-manager.service.ts'), 'utf8');
++const src = fs.readFileSync(path.join(SERVER, 'src/services/mcp/mcp-path-discipline.ts'), 'utf8');
++const wired = fs.readFileSync(path.join(SERVER, 'src/services/mcp/mcp-manager.service.ts'), 'utf8');
+ 
+ const out = {
+   configFile: cfgPath,
+@@ -25,7 +29,7 @@ const out = {
+   absolutePathsInConfig: [],
+   wiring: {
+     importsResolver: wired.includes("from './mcp-path-discipline.js'"),
+-    callsResolver: wired.includes('resolveServerEntryPaths(config, process.cwd())'),
++    callsResolver: wired.includes('resolveSpawnEntry(config, scrubEnv)'),
+   },
+   resolverSymbol: {
+     hasIsAbsolute: src.includes('path.isAbsolute'),
+@@ -33,10 +37,11 @@ const out = {
+   },
+ };
+ 
+-const base = path.resolve(ROOT); // 模拟「server 目录」作为 cwd
++const isResolvableArg = (a) => a.length > 0 && !a.startsWith('-') && !/^[a-z][a-z0-9+.-]*:\/\//i.test(a);
++const base = path.resolve(SERVER); // 模拟「server 目录」作为 cwd
+ for (const s of cfg.servers) {
+   const rawArgs = Array.isArray(s.args) ? s.args : [];
+-  const resolvedArgs = rawArgs.map((a) => (path.isAbsolute(a) ? a : path.resolve(base, a)));
++  const resolvedArgs = rawArgs.map((a) => (!path.isAbsolute(a) && isResolvableArg(a) ? path.resolve(base, a) : a));
+   const exists = resolvedArgs.map((a) => fs.existsSync(a));
+   out.servers.push({ id: s.id, rawArgs, resolvedArgs, exists, allExist: exists.every(Boolean) });
+   for (const a of rawArgs) if (path.isAbsolute(a)) out.absolutePathsInConfig.push(`${s.id}:${a}`);
+diff --git a/docs/review/value-check.json b/docs/review/value-check.json
+index 2314eb6..3df4b59 100644
+--- a/docs/review/value-check.json
++++ b/docs/review/value-check.json
+@@ -37,6 +37,32 @@
+     "_freeze_note": "任一指标连续两个窗口不达标 ⇒ 冻结功能投入、转「方法论母版」。本窗口（2026-11-26~12-25）是首个计数窗口，三项均未达标（未测/无观测按「未达标」算，不按「达标」算），streak=1；下一个窗口 2027-01-25 复核时仍不达标即触发冻结。"
+   },
+   "entries": [
++    {
++      "id": "R129-C1",
++      "round": 129,
++      "type": "修复",
++      "title": "MCP 路径纪律不再把 --flag / URL 当相对路径解析（args 误拼路径）",
++      "who_uses": "本人",
++      "calls_30d": "无观测",
++      "alt_cost": "中",
++      "alt_cost_reason": "替代只能靠人不在配置里写 flag——做不到，MCP 启动参数普遍含 --stdio/-y，下游 spawn 会收到 <cwd>/--stdio",
++      "verdict": "私人自用",
++      "recheck_date": "2027-01-25",
++      "exempt": false
++    },
++    {
++      "id": "R129-C2",
++      "round": 129,
++      "type": "修复",
++      "title": "_r122_dogfood.mjs 自用探针接线字符串口径同步 + ROOT 语义对齐仓库根",
++      "who_uses": "本人",
++      "calls_30d": "无观测",
++      "alt_cost": "低",
++      "alt_cost_reason": "替代是手工跑 tests/mcp-spawn-entry.test.ts；探针本身只供自用验用回读",
++      "verdict": "私人自用",
++      "recheck_date": "2027-01-25",
++      "exempt": false
++    },
+     {
+       "id": "R12-1",
+       "round": 12,
+diff --git a/server/src/services/mcp/mcp-path-discipline.ts b/server/src/services/mcp/mcp-path-discipline.ts
+index 6eeafb2..4f6811d 100644
+--- a/server/src/services/mcp/mcp-path-discipline.ts
++++ b/server/src/services/mcp/mcp-path-discipline.ts
+@@ -16,6 +16,12 @@ import type { McpServerConfig } from './mcp-config.store.js';
+ /** 看起来像「文件路径」的 env 值：含路径分隔符且不含协议头。 */
+ const PATH_LIKE_RE = /[\\/]/;
+ 
++/** argv 里不该按路径解析的：空串 / CLI 短横 flag / 带协议的 URL。 */
++function isResolvableArg(arg: string): boolean {
++  if (arg.length === 0 || arg.startsWith('-')) return false;
++  return !/^[a-z][a-z0-9+.-]*:\/\//i.test(arg);
++}
++
+ /** env 值是否是路径（用于决定要不要按 cwd 解析）。 */
+ function isPathLike(value: string): boolean {
+   if (value.length === 0) return false;
+@@ -37,7 +43,7 @@ export function resolveServerEntryPaths(
+   baseCwd: string,
+ ): Pick<McpServerConfig, 'command' | 'args' | 'env' | 'cwd'> {
+   const cwd = entry.cwd ? path.resolve(baseCwd, entry.cwd) : baseCwd;
+-  const args = entry.args.map((arg) => (path.isAbsolute(arg) ? arg : path.resolve(cwd, arg)));
++  const args = entry.args.map((arg) => (!path.isAbsolute(arg) && isResolvableArg(arg) ? path.resolve(cwd, arg) : arg));
+   const env: Record<string, string> = {};
+   for (const [key, value] of Object.entries(entry.env)) {
+     env[key] = path.isAbsolute(value) || !isPathLike(value) ? value : path.resolve(cwd, value);

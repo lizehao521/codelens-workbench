@@ -63,7 +63,7 @@
 | 新增判据 | `server/tests/mcp-arg-flags.test.ts`（3）、`server/tests/r122-dogfood-root.test.ts`（2） |
 | 探针修复 | `docs/review/_r122_dogfood.mjs` |
 | 价值条 | `docs/review/value-check.json`（R129-C1 / R129-C2） |
-| 轮次记录 | `docs/review/round129-rsi-round.md` |
+| 轮次记录 | `docs/review/round129-rsi-a-round.md` |
 | 账本流水 | `docs/review/ledger-rounds.md`（轮 129 段） |
 
 ## ⑦ 剩余 backlog
