@@ -283,6 +283,58 @@
       "recheck_date": "2027-01-25",
       "exempt": true,
       "exempt_reason": "存量不回溯：13 张单已在 v2.79.0–v2.86.0 落地并打 tag，补三问只会得到倒推的答案；它们的去留由 §8.1 第 1 条（替代成本为零且 30 天 0 次 → 废弃）在 R11 迁移时统一判。"
+    },
+    {
+      "id": "R132-C1",
+      "round": 132,
+      "type": "修复",
+      "title": "全量 server 套件 12 片实跑读数关闭 UNEXEC（625 文件 / 4678 用例 / 4648 通过 / 27 失败 / 3 跳过，回归 0）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不跑全量只留 UNEXEC 盲区；替代是每次只跑定向测试 + 人工判断，代价是全量回归无从核对",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
+      "id": "R132-C2",
+      "round": 132,
+      "type": "修复",
+      "title": "--root= 解析收敛到 gate-root 单点：<repo>/server 自动纠正并 stderr 告警，不存在目录明确拒绝；三闸共用 gateRootOrExit",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "高",
+      "alt_cost_reason": "三闸各写各的解析时误传 --root=<repo>/server 会去扫真实仓库（假绿/假红）；替代只有人工每次核对根目录",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
+      "id": "R132-C3",
+      "round": 132,
+      "type": "修复",
+      "title": "_r122_dogfood 接线判定由源码子串改为行为断言（真调 resolveSpawnEntry），并去掉探针本地 URI_SCHEME_RE 拷贝（classifyMcpArg 单点）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "高",
+      "alt_cost_reason": "探针是「自用痕迹=验收」的取证面；子串检查能被改名/换行/注释骗过，没有替代物",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
+    },
+    {
+      "id": "R132-C4",
+      "round": 132,
+      "type": "修复",
+      "title": "变异探针 JSON 改写 os.tmpdir() 并自清；清掉仓库内 _r128_mut.json 与两份 dogfood.txt 换行噪声",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不修只是每次跑完探针多出未跟踪文件、提交时要手工清；替代是人工 git restore / rm",
+      "verdict": "私人自用",
+      "recheck_date": "2027-01-25",
+      "exempt": false
     }
   ],
   "since": "R10-C1"

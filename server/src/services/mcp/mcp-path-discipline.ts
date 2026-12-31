@@ -22,6 +22,11 @@ function hasUriScheme(value: string): boolean {
   return URI_SCHEME_RE.test(value);
 }
 
+/** 单点判定：这个 argv 项该按路径解析，还是原样保留（flag / URI / 空串）。 */
+export function classifyMcpArg(arg: string): 'path' | 'verbatim' {
+  return arg.length > 0 && !arg.startsWith('-') && !hasUriScheme(arg) ? 'path' : 'verbatim';
+}
+
 /** 显式「相对路径前缀」：./x、../x、.\x、..\x（只有这四种形态才认作路径值）。 */
 const EXPLICIT_RELATIVE_RE = /^\.\.?[\\/]/;
 
@@ -35,8 +40,8 @@ const EXPLICIT_RELATIVE_RE = /^\.\.?[\\/]/;
  * - 其余非空项 → 相对路径按 cwd 解析，绝对路径原样。
  */
 function resolveArg(arg: string, cwd: string): string {
-  if (arg.length === 0 || hasUriScheme(arg)) return arg;
-  if (arg.startsWith('-')) {
+  if (classifyMcpArg(arg) !== 'path') {
+    if (!arg.startsWith('-')) return arg;
     const eq = arg.indexOf('=');
     if (eq < 0) return arg;
     const value = arg.slice(eq + 1);

@@ -67,3 +67,15 @@
 - 红→绿：C1 回退实现 1 failed/9 passed → 10/10；C2 探针 violations [] + PASS；C4 8/8。
 - 回归：tsc 0 错；定向 7 文件 38/38；探针 PASS；夹具 3/3 KILLED；三闸 PASS；全量 server 套件 UNEXEC（>600s）。
 - 明细：`docs/review/round131-share-fix.md`。
+
+## 轮 132（R132-C1..C4 · 全量读数 + 闸根单点 + 探针行为接线 + 副产物清理）
+
+- 基线 `0849d21`。四单派给 CodeLens A 实例（`qwen/qwen4-35b-a3b`），C2/C3/C4 主体成形；记录方 18:59 接手收尾（撤销 A 对 `_r127_scan.mjs` 的判据改动、修破坏桩、压行数、跑完 C1、落账本与提交）。
+- C1 全量 server 套件 12 片实跑：625 文件 / 4678 用例 / 4648 passed / 27 failed / 3 skipped（989s）。27 条拆解：10 条基线既存（6 文件，基线 worktree 定向复跑逐条同构）、17 条 `SAFE_DELETE_BULK_CONFIRM_REQUIRED` 环境态（6 文件断言级 + 3 文件 hook 级，定向复跑不复现）、**本轮回归 0**。
+- C2 `--root=` 单点进 `scripts/lib/gate-root.mjs`（`isRepoServerDir` 纠正 `<repo>/server` + warning、`gateRootOrExit` 统一 warning/拒绝），三闸接入；`check-change-forms.mjs` 304→298 行过行数棘轮。
+- C3 探针接线改行为断言（真调 `resolveSpawnEntry`，`classifyMcpArg` 单点导出，`resolveArg` 复用），删探针本地 `URI_SCHEME_RE` 拷贝；两破坏桩 exit 1。
+- C4 变异探针 JSON 写 `os.tmpdir()` 并清理；删 `_r128_mut.json`；两份 dogfood.txt 换行噪声还原；`codelens-run/`、`service-audit.jsonl` 不入库。
+- 红→绿：C2 `r132-gate-root-cli` 3 例 + 定向 21/21；C3 探针 PASS / 两破坏桩 FAIL；C4 夹具 3/3 KILLED 且仓库无残留；定向 8 文件 51/51。
+- 回归：tsc 0 错；三闸 PASS（value 6/6、file-size 无越线、change-forms 8/8）。
+- 遗留：基线既存 10 条（persona CRLF、手册指纹/字节、version-ssot roundtrip、check-defects 条数、merged-entry 502/CSP）；全量单进程 safe-delete 汇总阈值 50。
+- 明细：`docs/review/round132-rsi-round.md`。

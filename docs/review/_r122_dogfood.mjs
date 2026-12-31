@@ -39,18 +39,16 @@ const fail = (msg) => {
 };
 
 let resolveServerEntryPaths;
+let classifyMcpArg;
+let resolveSpawnEntry;
 try {
-  ({ resolveServerEntryPaths } = await import(pathToFileURL(resolverPath).href));
+  ({ resolveServerEntryPaths, classifyMcpArg, resolveSpawnEntry } = await import(pathToFileURL(resolverPath).href));
 } catch (e) {
   fail(`无法加载解析器 ${resolverPath}：${e.message}`);
 }
 if (typeof resolveServerEntryPaths !== 'function') fail(`解析器未导出 resolveServerEntryPaths：${resolverPath}`);
-
-const wired = fs.readFileSync(path.join(SERVER, 'src/services/mcp/mcp-manager.service.ts'), 'utf8');
-
-// 独立的「该不该按路径解析」判定：只用于断言，不参与复算。
-const URI_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
-const isPathArg = (a) => typeof a === 'string' && a.length > 0 && !a.startsWith('-') && !URI_SCHEME_RE.test(a);
+if (typeof classifyMcpArg !== 'function') fail(`解析器未导出 classifyMcpArg（路径项分类单点）：${resolverPath}`);
+if (typeof resolveSpawnEntry !== 'function') fail(`解析器未导出 resolveSpawnEntry（spawn 接线点）：${resolverPath}`);
 
 const base = path.resolve(SERVER);
 const altBase = path.resolve(ROOT, 'subdir/elsewhere');
@@ -64,8 +62,8 @@ for (const s of cfg.servers) {
   const resolved = resolveServerEntryPaths(entry, base);
   const alt = resolveServerEntryPaths(entry, altBase);
 
-  const pathIdx = rawArgs.map((a, i) => (isPathArg(a) ? i : -1)).filter((i) => i >= 0);
-  const verbatimIdx = rawArgs.map((a, i) => (isPathArg(a) ? -1 : i)).filter((i) => i >= 0);
+  const pathIdx = rawArgs.map((a, i) => (classifyMcpArg(a) === 'path' ? i : -1)).filter((i) => i >= 0);
+  const verbatimIdx = rawArgs.map((a, i) => (classifyMcpArg(a) === 'path' ? -1 : i)).filter((i) => i >= 0);
 
   const exists = pathIdx.map((i) => fs.existsSync(resolved.args[i]));
   for (const i of pathIdx) {
@@ -99,10 +97,33 @@ for (const s of cfg.servers) {
   }
 }
 
+// 接线判定：不再读源码找子串，而是直接以夹具调用真实 spawn 入口（resolveSpawnEntry）看行为。
+const spawnFixture = resolveSpawnEntry(
+  { command: 'node', args: ['--stdio', 'rel/x.cjs'], env: { KB_FILE: 'rel/kb.json', FLAG: '1' }, cwd: path.resolve(base) },
+  () => ({ PATH: 'scrubbed' }),
+  { SECRET: 'must-not-leak' },
+  base,
+);
 const wiring = {
-  importsResolver: wired.includes("from './mcp-path-discipline.js'"),
-  callsResolver: wired.includes('resolveSpawnEntry(config, scrubEnv)'),
+  spawnEntryBehavior:
+    spawnFixture.args[0] === '--stdio' &&
+    spawnFixture.args[1] === path.resolve(base, 'rel/x.cjs') &&
+    spawnFixture.env.KB_FILE === path.resolve(base, 'rel/kb.json') &&
+    spawnFixture.env.FLAG === '1' &&
+    spawnFixture.env.PATH === 'scrubbed' &&
+    spawnFixture.env.SECRET === undefined,
 };
+if (!wiring.spawnEntryBehavior) violations.push('接线: resolveSpawnEntry 行为不符合契约（相对路径未归一 / flag 被改 / env 合并异常）');
+
+// 合成样例：scheme / flag=值 / 裸 flag 原样保留，显式相对路径前缀才归一。
+const schemeSample2 = resolveServerEntryPaths(
+  { command: 'node', args: ['node:fs', 'mailto:a@b.c', '--flag=./x', '--accept=text/html', '--stdio'], env: {} },
+  base,
+);
+const schemeExpected2 = ['node:fs', 'mailto:a@b.c', `--flag=${path.resolve(base, 'x')}`, '--accept=text/html', '--stdio'];
+if (JSON.stringify(schemeSample2.args) !== JSON.stringify(schemeExpected2)) {
+  violations.push(`契约样例: scheme/flag 样例不符 -> ${JSON.stringify(schemeSample2.args)}`);
+}
 
 // 契约样例：真实配置里没有 flag，补一条对照，保证「退回 path.resolve(cwd, arg)」会被打红。
 const sample = resolveServerEntryPaths({ command: 'node', args: ['--stdio', 'mcp-servers/codelens-knowledge-mcp.cjs'], env: {} }, base);
@@ -127,8 +148,7 @@ console.log(JSON.stringify({ resolver: resolverPath, configFile: cfgPath, server
 const ok =
   violations.length === 0 &&
   absolutePathsInConfig.length === 0 &&
-  wiring.importsResolver &&
-  wiring.callsResolver &&
+  wiring.spawnEntryBehavior &&
   servers.every((s) => s.allExist && s.cwdIndependent !== false);
 console.log(ok ? 'PASS 自用验用：真实配置经真实解析器解析后全部存在，flag/URI 原样，且已接线' : 'FAIL 自用验用');
 process.exit(ok ? 0 : 1);

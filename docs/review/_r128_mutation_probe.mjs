@@ -8,7 +8,8 @@
  * 痕迹：docs/review/round128-a-mutation.txt
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,7 +19,9 @@ const ROOT = ROOT_ARG ? path.resolve(ROOT_ARG.slice('--root='.length)) : path.re
 const REVIEW = path.join(ROOT, 'docs', 'review');
 const VITEST = path.join(ROOT, 'server', 'node_modules', 'vitest', 'vitest.mjs');
 const TEST = 'tests/probe-root-anchor.test.ts';
-const JSON_OUT = path.join(REVIEW, '_r128_mut.json');
+// R132-C4：JSON 输出改到临时目录，仓库根不再落 _r128_mut.json
+const TMP_DIR = mkdtempSync(path.join(tmpdir(), 'r128-mut-'));
+const JSON_OUT = path.join(TMP_DIR, '_r128_mut.json');
 
 const runTest = () => {
   const r = spawnSync(process.execPath, [VITEST, 'run', TEST, '--reporter=json', `--outputFile=${JSON_OUT}`], {
@@ -87,3 +90,8 @@ results.push(
 const killed = results.filter((v) => v === 'KILLED').length;
 log(`\n破坏夹具：${killed}/${results.length} KILLED；基线 green=${base.status === 0}`);
 writeFileSync(path.join(REVIEW, 'round128-a-mutation.txt'), lines.join('\n') + '\n', 'utf8');
+rmSync(TMP_DIR, { recursive: true, force: true });
+// R132-C4：清掉历史遗留在仓库里的 _r128_mut.json（旧版曾写到 REVIEW 目录）
+rmSync(JSON_OUT, { force: true });
+const legacyMut = path.join(REVIEW, '_r128_mut.json');
+if (existsSync(legacyMut)) rmSync(legacyMut, { force: true });
