@@ -7561,3 +7561,13 @@ v5.2 §14.5 要求 5 个必需产出文件，实测 3 个缺失（`EVOLUTION-BUD
 
 **回归读数**：typecheck 0 错误；靶区 3/3 + 2/2；调用方 `mcp-path-discipline.test.ts` 6/6、`mcp-spawn-entry.test.ts` 8/8；行数棘轮 1688/1688 exit 0；`check:change-forms` 8/8；`check:value` 6/6（`R129-C1 alt_cost` 越枚举已改「高」）；全量 `agent.verify(server, test)` 600s 超时 → **UNEXEC**（不记通过）。
 **新增 backlog**：`probe-root-anchor.test.ts:159` 硬编码本机绝对路径；全量 `npm test` 需拆 unit / integration。
+
+## 轮 134 · 宿主 NODE_ENV 击穿测试沙箱隔离 · 互审（诊断 → 修复）
+
+- 基线 `ca44d75`（main）。v5.2 完整轮；上游 429 中断后记录方续跑，沿用已落盘产物。开工基线：tsc 0 错；全量 12 片 646 文件 / 4822 用例 / 4810 passed / 10 failed。
+- **① 诊断**：空转 A1 `suite-env-hermetic` 隔离闸被自己要挡的东西击穿｜A2 `env.ts:24-29` 守卫加错层（注释把症状归因 .env，实为 NODE_ENV）｜A3 `setup-hermetic-env` 清单漏 NODE_ENV。裸奔 **B1** `default-sandbox-root.ts:16` 测试态只认 `NODE_ENV==='test'`，宿主 development 跑 vitest 时沙箱根推导成仓库根，4 个探针测试把 `r31/ r35/ r52-*` 写进真实工作树（轮 132 C4 清过产物没堵源头，同缺口第二次）。判别实验：同 5 文件 56 用例 `NODE_ENV=development` → 7 failed，`NODE_ENV=test` → 0 failed。B2 `_r92_checklist.mjs` 真 import 已不存在的 `PHASE_CRITERIA`——约定闸范围写死，非缺闸，记结构债。
+- **② 变更单**：C1 修复｜裸奔 B1｜`default-sandbox-root.ts`｜回滚 `ca44d75`。C2 修复｜空转 A1｜`suite-env-hermetic.test.ts`｜R134-C1 提交。C3 修复｜裸奔（C1 验收中发现）｜`env.ts:395`｜回滚 `10027c7`。价值三问落 `value-check.json`（R134-C1/C2/C3，均 仅本人 / 无观测 / 低）。
+- **③ 执行**：C1 测试态补 VITEST 真值 + 新判据 `default-sandbox-root.test.ts` 3 例（此前无任何测试直接引用它）红 1 → 绿，7 文件 34/34，提交 `10027c7`；首版注释多 3 行触棘轮，改写原注释压回净增 0（未抬 ceiling）。C2 随 C1 转绿，**零改动闭合**。C3 `nodeEnv: source.VITEST ? 'test' : NODE_ENV` 在 config 出口归一，9 处消费点零改动；新判据 `test-runtime-node-env.test.ts` 4 例红 2 → 绿，9 文件 74/74，提交 `6d37e0d`；首版误读 zod strip 后的 `env.VITEST`，打回 1 次。
+- **④ 验收**：全量回归 12 片 648 文件 / 4829 用例 / 4826 passed / 2 skipped / 1 failed（576.6s；唯一 1 条为 `check-change-forms.test.ts` F4 在分片负载下 vitest 全局 60s 超时，定向复跑 7/7 绿、12.8s）；本轮新红 0；三闸 value 6/6（28 条）/ file-size 1804/1804 / change-forms 8/8；tsc 0 错；死导出仍恰为 3 protected。既有红剩 基线 10 → 1：7 条同因红全部转绿；3 条独立既有红（check-change-forms-f57 / repro-manifest-closed / dispatch-timeout-coupling，spawn 型 status=null 族）本轮 3 并发下未复现；负载态超时假红 2 条（code-shape-ratchet、check-change-forms F4）定向均绿、闸均绿，记 backlog S2。
+- **结构债 S1**（不立单）：`server/scripts/_rNN_*.mjs` 224 个 / 456KB 入库轮次脚本，被 `.self-upgrade/baseline.json` 全量 hash、7 个测试夹具、63 份 `docs/review/` 流水锁住。
+- 明细：`docs/review/round134-rsi-round.md`；账本：`docs/review/ledger-rounds.md` 轮 134 段 + `CAPABILITY-LEDGER.md` §2 新增「测试态判定 / 判据沙箱隔离」行。

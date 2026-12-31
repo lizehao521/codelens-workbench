@@ -86,3 +86,13 @@
 - C2 `.gitattributes` +3 条 `text eol=lf`（persona ×2 6024B、v4.1 手册 34071B）。fresh clone 复现红 3（persona 1 + doc-refs D0 2）→ 加属性重检出后 42/42 绿；零断言改动。
 - 132 报的其余 7 条（version-ssot ×3、check-defects ×1、merged-entry ×2、playbook ×1）在 HEAD 已不红（`c3ba4d5` / `sync-version.mjs` 归一 / 自带夹具），无可修对象。
 - 明细：`docs/review/round133-rsi-round.md`。
+
+## 轮 134（R134-C1..C3 · 宿主 NODE_ENV 击穿测试沙箱隔离）
+
+- 基线 `ca44d75`（main）。v5.2 完整轮；上一段会话被上游 429 中断，记录方续跑沿用已落盘产物。开工基线实跑：tsc 0 错；全量 12 片 **646 文件 / 4822 用例 / 4810 passed / 10 failed**。
+- 根因（判别实验：同 5 文件 56 用例，`NODE_ENV=development` → 7 failed，`NODE_ENV=test` → 0）：宿主带 `NODE_ENV=development` 跑 vitest 时测试态判定只认 `NODE_ENV==='test'`，10 条基线红里 **7 条同因**，且 4 个探针测试把 `r31/ r35/ r52-*` 写进真实工作树。
+- C1 `default-sandbox-root.ts` 测试态补 `VITEST` 真值（与 `loadDotEnv` 守卫同口径）；新判据 `default-sandbox-root.test.ts` 3 例（此前无任何测试直接引用它）红 1 → 绿；7 文件 34/34。提交 `10027c7`。
+- C2 `suite-env-hermetic` 隔离闸随 C1 转绿，**零改动闭合**（撤销动 `tests/` 的计划）。
+- C3 `env.ts` buildConfig 出口 `nodeEnv: source.VITEST ? 'test' : NODE_ENV`，9 处消费点零改动；新判据 `test-runtime-node-env.test.ts` 4 例红 2 → 绿（首版误读 zod strip 后的 `env.VITEST`，打回 1 次）；9 文件 74/74，7 条同因红全部转绿。提交 `6d37e0d`。
+- 未动：3 条独立既有红（`check-change-forms-f57` / `repro-manifest-closed` / `dispatch-timeout-coupling`）；结构债 S1 = `server/scripts/_rNN_*.mjs` 224 个入库轮次脚本（被 baseline hash / 测试夹具 / 63 份流水锁住）。
+- 明细：`docs/review/round134-rsi-round.md`。

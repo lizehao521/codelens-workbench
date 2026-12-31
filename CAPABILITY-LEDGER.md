@@ -79,6 +79,8 @@
 | （`stale-run-reaper` 6h 一次性变体） | —（已删除：仅库内且语义被 sweeper 覆盖） | — | — | — | 0 次 | 零 | 废弃（R21-C2） |
 | 进程死亡判决（测试辅助） | `tools/builtin/process-death-{config,verdict}.ts` | 仅 protected 测试（`tests/self-upgrade/kill-process-tree-async-return.test.ts`、`process-death-verdict.test.ts`） | 无生产调用方 | — | 无观测 | 低 | 仅库内（测试辅助，受 protected 测试引用，不可删） |
 
+| 测试态判定 / 判据沙箱隔离（R134-C1 + R134-C3） | `config.nodeEnv`（`env.ts` buildConfig 出口：`source.VITEST ? 'test' : NODE_ENV`）→ 9 处 `nodeEnv === 'test'` 消费点；`defaultSandboxRoot(packageRoot, nodeEnv)`（`nodeEnv === 'test' ‖ VITEST 真值` → `<server>/workspace`）；`tests/setup-hermetic-env.ts`（vitest `setupFiles`） | `vitest.config.ts` setupFiles；`env.ts:411 sandboxRoot`；`system-prompt.ts:135` / `request-log.ts:132` / `app.ts` ×4 / `runtime.ts` ×2 / `agent-loop.service.ts` | R134 判别实验：同 5 文件 56 用例，宿主 `NODE_ENV=development` → 7 failed，`NODE_ENV=test` → 0 failed。修复后：判据 `tests/default-sandbox-root.test.ts` 3 例（此前仓库无任何测试直接引用 `defaultSandboxRoot`）+ `tests/test-runtime-node-env.test.ts` 4 例，红 1+2 → 绿；9 文件 74/74；4 个探针测试不再往仓库根掉 `r31/ r35/ r52-*`；`suite-env-hermetic` 隔离闸恢复绿 | 2026-12-31 | 无观测 | 低 | 自用中（验用） |
+
 ## 3. 调度器 / 后台循环（扫描：8 个 `setInterval` 文件）
 
 | 能力 | 入口 | 调用方 | 自用证据 | 最近使用 | 30 天调用次数 | 替代成本 | 状态 |

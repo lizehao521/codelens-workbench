@@ -82,3 +82,54 @@ C1 修复后 `suite-env-hermetic` 自身转绿（C1 复验 34/34 含它）：它
 **与 C1 的关系**：`defaultSandboxRoot` 的 `isVitestWorker()` 补丁保留为防御层——它是导出函数，调用方可不经 `config` 直传原始 `NODE_ENV`（C1 判据 ② 正是这样调的）；两层同口径无冲突。
 
 **④ 对账**：状态 = 验收绿（打回 1 次后）；模型 = 执行（GLM-5.4 / 温度随宿主）/ 验证（同模型切视角，单模型兜底，证据先落盘再判）。
+
+## ④ 轮验
+
+### 全量回归（上段被上游 429 切断后的续跑）
+
+- 第一次全量 `final`（12 片 × 4 并发，00:19 起跑）跑到 5/12 时随通道切断一起被杀，无 `.rc`。已落 5 片合并读数：270 文件 / 1920 用例 / 1917 passed / 2 skipped / 8 failed——其中 7 条是缺片 `NO OUTPUT`，**1 条真实红**：`server/tests/scripts/code-shape-ratchet.test.ts`「UNEXEC exit 2：根异常、0 扫描…」`expected null to be 2`。
+- 该条**不在开工基线红名单**（基线 shard 3 rc=0；shard 1/2/4 三个基线红片在 `final` 里反而全部 rc=0）。定性证据：定向复跑 **15/15 绿**（21.1s）；闸本身 `node scripts/check-code-shape.mjs` **PASS**（686 文件 / 基线 215 / 违规 0）。失败形态 `status=null` 与基线里 `check-change-forms-f57` / `repro-manifest-closed` 同族——分片负载下 `spawnSync` 子进程被超时/掐断，非逻辑回归。**判为非本轮引入**（本轮 `env.ts` 只改 `nodeEnv` 一行，`check-code-shape` 经 `server/package.json` 加载 typescript 做 AST 扫描，不读 `nodeEnv`）。
+- 第二次全量 `final2`（12 片 × 3 并发，降并发减少争抢）：读数见下方「final2 读数」。
+
+### 新增 backlog
+
+- **S2｜`code-shape-ratchet.test.ts` 「UNEXEC exit 2」用例在分片负载下假红**：断言 `spawnSync(...).status === 2`，子进程被负载掐断时得 `null`。同族：基线 3 条独立红（`check-change-forms-f57` / `repro-manifest-closed` / `dispatch-timeout-coupling`）都是「期望 exit code 得 null」。方向：这类 spawn 型判据应把 `status === null`（信号/超时）与真实 exit code 区分，或给子进程足够 timeout 并在负载态标记 retry。属 `tests/`，需 attribution=human，本轮不动。
+- **S1（结构债，承①）**：`server/scripts/_rNN_*.mjs` 224 个 / 456KB 入库轮次脚本。
+
+### H1–H5 自检（§14.7，未全绿 → 不进入软收敛判定）
+
+| # | 门槛 | 本轮读数 | 判定 |
+|---|---|---|---|
+| H1 | Spec §12 端到端 8 步 | **UNEXEC**（本轮未跑 `scripts/e2e.sh`；靶区为测试隔离，不触及端到端路径） | 未验 |
+| H2 | 能力账本 verified = 100% | 账本状态字面量计数：`自用中（验用）`74 / `自用中`92，另有 `已写未接线`14 / `仅库内`13 / `废弃`24 / `待查`1 / `休眠`4 的提及（关键词计数，含口径说明文字，非状态列精确解析）。本轮 §2 新增 1 行「自用中（验用）」 | **未达** |
+| H3 | 缺陷池清零 | `docs/evolution/gene-pool.md` 活跃条目 **4**（`R68-STOPLOSS-1` / `R68-R11-LEDGER-MIGRATION` / `R69-D1` / `R69-D2`，均 deferred 类）；本轮无新增缺陷、无闭合 | **未达** |
+| H4 | 零红测试（基线豁免外） | 基线 10 红 → 本轮修掉 7 条同因红；剩 3 条独立既有红（spawn 型 `status=null` 族）+ 负载态 `code-shape-ratchet` 1 条（定向绿、闸绿）。本轮**引入新红 0** | 基线豁免内 |
+| H5 | 判据塔覆盖率 ≥ 95% | **UNEXEC**（无机器读数工具；本轮新增判据 7 例：`default-sandbox-root` 3 + `test-runtime-node-env` 4） | 未验 |
+
+§14.5 要求的 `EVOLUTION-BUDGET.md` / `EVOLUTION-STATUS.md` 在仓库里**不存在**（`git ls-files` 0 命中）——预算与状态载体缺失，本轮不新建（属 D4 人所有决策，只记录）。剩余预算：**UNEXEC / 无载体**。
+
+**final2 读数**：12 片 × 3 并发 → **648 文件 / 4829 用例 / 4826 passed / 2 skipped / 1 failed**（576.6s）。对比基线 646 / 4822 / 10 failed：文件 +2（两个新判据文件）、用例 +7（新判据）、failed 10 → 1。唯一 1 条：`server/tests/scripts/check-change-forms.test.ts` F4 `TestTimeoutError 60000ms`——分片负载下 vitest 全局超时掐了 spawn 型用例，定向复跑 **7/7 绿**（12.8s）。**本轮引入新红 0；本轮同因红 0。**
+
+全量跑完 `git status` 无任何 `r31/ r35/ r52-*` 残留（C1 在全量尺度生效的正面证据）。
+
+### 跨轮汇总对账表（§13）
+
+| 编号 | 所属轮次 | 类型 | 来源 | 处理 | 自用状态 | 验收状态 |
+|---|---|---|---|---|---|---|
+| R134-C1 | 134 | 修复 | 裸奔 B1（+ A2/A3 同处） | `default-sandbox-root.ts` 测试态补 VITEST 真值；新判据 `default-sandbox-root.test.ts` 3 例红 1 → 绿；7 文件 34/34 | — | **验收绿** · `10027c7` |
+| R134-C2 | 134 | 修复 | 空转 A1 | `suite-env-hermetic` 隔离闸随 C1 转绿，**零改动闭合**（撤销动 tests/ 的计划） | — | **验收绿** · 含于 C1 读数 |
+| R134-C3 | 134 | 修复 | 裸奔（C1 验收中发现） | `env.ts` buildConfig 出口 `nodeEnv: source.VITEST ? 'test' : NODE_ENV`，9 处消费点零改动；新判据 `test-runtime-node-env.test.ts` 4 例红 2 → 绿；9 文件 74/74；打回 1 次（误读 zod strip 后的 `env.VITEST`） | — | **验收绿** · `6d37e0d` |
+
+### 轮验汇总
+
+- tsc：server 0 错（10.4s）、client 0 错（18.5s）。build：**UNEXEC**（本轮未跑 build；改动为 1 行逻辑 + 1 行注释 + 2 个测试文件，tsc 覆盖类型面）。
+- 三闸：`check-value` 6/6 PASS（28 条）、`check-file-size` PASS（1804/1804，0 越线，**未抬 ceiling**）、`check-change-forms` 8/8。`scan-capabilities` 死导出恰 3 protected / 零引用 1（与基线同，无新增）。
+- 预算：`EVOLUTION-BUDGET.md` 不存在，UNEXEC / 无载体。
+
+### 剩余 backlog（带入下一轮）
+
+- **S1** 结构债：`server/scripts/_rNN_*.mjs` 224 个 / 456KB 入库轮次脚本（被 baseline hash / 7 个测试夹具 / 63 份流水锁住；其中 8 个真 import 仓库模块，`_r92_checklist.mjs` 的 `PHASE_CRITERIA` 导出已不存在）。
+- **S2** 测试基建：spawn 型判据（`code-shape-ratchet` UNEXEC、`check-change-forms` F4）在分片负载下假红——`status=null` / 全局 60s 超时；同族既有红 3 条。需 attribution=human。
+- **既有红 3 条**（基线登记，本轮未复现）：`check-change-forms-f57` / `repro-manifest-closed` / `dispatch-timeout-coupling`。
+- **缺陷池活跃 4 条**（H3）：`R68-STOPLOSS-1` / `R68-R11-LEDGER-MIGRATION` / `R69-D1` / `R69-D2`。
+- **H1 / H5 / build UNEXEC**：端到端 8 步与判据塔覆盖率无机器读数，本轮未验。
