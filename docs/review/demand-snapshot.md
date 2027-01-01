@@ -1,35 +1,35 @@
 # 需求侧快照（全代码量驱动 · 只读派生）
 
-> 口径日期 today=2027-01-01 · 复算命令 `node scripts/demand-snapshot.mjs --check` · attribution=human。
+> 口径日期 today=2027-01-02 · 复算命令 `node scripts/demand-snapshot.mjs --check` · attribution=human。
 > 数据源：`git ls-files` 全仓代码行统计 + `.self-upgrade/gaps.jsonl` + `docs/review/blocked-register.md` + `docs/review/defects.jsonl` + `CAPABILITY-LEDGER.md` + 五轮总账 H1–H5。
 
 ## ① 全仓代码量基线
 
-跟踪文件 3293；代码文件 2054；**总行数 264219**；server/src 86170 行；测试文件 103716 行；**测试/源码行数比 1.20**。
+跟踪文件 3297；代码文件 2057；**总行数 264432**；server/src 86170 行；测试文件 103777 行；**测试/源码行数比 1.20**。
 
 | 目录 | 文件 | 行数 |
 |---|---:|---:|
 | server/src | 594 | 86170 |
-| server/tests | 614 | 82335 |
+| server/tests | 615 | 82396 |
 | client/src | 149 | 22830 |
 | server/scripts | 70 | 12498 |
 | server/candidates | 118 | 9722 |
 | client/tests | 87 | 9623 |
 | scripts/review | 16 | 4067 |
 | docs/review | 77 | 3855 |
-| scripts/lib | 23 | 3710 |
+| scripts/lib | 24 | 3801 |
 | server/eval-state | 23 | 1357 |
 
 ## ② 需求侧账本读数
 
-gaps 共 15 条 / open 12 条 / 停滞 12 天；能力账本最近扫描 2026-12-24；blocked 6 条 / deferred 44 条。
+gaps 共 15 条 / open 12 条 / 停滞 13 天；能力账本最近扫描 2026-12-24；blocked 6 条 / deferred 44 条。
 
 open gap 分布：observability 4 / iteration 3 / baseline 1 / policy 1 / rsi-live 1 / judge 1 / infra 1。
 
 ## ③ 哪里需要 / 哪里不需要（机械读数）
 
 - **需要**：open gap 集中的 area（observability / iteration / baseline）且未被 blocked/deferred 拦住的候选，先过 `node scripts/check-demand-necessity.mjs --candidate=<json>`，再过 R141-C1 `check-target-preflight`。
-- **暂不需要**：已有判据覆盖（测试/源码行数比 1.20，2054 个代码文件）、或已入 `blocked-register` 未到恢复条件、或已入 `deferred-queue` 未到期的候选一律 `NO_NEED`，不得重复立项。
+- **暂不需要**：已有判据覆盖（测试/源码行数比 1.20，2057 个代码文件）、或已入 `blocked-register` 未到恢复条件、或已入 `deferred-queue` 未到期的候选一律 `NO_NEED`，不得重复立项。
 - **需刷新而非立新单**：gaps 停滞与能力账本停更本身是需求侧信号断流，应先按第三刀刷新账本读数，再决定是否立项。
 
 ## ④ H1–H5 门态与收敛触发条件
