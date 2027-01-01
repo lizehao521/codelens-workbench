@@ -478,6 +478,19 @@
       "verdict": "私人自用",
       "recheck_date": "2027-02-07",
       "exempt": false
+    },
+    {
+      "id": "R139-C1",
+      "round": 139,
+      "type": "修复",
+      "title": "ReviewService 复核钩子推理抑制 + 超时可配：推理型上游（magpie 两个模型均推理，thinking:disabled 对网关无效）把复核当推理题，思考 1300-4000 token；R138 加预算到 2000 后 8080 实况 4/4 变成「15s 内没有响应（超时）」——runtime.ts:245 硬编码 15s 容不下推理延迟，且 adapter 超时文案指向 UPSTREAM_TIMEOUT_MS（主循环变量）对复核无效。真实对照（同 facts）：无干预 @400 0/4、@2000 0/4、@4000 4/6；/nothink 或 system 单独 0/2；组合 @400 3/6；组合 @2000 6/6。修：SYSTEM_PROMPT 加「不要进行任何推理或分析过程，直接输出 JSON 结果」+ user 末尾 /nothink（REVIEW_PROMPT_VERSION r6→r7）；REVIEW_TIMEOUT_MS env 可配（默认 15s，clamp 1s–120s）；超时 reason 指向 REVIEW_TIMEOUT_MS 并说明「推理型上游可能需要 30s+」。底线不变：截断/超时/垃圾仍 unexec。补判据 review-reasoning-suppression.test.ts 5 例；既有 review.service.test.ts 版本断言 r6→r7（prompt 变则版本必变，断言语义「版本号可追溯」不变）；review-truncation 6/6 零改动",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不修则复核钩子在当前上游下 61–100% unexec（截断或超时来回搬），对抗验证形同未设；替代是每条 unexec 人工重放并手调 prompt",
+      "verdict": "私人自用",
+      "recheck_date": "2027-02-07",
+      "exempt": false
     }
   ],
   "since": "R10-C1"

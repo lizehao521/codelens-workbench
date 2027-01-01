@@ -128,3 +128,11 @@
 - 轮末全量 12 片（M2 P2-1 硬项）：**652 文件 / 4855 用例 / 4853 passed / 2 skipped / 0 failed**（545.7s，含两单终版；三轮首次跑成）。提交后四闸真读数：F3 两张单三问齐备、F4 判据先行 1/1、F7 1/1。
 - 未决：S1 复核 unexec 根治（自适应预算 / 非推理裁判）；S2 实例 env `RSI_MODEL_ROTATION`（记录方）；S3 resolve-model `.env` 死分支；S4 gap→题机械通道；S5 `:213` 用例名；S6 gaps 缺 status；S7 `/decisions` halt；S8 scheduler 硬编码默认。
 - 明细：`docs/review/round138-rsi-round.md`；账本：`docs/review/value-check.json` R138-C1/C2（34 条）。
+
+## 轮 139（R139-C1 · 自己 RSI 进化自己：复核钩子推理抑制 + 超时可配）
+
+- 基线 `5cbd799`（main，五轮连跑第 4 轮）。开工基线：tsc 0 错；全量 12 片 652 文件 / 4855 用例 / 4853 passed / 2 skipped / 0 failed（537s）；既有红 0。
+- C1（修复，空转 A1/A2 + 裸奔 B1）：8080 重启后 R138 新钩子实况 4/4 变「15s 内没有响应（超时）」——`runtime.ts:245` 硬编码 15s 容不下推理延迟，截断变超时；adapter 文案误指 `UPSTREAM_TIMEOUT_MS`。路线实查：magpie 两模型均推理 → (b) 不可行；(a) 测不出思考长度；破局为 prompt 组合干预（system 禁推理 + `/nothink`，单独任一 0/2，组合 @2000 **6/6**）。修：SYSTEM_PROMPT + user `/nothink`、`REVIEW_PROMPT_VERSION` r6→r7、超时 reason 指向 `REVIEW_TIMEOUT_MS`、`runtime.ts` 读 `REVIEW_TIMEOUT_MS`（默认 15s，clamp 1s–120s）。底线不变：截断/超时/垃圾仍 unexec。判据：新增 `review-reasoning-suppression.test.ts` 5 例（attribution=human），HEAD 3 红/2 绿 → 5/5；`review.service` 6/6（版本断言 r6→r7 正当联动）；`review-truncation` 6/6 零改动；tsc 0 错；四闸 PASS。**自用痕迹**：真实 `ReviewService` + 真实 magpie 6 次——**confirmed ×5 / unexec ×1**（同 facts 三代对照：R138 前 100% → R138 后 100%（截断）→ R139 **17%**）。诚实读数：软干预，2 条超 15s，生产需 `REVIEW_TIMEOUT_MS≈30000` 才吃到 5/6。痕迹 `.tmp-r136/out/r138-dogfood-r139after.json` + `r139-diag-{a,b,c,d}.log`。回滚点 commit:5cbd799。
+- 轮末全量 12 片：见 `docs/review/round139-rsi-round.md`「轮末全量」节。
+- 未决：S1 残余 ~17%；S2 实例 env `REVIEW_TIMEOUT_MS`（记录方）；S3 该 env 迁入 `env.ts` schema；S4–S9 同前。
+- 明细：`docs/review/round139-rsi-round.md`；账本：`docs/review/value-check.json` R139-C1（35 条）。

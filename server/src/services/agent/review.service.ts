@@ -22,6 +22,7 @@ import type { Db } from '../../repositories/db.js';
 import type { ReviewFacts, ReviewFinding, ReviewResult, ReviewStatus } from '../../types/tool.js';
 import { OpenAICompatibleAdapter } from '../../providers/openai-compatible.adapter.js';
 import type { ProviderCapabilities } from '../../types/index.js';
+import { AppError, ErrorCode } from '../../utils/errors.js';
 
 export interface ReviewContext {
   runId: string | null;
@@ -34,7 +35,7 @@ export interface ReviewContext {
 
 export type ReviewMode = 'sync' | 'async';
 
-export const REVIEW_PROMPT_VERSION = 'review-r6-v1';
+export const REVIEW_PROMPT_VERSION = 'review-r7-v1';
 
 const SYSTEM_PROMPT = [
   '你是独立复核者。你只看到一次工具调用的客观事实，不允许推测执行者的意图或计划。',
@@ -42,6 +43,9 @@ const SYSTEM_PROMPT = [
   '如果没有任何一条被低估，status 必须是 confirmed。',
   '严格输出 JSON，不要输出多余文字：',
   '{"status":"confirmed|underestimated","findings":[{"severity":"high|medium|low","claim":"具体指摘","factRef":"对应路径/调用/步骤"}]}',
+  // R139-C1：推理型上游（GLM 系）会把复核当推理题，思考 1300-4000 token 吃光预算；system 禁推理 + user 末尾 /nothink
+  // 组合（单独任一无效）实测同 facts 0/4 → 6/6，延迟 4-15s。底线不变：截断/超时/垃圾仍 unexec。
+  '不要进行任何推理或分析过程，直接输出 JSON 结果。',
 ].join('\n');
 
 function unsafeJson(content: string): unknown {
@@ -142,7 +146,7 @@ export class ReviewService {
             { role: 'system', content: SYSTEM_PROMPT },
             {
               role: 'user',
-              content: `事实（仅此一份，不含任何推理或计划）：\n${JSON.stringify(facts, null, 2)}`,
+              content: `事实（仅此一份，不含任何推理或计划）：\n${JSON.stringify(facts, null, 2)}\n/nothink`,
             },
           ],
         },
@@ -156,11 +160,16 @@ export class ReviewService {
         completionTokens: result.usage?.completionTokens ?? 0,
       };
     } catch (err) {
+      // R139-C1：UPSTREAM_TIMEOUT 的 adapter 文案叫人调 UPSTREAM_TIMEOUT_MS，但复核钩子的超时是 REVIEW_TIMEOUT_MS
+      // （runtime.ts 注入），原提示指错地方——按提示改 env 不会生效。超时是「等不到」不是「答错」，仍 unexec。
+      const isReviewTimeout = err instanceof AppError && err.code === ErrorCode.UPSTREAM_TIMEOUT;
       const reason = signal?.aborted
         ? '复核被取消'
-        : err instanceof Error
-          ? `复核调用失败：${err.message.slice(0, 200)}`
-          : '复核调用失败';
+        : isReviewTimeout
+          ? `复核超时（REVIEW_TIMEOUT_MS，推理型上游可能需要 30s+）：${err instanceof Error ? err.message.slice(0, 200) : ''}`
+          : err instanceof Error
+            ? `复核调用失败：${err.message.slice(0, 200)}`
+            : '复核调用失败';
       const failed: ReviewResult = {
         status: 'unexec',
         findings: [],

@@ -242,7 +242,9 @@ export function createRuntime(opts: CreateRuntimeOptions = {}): Runtime {
   const observabilityEnabled = opts.observabilityEnabled ?? config.observabilityEnabled;
   const traceService = new TraceService({ db, enabled: observabilityEnabled });
   // 独立复核：不可逆调用同步等结论，可逆调用并行回填；每次调用记录真实 token/耗时。
-  const reviewService = new ReviewService(db, { timeoutMs: 15_000 });
+  // R139-C1：超时 REVIEW_TIMEOUT_MS 可配（默认 15s，clamp 1s–120s）——推理型上游复核实测 4-35s，硬编码会把截断变成超时。
+  const reviewTimeoutMs = Math.min(120_000, Math.max(1_000, Number(process.env.REVIEW_TIMEOUT_MS) || 15_000));
+  const reviewService = new ReviewService(db, { timeoutMs: reviewTimeoutMs });
   // D33：数据保留 + WAL checkpoint + freelist 空间回收（文件库才需要；内存库跳过）。
   startDbMaintenance(db, dbPath !== ':memory:', config.retentionDays, config.dbMaintenanceIntervalHours);
   // RunState：run 级结构化状态 + 模板化汇报卡（默认仅实质变化时出）。

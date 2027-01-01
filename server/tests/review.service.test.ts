@@ -127,6 +127,7 @@ describe('ReviewService', () => {
   });
 
   it('prompt 版本号稳定（判据可追溯）', () => {
-    expect(REVIEW_PROMPT_VERSION).toBe('review-r6-v1');
+    // R139-C1：prompt 加禁推理 + /nothink，版本随之 r6→r7；本断言锁的是「版本号是可追溯的已知常量」，不是「永不变」
+    expect(REVIEW_PROMPT_VERSION).toBe('review-r7-v1');
   });
 });
