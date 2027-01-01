@@ -250,9 +250,12 @@ describe('接线：循环真的用了这两个函数，不是各修各的', () =
   });
 
   it('run() 的 catch 真的把 timeoutMarker 拼进输出', () => {
-    const at = src.indexOf('function run(');
+    // R148-T3-C4（attribution=human）：run() 等辅助函数迁至 scripts/lib/self-upgrade-loop.helpers.ts，判据跟随实现体。
+    const helperSrc = read('scripts/lib/self-upgrade-loop.helpers.ts');
+    expect(src).toContain("from './lib/self-upgrade-loop.helpers.js'");
+    const at = helperSrc.indexOf('function run(');
     expect(at).toBeGreaterThan(-1);
-    const body = src.slice(at, src.indexOf('function fenceArgs(', at));
+    const body = helperSrc.slice(at, helperSrc.indexOf('function fenceArgs(', at));
     expect(body).toContain('timeoutMarker(err, timeoutMs)');
     expect(body).toContain('${out}${marker}');
   });

@@ -23,6 +23,7 @@ import { describe, expect, it } from 'vitest';
 import { attributeFailure, type AttributionInput } from '../../scripts/failure-attribution.js';
 import { filterServableRotation, readToolCallEvidence } from '../../scripts/lib/dispatch-fidelity.mjs';
 import { pickFenceEvidence } from '../../scripts/lib/fence-diag.mjs';
+const loopFile = (rel: string) => import('node:fs/promises').then((m) => m.readFile(new URL(`../../scripts/${rel}`, import.meta.url), 'utf8'));
 
 /** 实跑捕获：.self-upgrade/loop/sse-fs-read-line-window-3.txt 全文（1583 字节）。 */
 const REAL_404_SSE =
@@ -298,20 +299,19 @@ describe('诊断书必须带上围栏的证据行，不能只剩一句结论', (
   });
 
   it('派单循环真的用了它，而不是自己再写一遍只取顶格行的过滤', async () => {
-    const src = await import('node:fs/promises').then((m) =>
-      m.readFile(new URL('../../scripts/self-upgrade-loop.ts', import.meta.url), 'utf8'),
-    );
-    expect(src.includes("import { pickFenceEvidence } from './lib/fence-diag.mjs'")).toBe(true);
-    expect(src.includes('const fails = pickFenceEvidence(fenceOut)')).toBe(true);
+    // R148-T3-C4（attribution=human）：diagnose() 随辅助函数迁至 scripts/lib/self-upgrade-loop.helpers.ts，判据跟随实现体。
+    const [src, helperSrc] = await Promise.all([loopFile('self-upgrade-loop.ts'), loopFile('lib/self-upgrade-loop.helpers.ts')]);
+    expect(src.includes("from './lib/self-upgrade-loop.helpers.js'")).toBe(true);
+    expect(helperSrc.includes("import { pickFenceEvidence } from './fence-diag.mjs'")).toBe(true);
+    expect(helperSrc.includes('const fails = pickFenceEvidence(fenceOut)')).toBe(true);
     expect(src.includes('/^(FAIL|WARN)\\s/.test(l)')).toBe(false);
+    expect(helperSrc.includes('/^(FAIL|WARN)\\s/.test(l)')).toBe(false);
   });
 });
 
 describe('单题派单也要排除「别的还没做的题」的判据', () => {
-  const loopSrc = () =>
-    import('node:fs/promises').then((m) =>
-      m.readFile(new URL('../../scripts/self-upgrade-loop.ts', import.meta.url), 'utf8'),
-    );
+  // R148-T3-C4（attribution=human）：fenceArgs() 迁至 helpers，调用点仍在主脚本；断言原文不变，读取范围覆盖主脚本 + 辅助模块。
+  const loopSrc = async () => `${await loopFile('self-upgrade-loop.ts')}\n${await loopFile('lib/self-upgrade-loop.helpers.ts')}`;
 
   it('排除名单从 all 算，不从被 --only 收窄的 pending 算', async () => {
     const src = await loopSrc();
