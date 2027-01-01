@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { buildH2Report } from './lib/h2-capability-refresh.mjs';
+import { foldGapRecords, lastLedgerScanDate } from './lib/demand-necessity.mjs';
 
 const arg = (k, d) => {
   const hit = process.argv.find((a) => a.startsWith(`--${k}=`));
@@ -46,12 +47,13 @@ const scan = {
   clientDeadExports: j.clientDeadExports?.dead?.length ?? 0,
 };
 
-const retireRows = readFileSync('docs/review/demand-refresh-proposal.md', 'utf8').split('\n')
-  .filter((l) => /^\| GAP-\d+ \| .+ \| .+ \| 待人工核销 \|$/.test(l))
-  .map((l) => {
-    const c = l.split('|').map((s) => s.trim());
-    return { gap_id: c[1], area: c[2], evidence: c[3] };
-  });
+// R148-T2：核销候选已按 R148-T1 人工确认落账 → 复核对象改为 gaps.jsonl 的已核销追加行（带 criterion 的 resolved 行，按 id 折叠取最新）。
+const gapRecords = readFileSync('.self-upgrade/gaps.jsonl', 'utf8').split('\n').filter(Boolean).flatMap((l, i) => {
+  try { const j = JSON.parse(l); return [{ id: j.id || `GAP-${String(i + 1).padStart(2, '0')}`, ...j }]; } catch { return []; }
+});
+const retireRows = foldGapRecords(gapRecords)
+  .filter((g) => g.status === 'resolved' && typeof g.criterion === 'string' && g.criterion)
+  .map((g) => ({ gap_id: g.id, area: g.area, evidence: g.evidence }));
 
 const filesExist = CRITERIA.filter((f) => existsSync(f)).length;
 const vtFile = '../.tmp-r136/h2-vitest.json';
@@ -65,7 +67,35 @@ const check = process.argv.includes('--check');
 const existing = check && existsSync(OUT) ? readFileSync(OUT, 'utf8') : null;
 const today = arg('today', /today=(\d{4}-\d{2}-\d{2})/.exec(existing || '')?.[1] || new Date().toISOString().slice(0, 10));
 
-const r = buildH2Report({ today, ledgerScanDate: '2026-12-24', scan, retireRows, evidence: { filesExist, testsPassed, testsTotal } });
+const ledgerText = readFileSync('CAPABILITY-LEDGER.md', 'utf8');
+const ledgerScanDate = lastLedgerScanDate(ledgerText) || '未知';
+// 历史段（第一次匹配 = 文首 2026-12-24 段，保留不改写）读数 → 报告 ② 账本对照
+const first = (re) => re.exec(ledgerText) || [];
+const num = (m, i) => Number(m[i] || 0);
+const ledgerBaseline = {
+  scanDate: first(/最近扫描：\*\*(\d{4}-\d{2}-\d{2})/)[1] || '',
+  registeredCount: num(first(/工具 (\d+) 注册 \/ (\d+) 个/), 1),
+  toolFileCount: num(first(/工具 (\d+) 注册 \/ (\d+) 个/), 2),
+  unregisteredDefs: num(first(/（未注册 (\d+)）/), 1),
+  mountedCount: num(first(/路由 (\d+)\/(\d+) 已挂载/), 1),
+  routeFileCount: num(first(/路由 (\d+)\/(\d+) 已挂载/), 2),
+  timerFiles: num(first(/调度器 `setInterval` (\d+) 文件/), 1),
+  cliCount: num(first(/CLI (\d+) 个（package\.json \/ workflow 引用 (\d+)）/), 1),
+  referencedCount: num(first(/CLI (\d+) 个（package\.json \/ workflow 引用 (\d+)）/), 2),
+  targetCount: num(first(/接线巡检 (\d+) 个非测试源文件[\s\S]{0,60}?仅库内 (\d+)、零引用 (\d+)/), 1),
+  testOnly: num(first(/接线巡检 (\d+) 个非测试源文件[\s\S]{0,60}?仅库内 (\d+)、零引用 (\d+)/), 2),
+  zeroRef: num(first(/接线巡检 (\d+) 个非测试源文件[\s\S]{0,60}?仅库内 (\d+)、零引用 (\d+)/), 3),
+  apiReferenced: num(first(/HTTP 端点消费方 (\d+)\/(\d+) 有 client 引用（未引用 (\d+)/), 1),
+  endpointCount: num(first(/HTTP 端点消费方 (\d+)\/(\d+) 有 client 引用（未引用 (\d+)/), 2),
+  unreferenced: num(first(/HTTP 端点消费方 (\d+)\/(\d+) 有 client 引用（未引用 (\d+)/), 3),
+  scannedExports: num(first(/扫描导出 (\d+) 个 → \*\*0 引用死导出 (\d+) 个\*\*/), 1),
+  deadExports: num(first(/扫描导出 (\d+) 个 → \*\*0 引用死导出 (\d+) 个\*\*/), 2),
+  classScannedMethods: num(first(/`classMethodWiring` = [^\n]*?(\d+) 方法 → 零引用 \*\*(\d+)\*\*/), 1),
+  classZeroRef: num(first(/`classMethodWiring` = [^\n]*?(\d+) 方法 → 零引用 \*\*(\d+)\*\*/), 2),
+  clientScannedExports: num(first(/`clientDeadExports` = `client\/src` \d+ 文件 \/ (\d+) 导出 → 零引用 \*\*(\d+)\*\*/), 1),
+  clientDeadExports: num(first(/`clientDeadExports` = `client\/src` \d+ 文件 \/ (\d+) 导出 → 零引用 \*\*(\d+)\*\*/), 2),
+};
+const r = buildH2Report({ today, ledgerScanDate, ledgerBaseline, scan, retireRows, evidence: { filesExist, testsPassed, testsTotal } });
 if (check) {
   const ok = existing?.replace(/\r\n/g, '\n') === r.text;
   console.log(ok

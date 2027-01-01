@@ -30,6 +30,16 @@ export function foldGapRecords(records = []) {
 }
 
 /**
+ * 取 CAPABILITY-LEDGER 最近一次扫描日期（R148-T2）：账本约定「历史扫描段保留 + 新扫描段追加在末尾」，
+ * 因此取**最后一次**「最近扫描：**YYYY-MM-DD」匹配（旧实现取第一次 → 永远停在 2026-12-24）。
+ * @param {string} text
+ */
+export function lastLedgerScanDate(text) {
+  const all = [...String(text || '').matchAll(/最近扫描：\*\*(\d{4}-\d{2}-\d{2})/g)];
+  return all.length ? all[all.length - 1][1] : '';
+}
+
+/**
  * 对单个候选立项做需求侧判定。
  * @param {{id?:string, gap_id?:string, target?:string}} c
  * @param {{gaps?:Array, blocked?:Array, deferred?:Array, criteria?:string[], today?:string}} ctx

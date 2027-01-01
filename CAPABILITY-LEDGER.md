@@ -305,3 +305,13 @@
 - magpie 404 原文列出当前可服务模型（节选）：`nvidia/moonshotai/kimi-k3.1-pro`、`nvidia/minimaxai/minimax-m3.1-flash`、`nvidia/qwen/qwen4-35b-a3b`、`nvidia/nvidia/nemotron-3-ultra-550b-a55b`、`nvidia/stepfun-ai/step-5-preview` 等（24 项见探测原文）。
 - 历史对照（已实测，非本次）：旧池 `hundred-milion-seek/deepseek-v4.1-flash-free` 复核短输出 34–41 tok/s（30–44 个样本，2027-01-01）；换池前曾遇商汤 200109 临时限制与 OpenCode Zen 429 Free usage limit reached。
 - **21:37 模型池恢复后复算**（同一脚本、串行 4 次小请求，报告覆盖更新）：`group/group` HTTP 200 · 2047ms · 37 tok（18.1 tok/s）· reasoning 106 / content 35，tools HTTP 200 `stop`；`nvidia/qwen/qwen4-35b-a3b` HTTP 200 · 1055ms · 46 tok（43.6 tok/s）· reasoning 156 / content 31，tools HTTP 200 `stop`。短请求含首字延迟，属下限读数；BLK-07 已闭合。
+## 2027-01-02 真扫刷新（R148-T2 · 人工确认后追加；文首 2026-12-24 历史扫描段保留不改写）
+
+> 机器读数：`npm run ledger:scan -- --json` 实跑（= `node scripts/review/scan-capabilities.mjs --json`，2027-01-02）；attribution=human。
+> 最近扫描：**2027-01-02（R148-T2 · 真扫刷新）**　工具 30 注册 / 29 个 `.tool.ts` 文件（未注册 0）；路由 24/24 已挂载；
+> 调度器 `setInterval` 8 文件；CLI 122 个（package.json / workflow 引用 46）；接线巡检 534 个非测试源文件：**仅库内 5、零引用 1**；HTTP 端点消费方 74/94 有 client 引用（未引用 20，静态字面量近似）；
+> 死导出巡检：扫描导出 1364 个 → **0 引用死导出 3 个**（全在 protected 文件 → 登记，不可改）。
+> 类方法级零引用：`classMethodWiring` = `server/src/repositories` 52 文件 / 18 类 / 129 方法 → 零引用 **0**。
+> 客户端零引用导出：`clientDeadExports` = `client/src` 149 文件 / 339 导出 → 零引用 **8**（静态文本近似）。
+> 对照 2026-12-24 历史读数（文首段）：工具 30 注册 / 29 文件（未注册 0）、路由 24/24、调度器 8 文件、HTTP 端点 74/94（未引用 20）、类方法级 129 方法/零引用 0 均一致；CLI 74 → 122（+48；引用 27 → 46，+19）；接线巡检目标 467 → 534（+67；仅库内 5 不变；零引用 0 → 1，+1）；死导出扫描 1173 → 1364（+191；死导出 3 不变）；客户端死导出 320 → 339 导出（+19）→ 零引用 25 → 8（−17）。
+> H2 判定（按真扫读数，不伪造达标）：**未达** —— 仅库内 5 / 零引用 1 / 未引用端点 20 / 死导出 3 + 客户端死导出 8 未清零；账本漂移 9 天 → **0 天**（读数已与 2027-01-02 真扫对齐，不等于仅库内/未引用清零）。复检命令 `npm run ledger:scan -- --json`。

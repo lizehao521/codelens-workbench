@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { buildProposal } from './lib/demand-refresh.mjs';
-import { foldGapRecords } from './lib/demand-necessity.mjs';
+import { foldGapRecords, lastLedgerScanDate } from './lib/demand-necessity.mjs';
 
 const arg = (k, d) => {
   const hit = process.argv.find((a) => a.startsWith(`--${k}=`));
@@ -36,7 +36,7 @@ const deferred = lines('docs/review/defects.jsonl').filter(Boolean).flatMap((l) 
 const criteriaFiles = execFileSync('git', ['ls-files', 'server/tests'], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 })
   .split('\n').filter((f) => /\.test\.ts$/.test(f));
 
-const ledgerScanDate = /最近扫描：\*\*(\d{4}-\d{2}-\d{2})/.exec(readFileSync('CAPABILITY-LEDGER.md', 'utf8'))?.[1] || '';
+const ledgerScanDate = lastLedgerScanDate(readFileSync('CAPABILITY-LEDGER.md', 'utf8'));
 const hotspots = lines('docs/review/demand-snapshot.md')
   .filter((l) => /^\| (server|client|scripts)\//.test(l)).slice(0, 3)
   .map((l) => l.split('|').slice(1, 4).map((s) => s.trim()).join(' '));

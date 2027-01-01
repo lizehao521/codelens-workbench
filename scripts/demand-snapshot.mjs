@@ -5,7 +5,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { demandSnapshot, foldGapRecords } from './lib/demand-necessity.mjs';
+import { demandSnapshot, foldGapRecords, lastLedgerScanDate } from './lib/demand-necessity.mjs';
 
 const arg = (k, d) => {
   const hit = process.argv.find((a) => a.startsWith(`--${k}=`));
@@ -45,7 +45,7 @@ function loadLedgers(today) {
     try { const j = JSON.parse(l); return j.status === 'deferred' ? [j] : []; } catch { return []; }
   });
   const ledgerText = readFileSync('CAPABILITY-LEDGER.md', 'utf8');
-  const scanned = /最近扫描：\*\*(\d{4}-\d{2}-\d{2})/.exec(ledgerText)?.[1] || '未知';
+  const scanned = lastLedgerScanDate(ledgerText) || '未知';
   const gates = {};
   for (const l of lines('docs/review/five-round-summary-r136-140.md')) {
     const m = /^\| (H[1-5]) [^|]*\| \*\*(UNEXEC|未达|达标[^*]*)\*\*/.exec(l);

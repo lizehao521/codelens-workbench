@@ -7,7 +7,7 @@
  * NO_NEED 四类（gap 已结、已阻塞、未到期、判据已覆盖）不得进入派单。
  */
 import { describe, expect, it } from 'vitest';
-import { assessNecessity, demandSnapshot, foldGapRecords } from '../../../scripts/lib/demand-necessity.mjs';
+import { assessNecessity, demandSnapshot, foldGapRecords, lastLedgerScanDate } from '../../../scripts/lib/demand-necessity.mjs';
 
 const ctx = {
   gaps: [
@@ -96,5 +96,21 @@ describe('R148-T1 · append-only 账本折叠（同 id 后写覆盖前写 · att
     expect(snap.totalGaps).toBe(2);
     expect(snap.openGaps).toBe(1);
     expect(snap.stagnantDays).toBe(13);
+  });
+});
+
+describe('R148-T2 · 账本扫描日期取最后一次匹配（历史段保留 + 末尾追加）· attribution=human', () => {
+  it('旧段在前、新段追加在末尾 → 取新段日期', () => {
+    const text = [
+      '> 最近扫描：**2026-12-24（轮 54 · 历史段保留）** 工具 30 注册 / 29 个',
+      '## 2027-01-02 真扫刷新',
+      '> 最近扫描：**2027-01-02（R148-T2 · 真扫刷新）** 工具 30 注册 / 29 个',
+    ].join('\n');
+    expect(lastLedgerScanDate(text)).toBe('2027-01-02');
+  });
+
+  it('无扫描日期 → 空串（调用方回落「未知」，不抛错）', () => {
+    expect(lastLedgerScanDate('无扫描')).toBe('');
+    expect(lastLedgerScanDate('')).toBe('');
   });
 });

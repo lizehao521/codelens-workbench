@@ -111,19 +111,23 @@ const blockedText = readText('docs/review/blocked-register.md');
 const blocked = { entries: parseRegister(blockedText), checkResult: checkBlockedRegisterText(blockedText) };
 
 // ── 对照账本：CAPABILITY-LEDGER 最近扫描与历史读数（不改写） ────────────────
+// R148-T2：账本约定「历史扫描段保留 + 新扫描段追加在末尾」→ 读数一律取**最后一次**匹配（最新一段）。
 const ledgerText = readText('CAPABILITY-LEDGER.md');
-const scanDate = /最近扫描：\*\*(\d{4}-\d{2}-\d{2})/.exec(ledgerText)?.[1] || '';
-const routeM = /路由 (\d+)\/(\d+) 已挂载/.exec(ledgerText) || [];
-const toolM = /工具 (\d+) 注册 \/ (\d+) 个/.exec(ledgerText) || [];
-const unregM = /（未注册 (\d+)）/.exec(ledgerText) || [];
-const schedM = /调度器 `setInterval` (\d+) 文件/.exec(ledgerText) || [];
-const cliM = /CLI (\d+) 个（package\.json \/ workflow 引用 (\d+)）/.exec(ledgerText) || [];
-const wireM = /接线巡检 (\d+) 个非测试源文件[\s\S]{0,60}?仅库内 (\d+)、零引用 (\d+)/.exec(ledgerText) || [];
-const epM = /HTTP 端点消费方 (\d+)\/(\d+) 有 client 引用（未引用 (\d+)/.exec(ledgerText) || [];
-const deadM = /扫描导出 (\d+) 个 → \*\*0 引用死导出 (\d+) 个\*\*/.exec(ledgerText) || [];
-const classAll = [...ledgerText.matchAll(/`classMethodWiring` = [^\n]*?(\d+) 方法 → 零引用 \*\*(\d+)\*\*/g)];
-const classLast = classAll[classAll.length - 1] || [];
-const clientM = /`clientDeadExports` = `client\/src` \d+ 文件 \/ (\d+) 导出 → 零引用 \*\*(\d+)\*\*/.exec(ledgerText) || [];
+const lastM = (re) => {
+  const all = [...ledgerText.matchAll(new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`))];
+  return all.length ? all[all.length - 1] : [];
+};
+const scanDate = lastM(/最近扫描：\*\*(\d{4}-\d{2}-\d{2})/)[1] || '';
+const routeM = lastM(/路由 (\d+)\/(\d+) 已挂载/);
+const toolM = lastM(/工具 (\d+) 注册 \/ (\d+) 个/);
+const unregM = lastM(/（未注册 (\d+)）/);
+const schedM = lastM(/调度器 `setInterval` (\d+) 文件/);
+const cliM = lastM(/CLI (\d+) 个（package\.json \/ workflow 引用 (\d+)）/);
+const wireM = lastM(/接线巡检 (\d+) 个非测试源文件[\s\S]{0,60}?仅库内 (\d+)、零引用 (\d+)/);
+const epM = lastM(/HTTP 端点消费方 (\d+)\/(\d+) 有 client 引用（未引用 (\d+)/);
+const deadM = lastM(/扫描导出 (\d+) 个 → \*\*0 引用死导出 (\d+) 个\*\*/);
+const classLast = lastM(/`classMethodWiring` = [^\n]*?(\d+) 方法 → 零引用 \*\*(\d+)\*\*/);
+const clientM = lastM(/`clientDeadExports` = `client\/src` \d+ 文件 \/ (\d+) 导出 → 零引用 \*\*(\d+)\*\*/);
 const ledger = {
   scanDate,
   readings: {
