@@ -171,12 +171,14 @@ describe('check:doc-figures · F3 CHANGELOG ↔ tag', () => {
 });
 
 describe('check:doc-figures · 仓库现状', () => {
-  it('真仓 3/3 PASS（F1/F2/F3 全绿，且读数非平凡）', () => {
+  it('真仓 4/4 PASS（F1/F2/F3/F4 全绿，且读数非平凡）', () => {
     const r = run(repoRoot);
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(r.stdout).toContain('PASS：3/3 项通过');
+    expect(r.stdout).toContain('PASS：4/4 项通过');
     expect(r.stdout).not.toContain('[FAIL]');
     // 反假绿：F3 必须真的读到段与 tag（不是 0 段 0 tag 的平凡通过）
     expect(r.stdout).toMatch(/段 \d+ \/ tag \d+/);
+    // C 阶段（N-C4 延伸）：F4 必须真的读到 expiry 并给出最近到期日
+    expect(r.stdout).toMatch(/\[PASS\] F4 .*最近到期日 \d{4}-\d{2}-\d{2}/);
   }, 90_000);
 });

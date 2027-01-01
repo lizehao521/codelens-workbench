@@ -26,6 +26,10 @@ import { rootFromHere } from './lib/gate-root.mjs';
 const ROOT = rootFromHere(import.meta.url);
 const json = process.argv.includes('--json');
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+// C 阶段（N-C4 延伸）：F4 豁免到期判定的「今天」，支持 --today=YYYY-MM-DD 复算
+const argToday = process.argv.find((a) => a.startsWith('--today='));
+const localDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const TODAY = argToday ? argToday.slice('--today='.length) : localDate(new Date());
 
 const results = [];
 const add = (check, status, msg, detail = '') => results.push({ check, status, msg, detail });
@@ -125,6 +129,44 @@ try {
   );
 } catch (err) {
   add('F3', 'FAIL', `CHANGELOG↔tag 对账失败：${String(err.message).slice(0, 80)}`);
+}
+
+// ── F4：豁免到期（changelog-untagged.json 的 expiry 必须可判）────
+// C 阶段（N-C4 延伸）：F3 只查「登记没登记」，expiry 字段无人读写等于永久豁免。
+// 口径：expiry 必填且为合法 YYYY-MM-DD；expiry ≤ TODAY（到期当天即失效）→ FAIL；
+// 全部未到期 → PASS 并记录最近到期日。日期比较用字符串（同 ISO 可比，不涉时区）。
+{
+  const problems = [];
+  let entries = null;
+  try {
+    entries = JSON.parse(read('docs/agent/changelog-untagged.json')).untagged ?? [];
+  } catch (err) {
+    problems.push(`changelog-untagged.json 读取失败：${String(err.message).slice(0, 60)}`);
+  }
+  const validDate = (s) => {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const t = Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)));
+    return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === s;
+  };
+  const pending = [];
+  for (const e of entries ?? []) {
+    const v = String(e?.version ?? '');
+    if (!validDate(e?.expiry)) {
+      problems.push(`${v} 缺合法 expiry（${e?.expiry ?? '空'}）`);
+    } else if (e.expiry <= TODAY) {
+      problems.push(`${v} 过期（expiry=${e.expiry} ≤ today=${TODAY}）`);
+    } else {
+      pending.push({ v, expiry: e.expiry });
+    }
+  }
+  if (problems.length) {
+    add('F4', 'FAIL', `${problems.length} 处豁免到期/缺失不合规（today=${TODAY}）`, problems.slice(0, 8).join(' | '));
+  } else if (!entries || !entries.length) {
+    add('F4', 'PASS', `无豁免登记（0 条；today=${TODAY}）`);
+  } else {
+    const nearest = pending.map((p) => p.expiry).sort()[0];
+    add('F4', 'PASS', `豁免 ${entries.length} 条全部未到期（today=${TODAY}，最近到期日 ${nearest}）`);
+  }
 }
 
 report();
