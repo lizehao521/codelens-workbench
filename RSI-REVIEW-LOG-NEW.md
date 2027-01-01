@@ -7638,3 +7638,10 @@ v5.2 §14.5 要求 5 个必需产出文件，实测 3 个缺失（`EVOLUTION-BUD
 - **H1–H5**：H1 UNEXEC｜H2 未达｜H3 未达｜**H4 达标**（轮末全量零红）｜H5 UNEXEC。
 - 剩余 backlog：S1 历史 107 条冗余 π 版本清理（另立清理单 + 重锚 baseline）；S2 基线漂移（914 文件 / 219 偏差，阈值 3）待重锚；S3 `/decisions` 唯一 halt 与 retry/undecidable 语义矛盾；S4 复核 unexec 残余 ~17%；S5 实例 env `REVIEW_TIMEOUT_MS` + 上游空闲超时（gaps 第 15 行）待验证；S6 `REVIEW_TIMEOUT_MS` 入 `env.ts` schema、gaps 第 7/10/11/12 行；S7 存量（resolve-model 死分支 / gap→题通道 / `:213` 用例名 / gaps 缺 status / /decisions halt / scheduler 硬编码默认）。
 - 明细：`docs/review/round140-rsi-round.md`；账本：`docs/review/ledger-rounds.md` 轮 140 段 + `docs/review/value-check.json` R140-C1（36 条）。
+
+### 五轮总账（轮 136–140 · 自己 RSI 进化自己）
+
+- 交付：`docs/review/five-round-summary-r136-140.md`（§13 跨轮对账表 6 单全部验收绿：R136-C1 / R137-C1 / R138-C1 / R138-C2 / R139-C1 / R140-C1；修复 5 + 精炼 1；新增判据 5 文件 / 31 例；`file-size-baseline.json` ceiling 未抬一次）。
+- 全量推进：136 末 UNEXEC → 137 末 UNEXEC → 138 末 652 / 4855 / 4853 / 2 / 0 → 139 末 653 / 4860 / 4858 / 2 / 0 → **140 末 654 / 4866 / 4864 / 2 / 0**（532.0s，rc 0）。H4 自轮 138 达标并保持；H1/H5 UNEXEC、H2/H3 未达 → 不进入 §14.2。
+- 五轮主线：可见（/reflection 0→12）→ 能跑（预检探针 404 → 通过）→ 归因（复核截断可见 400→2000）→ 收敛（推理抑制 + 超时，unexec 100%→17%）→ 堵空转（Update 写入前判等，111 版本仅 4 种内容 / 107 冗余）。历史 107 条冗余未清（append-only，入 backlog）。
+- 收口提交：`f7588a6`（R140-C1）+ `13cec71`（五轮总账与四闸真读数回填）；提交后 `check-change-forms --base=d761f46` 8/8、`check-value` 6/6（36 条）、`check-file-size` 1587/1587 未超上限 0 越线、`check-code-shape` 0 违规；`check:config` FAIL（`TRIAL_BASE_URL` 本机 magpie vs 源码，属本机配置，入 backlog）。
