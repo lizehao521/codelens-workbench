@@ -1,0 +1,18 @@
+{
+  "_comment": "target_preflight 机械闸样例输入（R141-C1 · 重新进化第二轮阶段① · attribution=human）。路径约定：work_root / authorized_dirs 相对本清单所在目录解析；targets 相对 work_root 解析。实查：node scripts/check-target-preflight.mjs --today=2027-01-01",
+  "_fields": {
+    "work_root": "声明的工作根（必填）",
+    "targets": "本轮立项/派发的靶区路径数组（必填，非空）",
+    "authorized_dirs": "可选：已热授权白名单目录（工作根外的靶区必须显式列入）",
+    "evidence_date": "可选：证据/到期日 YYYY-MM-DD；evidence_date > today 即 FAIL（未到期不得作为当日交付）",
+    "remote": "可选：{ url, required }；required=true 时远端不可达即 FAIL（GitHub 代理 502 场景）"
+  },
+  "work_root": "../..",
+  "targets": [
+    "scripts/check-target-preflight.mjs",
+    "scripts/lib/target-preflight.mjs",
+    "server/tests/scripts/check-target-preflight.test.ts",
+    "docs/review/target-preflight.json"
+  ],
+  "evidence_date": "2027-01-01"
+}

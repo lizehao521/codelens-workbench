@@ -504,6 +504,19 @@
       "verdict": "私人自用",
       "recheck_date": "2027-02-07",
       "exempt": false
+    },
+    {
+      "id": "R141-C1",
+      "round": 141,
+      "type": "新功能",
+      "title": "target_preflight 从文字纪律升为机械闸（重新进化第二轮阶段①）：引擎 v1.7.1 SKILL.md 已把 target_preflight（① 靶区归属 ② 路径可达 ③ 到期日已到）写成必要否决项，但只是文字纪律、靠执行者自觉（上一轮 N-C1/C2/C3 白跑 32 分钟）。新增 scripts/check-target-preflight.mjs（98 行）+ 纯函数层 scripts/lib/target-preflight.mjs（217 行）+ 样例清单 docs/review/target-preflight.json：输入结构化目标清单（work_root / targets / 可选 authorized_dirs / evidence_date / remote），机械实查越界 outside_work_root FAIL、路径不存在 root_missing/target_missing 阻塞读数 FAIL、未到期 not_yet_due FAIL、required 远端不可达 remote_unreachable FAIL；--json / --today=YYYY-MM-DD / --manifest=<file>；同输入逐字节可复算；零目标清单或坏日期 UNEXEC(2)；只读无副作用。判据 server/tests/scripts/check-target-preflight.test.ts 10 例（attribution=human）：实现前收集失败（红）→ 首跑 8/10（2 红为夹具基准与缺样例清单）→ 修后 10/10",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不建闸则 target_preflight 仍只在 SKILL.md 里靠执行者自觉，靶区不可达/未到期的单会再次白跑（上一轮 32 分钟零改动）；替代是每次立项前人工逐条核对工作根/路径/到期日并自留记录",
+      "verdict": "私人自用",
+      "recheck_date": "2027-02-07",
+      "exempt": false
     }
   ],
   "since": "R10-C1"
