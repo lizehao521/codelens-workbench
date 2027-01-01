@@ -83,3 +83,16 @@
 - 复检读数: 2027-01-01 21:37 用户恢复 group/group 后复算：`group/group` HTTP 200 · 2047ms · 18.1 tok/s · tools stop；`nvidia/qwen/qwen4-35b-a3b` HTTP 200 · 1055ms · 43.6 tok/s · tools stop（docs/review/model-baseline-20270101.md）
 - 复检日期: 2027-01-01
 - 状态: recovered
+
+## BLK-08 · 上游大 agent 请求挂起（短探针 200 但 0-token keepalive）
+
+- 阻塞类型: network
+- 关联单号: H2（R146-C1）
+- 证据（真实读数）: 2027-01-02 H2 会话 h2-a/h2-b/h2-d 在 `group/group` 连续 3 次 `UPSTREAM_EMPTY`（0 token，空转 4.7–5 分钟），h2-c 切 `doubao-work/doubao-2.2-turbo` 遇 403；03:23 单次短消息 7.13s HTTP 200 正常答复，但同刻单次 agent 形态探针（34.7KB system + 33 tools + 流式）90s 仅 17 个 `: keepalive`、0 正文 / 0 tool_calls；短 ping 不足以证明可派单
+- 恢复条件: 上游路由组切换窗口结束后，以 agent 形态载荷（≥20KB system + ≥30 tools + 流式）单次探针复检；短消息 200 不作为派单依据
+- 复检命令: node codelens-run/round133-driver.mjs --prompt=codelens-run/demand-h2-prompt.md --model=group/group --channel=native --base=http://127.0.0.1:8080 --log=codelens-run/h2-recheck.log --answer=codelens-run/h2-recheck-answer.md --summary=codelens-run/h2-recheck-summary.json
+- 责任方: 上游（magpie 3425 路由组）/ 本人（派单前以 agent 形态复检）
+- 最近恢复触发点: 2027-01-02 03:29 单次 agent 形态探针 5.15s 正常返回正文
+- 复检读数: 2027-01-02 03:29 单次 agent 形态探针（40.9KB system + 33 tools + 流式 + include_usage）→ HTTP 200 · 5.15s · content 2 块 · `[DONE]` · prompt_tokens 11262 / completion_tokens 2；对照 03:23 34.7KB 载荷 90s 0-token
+- 复检日期: 2027-01-02
+- 状态: recovered
