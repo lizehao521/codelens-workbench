@@ -297,3 +297,10 @@
 | 非 UI 面（保留） | `GET /api/v1/runs`、`GET /api/v1/runs/:runId` | RunState 查询面（自我状态感知 / 运维自检）；UI 实时面走 SSE `run_report` |
 | 非 UI 面（保留） | `GET /api/v1/sandbox-grants`、`DELETE /api/v1/sandbox-grants/:id` | 管理面 API（授权列表 / 撤销）；UI 只使用 `POST /sandbox-grants/:id/decision` |
 | 非 UI 面（保留） | `DELETE /api/v1/skills/:name` | 技能库管理 API；UI `ToolSkillModal` 只读列表（`GET /skills`） |
+
+## 模型事实（R-NEXT2-② · 2027-01-01）
+
+- 口径：温度 0.3、`reasoning_effort=high`、native 通道；探测端点 `http://127.0.0.1:3425/v1`；机器读数 `docs/review/model-baseline-20270101.md`（`node scripts/model-baseline.mjs` 可逐字节复算）。
+- `group/group`、`auto/deepseek-v4.1-flash-free`、`opencode-zen/deepseek-v4.1-flash-free`：本次串行探测均 **HTTP 404 UNEXEC**（路由组已撤 / 该 provider 不再服务 / OpenCode Zen switched off）；未据此改 8080 运行配置。
+- magpie 404 原文列出当前可服务模型（节选）：`nvidia/moonshotai/kimi-k3.1-pro`、`nvidia/minimaxai/minimax-m3.1-flash`、`nvidia/qwen/qwen4-35b-a3b`、`nvidia/nvidia/nemotron-3-ultra-550b-a55b`、`nvidia/stepfun-ai/step-5-preview` 等（24 项见探测原文）。
+- 历史对照（已实测，非本次）：旧池 `hundred-milion-seek/deepseek-v4.1-flash-free` 复核短输出 34–41 tok/s（30–44 个样本，2027-01-01）；换池前曾遇商汤 200109 临时限制与 OpenCode Zen 429 Free usage limit reached。

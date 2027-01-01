@@ -70,3 +70,14 @@
 - 责任方: 外部（真实用户行为）
 - 最近恢复触发点: 首个外部下载/提问
 - 状态: blocked
+
+## BLK-07 · 模型基线对照（R-NEXT2-②）上游模型池不可用
+
+- 阻塞类型: target_missing
+- 关联单号: R-NEXT2-②
+- 证据（真实读数）: docs/review/model-baseline-20270101.md：group/group、auto/deepseek-v4.1-flash-free、opencode-zen/deepseek-v4.1-flash-free 串行探测均 HTTP 404 UNEXEC（路由组已撤 / 该 provider 不再服务 / OpenCode Zen switched off）；换池前另遇 OpenCode Zen 429 Free usage limit reached 与商汤 200109 临时限制
+- 恢复条件: 用户在 magpie Providers 启用可服务模型并给出 model id 后重跑基线脚本复算
+- 复检命令: node scripts/model-baseline.mjs --models=<新模型id> --out=docs/review/model-baseline-20270101.md
+- 责任方: 用户（模型池配置）
+- 最近恢复触发点: 用户给出可服务 model id
+- 状态: blocked
