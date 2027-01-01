@@ -304,3 +304,4 @@
 - `group/group`、`auto/deepseek-v4.1-flash-free`、`opencode-zen/deepseek-v4.1-flash-free`：本次串行探测均 **HTTP 404 UNEXEC**（路由组已撤 / 该 provider 不再服务 / OpenCode Zen switched off）；未据此改 8080 运行配置。
 - magpie 404 原文列出当前可服务模型（节选）：`nvidia/moonshotai/kimi-k3.1-pro`、`nvidia/minimaxai/minimax-m3.1-flash`、`nvidia/qwen/qwen4-35b-a3b`、`nvidia/nvidia/nemotron-3-ultra-550b-a55b`、`nvidia/stepfun-ai/step-5-preview` 等（24 项见探测原文）。
 - 历史对照（已实测，非本次）：旧池 `hundred-milion-seek/deepseek-v4.1-flash-free` 复核短输出 34–41 tok/s（30–44 个样本，2027-01-01）；换池前曾遇商汤 200109 临时限制与 OpenCode Zen 429 Free usage limit reached。
+- **21:37 模型池恢复后复算**（同一脚本、串行 4 次小请求，报告覆盖更新）：`group/group` HTTP 200 · 2047ms · 37 tok（18.1 tok/s）· reasoning 106 / content 35，tools HTTP 200 `stop`；`nvidia/qwen/qwen4-35b-a3b` HTTP 200 · 1055ms · 46 tok（43.6 tok/s）· reasoning 156 / content 31，tools HTTP 200 `stop`。短请求含首字延迟，属下限读数；BLK-07 已闭合。

@@ -24,7 +24,7 @@ const TOOLS = [{ type: 'function', function: { name: 'ping_tool', description: '
 
 /** 单次小请求，返回真实读数；不重试。 */
 async function callOnce(model, messages, tools) {
-  const body = { model, messages, temperature: 0.3, max_tokens: tools ? 64 : 16, stream: false, ...(tools ? { tools, tool_choice: 'auto' } : {}) };
+  const body = { model, messages, temperature: 0.3, max_tokens: tools ? 400 : 300, stream: false, ...(tools ? { tools, tool_choice: 'auto' } : {}) };
   const t0 = Date.now();
   try {
     const res = await fetch(`${BASE.replace(/\/$/, '')}/chat/completions`, {

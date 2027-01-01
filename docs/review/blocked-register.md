@@ -80,4 +80,6 @@
 - 复检命令: node scripts/model-baseline.mjs --models=<新模型id> --out=docs/review/model-baseline-20270101.md
 - 责任方: 用户（模型池配置）
 - 最近恢复触发点: 用户给出可服务 model id
-- 状态: blocked
+- 复检读数: 2027-01-01 21:37 用户恢复 group/group 后复算：`group/group` HTTP 200 · 2047ms · 18.1 tok/s · tools stop；`nvidia/qwen/qwen4-35b-a3b` HTTP 200 · 1055ms · 43.6 tok/s · tools stop（docs/review/model-baseline-20270101.md）
+- 复检日期: 2027-01-01
+- 状态: recovered

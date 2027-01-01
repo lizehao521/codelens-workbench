@@ -21,6 +21,6 @@
 
 ## 未决与交接
 
-- **BLK-07**：模型基线待用户提供可服务 model id 后复算（已入 `blocked-register.md`）。
+- **BLK-07 已闭合**：21:37 用户恢复 `group/group` 后复算真实基线——`group/group` 18.1 tok/s（2047ms / 37 tok）、`nvidia/qwen/qwen4-35b-a3b` 43.6 tok/s（1055ms / 46 tok），两者 tools 形态均 HTTP 200 `stop`；`blocked-register.md` 已补复检读数与日期转 `recovered`，404 UNEXEC 读数留在 CAPABILITY-LEDGER 历史行。
 - **push**：本地 `main` 领先 `origin/main` 7 笔（含本次提交则 8 笔），未推送；待用户授权与代理恢复。
 - **下一阶段候选（未开工）**：用户指出的「需求侧闭环」——gap 产线/核销线、能力账本刷新、「不需要/停止」判据，与 H1/H2/H3/H5 从 UNEXEC 转可测读数；建议作为独立候选进竞技场，不与 ①②③ 混跑。
