@@ -1,16 +1,16 @@
 # 代码量棘轮与结构债收敛读数（只读派生）
 
-> 口径日期 today=2027-01-02 · 复算命令 `node scripts/code-debt-snapshot.mjs --check` · attribution=human。
+> 口径日期 today=2027-01-01 · 复算命令 `node scripts/code-debt-snapshot.mjs --check` · attribution=human。
 > 纪律：本文件只读派生，**不抬 ceiling、不重构存量、不修改 `scripts/file-size-baseline.json`**；棘轮口径「只保证行数不增长，非无文件超限」。
 
 ## ① 全仓代码量对齐（来自 demand-snapshot）
 
-代码文件 2066 / **265713 行**；server/src 86170 行；测试 104178 行；测试/源码行数比 1.21。
+代码文件 2069 / **265780 行**；server/src 86190 行；测试 104225 行；测试/源码行数比 1.21。
 
 | 目录 | 文件 | 行数 | 占比 |
 |---|---:|---:|---:|
-| server/src | 594 | 86170 | 32.4% |
-| server/tests | 618 | 82797 | 31.2% |
+| server/src | 596 | 86190 | 32.4% |
+| server/tests | 619 | 82844 | 31.2% |
 | client/src | 149 | 22830 | 8.6% |
 | server/scripts | 70 | 12498 | 4.7% |
 | server/candidates | 118 | 9722 | 3.7% |
@@ -27,7 +27,6 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **93 个**（存量 baseline 94 条�
 | 路径 | 行数 | baseline ceiling | 状态 |
 |---|---:|---:|---|
 | server/src/services/agent/agent-loop.service.ts | 1542 | 1543 | 存量封顶 |
-| server/src/services/eval/suites.ts | 1038 | 1039 | 存量封顶 |
 | server/scripts/self-upgrade-loop.ts | 1010 | 1011 | 存量封顶 |
 | server/scripts/task-self-upgrade.ts | 936 | 937 | 存量封顶 |
 | server/src/services/tx/checkpoint.service.ts | 914 | 915 | 存量封顶 |
@@ -48,6 +47,7 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **93 个**（存量 baseline 94 条�
 | server/src/services/model-sync/model-sync.service.ts | 623 | 673 | 存量封顶 |
 | server/src/tools/builtin/sys-exec.policy.ts | 616 | 620 | 存量封顶 |
 | client/src/components/product/AuditView.tsx | 611 | 617 | 存量封顶 |
+| server/src/services/eval/suites.ts | 593 | 1039 | 存量封顶 |
 | server/scripts/failure-attribution.ts | 585 | 586 | 存量封顶 |
 | server/src/services/judge/judge.service.ts | 581 | 1149 | 存量封顶 |
 | server/tests/checkpoint.service.test.ts | 572 | 573 | 存量封顶 |
