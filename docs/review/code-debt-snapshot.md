@@ -1,16 +1,16 @@
 # 代码量棘轮与结构债收敛读数（只读派生）
 
-> 口径日期 today=2027-01-01 · 复算命令 `node scripts/code-debt-snapshot.mjs --check` · attribution=human。
+> 口径日期 today=2027-01-02 · 复算命令 `node scripts/code-debt-snapshot.mjs --check` · attribution=human。
 > 纪律：本文件只读派生，**不抬 ceiling、不重构存量、不修改 `scripts/file-size-baseline.json`**；棘轮口径「只保证行数不增长，非无文件超限」。
 
 ## ① 全仓代码量对齐（来自 demand-snapshot）
 
-代码文件 2072 / **265869 行**；server/src 86190 行；测试 104295 行；测试/源码行数比 1.21。
+代码文件 2074 / **266054 行**；server/src 86263 行；测试 104407 行；测试/源码行数比 1.21。
 
 | 目录 | 文件 | 行数 | 占比 |
 |---|---:|---:|---:|
-| server/src | 596 | 86190 | 32.4% |
-| server/tests | 620 | 82914 | 31.2% |
+| server/src | 597 | 86263 | 32.4% |
+| server/tests | 621 | 83026 | 31.2% |
 | client/src | 149 | 22830 | 8.6% |
 | server/scripts | 72 | 12517 | 4.7% |
 | server/candidates | 118 | 9722 | 3.7% |
@@ -22,11 +22,11 @@
 
 ## ② 超 300 行存量清单与棘轮对照
 
-limit=300；SCAN_ROOTS 内超 300 行文件 **93 个**（存量 baseline 94 条）；**0 个新增越线**；最大单文件 1542 行。
+limit=300；SCAN_ROOTS 内超 300 行文件 **93 个**（存量 baseline 94 条）；**0 个新增越线**；最大单文件 1332 行。
 
 | 路径 | 行数 | baseline ceiling | 状态 |
 |---|---:|---:|---|
-| server/src/services/agent/agent-loop.service.ts | 1542 | 1543 | 存量封顶 |
+| server/src/services/agent/agent-loop.service.ts | 1332 | 1543 | 存量封顶 |
 | server/scripts/self-upgrade-loop.ts | 1010 | 1011 | 存量封顶 |
 | server/src/services/tx/checkpoint.service.ts | 914 | 915 | 存量封顶 |
 | scripts/lib/mutations.mjs | 869 | 870 | 存量封顶 |
