@@ -28,4 +28,4 @@
 ## ③ 账本漂移读数
 
 - CAPABILITY-LEDGER 最近扫描 2026-12-24，距 2027-01-02 漂移 **9 天**；复检命令 `npm run ledger:scan -- --json`（未跑，不伪造新扫描）。
-- 代码量热点（来自 demand-snapshot）：server/src 594 86170 / server/tests 615 82396 / client/src 149 22830；blocked 6 条 / deferred 44 条。
+- 代码量热点（来自 demand-snapshot）：server/src 594 86170 / server/tests 616 82448 / client/src 149 22830；blocked 6 条 / deferred 44 条。
