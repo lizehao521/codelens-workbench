@@ -5,7 +5,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { demandSnapshot } from './lib/demand-necessity.mjs';
+import { demandSnapshot, foldGapRecords } from './lib/demand-necessity.mjs';
 
 const arg = (k, d) => {
   const hit = process.argv.find((a) => a.startsWith(`--${k}=`));
@@ -37,9 +37,9 @@ function measureCodebase() {
 }
 
 function loadLedgers(today) {
-  const gaps = lines('.self-upgrade/gaps.jsonl').filter(Boolean).flatMap((l) => {
-    try { return [JSON.parse(l)]; } catch { return []; }
-  });
+  const gaps = foldGapRecords(lines('.self-upgrade/gaps.jsonl').filter(Boolean).flatMap((l, i) => {
+    try { const j = JSON.parse(l); return [{ id: j.id || `GAP-${String(i + 1).padStart(2, '0')}`, ...j }]; } catch { return []; }
+  }));
   const blocked = lines('docs/review/blocked-register.md').filter((l) => /^- 状态: blocked$/.test(l)).length;
   const deferred = lines('docs/review/defects.jsonl').filter(Boolean).flatMap((l) => {
     try { const j = JSON.parse(l); return j.status === 'deferred' ? [j] : []; } catch { return []; }

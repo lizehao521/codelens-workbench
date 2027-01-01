@@ -7,7 +7,7 @@
  * NO_NEED 四类（gap 已结、已阻塞、未到期、判据已覆盖）不得进入派单。
  */
 import { describe, expect, it } from 'vitest';
-import { assessNecessity, demandSnapshot } from '../../../scripts/lib/demand-necessity.mjs';
+import { assessNecessity, demandSnapshot, foldGapRecords } from '../../../scripts/lib/demand-necessity.mjs';
 
 const ctx = {
   gaps: [
@@ -67,5 +67,34 @@ describe('需求侧「不需要」闸 · 判据先行', () => {
     expect(snap.deferredCount).toBe(1);
     expect(snap.gates.H1).toBe('UNEXEC');
     expect(demandSnapshot({ ...ctx, gates: { H1: 'UNEXEC', H4: '达标' } })).toEqual(snap);
+  });
+});
+
+describe('R148-T1 · append-only 账本折叠（同 id 后写覆盖前写 · attribution=human）', () => {
+  const raw = [
+    { id: 'GAP-02', status: 'open', area: 'policy', at: '2026-12-20T00:00:00.000Z' },
+    { id: 'GAP-03', status: 'open', area: 'rsi-live', at: '2026-12-20T00:00:00.000Z' },
+    { id: 'GAP-02', status: 'resolved', area: 'policy', at: '2027-01-02T00:00:00.000Z', evidence: '核销' },
+  ];
+
+  it('同 id 追加 resolved 行 → 折叠取最新记录，不改写输入历史行', () => {
+    const folded = foldGapRecords(raw);
+    expect(folded.length).toBe(2);
+    expect(folded.find((g) => g.id === 'GAP-02')!.status).toBe('resolved');
+    expect(folded.find((g) => g.id === 'GAP-03')!.status).toBe('open');
+    expect(raw[0].status).toBe('open'); // 原数组（历史行）未被改写
+  });
+
+  it('assessNecessity：核销追加行之后同 id 候选判 NO_NEED · gap_resolved', () => {
+    const r = assessNecessity({ id: 'C-APPEND', gap_id: 'GAP-02' }, { gaps: raw, today: '2027-01-02' });
+    expect(r.decision).toBe('NO_NEED');
+    expect(r.reason).toBe('gap_resolved:resolved');
+  });
+
+  it('demandSnapshot：totalGaps 按去重后 id 计，open 不含已核销', () => {
+    const snap = demandSnapshot({ gaps: raw, today: '2027-01-02' });
+    expect(snap.totalGaps).toBe(2);
+    expect(snap.openGaps).toBe(1);
+    expect(snap.stagnantDays).toBe(13);
   });
 });

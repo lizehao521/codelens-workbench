@@ -10,13 +10,33 @@ const dayMs = 86_400_000;
 const isoDay = (s) => (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s) ? Date.parse(s.slice(0, 10)) : NaN);
 
 /**
+ * append-only 账本折叠（R148-T1）：同 id 后写覆盖前写——核销/更新以新行追加在末尾，不改写任何历史行。
+ * 返回按 id 的最新记录（保持首次出现顺序）；无 id 的记录原样保留、不参与合并。
+ * @param {Array<{id?:string}>} records
+ */
+export function foldGapRecords(records = []) {
+  const slots = [];
+  const indexById = new Map();
+  for (const r of records || []) {
+    const id = r && typeof r.id === 'string' ? r.id : '';
+    if (id && indexById.has(id)) {
+      slots[indexById.get(id)] = r;
+      continue;
+    }
+    if (id) indexById.set(id, slots.length);
+    slots.push(r);
+  }
+  return slots;
+}
+
+/**
  * 对单个候选立项做需求侧判定。
  * @param {{id?:string, gap_id?:string, target?:string}} c
  * @param {{gaps?:Array, blocked?:Array, deferred?:Array, criteria?:string[], today?:string}} ctx
  * @returns {{decision:'NEEDED'|'NO_NEED'|'UNKNOWN', reason:string, evidence:string}}
  */
 export function assessNecessity(c, ctx = {}) {
-  const gaps = ctx.gaps || [];
+  const gaps = foldGapRecords(ctx.gaps || []);
   const blocked = ctx.blocked || [];
   const deferred = ctx.deferred || [];
   const criteria = ctx.criteria || [];
@@ -47,7 +67,7 @@ export function assessNecessity(c, ctx = {}) {
 
 /** 需求侧快照（可复算读数；不臆断 H1/H5 达标）。 */
 export function demandSnapshot(ctx = {}) {
-  const gaps = ctx.gaps || [];
+  const gaps = foldGapRecords(ctx.gaps || []);
   const open = gaps.filter((g) => g.status === 'open');
   const latest = open.map((g) => isoDay(g.at)).filter(Number.isFinite).sort((a, b) => b - a)[0];
   const today = isoDay(ctx.today) || Date.now();

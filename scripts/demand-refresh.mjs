@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { buildProposal } from './lib/demand-refresh.mjs';
+import { foldGapRecords } from './lib/demand-necessity.mjs';
 
 const arg = (k, d) => {
   const hit = process.argv.find((a) => a.startsWith(`--${k}=`));
@@ -14,9 +15,9 @@ const arg = (k, d) => {
 const OUT = arg('out', 'docs/review/demand-refresh-proposal.md');
 const lines = (p) => (existsSync(p) ? readFileSync(p, 'utf8').split('\n') : []);
 
-const gaps = lines('.self-upgrade/gaps.jsonl').filter(Boolean).flatMap((l, i) => {
+const gaps = foldGapRecords(lines('.self-upgrade/gaps.jsonl').filter(Boolean).flatMap((l, i) => {
   try { const j = JSON.parse(l); return [{ id: j.id || `GAP-${String(i + 1).padStart(2, '0')}`, ...j }]; } catch { return []; }
-});
+}));
 
 const blocked = [];
 let cur = null;

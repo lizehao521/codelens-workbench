@@ -5,6 +5,8 @@
  * 核销候选必须有判据证据；新增草案 ≤3 条；同输入逐字节稳定。
  */
 
+import { foldGapRecords } from './demand-necessity.mjs';
+
 const AREA_CRITERIA = {
   policy: 'server/tests/policy-empty-spin-gate.test.ts',
   iteration: 'server/tests/scripts/deferred-queue.test.ts',
@@ -17,7 +19,7 @@ const day = (s) => (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s) ? Date
 /** 生成可复算的回灌建议对象与文本。 */
 export function buildProposal(ctx = {}) {
   const today = ctx.today || '';
-  const gaps = ctx.gaps || [];
+  const gaps = foldGapRecords(ctx.gaps || []);
   const blocked = ctx.blocked || [];
   const deferred = ctx.deferred || [];
   const criteria = new Set(ctx.criteriaFiles || []);

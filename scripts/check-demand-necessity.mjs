@@ -4,7 +4,7 @@
  * 无 --candidate 时只输出真实账本摘要；有候选人时按 NO_NEED 四类机械判定。
  */
 import { readFileSync, existsSync } from 'node:fs';
-import { assessNecessity } from './lib/demand-necessity.mjs';
+import { assessNecessity, foldGapRecords } from './lib/demand-necessity.mjs';
 
 const arg = (k, d) => {
   const hit = process.argv.find((a) => a.startsWith(`--${k}=`));
@@ -13,9 +13,9 @@ const arg = (k, d) => {
 const today = arg('today', new Date().toISOString().slice(0, 10));
 const lines = (p) => (existsSync(p) ? readFileSync(p, 'utf8').split('\n') : []);
 
-const gaps = lines('.self-upgrade/gaps.jsonl').filter(Boolean).flatMap((l, i) => {
+const gaps = foldGapRecords(lines('.self-upgrade/gaps.jsonl').filter(Boolean).flatMap((l, i) => {
   try { const j = JSON.parse(l); return [{ id: j.id || `GAP-${String(i + 1).padStart(2, '0')}`, ...j }]; } catch { return []; }
-});
+}));
 
 function parseBlocked() {
   const out = [];

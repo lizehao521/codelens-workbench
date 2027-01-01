@@ -58,4 +58,14 @@ describe('需求侧闭环② · 账本回灌建议判据先行', () => {
   it('同输入复算两次逐字节一致', () => {
     expect(buildProposal(ctx).text).toBe(buildProposal(ctx).text);
   });
+
+  it('R148-T1：同 id 追加 resolved 核销行后不再列为核销候选（append-only 折叠）', () => {
+    const gaps = [
+      ...ctx.gaps,
+      { id: 'GAP-01', status: 'resolved', area: 'policy', at: '2027-01-02T00:00:00.000Z', finding: '已核销' },
+    ];
+    const r = buildProposal({ ...ctx, gaps });
+    expect(r.retireCandidates.length).toBe(0);
+    expect(r.text).not.toContain('GAP-01 |');
+  });
 });
