@@ -8,7 +8,11 @@
  * 关键约束：
  * - 输入类型是 `ReviewFacts`，只含工具名、路径、存在性/字节数、命令、副作用、diff；
  *   任何 messages / 计划 / 推理都不在类型里，调用方无法顺手塞进去。
- * - temperature 0、maxTokens 400，输出 JSON；解析失败按 unexec，不猜测。
+ * - temperature 0、maxTokens 2000，输出 JSON；解析失败按 unexec，不猜测。
+ *   R138-C1：此前 400 对推理型上游不够——思维链吃光预算、content 为空、finishReason=length，
+ *   agent_reviews 全历史 unexec 61%（654/1075，completion_tokens 恒 400）。实测同一 prompt 下
+ *   1631 token 才出完整 JSON；thinking:disabled 对网关无效，只能加预算。截断仍判 unexec（不猜测），
+ *   但 reason 点名 finishReason=length，与「模型输出非 JSON」分开归因。
  * - 每次调用都记录真实 prompt/completion token 与 latency，落 `agent_reviews`。
  * - R48-C2：删除 0 引用的 `listByRun`（全仓 src/tests/client/scripts/docs 无调用方 → 废弃单，
  *   写侧 `agent_reviews` 仍由 db-maintenance 保留期管理）。
@@ -114,6 +118,7 @@ export class ReviewService {
     }
 
     let content = '';
+    let finishReason = '';
     let usage = { promptTokens: 0, completionTokens: 0 };
     try {
       const caps: ProviderCapabilities = {
@@ -131,7 +136,7 @@ export class ReviewService {
           apiKey: ctx.apiKey,
           model: ctx.model,
           temperature: 0,
-          maxTokens: 400,
+          maxTokens: 2000,
           stream: false,
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
@@ -145,6 +150,7 @@ export class ReviewService {
         signal,
       );
       content = result.content ?? '';
+      finishReason = typeof result.finishReason === 'string' ? result.finishReason : '';
       usage = {
         promptTokens: result.usage?.promptTokens ?? 0,
         completionTokens: result.usage?.completionTokens ?? 0,
@@ -169,6 +175,9 @@ export class ReviewService {
     }
 
     const parsed = parseResult(content);
+    // R138-C1：截断（finishReason=length）与非 JSON 分开归因。两者都是 unexec —— 不猜测、不改判通过；
+    // 区别只在 reason：截断是「预算不够」，非 JSON 是「输出形态不对」，混在一起就无法从账本判断该修哪个。
+    const truncated = !parsed && finishReason === 'length';
     const result: ReviewResult = {
       status: parsed?.status ?? 'unexec',
       findings: parsed?.findings ?? [],
@@ -176,7 +185,11 @@ export class ReviewService {
       latencyMs: Date.now() - startedAt,
       provider: ctx.provider,
       model: ctx.model,
-      reason: parsed ? undefined : '复核输出不是可解析的 JSON，按未执行处理',
+      reason: parsed
+        ? undefined
+        : truncated
+          ? `复核输出被截断（finishReason=length，completionTokens=${usage.completionTokens}），按未执行处理`
+          : '复核输出不是可解析的 JSON，按未执行处理',
     };
     this.persist(facts, ctx, mode, result);
     return result;

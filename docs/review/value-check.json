@@ -452,6 +452,32 @@
       "verdict": "私人自用",
       "recheck_date": "2027-02-07",
       "exempt": false
+    },
+    {
+      "id": "R138-C1",
+      "round": 138,
+      "type": "修复",
+      "title": "ReviewService 复核钩子截断不可见 + 预算硬编码 400：maxTokens 400 对推理型上游（group/group）不够——思维链吃光预算、content 为空、finishReason=length，agent_reviews 全历史 unexec 654/1075=61%、completion_tokens 恒 400；且 :147 丢弃 finishReason，截断与「模型输出非 JSON」记成同一种 unexec，无法归因。对照实验（真实 magpie）：400→length/content 空；2000→stop/1631/正确 JSON；thinking:disabled 对网关无效。修：maxTokens 400→2000；捕获 finishReason；length 时仍判 unexec（不猜测、不改判通过）但 reason 点名「被截断（finishReason=length，completionTokens=N）」，非 JSON 旧 reason 不变；parseResult 与 temperature 0 零改动。补判据 review-truncation.test.ts 6 例（既有 review.service.test.ts 6 例零改动）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不修则每轮 M2 复核 85–92% unexec 且账本只说「不是 JSON」，无法区分预算不够与模型输出垃圾；替代是人工对每次 unexec 重放请求看 finish_reason",
+      "verdict": "私人自用",
+      "recheck_date": "2027-02-07",
+      "exempt": false
+    },
+    {
+      "id": "R138-C2",
+      "round": 138,
+      "type": "精炼",
+      "title": "dispatch-fidelity.mjs 头注释第 2 条前提订正（记录方 M2 轮 137 P3-3）：原文「主模型刚被 chat 探针实证可用，永远保留」在 R137-C1 后失真——预检探针经 pickProbeModel 可能换用候选，主模型不一定被实证。改为如实说明「保留 primary 只是不替配置方改 MODEL」。纯注释，零行为变化：既有判据 dispatch-channel-fidelity 35/35 + probe-model-selection 7/7 复跑为等价证据",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不改则注释把一个已不成立的前提写成设计依据，下一个读它的人会以为主模型一定可用；替代是每个读者自己对照 R137 变更单",
+      "verdict": "私人自用",
+      "recheck_date": "2027-02-07",
+      "exempt": false
     }
   ],
   "since": "R10-C1"
