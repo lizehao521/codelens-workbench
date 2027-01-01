@@ -76,7 +76,7 @@ export function render(data, today) {
     '',
     '## ① 全仓代码量基线',
     '',
-    `跟踪文件 ${data.code.tracked}；代码文件 ${data.code.files}；**总行数 ${data.code.totalLines}**；server/src ${data.code.srcLines} 行；测试文件 ${data.code.testLines} 行；**测试/源码行数比 ${ratio}**。`,
+    `代码文件 ${data.code.files}；**总行数 ${data.code.totalLines}**；server/src ${data.code.srcLines} 行；测试 ${data.code.testLines} 行；**测试/源码行数比 ${ratio}**。（只统计代码文件，不统计非代码文件总数，避免文档提交造成派生漂移）`,
     '',
     '| 目录 | 文件 | 行数 |',
     '|---|---:|---:|',
