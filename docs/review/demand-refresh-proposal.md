@@ -7,15 +7,7 @@
 
 | gap_id | area | 证据 | 动作 |
 |---|---|---|---|
-| GAP-02 | policy | 判据文件 server/tests/policy-empty-spin-gate.test.ts 覆盖 area=policy | 待人工核销 |
-| GAP-04 | iteration | 判据文件 server/tests/scripts/deferred-queue.test.ts 覆盖 area=iteration | 待人工核销 |
-| GAP-05 | judge | 判据文件 server/tests/scripts/check-target-preflight.test.ts 覆盖 area=judge | 待人工核销 |
-| GAP-07 | observability | 判据文件 server/tests/rsi-reflection-controller.test.ts 覆盖 area=observability | 待人工核销 |
-| GAP-08 | observability | 判据文件 server/tests/rsi-reflection-controller.test.ts 覆盖 area=observability | 待人工核销 |
-| GAP-10 | observability | 判据文件 server/tests/rsi-reflection-controller.test.ts 覆盖 area=observability | 待人工核销 |
-| GAP-11 | observability | 判据文件 server/tests/rsi-reflection-controller.test.ts 覆盖 area=observability | 待人工核销 |
-| GAP-13 | iteration | 判据文件 server/tests/scripts/deferred-queue.test.ts 覆盖 area=iteration | 待人工核销 |
-| GAP-14 | iteration | 判据文件 server/tests/scripts/deferred-queue.test.ts 覆盖 area=iteration | 待人工核销 |
+| — | — | 无满足证据门槛的核销候选 | — |
 
 ## ② 新增候选草案（≤3 条，待人工确认）
 
@@ -28,4 +20,4 @@
 ## ③ 账本漂移读数
 
 - CAPABILITY-LEDGER 最近扫描 2026-12-24，距 2027-01-02 漂移 **9 天**；复检命令 `npm run ledger:scan -- --json`（未跑，不伪造新扫描）。
-- 代码量热点（来自 demand-snapshot）：server/src 594 86170 / server/tests 618 82742 / client/src 149 22830；blocked 6 条 / deferred 44 条。
+- 代码量热点（来自 demand-snapshot）：server/src 594 86170 / server/tests 618 82781 / client/src 149 22830；blocked 6 条 / deferred 44 条。
