@@ -102,7 +102,7 @@ unexec 最近 12 条：`completion_tokens=400` ×12、reason 恒「复核输出�
 
 ## 轮末全量
 
-（提交后追加）
+**652 文件 / 4855 用例 / 4853 passed / 2 skipped / 0 failed**（545.7s，12 片 × 3 并发；含 R138-C1 + R138-C2 终版；`.tmp-r136/out/r138-final.summary.json`）。本轮新红 0；既有红 0。较开工基线 651/4849：+1 文件（`review-truncation.test.ts`）、+6 用例（其 6 例），数字自洽。**M2 P2-1 闭合**：三轮来首次轮末全量跑成（轮 136/137 均 UNEXEC）。H4 本轮达标（全量零红，基线豁免外无红）。
 
 ## 剩余 backlog
 
