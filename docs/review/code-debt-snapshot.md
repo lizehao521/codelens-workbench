@@ -5,12 +5,12 @@
 
 ## ① 全仓代码量对齐（来自 demand-snapshot）
 
-代码文件 2076 / **266158 行**；server/src 86263 行；测试 104489 行；测试/源码行数比 1.21。
+代码文件 2078 / **266262 行**；server/src 86303 行；测试 104553 行；测试/源码行数比 1.21。
 
 | 目录 | 文件 | 行数 | 占比 |
 |---|---:|---:|---:|
-| server/src | 597 | 86263 | 32.4% |
-| server/tests | 622 | 83108 | 31.2% |
+| server/src | 598 | 86303 | 32.4% |
+| server/tests | 623 | 83172 | 31.2% |
 | client/src | 149 | 22830 | 8.6% |
 | server/scripts | 73 | 12539 | 4.7% |
 | server/candidates | 118 | 9722 | 3.7% |
@@ -27,7 +27,6 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **93 个**（存量 baseline 94 条�
 | 路径 | 行数 | baseline ceiling | 状态 |
 |---|---:|---:|---|
 | server/src/services/agent/agent-loop.service.ts | 1332 | 1543 | 存量封顶 |
-| server/src/services/tx/checkpoint.service.ts | 914 | 915 | 存量封顶 |
 | scripts/lib/mutations.mjs | 869 | 870 | 存量封顶 |
 | server/scripts/author-task.ts | 852 | 853 | 存量封顶 |
 | server/tests/eval-suite.test.ts | 834 | 835 | 存量封顶 |
@@ -38,6 +37,7 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **93 个**（存量 baseline 94 条�
 | scripts/review/scan-capabilities.mjs | 753 | 754 | 存量封顶 |
 | server/src/services/tools/executor.service.ts | 753 | 754 | 存量封顶 |
 | server/tests/sys-exec.test.ts | 723 | 724 | 存量封顶 |
+| server/src/services/tx/checkpoint.service.ts | 703 | 915 | 存量封顶 |
 | server/scripts/propose-gaps.ts | 661 | 662 | 存量封顶 |
 | client/src/components/kernel/JudgePanelModal.tsx | 646 | 648 | 存量封顶 |
 | server/src/providers/openai-compatible.adapter.ts | 634 | 710 | 存量封顶 |
