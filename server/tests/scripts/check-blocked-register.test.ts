@@ -101,7 +101,8 @@ describe('blocked-register · CLI 实查（真实账本 + 篡改样例 + 逐字�
     const r = spawnSync(process.execPath, [script, '--check'], { cwd: repoRoot, encoding: 'utf8', timeout: 60_000 });
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toContain('[PASS] blocked-register');
-    expect(r.stdout).toMatch(/6 条 · 类型 .* blocked 6/);
+    // 账本真实增长：BLK-07 入账后 7 条（blocked 6 / recovered 1）；断言强度不变，仅联动期望计数
+    expect(r.stdout).toMatch(/7 条 · 类型 .* blocked 6 \/ recovered 1/);
   });
 
   it('--json 同输入跑两次逐字节一致且 ok=true', () => {
@@ -111,7 +112,7 @@ describe('blocked-register · CLI 实查（真实账本 + 篡改样例 + 逐字�
     expect(a.stdout).toBe(b.stdout);
     const data = JSON.parse(a.stdout) as { ok: boolean; total: number; problems: string[] };
     expect(data.ok).toBe(true);
-    expect(data.total).toBe(6);
+    expect(data.total).toBe(7);
     expect(data.problems).toEqual([]);
   });
 
