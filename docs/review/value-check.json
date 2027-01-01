@@ -491,6 +491,19 @@
       "verdict": "私人自用",
       "recheck_date": "2027-02-07",
       "exempt": false
+    },
+    {
+      "id": "R140-C1",
+      "round": 140,
+      "type": "修复",
+      "title": "Update 环节空转闸：applyUpdate 写入前内容判等（复用 policyContentEqual）——gaps 第 13 行 π v18–v21 四条版本 policy_json 同 sha f5aff3bf6a7a、70 分钟内容零变化；全表实测 111 条版本只有 4 种不同内容、107 条为重复内容（v7–v39 共 33 条同 sha）。修：applyUpdate 在 commitVersion 前判等（lessons+thresholds），内容不变直接返回 current，不涨版本号、不写版本行；setLessonStatus 不参与判等保守放行；applyFromJudge 侧以版本号前后比对返回 null（与「不产版本」同义）。update.service.ts 392 行零净增（加闸同时等量压缩）。判据：新增 policy-empty-spin-gate.test.ts 6 例（attribution=human），HEAD 3 红/3 绿 → 6/6。自用验用：真实库只读副本重放同一条 fail 判据（budget.efficiency）→ 版本号 111→111、版本行 111→111、applyFromJudge 返回 null（改前会再产一条同内容版本）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不修则每次 judge 都追加一条与父版本内容完全相同的 π 版本（实测 111 条里 107 条是重复），版本号被推到无法回溯「策略哪一版真的变了」，且每轮 Update 的自我迭代实为空操作；替代是人工逐版本对 policy_json 做哈希去噪",
+      "verdict": "私人自用",
+      "recheck_date": "2027-02-07",
+      "exempt": false
     }
   ],
   "since": "R10-C1"

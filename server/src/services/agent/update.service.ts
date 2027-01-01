@@ -203,12 +203,8 @@ export class UpdateService {
   }
 
   /**
-   * 单一版本写入点：版本号 = 当前最大 + 1（单调递增由这里机械保证），
-   * parent_version = 内容来源（applyUpdate 指向被替换的当前版；rollback 指向
-   * 目标版——留痕「这条内容来自哪一版」）。返回新版本号。
-   *
-   * 单调性守卫：新版本号必须严格等于 parentVersion + 1。任何回退或跳号
-   * 都在此抛错——版本号是「可审计、可回滚」的机械保证，不能静默放行。
+   * 单一版本写入点：版本号 = parent + 1（单调性守卫：回退/跳号在此抛错）。
+   * parent_version = 内容来源（applyUpdate=被替换的当前版；rollback=目标版）。
    */
   private commitVersion(policy: Policy, parentVersion: number, sourceJudgment: string | null): number {
     const next = parentVersion + 1;
@@ -248,8 +244,9 @@ export class UpdateService {
       thresholds: { ...current.thresholds, ...(increment.setThresholds ?? {}) },
     };
     if (increment.setLessonStatus) next.lessonStatus = { ...current.lessonStatus, ...increment.setLessonStatus };
-    // parent = 当前版（内容来源 = 被替换的这版）；sourceJudgment 经守卫归一化：
-    // 空串=无判决来源 → null；judge:run:* 但 id 非法 → 抛错（不许自述通过冒充判决）。
+    // 空转闸（R140-C1）：后态与当前 π 内容判等（lessons+thresholds）⇒ 不产空版本。
+    if (!increment.setLessonStatus && policyContentEqual(current, next)) return current;
+    // parent = 当前版；sourceJudgment 归一化（空串→null；judge:run:* 但 id 非法 → 抛错）。
     this.commitVersion(next, version, UpdateService.normalizeSourceJudgment(sourceJudgment));
     return next;
   }
@@ -281,11 +278,14 @@ export class UpdateService {
     const judgeRunId = run.runId ?? runId;
     if (!Number.isFinite(judgeRunId) || judgeRunId <= 0) return null;
     const reason = `judge:run:${judgeRunId}:${failed.map((v) => v.criterion).join(',')}`;
-    // OFF：无新经验则不产版本（函数级等价官方）；ON：按失败判据调整阈值（clamp 兜底）。
-    if (!rsiReleaseOn()) return addLessons.length ? this.applyUpdate({ addLessons }, reason) : null;
-    const delta = rateThresholdDelta(failed, run.verdicts, this.repo.getCurrent().policy.thresholds?.minToolSuccessRate ?? 0.6);
+    const before = this.currentVersion();
+    // OFF：不调阈值（函数级等价官方）；ON：按失败判据调整阈值（clamp 兜底）。
+    const delta = rsiReleaseOn()
+      ? rateThresholdDelta(failed, run.verdicts, this.repo.getCurrent().policy.thresholds?.minToolSuccessRate ?? 0.6)
+      : null;
     if (addLessons.length === 0 && delta === null) return null; // 无经验且阈值不动 ⇒ 不产版本
-    return this.applyUpdate({ addLessons, ...(delta === null ? {} : { setThresholds: { minToolSuccessRate: delta } }) }, reason);
+    const next = this.applyUpdate({ addLessons, ...(delta === null ? {} : { setThresholds: { minToolSuccessRate: delta } }) }, reason);
+    return this.currentVersion() === before ? null : next; // 空转闸命中（内容未变）⇒ 与「不产版本」同义
   }
 
   /** C3 跨代两阶段对账（实现见 governance/crossgen-reconcile.ts，D-57）。 */
