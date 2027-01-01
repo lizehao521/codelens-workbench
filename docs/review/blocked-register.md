@@ -1,0 +1,72 @@
+# 阻塞项登记账（UNEXEC 阻塞-恢复条件账）
+
+> 维护口径：**人工维护账本**（不是只读派生；对比：`docs/review/deferred-queue.md` 为只读派生）。格式与恢复纪律由 `node scripts/check-blocked-register.mjs --check` 机械核验（判据 `server/tests/scripts/check-blocked-register.test.ts`）。
+> 纪律：只登记真实读数；**不预填恢复结果**；`状态` 只允许 `blocked` / `recovered`；转 `recovered` 必须补 `复检读数` + `复检日期`（YYYY-MM-DD），否则判悬空 FAIL。未到期项不得当作今日已交付。
+> 与 `docs/review/defects.jsonl`（缺陷负债台账）与 `docs/review/deferred-queue.md`（到期日队列，只读派生）**口径不重叠、不改动历史台账**。
+> 阶段③（R142-C1 · 重新进化第二轮）· attribution=human。
+
+## BLK-01 · N-B2 Release 正文/资产与从零最小演示
+
+- 阻塞类型: permission
+- 关联单号: N-B2
+- 证据（真实读数）: docs/review/reevolve-bac-summary.md 记：v2.88.8 Release 404（不 push 无法创建）；v2.88.7 资产下载 200 已实测；从零演示受沙箱 60s/命令白名单/不得动 8080 限制，UNEXEC
+- 恢复条件: 用户授权 push 后创建 v2.88.8 Release 并附正文/资产；从零演示在不受 60s 限制的环境按 README 跑通
+- 复检命令: gh release view v2.88.8 -R lizehao521/codelens-workbench
+- 责任方: 用户（授权与执行环境）
+- 最近恢复触发点: 用户发话授权 push
+- 状态: blocked
+
+## BLK-02 · 引擎侧靶区 N-C1/N-C2/N-C3 与 audits/baseline.jsonl 不在本工作根
+
+- 阻塞类型: target_missing
+- 关联单号: N-C1, N-C2, N-C3
+- 证据（真实读数）: fs.glob 实测命中 0：**/check_engine.py、**/pattern-005.md、**/pattern-006.md、**/baseline.jsonl；进化策略引擎/、gene-pool/ 不在本工作根（不以邻近目录顶替）
+- 恢复条件: 引擎侧文件被迁入本工作根或授权目录（target-preflight 可解析）后重派
+- 复检命令: git ls-files | grep -E "check_engine\.py|pattern-00[56]\.md|audits/baseline\.jsonl"
+- 责任方: 本人（迁入靶区）
+- 最近恢复触发点: 靶区迁入工作根/授权目录
+- 状态: blocked
+
+## BLK-03 · N-C4 到期当日复核（最早到期 2027-01-08）
+
+- 阻塞类型: not_yet_due
+- 关联单号: N-C4
+- 证据（真实读数）: docs/review/deferred-queue.md：44 条 deferred / 7 个到期日，最早 2027-01-08（8 条）；今日 2027-01-01 无到期项；到期日机械兜底已存在（check-defects D5 报 expired）
+- 恢复条件: 到 2027-01-08 当日运行 check-defects 看 overdue 并逐条复核；未到期不作今日交付
+- 复检命令: node scripts/check-defects.mjs --today=2027-01-08 --json
+- 责任方: 本人（到期日复核）
+- 最近恢复触发点: 2027-01-08
+- 状态: blocked
+
+## BLK-04 · check:config FAIL（本机 server/.env TRIAL_BASE_URL 与源码内置不一致）
+
+- 阻塞类型: local_config
+- 关联单号: S8
+- 证据（真实读数）: agent.verify --package=root FAIL：server/.env 的 TRIAL_BASE_URL=http://127.0.0.1:3425/v1 与源码中的 http://1.92.150.5:8787/v1 不一致（本机 magpie 配置事实）
+- 恢复条件: 本机 .env 与源码内置上游地址对齐（或用户确认本机配置口径后按变更单处理）
+- 复检命令: npm run check:config
+- 责任方: 本人（本机配置）
+- 最近恢复触发点: 本机 .env 改回与源码一致
+- 状态: blocked
+
+## BLK-05 · GitHub 远端推送（代理 502，本地 main 领先 origin/main）
+
+- 阻塞类型: network
+- 关联单号: 推送链（PUSH）
+- 证据（真实读数）: 代理 502（CONNECT tunnel failed）；入账时 git rev-list --count origin/main..main = 6（本阶段③提交后 +1）
+- 恢复条件: 代理恢复且用户授权 push 后执行 git push origin main
+- 复检命令: git ls-remote origin HEAD
+- 责任方: 用户（网络/授权）
+- 最近恢复触发点: GitHub 代理恢复
+- 状态: blocked
+
+## BLK-06 · 外部价值读数（仍记 UNEXEC）
+
+- 阻塞类型: external_value
+- 关联单号: N-B1, N-B2
+- 证据（真实读数）: docs/review/value-check.json project 段：外部使用方=0（仅本人；尚未声明不做对外）；按主题落地单纪律外部价值记 UNEXEC 直到真的有人下载/提问
+- 恢复条件: 出现真实外部使用方读数（下载/提问/外部系统接入）后改拍
+- 复检命令: node scripts/check-value.mjs --project
+- 责任方: 外部（真实用户行为）
+- 最近恢复触发点: 首个外部下载/提问
+- 状态: blocked
