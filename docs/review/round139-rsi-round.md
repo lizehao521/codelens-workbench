@@ -91,12 +91,22 @@
 
 - 定向：`review-reasoning-suppression` **5/5**｜`review.service` **6/6**｜`review-truncation` **6/6**。
 - tsc：server 0 错。
-- 四闸：value 6/6（**35 条**）｜file-size 1586 文件 0 越线｜code-shape 686 文件 0｜change-forms 8/8（提交后读数见主日志）。
-- 轮末全量：见「轮末全量」节。
+- 四闸（提交 `2a1ec3f` 后当场复跑真读数）：`check-value` 6/6（**35 条**）｜`check-file-size` 1586 文件 / 1586 未超上限 / 0 越线｜`check-code-shape` 686 文件 / 违规 0｜`check-change-forms --base=5cbd799` **8/8**（F3 base=5cbd799 新增行 1 张变更单三问齐备、F4 判据先行 2 src ↔ 2 测试 2/2、F7 符号命中 2/2）。
+- 轮末全量：见「轮末全量」节（653 / 4860 / 4858 passed / 2 skipped / 0 failed）。
 
 ## 轮末全量
 
-（提交后追加）
+**653 文件 / 4860 用例 / 4858 passed / 2 skipped / 0 failed**（533.4s，12 片并发，`r139final2`，rc=0；`.tmp-r136/out/r139final2.{rc,summary.json,log}`）。较开工基线 `r139-base`（652 / 4855 / 4853 passed / 2 skipped / 0 failed，537s）正好 **+1 文件 / +5 用例** = 唯一新增 `server/tests/review-reasoning-suppression.test.ts` 5 例，数字自洽。本轮新红 0；既有红 0。**H4 达标**。
+
+| 标记 | 文件 | 用例 | passed | skipped | failed | 耗时 | rc |
+|---|---|---|---|---|---|---|---|
+| `r139-base`（开工基线） | 652 | 4855 | 4853 | 2 | 0 | 537015ms | 0 |
+| `r139final`（首跑） | 653 | 4860 | 4857 | 2 | 1 | 535497ms | 0 |
+| `r139final2`（复跑终版） | 653 | 4860 | **4858** | 2 | **0** | 533405ms | 0 |
+
+- **诚实记录首跑那 1 红**：`server/tests/bridge-selftest.test.ts`「桥接派单 等价 run_report 能被归因解析，且不被误判成环境故障」`TestTimeoutError: Test timed out in 60000ms`。诊断：该用例每次 `npx tsx` 起子进程，3 路并发下机器负载抖动（`r139final` shard 4 耗时 177105ms vs 基线 155982ms）；隔离单跑 4/4 通过、shard 4 单独重跑 454/454 通过、全量复跑 `r139final2` 0 failed。属负载抖动 flaky，**未改判据、未改 tests/**，如实记录。
+- 痕迹：`.tmp-r136/out/r139-{base,final,final2}.{rc,summary.json,log}`、`r139final2-s1..s12.json`、`r139final2.files.json`。
+- 收口说明：u 段会话 `812d06fe`（日志 `codelens-run/dual-r139-u.log`）跑 114 次工具调用把所有实测做完，仅因连续读尚未生成的 `.tmp-r136/out/r139final2.rc` 触发 `fs.read` 熔断（`finishReason=circuit_open`）中止；产物均已落盘，本次纯文档回填补收口（零 src 改动）。
 
 ## 剩余 backlog
 
