@@ -15,9 +15,8 @@
 |---|---|---|---|
 | BLK-01 | blocked-register 已有阻塞 BLK-01（permission） | `node scripts/check-blocked-register.mjs --check` | 待人工确认 |
 | BLK-02 | blocked-register 已有阻塞 BLK-02（target_missing） | `node scripts/check-blocked-register.mjs --check` | 待人工确认 |
-| LEDGER-DRIFT | CAPABILITY-LEDGER 最近扫描 2026-12-24，距 2027-01-02 漂移 9 天 | `npm run ledger:scan -- --json` | 待人工确认 |
 
 ## ③ 账本漂移读数
 
-- CAPABILITY-LEDGER 最近扫描 2026-12-24，距 2027-01-02 漂移 **9 天**；复检命令 `npm run ledger:scan -- --json`（未跑，不伪造新扫描）。
-- 代码量热点（来自 demand-snapshot）：server/src 594 86170 / server/tests 618 82781 / client/src 149 22830；blocked 6 条 / deferred 44 条。
+- CAPABILITY-LEDGER 最近扫描 2027-01-02，距 2027-01-02 漂移 **0 天**；复检命令 `npm run ledger:scan -- --json`（未跑，不伪造新扫描）。
+- 代码量热点（来自 demand-snapshot）：server/src 594 86170 / server/tests 618 82797 / client/src 149 22830；blocked 6 条 / deferred 44 条。

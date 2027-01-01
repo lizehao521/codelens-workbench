@@ -5,26 +5,26 @@
 
 ## ① 全仓代码量基线
 
-代码文件 2066；**总行数 265618**；server/src 86170 行；测试 104162 行；**测试/源码行数比 1.21**。（只统计代码文件，不统计非代码文件总数，避免文档提交造成派生漂移）
+代码文件 2066；**总行数 265713**；server/src 86170 行；测试 104178 行；**测试/源码行数比 1.21**。（只统计代码文件，不统计非代码文件总数，避免文档提交造成派生漂移）
 
 | 目录 | 文件 | 行数 |
 |---|---:|---:|
 | server/src | 594 | 86170 |
-| server/tests | 618 | 82781 |
+| server/tests | 618 | 82797 |
 | client/src | 149 | 22830 |
 | server/scripts | 70 | 12498 |
 | server/candidates | 118 | 9722 |
 | client/tests | 87 | 9623 |
-| scripts/lib | 27 | 4224 |
+| scripts/lib | 27 | 4269 |
 | scripts/review | 16 | 4067 |
 | docs/review | 77 | 3855 |
 | server/eval-state | 23 | 1357 |
 
 ## ② 需求侧账本读数
 
-gaps 共 18 条 / open 6 条 / 停滞 1 天；能力账本最近扫描 2026-12-24；blocked 6 条 / deferred 44 条。
+gaps 共 18 条 / open 5 条 / 停滞 1 天；能力账本最近扫描 2027-01-02；blocked 6 条 / deferred 44 条。
 
-open gap 分布：blocked 2 / baseline 1 / rsi-live 1 / infra 1 / ledger 1。
+open gap 分布：blocked 2 / baseline 1 / rsi-live 1 / infra 1。
 
 ## ③ 哪里需要 / 哪里不需要（机械读数）
 

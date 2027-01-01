@@ -8,8 +8,8 @@
 
 | 来源 | 真实读数 |
 |---|---|
-| `docs/review/demand-snapshot.md` | 代码文件 2066 / 265556 行；gaps 15（open 12 / 停滞 13 天）；blocked 6 / deferred 44 |
-| `docs/review/demand-refresh-proposal.md` | 核销候选 9 条 / 新增草案 3 条 / 账本漂移 9 天 |
+| `docs/review/demand-snapshot.md` | 代码文件 2066 / 265713 行；gaps 18（open 5 / 停滞 1 天）；blocked 6 / deferred 44 |
+| `docs/review/demand-refresh-proposal.md` | 核销候选 0 条 / 新增草案 2 条 / 账本漂移 0 天 |
 | `docs/review/h2-capability-refresh.md` | 工具 30 注册 / 路由 24/24 / 端点 94（未引用 20）/ 死导出 3+8；定向 vitest 27/27 |
 | `docs/review/code-debt-snapshot.md` | 超 300 行 93 个（baseline 94 条）/ 新增越线 0 / 最大 1542 行 |
 | `docs/review/blocked-register.md` | 8 条（blocked 6 / recovered 2）；`check-blocked-register --check` PASS |
@@ -20,17 +20,8 @@
 
 | gap_id | area | 结论 | 证据定位（判据文件 · 命令 · 读数） | 动作 |
 |---|---|---|---|---|
-| GAP-02 | policy | 确认 | 判据文件 server/tests/policy-empty-spin-gate.test.ts（存在）；命令 cd server && node node_modules/vitest/vitest.mjs run tests/policy-empty-spin-gate.test.ts --reporter=json；读数 定向 vitest 27/27 绿（h2 证据成立） | 待人工确认后核销（不自动写 gaps.jsonl） |
-| GAP-04 | iteration | 确认 | 判据文件 server/tests/scripts/deferred-queue.test.ts（存在）；命令 cd server && node node_modules/vitest/vitest.mjs run tests/scripts/deferred-queue.test.ts --reporter=json；读数 定向 vitest 27/27 绿（h2 证据成立） | 待人工确认后核销（不自动写 gaps.jsonl） |
-| GAP-05 | judge | 确认 | 判据文件 server/tests/scripts/check-target-preflight.test.ts（存在）；命令 cd server && node node_modules/vitest/vitest.mjs run tests/scripts/check-target-preflight.test.ts --reporter=json；读数 定向 vitest 27/27 绿（h2 证据成立） | 待人工确认后核销（不自动写 gaps.jsonl） |
-| GAP-07 | observability | 确认 | 判据文件 server/tests/rsi-reflection-controller.test.ts（存在）；命令 cd server && node node_modules/vitest/vitest.mjs run tests/rsi-reflection-controller.test.ts --reporter=json；读数 定向 vitest 27/27 绿（h2 证据成立） | 待人工确认后核销（不自动写 gaps.jsonl） |
-| GAP-08 | observability | 确认 | 判据文件 server/tests/rsi-reflection-controller.test.ts（存在）；命令 cd server && node node_modules/vitest/vitest.mjs run tests/rsi-reflection-controller.test.ts --reporter=json；读数 定向 vitest 27/27 绿（h2 证据成立） | 待人工确认后核销（不自动写 gaps.jsonl） |
-| GAP-10 | observability | 确认 | 判据文件 server/tests/rsi-reflection-controller.test.ts（存在）；命令 cd server && node node_modules/vitest/vitest.mjs run tests/rsi-reflection-controller.test.ts --reporter=json；读数 定向 vitest 27/27 绿（h2 证据成立） | 待人工确认后核销（不自动写 gaps.jsonl） |
-| GAP-11 | observability | 确认 | 判据文件 server/tests/rsi-reflection-controller.test.ts（存在）；命令 cd server && node node_modules/vitest/vitest.mjs run tests/rsi-reflection-controller.test.ts --reporter=json；读数 定向 vitest 27/27 绿（h2 证据成立） | 待人工确认后核销（不自动写 gaps.jsonl） |
-| GAP-13 | iteration | 确认 | 判据文件 server/tests/scripts/deferred-queue.test.ts（存在）；命令 cd server && node node_modules/vitest/vitest.mjs run tests/scripts/deferred-queue.test.ts --reporter=json；读数 定向 vitest 27/27 绿（h2 证据成立） | 待人工确认后核销（不自动写 gaps.jsonl） |
-| GAP-14 | iteration | 确认 | 判据文件 server/tests/scripts/deferred-queue.test.ts（存在）；命令 cd server && node node_modules/vitest/vitest.mjs run tests/scripts/deferred-queue.test.ts --reporter=json；读数 定向 vitest 27/27 绿（h2 证据成立） | 待人工确认后核销（不自动写 gaps.jsonl） |
 
-汇总：确认 9 / 驳回 0 / 需补证据 0（共 9 条；均待人工确认，不自动写入 gaps.jsonl）。
+汇总：确认 0 / 驳回 0 / 需补证据 0（共 0 条；均待人工确认，不自动写入 gaps.jsonl）。
 
 ### 2.2 新增草案（3 条，逐条给结论与证据定位）
 
@@ -38,9 +29,8 @@
 |---|---|---|---|
 | BLK-01 | 确认 | blocked-register 现存 BLK-01（类型 permission，状态 blocked）；复检命令 `node scripts/check-blocked-register.mjs --check`；读数 8 条登记 PASS | 待人工确认（不自动写 gaps.jsonl / CAPABILITY-LEDGER.md） |
 | BLK-02 | 确认 | blocked-register 现存 BLK-02（类型 target_missing，状态 blocked）；复检命令 `node scripts/check-blocked-register.mjs --check`；读数 8 条登记 PASS | 待人工确认（不自动写 gaps.jsonl / CAPABILITY-LEDGER.md） |
-| LEDGER-DRIFT | 确认 | CAPABILITY-LEDGER 最近扫描 2026-12-24，距 2027-01-02 漂移 9 天；复检命令 `npm run ledger:scan -- --json`；读数 漂移 9 天（未跑新扫描，不伪造） | 待人工确认（不自动写 gaps.jsonl / CAPABILITY-LEDGER.md） |
 
-汇总：确认 3 / 驳回 0 / 需补证据 0（共 3 条；均待人工确认，不自动落账）。
+汇总：确认 2 / 驳回 0 / 需补证据 0（共 2 条；均待人工确认，不自动落账）。
 
 ## ③ 超 300 行存量 top 5 拆分建议（只出建议，不实际重构）
 
@@ -61,34 +51,34 @@
 
 ### 4.1 CAPABILITY-LEDGER 与 H2 真扫对比（不伪造新扫描）
 
-CAPABILITY-LEDGER 最近扫描 2026-12-24，距 2027-01-02 漂移 **9 天**；复检命令 `npm run ledger:scan -- --json`（未跑新扫描，不改历史行）。
+CAPABILITY-LEDGER 最近扫描 2027-01-02，距 2027-01-02 漂移 **0 天**；复检命令 `npm run ledger:scan -- --json`（未跑新扫描，不改历史行）。
 
-| 维度 | 账本（2026-12-24） | 真扫（2027-01-02） | 差异 |
+| 维度 | 账本（2027-01-02） | 真扫（2027-01-02） | 差异 |
 |---|---|---|---|
-| 最近扫描 | 2026-12-24 | 2027-01-02 | 漂移 9 天 |
+| 最近扫描 | 2027-01-02 | 2027-01-02 | 漂移 0 天 |
 | 工具 | 注册 30 / 文件 29 / 未注册 0 | 注册 30 / 文件 29 / 未注册 0 | 一致 |
 | 路由 | 挂载 24/24 | 挂载 24/24 | 一致 |
 | 调度器 | timer 文件 8 | timer 文件 8 | 一致 |
-| CLI | 74 个 / 引用 27 | 122 个 / 引用 46 | CLI 数 74 → 122 (+48)；引用 27 → 46 (+19) |
-| 接线巡检 | 目标 467 / 仅测试 5 / 零引用 0 | 目标 534 / 仅测试 5 / 零引用 1 | 目标 467 → 534 (+67)；零引用 0 → 1 (+1) |
+| CLI | 122 个 / 引用 46 | 122 个 / 引用 46 | 一致 |
+| 接线巡检 | 目标 534 / 仅测试 5 / 零引用 1 | 目标 534 / 仅测试 5 / 零引用 1 | 一致 |
 | HTTP 端点 | 引用 74/94 / 未引用 20 | 引用 74/94 / 未引用 20 | 一致 |
-| 死导出 | 扫描 1173 / 死导出 3 | 扫描 1364 / 死导出 3 | 扫描 1173 → 1364 (+191) |
+| 死导出 | 扫描 1364 / 死导出 3 | 扫描 1364 / 死导出 3 | 一致 |
 | 类方法级 | 129 方法 / 零引用 0 | 129 方法 / 零引用 0 | 一致 |
-| 客户端死导出 | 320 导出 / 零引用 25 | 339 导出 / 零引用 8 | 导出 320 → 339 (+19)；死导出 25 → 8 (-17) |
+| 客户端死导出 | 339 导出 / 零引用 8 | 339 导出 / 零引用 8 | 一致 |
 
 ### 4.2 H1–H5 门槛（照抄既有读数，不伪造达标）
 
 | 门 | 当前状态 | 读数/差距 | 复检命令 | 人工可确认 / 阻塞分类 |
 |---|---|---|---|---|
 | H1 | UNEXEC | 跑通 spec §12 八步命令并落读数 | `bash scripts/e2e.sh` + §12 命令序列 | 人工可立即复检（本单未执行：UNEXEC 不伪造） |
-| H2 | 未达 | `CAPABILITY-LEDGER.md` 重新扫描并核销仅库内/未引用项 | `npm run ledger:scan -- --json` | 可由人立即刷新账本（当前未达：仅库内 5 / 零引用 1 / 未引用端点 20 / 死导出 3+8；账本 2026-12-24 漂移 9 天） |
-| H3 | 未达 | `.self-upgrade/gaps.jsonl` open 项逐条核销或转 deferred | `node scripts/check-demand-necessity.mjs` | 可由人立即确认（核销候选确认 9/9 + 草案 3 条待人工落账；当前未达：open 12 / 停滞 13 天） |
+| H2 | 未达 | `CAPABILITY-LEDGER.md` 重新扫描并核销仅库内/未引用项 | `npm run ledger:scan -- --json` | 可由人立即刷新账本（当前未达：仅库内 5 / 零引用 1 / 未引用端点 20 / 死导出 3+8；账本 2027-01-02 漂移 0 天） |
+| H3 | 未达 | `.self-upgrade/gaps.jsonl` open 项逐条核销或转 deferred | `node scripts/check-demand-necessity.mjs` | 可由人立即确认（核销候选确认 0/9 + 草案 2 条待人工落账；当前未达：open 5 / 停滞 1 天） |
 | H4 | 达标 | 轮末 12 片全量 0 failed（已达标，保持） | `node .tmp-r136/runner.cjs shards <tag> 12 3` | 保持达标（本单不重跑全量回归，沿用既有读数） |
 | H5 | UNEXEC | 判据塔覆盖率 ≥95% 可复算读数 | 覆盖率脚本（待立，当前 UNEXEC） | 受阻塞：覆盖率脚本待立，当前 UNEXEC（不伪造） |
 
 ### 4.3 可由人立即确认 vs 受外部条件阻塞
 
-- **可由人立即确认**：① 核销候选确认 9/9 条（待人工写入 gaps.jsonl）；② 新增草案 3 条（待人工确认）；③ 能力账本刷新（`npm run ledger:scan -- --json`，当前漂移 9 天）；④ H1 复检（`bash scripts/e2e.sh` + spec §12）；⑤ top 5 拆分是否立项（仅建议）。
+- **可由人立即确认**：① 核销候选确认 0/0 条（待人工写入 gaps.jsonl）；② 新增草案 2 条（待人工确认）；③ 能力账本刷新（`npm run ledger:scan -- --json`，当前漂移 0 天）；④ H1 复检（`bash scripts/e2e.sh` + spec §12）；⑤ top 5 拆分是否立项（仅建议）。
 - **受外部条件阻塞**（blocked-register 未恢复，不改写状态）：BLK-01 permission / BLK-02 target_missing / BLK-03 not_yet_due / BLK-04 local_config / BLK-05 network / BLK-06 external_value；H5 受内部条件阻塞（覆盖率脚本待立，当前 UNEXEC）。
 
 ## ⑤ BLK-01～08 恢复条件复核（逐条）
