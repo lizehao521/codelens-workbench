@@ -82,8 +82,11 @@ describe('B′ 快照失败可见（进 errors/degraded，不静默）', () => {
   });
 
   it('静态：agent-loop 两处 catch 都接了可见化（只接一处等于半条命）', () => {
+    // R148-T3-C3（attribution=human）：executeToolRound 实现体迁至 agent-loop-tool-round.ts，判据跟随实现体。
     const src = SRC('src/services/agent/agent-loop.service.ts');
-    expect(src).toContain("reportCheckpointFailure(this.deps.runState, runId, 'before', err)");
-    expect(src).toContain("reportCheckpointFailure(this.deps.runState, runId, 'after', err)");
+    const roundSrc = SRC('src/services/agent/agent-loop-tool-round.ts');
+    expect(roundSrc).toContain("reportCheckpointFailure(host.deps.runState, runId, 'before', err)");
+    expect(roundSrc).toContain("reportCheckpointFailure(host.deps.runState, runId, 'after', err)");
+    expect(src).toContain("from './agent-loop-tool-round.js'");
   });
 });

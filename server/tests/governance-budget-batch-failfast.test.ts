@@ -147,12 +147,17 @@ describe('R37-C2 · 预扣被拒即停批次（fail-fast：后续 chunk 无回�
   });
 
   it('agent-loop P-19 兜底静态护栏：无 outcome → 系统提示「本批次前序调用失败」→ continue（防上游 400）', () => {
-    const src = readFileSync(
+    // R148-T3-C3（attribution=human）：executeToolRound 实现体迁至 agent-loop-tool-round.ts，判据跟随实现体。
+    const src = [
       fileURLToPath(new URL('../src/services/agent/agent-loop.service.ts', import.meta.url)),
-      'utf8',
-    );
+      fileURLToPath(new URL('../src/services/agent/agent-loop-tool-round.ts', import.meta.url)),
+    ]
+      .map((file) => readFileSync(file, 'utf8'))
+      .join('\n');
     expect(src).toContain('if (!outcome)');
-    expect(src).toMatch(/if \(!outcome\) \{[^\n]*本批次前序调用失败[^\n]*continue; \}/);
+    // R148-T3-C3 二次拆分（attribution=human）：逐条处理移入 handleToolItem，循环内 continue 语义
+    // 变为「记录系统提示后 return false 跳过本条」，主循环继续下一条。
+    expect(src).toMatch(/if \(!outcome\) \{[\s\S]{0,400}?本批次前序调用失败，该调用未执行（未真正调用工具）[\s\S]{0,120}?return false;/);
     const executorSrc = readFileSync(
       fileURLToPath(new URL('../src/services/tools/executor.service.ts', import.meta.url)),
       'utf8',

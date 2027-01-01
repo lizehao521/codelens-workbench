@@ -71,6 +71,11 @@ describe('run() 接线', () => {
     path.resolve(process.cwd(), 'src/services/agent/agent-loop.service.ts'),
     'utf8',
   );
+  // R148-T3-C3（attribution=human）：executeToolRound 实现体迁至 agent-loop-tool-round.ts，判据跟随实现体。
+  const toolRoundSrc = readFileSync(
+    path.resolve(process.cwd(), 'src/services/agent/agent-loop-tool-round.ts'),
+    'utf8',
+  );
 
   // 取「方法体」：从签名行到下一个 private 方法（结构判据只认方法内事实，防拆分回退）。
   const methodBody = (signature: string): string => {
@@ -82,8 +87,10 @@ describe('run() 接线', () => {
   };
 
   it('run() 里不再自己拼 affectedPaths，而是调用 buildReviewFacts', () => {
-    expect(src).toContain('buildReviewFacts(');
+    expect(src).toContain("import { executeToolRound, type ToolRoundParams } from './agent-loop-tool-round.js';");
+    expect(toolRoundSrc).toContain('buildReviewFacts(');
     expect(src).not.toContain('affectedPaths: effect.items');
+    expect(toolRoundSrc).not.toContain('affectedPaths: effect.items');
   });
 
   it('run() ≤200 行，只保留 prepare → runLoop → finalize', () => {
@@ -133,14 +140,20 @@ describe('run() 接线', () => {
 
   it('executeToolRound 已落地并保留熔断/循环/收敛三个提前收尾', () => {
     expect(src).toContain('private async executeToolRound(');
-    const lines = src.split(/\r?\n/);
-    const start = lines.findIndex((l) => l.includes('private async executeToolRound('));
-    const end = lines.findIndex((l, i) => i > start && /^  private /.test(l));
-    const body = lines.slice(start, end).join('\n');
-    expect(body).toContain("this.finish(sse, session, 'aborted'");
-    expect(body).toContain("this.finish(\n");
-    // 4 处：熔断/循环/收敛 + M-1 budget.aborted 中止分支（外部源码漂移，测试跟进；attribution=human）
+    // R148-T3-C3：实现体在 agent-loop-tool-round.ts，主服务保留同名私有方法做宿主绑定委托。
+    const lines = toolRoundSrc.split(/\r?\n/);
+    const start = lines.findIndex((l) => l.includes('export async function executeToolRound('));
+    expect(start).toBeGreaterThan(-1);
+    const end = lines.findIndex((l, i) => i > start && /^}/.test(l));
+    const body = lines.slice(start, end < 0 ? undefined : end + 1).join('\n');
+    expect(body).toContain("host.finish(sse, session, 'aborted'");
+    expect(body).toContain("host.finish(\n");
+    // R148-T3-C3 二次拆分（attribution=human）：熔断提前收尾随 resolveToolTurn 落地（≤60 行 helper），
+    // executeToolRound 经 blockedTerminated 提前返回，仍保留 4 处提前收尾（熔断/循环/收敛 + M-1 budget.aborted）。
+    expect(body).toContain('if (blockedTerminated) return { terminated: true };');
     expect((body.match(/return \{ terminated: true \};/g) ?? []).length).toBe(4);
+    expect((toolRoundSrc.match(/return \{ terminated: true \};/g) ?? []).length).toBe(4);
+    expect(toolRoundSrc).toContain("'circuit_open'");
     expect(body).toContain('return { terminated: false };');
   });
 
