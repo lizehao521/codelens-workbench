@@ -74,7 +74,8 @@
 
 - 定向：`policy-empty-spin-gate` **6/6**（HEAD 3 红 → 工作树 6/6）；连带 `update-closed-loop` 8/8｜`policy-rollback` 12/12｜`judge-policy-loop` 7/7｜`judge-layer-coverage` 5/5｜`judge-replay` 7/7｜`lesson-budget` 9/9 全绿。
 - tsc：server 0 错。
-- 四闸：`check-file-size` 1587 文件 / 0 越线（rc 0）｜`check-code-shape` 686 文件 / 215 条基线条目 / 违规 0（rc 0）｜`check-value` / `check-change-forms` 见提交后复跑读数。
+- 四闸（提交 `f7588a6` 后当场复跑真读数）：`check-file-size` 1587 文件 / 1587 未超上限 / 0 越线（rc 0）｜`check-code-shape` 686 文件 / 215 条基线条目 / 违规 0（rc 0）｜`check-value` 6/6，**36 条**（V1–V9，V2 = since=R10-C1 起 14 张变更单三问齐备）｜`check-change-forms --base=d761f46` **8/8**（F3 base=d761f46 新增行 1 张变更单三问齐备｜F4 判据先行 1 src ↔ 1 测试 1/1｜F7 符号命中 1/1｜F5 since=R12-1 起 12 张单回滚点合规）。
+- 另注：`agent.verify --package=root` 唯一脚本 `check:config` FAIL——`server/.env` 的 `TRIAL_BASE_URL=http://127.0.0.1:3425/v1`（本机 magpie）与源码里的 `http://1.92.150.5:8787/v1` 不一致；属本机配置事实而非本轮改动，未动（记 S8）。
 - 轮末全量：见「轮末全量」节。
 
 ## 轮末全量

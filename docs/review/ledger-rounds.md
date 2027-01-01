@@ -144,3 +144,6 @@
 - 轮末全量 12 片：**654 文件 / 4866 用例 / 4864 passed / 2 skipped / 0 failed**（532.0s，`r140final`，rc 0；较开工基线 653/4860 +1 文件 +6 用例 = 新增 `policy-empty-spin-gate.test.ts` 6 例，自洽）。本轮新红 0；既有红 0；**H4 达标**。
 - 未决：S1 历史 107 条冗余 π 版本清理（需另立清理单）；S2 基线漂移 914 文件 / 219 偏差待重锚；S3 `/decisions` halt 语义矛盾；S4 复核 unexec 残余 ~17%；S5 实例 env `REVIEW_TIMEOUT_MS` / 上游空闲超时待验证；S6 `REVIEW_TIMEOUT_MS` 入 `env.ts` schema、gaps 第 7/10/11/12 行；S7 存量同前。
 - 明细：`docs/review/round140-rsi-round.md`；账本：`docs/review/value-check.json` R140-C1（36 条）。
+- 五轮总账（轮 136–140 收官交付）：`docs/review/five-round-summary-r136-140.md`（§13 跨轮汇总对账表 6 单验收绿；每轮开工/轮末全量推进表；五轮主线；H1–H5 末态 = 仅 H4 达标（138 起）；剩余 backlog S1–S9）。
+- 收口提交：`f7588a6`（R140-C1，10 文件 1532+/15−，含 `round140-rsi-round.md` + `policy-empty-spin-gate.test.ts`）；提交后 `check-change-forms --base=d761f46` 8/8 PASS（`.tmp-r136/out/r140-cf2.log`）、`check-value` 6/6（36 条）、`check-file-size` 1587/1587 未超上限 0 越线、`check-code-shape` 0 违规。
+- 工作树残留（未入库）：`.self-upgrade/backlog.json.lock`（0 字节，rsi 写锁残留，mtime >5s 自动回收）、`.tmp-r134/`、`.tmp-r136/`（记录方临时目录，约定不提交）。
