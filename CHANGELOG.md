@@ -6,6 +6,15 @@
 
 ## [Unreleased]
 
+## [2.88.8] - 2027-01-01
+
+### 版本推进（patch）+ 文档声明位同步
+
+- 版本 SSOT `version.json` 2.88.7 → 2.88.8（`released_at` 2027-01-01），`npm run version:sync` 生成四包 package.json + 四份 lock（生成物 8 个）。
+- 文档面声明位同步：README.md（2 处）/ README.en.md（1 处）/ docs/agent/CODELENS-MANUAL.md（3 处）。
+- 验收：`node scripts/check-version-ssot.mjs` 六项 PASS（V1 手写定义点 1 / V2 引用点 17 / V3 2.88.8 > 2.88.7 / V4 tag 30 缺失 0 / V5 迁移 16 单调 / V6 contract==version）；`node scripts/check-manual-drift.mjs` 全 PASS（3 处版本声明位 = 2.88.8、工具数 30）。
+- 独立性：本段无判据改动（纯版本推进 + 文档声明位同步），不涉及 D2 强度匹配；无红队新增读数需求。
+
 ## [2.88.7] - 2026-12-27
 
 ### 零成本裁决执行 + D6 指针可定位（R58-M-C6 落地）
