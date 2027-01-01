@@ -5,19 +5,19 @@
 
 ## ① 全仓代码量对齐（来自 demand-snapshot）
 
-代码文件 2069 / **265780 行**；server/src 86190 行；测试 104225 行；测试/源码行数比 1.21。
+代码文件 2072 / **265869 行**；server/src 86190 行；测试 104295 行；测试/源码行数比 1.21。
 
 | 目录 | 文件 | 行数 | 占比 |
 |---|---:|---:|---:|
 | server/src | 596 | 86190 | 32.4% |
-| server/tests | 619 | 82844 | 31.2% |
+| server/tests | 620 | 82914 | 31.2% |
 | client/src | 149 | 22830 | 8.6% |
-| server/scripts | 70 | 12498 | 4.7% |
+| server/scripts | 72 | 12517 | 4.7% |
 | server/candidates | 118 | 9722 | 3.7% |
 | client/tests | 87 | 9623 | 3.6% |
 | scripts/lib | 27 | 4269 | 1.6% |
 | scripts/review | 16 | 4067 | 1.5% |
-| docs/review | 77 | 3855 | 1.5% |
+| docs/review | 77 | 3855 | 1.4% |
 | server/eval-state | 23 | 1357 | 0.5% |
 
 ## ② 超 300 行存量清单与棘轮对照
@@ -28,7 +28,6 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **93 个**（存量 baseline 94 条�
 |---|---:|---:|---|
 | server/src/services/agent/agent-loop.service.ts | 1542 | 1543 | 存量封顶 |
 | server/scripts/self-upgrade-loop.ts | 1010 | 1011 | 存量封顶 |
-| server/scripts/task-self-upgrade.ts | 936 | 937 | 存量封顶 |
 | server/src/services/tx/checkpoint.service.ts | 914 | 915 | 存量封顶 |
 | scripts/lib/mutations.mjs | 869 | 870 | 存量封顶 |
 | server/scripts/author-task.ts | 852 | 853 | 存量封顶 |
@@ -62,6 +61,7 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **93 个**（存量 baseline 94 条�
 | client/src/lib/rsi-rules.ts | 491 | 492 | 存量封顶 |
 | scripts/review/rules/logic-to-quality.mjs | 489 | 490 | 存量封顶 |
 | server/tests/agent-loop-e2e.test.ts | 484 | 485 | 存量封顶 |
+| server/scripts/task-self-upgrade.ts | 482 | 937 | 存量封顶 |
 | server/src/services/judge/deep-assessor.ts | 480 | 481 | 存量封顶 |
 | server/src/services/agent/approval.service.ts | 477 | 488 | 存量封顶 |
 | server/tests/mcp-connector.test.ts | 474 | 475 | 存量封顶 |

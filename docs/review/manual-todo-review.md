@@ -8,7 +8,7 @@
 
 | 来源 | 真实读数 |
 |---|---|
-| `docs/review/demand-snapshot.md` | 代码文件 2069 / 265780 行；gaps 18（open 5 / 停滞 1 天）；blocked 6 / deferred 44 |
+| `docs/review/demand-snapshot.md` | 代码文件 2072 / 265869 行；gaps 18（open 5 / 停滞 1 天）；blocked 6 / deferred 44 |
 | `docs/review/demand-refresh-proposal.md` | 核销候选 0 条 / 新增草案 2 条 / 账本漂移 0 天 |
 | `docs/review/h2-capability-refresh.md` | 工具 30 注册 / 路由 24/24 / 端点 94（未引用 20）/ 死导出 3+8；定向 vitest 27/27 |
 | `docs/review/code-debt-snapshot.md` | 超 300 行 93 个（baseline 94 条）/ 新增越线 0 / 最大 1542 行 |
@@ -41,11 +41,11 @@
 |---|---:|---|---|---|---|
 | server/src/services/agent/agent-loop.service.ts | 1542 / 1543 | L823–L1043（executeToolRound（私有方法），221 行）→ `server/src/services/agent/agent-loop-tool-round.ts` | 主文件 import 1 个新 helper；新模块只 import 类型/工具函数，以显式 context 传入 this.deps/LoopState（禁止反向 import 主文件成环）；约 35 处引用（含 agent-loop-e2e 测试）需回归。 | 中：新模块 221 行正文（含模块头约 235 行 ≤300）；主文件 1542→1322 行 ≤1543 ceiling；check:file-size 低风险，私态抽取需 characterization 基线。 | 约 +15～+25 行（模块头/import/export；主文件净减约 220 行） |
 | server/scripts/self-upgrade-loop.ts | 1010 / 1011 | L144–L397（quoteArg / run / fenceArgs / diagnose / ledger / parseFence / readLedger / upgradedSet，254 行）→ `server/scripts/lib/self-upgrade-loop.helpers.ts` | helper 移入新模块：child_process/fs 及 lib/* 依赖随迁；ROOT/LEDGER/TASKS_FILE 等顶层常量改参数传入或抽 config 模块（主脚本顶层有 main() 副作用，禁止反向 import）；保留 loadPriorDiagnosis re-export。 | 中：新模块 254 行正文（含头约 265 行 ≤300）；主文件 1010→756 行 ≤1011 ceiling；需回归 self-upgrade 相关测试与 CLI 启动。 | 约 +15～+25 行（import/export 拆分） |
-| server/scripts/task-self-upgrade.ts | 936 / 937 | L124–L356（buildTask / buildCodeCheckTask / buildCodeCheckFixTask，233 行）→ `server/scripts/lib/task-builders-codecheck.ts`；L357–L587（buildCodeCheckColumnTask / buildFsReplaceTask / buildFsReplaceFixTask / buildTestRunScaffoldTask，231 行）→ `server/scripts/lib/task-builders-fs.ts` | 纯字符串构造器：TARGET 常量以参数传入；main 侧 import 两个 builder，输出文本逐字保持；无 fs/http 依赖迁入。 | 低：新模块 233 行 / 231 行正文（含头约 240 行 ≤300）；主文件 936→472 行 ≤937 ceiling。 | 约 +20～+30 行（两模块 import/export 与调用参数） |
 | server/src/services/tx/checkpoint.service.ts | 914 / 915 | L717–L913（collectCandidates / isSafeDir / pushDirOrSkip / walk / resolveSafeSource，197 行）→ `server/src/services/tx/checkpoint-walk.ts` | fs/promises、path、Dirent/Stats 与 bump/toPosix/CheckpointPathError/SKIP_DIR_NAMES 等依赖迁入新模块；this.blobRoot 改显式参数；CheckpointService 保留同名委托以零行为变化。 | 中：新模块 197 行正文（含头约 210 行 ≤300）；主文件 914→717 行 ≤915 ceiling；路径越界/软链判定安全语义须基线对照（checkpoint.service.test.ts 572 行）。 | 约 +15～+25 行（模块头/import/委托签名） |
 | scripts/lib/mutations.mjs | 869 / 870 | 未登记拆分边界（需人工评估） | UNEXEC | UNEXEC | UNEXEC |
+| server/scripts/author-task.ts | 852 / 853 | 未登记拆分边界（需人工评估） | UNEXEC | UNEXEC | UNEXEC |
 
-复核：top 5 原文行数 1542 / 1010 / 936 / 914 / 869；拟拆新模块正文均 ≤300 行 = 否（含模块头/import 后仍需重跑 `node scripts/check-file-size.mjs`）；`refactorApplied=false`。
+复核：top 5 原文行数 1542 / 1010 / 914 / 869 / 852；拟拆新模块正文均 ≤300 行 = 否（含模块头/import 后仍需重跑 `node scripts/check-file-size.mjs`）；`refactorApplied=false`。
 
 ## ④ H1–H5 收敛门槛与能力账本刷新复核
 
