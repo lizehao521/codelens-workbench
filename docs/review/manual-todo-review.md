@@ -8,9 +8,9 @@
 
 | 来源 | 真实读数 |
 |---|---|
-| `docs/review/demand-snapshot.md` | 代码文件 2116 / 267670 行；gaps 18（open 5 / 停滞 1 天）；blocked 6 / deferred 44 |
+| `docs/review/demand-snapshot.md` | 代码文件 2116 / 267595 行；gaps 18（open 5 / 停滞 1 天）；blocked 6 / deferred 44 |
 | `docs/review/demand-refresh-proposal.md` | 核销候选 0 条 / 新增草案 2 条 / 账本漂移 0 天 |
-| `docs/review/h2-capability-refresh.md` | 工具 30 注册 / 路由 24/24 / 端点 94（未引用 20）/ 死导出 3+8；定向 vitest 27/27 |
+| `docs/review/h2-capability-refresh.md` | 工具 30 注册 / 路由 24/24 / 端点 94（未引用 22）/ 死导出 3+0；定向 vitest 27/27 |
 | `docs/review/code-debt-snapshot.md` | 超 300 行 89 个（baseline 94 条）/ 新增越线 0 / 最大 1332 行 |
 | `docs/review/blocked-register.md` | 8 条（blocked 6 / recovered 2）；`check-blocked-register --check` PASS |
 
@@ -61,17 +61,17 @@ CAPABILITY-LEDGER 最近扫描 2027-01-02，距 2027-01-02 漂移 **0 天**；�
 | 调度器 | timer 文件 8 | timer 文件 8 | 一致 |
 | CLI | 122 个 / 引用 46 | 127 个 / 引用 46 | CLI 数 122 → 127 (+5) |
 | 接线巡检 | 目标 534 / 仅测试 5 / 零引用 1 | 目标 543 / 仅测试 5 / 零引用 1 | 目标 534 → 543 (+9) |
-| HTTP 端点 | 引用 74/94 / 未引用 20 | 引用 74/94 / 未引用 20 | 一致 |
+| HTTP 端点 | 引用 74/94 / 未引用 20 | 引用 72/94 / 未引用 22 | 引用 74 → 72 (-2)；未引用 20 → 22 (+2) |
 | 死导出 | 扫描 1364 / 死导出 3 | 扫描 1386 / 死导出 3 | 扫描 1364 → 1386 (+22) |
 | 类方法级 | 129 方法 / 零引用 0 | 129 方法 / 零引用 0 | 一致 |
-| 客户端死导出 | 339 导出 / 零引用 8 | 350 导出 / 零引用 8 | 导出 339 → 350 (+11) |
+| 客户端死导出 | 339 导出 / 零引用 8 | 342 导出 / 零引用 0 | 导出 339 → 342 (+3)；死导出 8 → 0 (-8) |
 
 ### 4.2 H1–H5 门槛（照抄既有读数，不伪造达标）
 
 | 门 | 当前状态 | 读数/差距 | 复检命令 | 人工可确认 / 阻塞分类 |
 |---|---|---|---|---|
 | H1 | UNEXEC | 跑通 spec §12 八步命令并落读数 | `bash scripts/e2e.sh` + §12 命令序列 | 人工可立即复检（本单未执行：UNEXEC 不伪造） |
-| H2 | 未达 | `CAPABILITY-LEDGER.md` 重新扫描并核销仅库内/未引用项 | `npm run ledger:scan -- --json` | 可由人立即刷新账本（当前未达：仅库内 5 / 零引用 1 / 未引用端点 20 / 死导出 3+8；账本 2027-01-02 漂移 0 天） |
+| H2 | 未达 | `CAPABILITY-LEDGER.md` 重新扫描并核销仅库内/未引用项 | `npm run ledger:scan -- --json` | 可由人立即刷新账本（当前未达：仅库内 5 / 零引用 1 / 未引用端点 22 / 死导出 3+0；账本 2027-01-02 漂移 0 天） |
 | H3 | 未达 | `.self-upgrade/gaps.jsonl` open 项逐条核销或转 deferred | `node scripts/check-demand-necessity.mjs` | 可由人立即确认（核销候选确认 0/9 + 草案 2 条待人工落账；当前未达：open 5 / 停滞 1 天） |
 | H4 | 达标 | 轮末 12 片全量 0 failed（已达标，保持） | `node .tmp-r136/runner.cjs shards <tag> 12 3` | 保持达标（本单不重跑全量回归，沿用既有读数） |
 | H5 | UNEXEC | 判据塔覆盖率 ≥95% 可复算读数 | 覆盖率脚本（待立，当前 UNEXEC） | 受阻塞：覆盖率脚本待立，当前 UNEXEC（不伪造） |

@@ -5,13 +5,13 @@
 
 ## ① 全仓代码量对齐（来自 demand-snapshot）
 
-代码文件 2116 / **267670 行**；server/src 86435 行；测试 105297 行；测试/源码行数比 1.22。
+代码文件 2116 / **267595 行**；server/src 86435 行；测试 105297 行；测试/源码行数比 1.22。
 
 | 目录 | 文件 | 行数 | 占比 |
 |---|---:|---:|---:|
 | server/src | 603 | 86435 | 32.3% |
 | server/tests | 627 | 83619 | 31.2% |
-| client/src | 166 | 23047 | 8.6% |
+| client/src | 166 | 22972 | 8.6% |
 | server/scripts | 78 | 12593 | 4.7% |
 | client/tests | 89 | 9737 | 3.6% |
 | server/candidates | 118 | 9722 | 3.6% |
@@ -52,7 +52,6 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **89 个**（存量 baseline 94 条�
 | server/src/services/skills/skill-library.service.ts | 519 | 520 | 存量封顶 |
 | server/src/runtime.ts | 499 | 534 | 存量封顶 |
 | server/tests/lesson-budget.test.ts | 499 | 508 | 存量封顶 |
-| client/src/services/api-rsi.ts | 494 | 519 | 存量封顶 |
 | client/src/lib/rsi-rules.ts | 491 | 492 | 存量封顶 |
 | scripts/review/rules/logic-to-quality.mjs | 489 | 490 | 存量封顶 |
 | server/tests/agent-loop-e2e.test.ts | 484 | 485 | 存量封顶 |
@@ -60,6 +59,7 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **89 个**（存量 baseline 94 条�
 | server/src/services/judge/deep-assessor.ts | 480 | 481 | 存量封顶 |
 | server/src/services/rsi/rsi-bridge.service.ts | 478 | 833 | 存量封顶 |
 | server/src/services/agent/approval.service.ts | 477 | 488 | 存量封顶 |
+| client/src/services/api-rsi.ts | 474 | 519 | 存量封顶 |
 | server/tests/mcp-connector.test.ts | 474 | 475 | 存量封顶 |
 | server/src/config/env.ts | 468 | 469 | 存量封顶 |
 | server/src/services/eval/runner.ts | 450 | 451 | 存量封顶 |
@@ -110,10 +110,10 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **89 个**（存量 baseline 94 条�
 | client/tests/layout-states.test.ts | 326 | 327 | 存量封顶 |
 | server/src/tools/builtin/expression-parser.ts | 326 | 333 | 存量封顶 |
 | scripts/reanchor-baseline.mjs | 323 | 327 | 存量封顶 |
-| client/src/stores/toolCallStore.ts | 321 | 326 | 存量封顶 |
 | server/tests/output-governance.test.ts | 316 | 317 | 存量封顶 |
 | client/src/components/product/ToolCallCard.tsx | 313 | 314 | 存量封顶 |
 | server/src/services/judge/canary.ts | 312 | 313 | 存量封顶 |
+| client/src/stores/toolCallStore.ts | 308 | 326 | 存量封顶 |
 | server/tests/tool-forge.test.ts | 305 | 306 | 存量封顶 |
 
 ## ③ 收敛触发条件（只读复检）

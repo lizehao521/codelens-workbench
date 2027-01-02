@@ -346,3 +346,18 @@
 
 > A3 复核结论：未引用 20 条中 19 条为纯后端外部面（运维/RSI 后台/外部 Minis/管理面），1 条（#18 sandbox-grants decision）实为静态扫描近似的漏计、UI 经 `SandboxGrantBar.tsx` 真实调用。按 A1 同口径不以测试 import 或空壳调用凑引用；不删端点、不改 client。机器读数未引用数保持 20（静态口径不变）。
 
+## 2027-01-02 真扫刷新（R149-A4 · A1–A3 落地后追加；旧扫描段保留不改）
+
+> 机器读数：`npm run ledger:scan -- --json` 实跑（= `node scripts/review/scan-capabilities.mjs --json`，2027-01-02T03:43:12.450Z）；attribution=human。原始 JSON 存档 `.tmp-r149/ledger-scan.json`（scratch 不入库）。
+> 工具 **30** 注册 / **29** 个 `.tool.ts` 文件（未注册 0，registeredNotExported 0）；路由 **24/24** 已挂载；调度器 `setInterval` **8** 文件；CLI **127** 个（引用 46）。
+> 接线巡检 **543** 个非测试源文件：**仅库内 5、零引用 1**（与 R148-T2 名单一致）：
+> - 仅库内 5（A2 复核：测试判据支撑，归档说明，不计产品能力欠账）：`server/src/services/rsi/cross-generation-bridge.fixture.ts`、`cross-generation-stall.fixture.ts`、`cross-generation-verdict.fixture.ts`（仅被同目录 `*.test.ts` 引用，文件头已注「测试共用夹具」）；`server/src/tools/builtin/process-death-config.ts`、`process-death-verdict.ts`（仅被 `tests/self-upgrade/*.test.ts` 与 `server/candidates/process-death-verdict.guard.candidate.ts` 引用，无运行时调用方；接进 process-tree 属行为变更，另立单）。
+> - 零引用 1（A2 复核：保留）：`server/src/services/judge/phase-criteria.ts` —— 文件头明确不导出任何符号，由 `tests/phase-criteria-h5.test.ts` 读文本核验 H5 六环节清单；删则 H5 判据红。
+> HTTP 端点消费方：**94 端点 / 72 有 client 引用 / 22 未引用**（A1 删除 2 个零引用客户端包装 `getProviderCapabilities`、`refreshSessionSummary` 后，`GET /api/v1/providers/capabilities` 与 `POST /api/v1/sessions/:id/summary` 由「有包装无调用」转为未引用 +2；其余 20 条同 A3 表，均判后端外部面保留；两条新增同样判后端外部面（只读能力探测合并视图 / 规则式摘要刷新管理 API，无前端入口，不硬塞调用））。
+> 死导出巡检：扫描导出 **1386** 个 → **0 引用死导出 3 个**（全在 protected 文件 → 登记，不可改）：`server/src/services/rsi/baseline-audit.ts :: writeAuditLog`、`server/src/services/rsi/cross-generation-adversarial.ts :: RISK_LEVEL_JUSTIFICATION`、`server/src/services/rsi/generation-diff.build.ts :: SHELL_WRITE_COMMANDS`。
+> 类方法级零引用：`classMethodWiring` = `server/src/repositories` 52 文件 / 18 类 / 129 方法 → 零引用 **0**。
+> 客户端零引用导出：`clientDeadExports` = `client/src` **166** 文件 / **342** 导出 → 零引用 **0**（R148-T2 为 8；A1 已删 7 文件 8 个死导出 + 清 1 个未用类型导入，实测清零）。
+> 对照 R148-T2 读数：接线目标 534 → 543（+9）；CLI 122 → 127（+5）；死导出扫描 1364 → 1386（+22；死导出仍 3）；client 文件 149 → 166 / 导出 339 → 342 / 死导出 8 → **0**；HTTP 端点 74 引用 → 72 引用（未引用 20 → 22，原因见上）；工具 30 / 路由 24/24 / 调度器 8 / 类方法 129 零引用 0 均一致。
+> H2 判定（按真扫读数，不伪造达标）：**未达** —— 余项：死导出 3 条（全部受保护文件，不可删，保留登记）+ 仅库内 5 / 零引用 1（测试基础设施，已归档说明，机器口径未清零）+ 未引用端点 22（全部后端外部面/运维面保留，含 A1 后 +2）；客户端死导出 8 → **0** 已清零。账本漂移 0 天（读数与 2027-01-02 真扫对齐）。复检命令 `npm run ledger:scan -- --json`。
+
+
