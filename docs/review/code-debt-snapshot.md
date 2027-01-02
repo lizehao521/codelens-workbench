@@ -5,16 +5,16 @@
 
 ## ① 全仓代码量对齐（来自 demand-snapshot）
 
-代码文件 2105 / **266903 行**；server/src 86435 行；测试 105113 行；测试/源码行数比 1.22。
+代码文件 2113 / **267130 行**；server/src 86435 行；测试 105173 行；测试/源码行数比 1.22。
 
 | 目录 | 文件 | 行数 | 占比 |
 |---|---:|---:|---:|
 | server/src | 603 | 86435 | 32.4% |
 | server/tests | 626 | 83495 | 31.3% |
-| client/src | 159 | 22880 | 8.6% |
+| client/src | 166 | 23047 | 8.6% |
 | server/scripts | 78 | 12593 | 4.7% |
+| client/tests | 89 | 9737 | 3.6% |
 | server/candidates | 118 | 9722 | 3.6% |
-| client/tests | 88 | 9677 | 3.6% |
 | scripts/lib | 30 | 4297 | 1.6% |
 | scripts/review | 16 | 4067 | 1.5% |
 | docs/review | 77 | 3855 | 1.4% |
@@ -22,13 +22,12 @@
 
 ## ② 超 300 行存量清单与棘轮对照
 
-limit=300；SCAN_ROOTS 内超 300 行文件 **90 个**（存量 baseline 94 条）；**0 个新增越线**；最大单文件 1332 行。
+limit=300；SCAN_ROOTS 内超 300 行文件 **89 个**（存量 baseline 94 条）；**0 个新增越线**；最大单文件 1332 行。
 
 | 路径 | 行数 | baseline ceiling | 状态 |
 |---|---:|---:|---|
 | server/src/services/agent/agent-loop.service.ts | 1332 | 1543 | 存量封顶 |
 | server/tests/eval-suite.test.ts | 834 | 835 | 存量封顶 |
-| client/src/components/kernel/RsiDashboardModal.tsx | 764 | 765 | 存量封顶 |
 | server/scripts/self-upgrade-loop.ts | 762 | 1011 | 存量封顶 |
 | scripts/review/scan-capabilities.mjs | 753 | 754 | 存量封顶 |
 | server/src/services/tools/executor.service.ts | 753 | 754 | 存量封顶 |
