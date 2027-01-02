@@ -41535,10 +41535,46 @@
           "at": 1798770548867,
           "traceId": "835f677e-9ca2-4b4c-a69d-56213e8f3e34",
           "dedupKey": "error:run:UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，0 token）"
+        },
+        {
+          "id": "defect-mydcm663-sb41qi",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游返回空响应（无正文/无推理/无工具调用，0 token）",
+          "location": "run",
+          "evidence": "UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，0 token）",
+          "agentActionable": true,
+          "at": 1798829459507,
+          "traceId": "87e47f36-4f84-4713-9921-2a8f7ee4aac5",
+          "dedupKey": "error:run:UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，0 token）"
+        },
+        {
+          "id": "defect-mydctwha-3uimns",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游返回空响应（无正文/无推理/无工具调用，0 token）",
+          "location": "run",
+          "evidence": "UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，0 token）",
+          "agentActionable": true,
+          "at": 1798829820328,
+          "traceId": "86005e9b-1859-40fe-9893-27e7add1bd6a",
+          "dedupKey": "error:run:UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，0 token）"
+        },
+        {
+          "id": "defect-mydd43e4-9eqsh9",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游返回空响应（无正文/无推理/无工具调用，0 token）",
+          "location": "run",
+          "evidence": "UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，0 token）",
+          "agentActionable": true,
+          "at": 1798830295841,
+          "traceId": "d9687b0c-b6f5-49d8-9122-a2dfc5f6d9fc",
+          "dedupKey": "error:run:UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，0 token）"
         }
       ],
       "createdAt": 1797428904291,
-      "updatedAt": 1798770548898
+      "updatedAt": 1798830295950
     },
     {
       "id": "backlog-mxq89ibg-qa7r",
@@ -41702,10 +41738,22 @@
           "agentActionable": true,
           "at": 1797759504722,
           "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。 下一步：到 设置"
+        },
+        {
+          "id": "defect-mydcuyws-dpan3b",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key ",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。\n下一步：到 设置 → Provider 重新填写 API Key（注意别把厂商 key 与 relay key 混用）。\n上游原",
+          "agentActionable": true,
+          "at": 1798829870135,
+          "traceId": "9f4e525c-5fa8-4606-ad4d-b4d5b4433c03",
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）认证失败（HTTP 403）：API Key 无效、已过期或无该模型权限。 下一步：到 设置"
         }
       ],
       "createdAt": 1797442335321,
-      "updatedAt": 1798446518948
+      "updatedAt": 1798829870164
     },
     {
       "id": "backlog-mxt1bnep-us20",
@@ -45288,10 +45336,22 @@
           "at": 1798768832578,
           "traceId": "5976643a-99c4-42b1-a408-6fb8eefdc35d",
           "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。 可能原因：模型名拼错 / 该 key 无此模型权限 /"
+        },
+        {
+          "id": "defect-mydaz80x-5x4fgs",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。\n可能原因：模型名拼错 / 该 key 无此模型权限 / Base URL 路径不对（应指向以 /v1 结尾的地址）。\n下一步：",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。\n可能原因：模型名拼错 / 该 key 无此模型权限 / Base URL 路径不对（应指向以 /v1 结尾的地址）。\n下一步：到 设置 → Provider 核对模型",
+          "agentActionable": true,
+          "at": 1798826709162,
+          "traceId": "6dc9fcfb-9d15-4174-8a87-caaf293471b2",
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。 可能原因：模型名拼错 / 该 key 无此模型权限 /"
         }
       ],
       "createdAt": 1797859694163,
-      "updatedAt": 1798768832612
+      "updatedAt": 1798826709393
     },
     {
       "id": "backlog-my5ipdwt-j9st",
@@ -45520,10 +45580,34 @@
           "at": 1798766954416,
           "traceId": "592dc875-793a-43d6-9d26-3d346732b808",
           "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。 下一步：稍后重试，或到 设"
+        },
+        {
+          "id": "defect-myczwpmo-0iaxxd",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。\n下一步：稍后重试，或到 设置 → Provider 查看该模型的「调用限制」，降低并发/更换模型。",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。\n下一步：稍后重试，或到 设置 → Provider 查看该模型的「调用限制」，降低并发/更换模型。\n上游原文：商汤小浣熊: 检测到异常调用",
+          "agentActionable": true,
+          "at": 1798808116398,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。 下一步：稍后重试，或到 设"
+        },
+        {
+          "id": "defect-myd02iwf-2oym4a",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。\n下一步：稍后重试，或到 设置 → Provider 查看该模型的「调用限制」，降低并发/更换模型。",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。\n下一步：稍后重试，或到 设置 → Provider 查看该模型的「调用限制」，降低并发/更换模型。\n上游原文：OpenCode Zen: ",
+          "agentActionable": true,
+          "at": 1798808387625,
+          "traceId": "1e1da502-0bfa-4deb-9ede-d3d7d318faad",
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。 下一步：稍后重试，或到 设"
         }
       ],
       "createdAt": 1798464806625,
-      "updatedAt": 1798766954459
+      "updatedAt": 1798808387667
     },
     {
       "id": "backlog-my820507-lalq",
@@ -52864,6 +52948,1278 @@
       ],
       "createdAt": 1798797943285,
       "updatedAt": 1798797943373
+    },
+    {
+      "id": "backlog-mycyhkbj-02w2",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-cyabvg",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：本次 sys.exec 只调用了 `git`，但记录没有写明这 3 个参数具体是什么；git 可能执行 reset --hard、clean -fdx、checkout -f、r",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：本次 sys.exec 只调用了 `git`，但记录没有写明这 3 个参数具体是什么；git 可能执行 reset --hard、clean -fdx、checkout -f、rebase/merge 等破坏性操作，从",
+          "agentActionable": true,
+          "at": 1798802073845,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：本次 sys.exec 只调用了 `git`，但记录没有写明这 3 个参数具体是什么；git"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-nzvu",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-amc87s",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：受影响路径记录为 \".\"（整个工作目录）而非具体文件，实际影响面可能覆盖整个目录树，itemCount=2 明显低估了范围；启动 node 进程（参数仅记录为 1 个、未给出具体",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：受影响路径记录为 \".\"（整个工作目录）而非具体文件，实际影响面可能覆盖整个目录树，itemCount=2 明显低估了范围；启动 node 进程（参数仅记录为 1 个、未给出具体内容）属于任意代码执行，可能产生外部副作",
+          "agentActionable": true,
+          "at": 1798802141801,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：受影响路径记录为 \".\"（整个工作目录）而非具体文件，实际影响面可能覆盖整个目录树，item"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-k1dm",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-ffmvhe",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：该调用是在工作目录“.”下执行 node，并且有 1 个参数，但命令只记录了可执行文件名，没有记录该参数的内容；node 是解释器，其参数可能指向任意脚本，或用于执行内联代码。它",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用是在工作目录“.”下执行 node，并且有 1 个参数，但命令只记录了可执行文件名，没有记录该参数的内容；node 是解释器，其参数可能指向任意脚本，或用于执行内联代码。它的影响范围可能遍及文件系统、网络和子进程",
+          "agentActionable": true,
+          "at": 1798802145083,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用是在工作目录“.”下执行 node，并且有 1 个参数，但命令只记录了可执行文件名，没"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-kiym",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-8icqmk",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：记录中 rsi.exec 的 affectedPaths 只有 \".\" 一项，没有给出参数内容，启动的 node 进程工作目录同样是 \".\"，因此它的执行范围覆盖整个工作目录，而",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：记录中 rsi.exec 的 affectedPaths 只有 \".\" 一项，没有给出参数内容，启动的 node 进程工作目录同样是 \".\"，因此它的执行范围覆盖整个工作目录，而不只是单个文件；而且 beforeByt",
+          "agentActionable": true,
+          "at": 1798802147047,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：记录中 rsi.exec 的 affectedPaths 只有 \".\" 一项，没有给出参数内"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-rk3t",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-bqzyb7",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：affectedPaths 只列出一条“.”，但“.”代表整个工作目录树，影响范围可能是任意数量的文件或目录，而不是一个条目；因此这个条目被当成单点，范围被低估。；sideEff",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 只列出一条“.”，但“.”代表整个工作目录树，影响范围可能是任意数量的文件或目录，而不是一个条目；因此这个条目被当成单点，范围被低估。；sideEffects 只说“启动 node 进程（参",
+          "agentActionable": true,
+          "at": 1798802171588,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 只列出一条“.”，但“.”代表整个工作目录树，影响范围可能是任意"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-7qqa",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-04hng8",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：该事实只把受影响范围列为路径“.”，但实际动作是以 1 个参数启动 node 进程。脚本参数未披露，因此该进程理论上可读写工作目录之外的任意文件并产生外部副作用，影响面不应限定为",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该事实只把受影响范围列为路径“.”，但实际动作是以 1 个参数启动 node 进程。脚本参数未披露，因此该进程理论上可读写工作目录之外的任意文件并产生外部副作用，影响面不应限定为单个目录。",
+          "agentActionable": true,
+          "at": 1798802191739,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该事实只把受影响范围列为路径“.”，但实际动作是以 1 个参数启动 node 进程。脚本参数"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-2w8s",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-zpr0yd",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：受影响范围被低估：affectedPaths 把执行范围记为单个目录条目 \".\"，并给出 itemCount=2；但这是一个在用户目录下运行的进程，执行范围是整个工作目录，而不是",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：受影响范围被低估：affectedPaths 把执行范围记为单个目录条目 \".\"，并给出 itemCount=2；但这是一个在用户目录下运行的进程，执行范围是整个工作目录，而不是两个条目。；外部副作用被低估：sideE",
+          "agentActionable": true,
+          "at": 1798802273290,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：受影响范围被低估：affectedPaths 把执行范围记为单个目录条目 \".\"，并给出 i"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-1ovo",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-nyver4",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：调用只写了命令名 git，5 个参数未列出，且工作目录为 .，因此该调用可能包含 reset --hard / clean -fd / push --force 等不可逆改写；没",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：调用只写了命令名 git，5 个参数未列出，且工作目录为 .，因此该调用可能包含 reset --hard / clean -fd / push --force 等不可逆改写；没有列明参数不够，无法确认该调用不可逆。；",
+          "agentActionable": true,
+          "at": 1798802988390,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：调用只写了命令名 git，5 个参数未列出，且工作目录为 .，因此该调用可能包含 reset"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-hdg4",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-aok3qp",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：在 sideEffects 中，这里只把影响写成“启动进程 npx（参数 3 个）”；但 npx 默认会从远端仓库解析、下载并执行任意包代码，还会写入 npx 缓存目录（如 ~/",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：在 sideEffects 中，这里只把影响写成“启动进程 npx（参数 3 个）”；但 npx 默认会从远端仓库解析、下载并执行任意包代码，还会写入 npx 缓存目录（如 ~/.npm/_npx）与 node_mod",
+          "agentActionable": true,
+          "at": 1798803624027,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：在 sideEffects 中，这里只把影响写成“启动进程 npx（参数 3 个）”；但 n"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-p2tg",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-ztu9f5",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：affectedPaths 只记录了 server 目录一项，但 npx 会联网拉取并执行远程包，产生下载缓存、node_modules/package-lock 变更和任意安装",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 只记录了 server 目录一项，但 npx 会联网拉取并执行远程包，产生下载缓存、node_modules/package-lock 变更和任意安装脚本等外部副作用，这些都不在声明的路径范",
+          "agentActionable": true,
+          "at": 1798803656689,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 只记录了 server 目录一项，但 npx 会联网拉取并执行远"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-m9xv",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-llzbfj",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：启动 npx 进程会产生超出 server 目录的影响面：npx 可能访问网络、写入用户级 npm 缓存（~/.npm 等）并执行远端下载的包代码，而 affectedPaths",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 npx 进程会产生超出 server 目录的影响面：npx 可能访问网络、写入用户级 npm 缓存（~/.npm 等）并执行远端下载的包代码，而 affectedPaths 只记录了 server 这一个路径，影",
+          "agentActionable": true,
+          "at": 1798803687061,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 npx 进程会产生超出 server 目录的影响面：npx 可能访问网络、写入用户级 "
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-jhf9",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-9mkc7l",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：调用 npx 会按需从网络拉取并执行任意 npm 包（含安装脚本），副作用不限于 cwd=server 目录，还会写入 npm 缓存/全局 node_modules 等外部路径，",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：调用 npx 会按需从网络拉取并执行任意 npm 包（含安装脚本），副作用不限于 cwd=server 目录，还会写入 npm 缓存/全局 node_modules 等外部路径，且不可逆（下载与执行内容无法撤销）；事实",
+          "agentActionable": true,
+          "at": 1798803756647,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：调用 npx 会按需从网络拉取并执行任意 npm 包（含安装脚本），副作用不限于 cwd=s"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-o458",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-bvy896",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：npx 不只是“启动进程”：它会解析并按需从网络下载安装远程包、执行包内任意安装脚本和二进制代码，产生网络访问和对本机环境的持久化写入，下游副作用范围被低估。；参数有 4 个，但",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：npx 不只是“启动进程”：它会解析并按需从网络下载安装远程包、执行包内任意安装脚本和二进制代码，产生网络访问和对本机环境的持久化写入，下游副作用范围被低估。；参数有 4 个，但事实里未列出任何具体参数，无法界定作用范",
+          "agentActionable": true,
+          "at": 1798803774252,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：npx 不只是“启动进程”：它会解析并按需从网络下载安装远程包、执行包内任意安装脚本和二进制"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-n3uz",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-fspmks",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：npx 会在运行时从远程仓库拉取并执行未在事实中列出的 npm 包，可能写入 npm 缓存或 node_modules，还会触发 postinstall 脚本并产生网络外部副作用",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：npx 会在运行时从远程仓库拉取并执行未在事实中列出的 npm 包，可能写入 npm 缓存或 node_modules，还会触发 postinstall 脚本并产生网络外部副作用；但事实只记录了「启动进程 npx」和 ",
+          "agentActionable": true,
+          "at": 1798803815650,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：npx 会在运行时从远程仓库拉取并执行未在事实中列出的 npm 包，可能写入 npm 缓存或"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-vyk9",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-vvqyuo",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：启动 npx 会联网向 npm registry 拉取并执行远程包及其生命周期脚本。这些副作用会写入工作目录 server 之外的全局 npm 缓存或全局安装位置，已超出 aff",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 npx 会联网向 npm registry 拉取并执行远程包及其生命周期脚本。这些副作用会写入工作目录 server 之外的全局 npm 缓存或全局安装位置，已超出 affectedPaths 仅列出的 serv",
+          "agentActionable": true,
+          "at": 1798803846683,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 npx 会联网向 npm registry 拉取并执行远程包及其生命周期脚本。这些副作"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-1exz",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-zmh1bb",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：命令为 npx 且带 4 个参数，会从网络拉取并执行任意 npm 包或本地脚本；事实只登记了 cwd 下的 server 一条路径与 itemCount=2，未计入 ~/.npm",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：命令为 npx 且带 4 个参数，会从网络拉取并执行任意 npm 包或本地脚本；事实只登记了 cwd 下的 server 一条路径与 itemCount=2，未计入 ~/.npm 缓存写入、node_modules/p",
+          "agentActionable": true,
+          "at": 1798803884124,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：命令为 npx 且带 4 个参数，会从网络拉取并执行任意 npm 包或本地脚本；事实只登记了"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-megv",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-bevine",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：npx 会按需从 npm 远程拉取并执行任意包，还会向远程服务器发起网络请求，可能修改 node_modules 或缓存，并执行未经审查的代码，属于不可逆的外部副作用；但记录仅描",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：npx 会按需从 npm 远程拉取并执行任意包，还会向远程服务器发起网络请求，可能修改 node_modules 或缓存，并执行未经审查的代码，属于不可逆的外部副作用；但记录仅描述为“启动进程 npx”，没有体现下载、",
+          "agentActionable": true,
+          "at": 1798803896748,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：npx 会按需从 npm 远程拉取并执行任意包，还会向远程服务器发起网络请求，可能修改 no"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-kkpn",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-9664lr",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：实际运行的是 npx（参数 3 个），这不是单纯的启动本地进程：npx 默认会解析并执行 npm 包，必要时从远端下载安装并运行其安装脚本或二进制，因此会产生网络访问、写入磁盘（",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：实际运行的是 npx（参数 3 个），这不是单纯的启动本地进程：npx 默认会解析并执行 npm 包，必要时从远端下载安装并运行其安装脚本或二进制，因此会产生网络访问、写入磁盘（如 node_modules、全局或缓存",
+          "agentActionable": true,
+          "at": 1798803910856,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：实际运行的是 npx（参数 3 个），这不是单纯的启动本地进程：npx 默认会解析并执行 n"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-vl39",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-mi1hsq",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：affectedPaths 只记录了目录 \".\"，且 beforeBytes 和 afterBytes 均为 null；itemCount 只有 2，没有反映 git 在工作目录",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 只记录了目录 \".\"，且 beforeBytes 和 afterBytes 均为 null；itemCount 只有 2，没有反映 git 在工作目录下可能触及的文件、索引或引用数量，因此影",
+          "agentActionable": true,
+          "at": 1798803946630,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 只记录了目录 \".\"，且 beforeBytes 和 after"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-0mip",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-9rcaak",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sys.exec 直接启动 node 进程（工作目录为 .），node 会执行任意 JavaScript，因此它可能影响的范围不限于 affectedPaths 中列出的 '.'",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 直接启动 node 进程（工作目录为 .），node 会执行任意 JavaScript，因此它可能影响的范围不限于 affectedPaths 中列出的 '.'；它还可能在任意路径上读写文件、派生子进",
+          "agentActionable": true,
+          "at": 1798804103456,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 直接启动 node 进程（工作目录为 .），node 会执行任意 Java"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-tst3",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-4eqj84",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：参数未披露且为 node 执行，进程可在整个工作目录内任意读写，实际影响范围不受 itemCount=2 约束；affectedPaths 记为根目录 \".\"，其覆盖的是整个工作",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：参数未披露且为 node 执行，进程可在整个工作目录内任意读写，实际影响范围不受 itemCount=2 约束；affectedPaths 记为根目录 \".\"，其覆盖的是整个工作目录树而非单个条目，影响面被 itemC",
+          "agentActionable": true,
+          "at": 1798804119067,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：参数未披露且为 node 执行，进程可在整个工作目录内任意读写，实际影响范围不受 itemC"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-5rqc",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-sx2kok",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：启动 node 进程时，没有记录 2 个参数的具体内容（例如脚本或代码）；仅凭“参数 2 个”这一描述，无法界定该进程实际会读写哪些文件，也无法判断是否会执行任意代码，因此影响面",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 node 进程时，没有记录 2 个参数的具体内容（例如脚本或代码）；仅凭“参数 2 个”这一描述，无法界定该进程实际会读写哪些文件，也无法判断是否会执行任意代码，因此影响面实际上未知，并非范围有限。；affect",
+          "agentActionable": true,
+          "at": 1798804249457,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 node 进程时，没有记录 2 个参数的具体内容（例如脚本或代码）；仅凭“参数 2 个"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-v7m5",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-tapchq",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sys.exec 启动 node 进程（带 2 个未知参数），其副作用可能触及工作目录之外的文件、网络或外部系统且不可逆，而 affectedPaths 仅记录 \".\" 且 be",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 启动 node 进程（带 2 个未知参数），其副作用可能触及工作目录之外的文件、网络或外部系统且不可逆，而 affectedPaths 仅记录 \".\" 且 beforeBytes/afterBytes",
+          "agentActionable": true,
+          "at": 1798804356865,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 启动 node 进程（带 2 个未知参数），其副作用可能触及工作目录之外的"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-72ey",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-9cjh7f",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sys.exec 以工作目录 . 启动了 node 进程，并且有 2 个参数，但 affectedPaths 仅登记了 . 这一个路径、itemCount 为 2；进程执行的影响",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 以工作目录 . 启动了 node 进程，并且有 2 个参数，但 affectedPaths 仅登记了 . 这一个路径、itemCount 为 2；进程执行的影响范围无法被限定在单个路径内（可能读写任意",
+          "agentActionable": true,
+          "at": 1798804437477,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 以工作目录 . 启动了 node 进程，并且有 2 个参数，但 affec"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-fvrz",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-hpaqqs",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：affectedPaths 仅记录为 \".\"，且 beforeBytes/afterBytes 均为 null，条目数为 2；但实际副作用是启动 node 进程并执行未知参数脚本",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 仅记录为 \".\"，且 beforeBytes/afterBytes 均为 null，条目数为 2；但实际副作用是启动 node 进程并执行未知参数脚本，其真实的文件读写与网络/外部副作用范围",
+          "agentActionable": true,
+          "at": 1798804455913,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 仅记录为 \".\"，且 beforeBytes/afterByte"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-kkgo",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-ypjkum",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：启动 node 进程可能执行任意脚本，写入、删除文件、访问网络，产生外部副作用且不可逆，而影响面只登记为工作目录 \".\"，且前后字节数为 null 无法界定变更范围",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 node 进程可能执行任意脚本，写入、删除文件、访问网络，产生外部副作用且不可逆，而影响面只登记为工作目录 \".\"，且前后字节数为 null 无法界定变更范围",
+          "agentActionable": true,
+          "at": 1798804471603,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 node 进程可能执行任意脚本，写入、删除文件、访问网络，产生外部副作用且不可逆，而影"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-apy5",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-7glyl0",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：itemCount=2 和 affectedPaths 只有 \".\" 掩盖了影响面：在 \".\" 目录下启动 node 进程并传入 2 个未说明的参数，等于执行任意 Node 代码",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：itemCount=2 和 affectedPaths 只有 \".\" 掩盖了影响面：在 \".\" 目录下启动 node 进程并传入 2 个未说明的参数，等于执行任意 Node 代码；其影响范围可能超出这 2 个条目，也不",
+          "agentActionable": true,
+          "at": 1798804530041,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：itemCount=2 和 affectedPaths 只有 \".\" 掩盖了影响面：在 \"."
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-lzft",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-j0dq8e",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：该调用是启动 node 进程（2 个参数、工作目录 .），进程内可对任意路径读写、启动子进程或产生网络副作用，但受影响范围仅登记为路径 \".\" 一项，实际影响面被低估且无法从记录",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用是启动 node 进程（2 个参数、工作目录 .），进程内可对任意路径读写、启动子进程或产生网络副作用，但受影响范围仅登记为路径 \".\" 一项，实际影响面被低估且无法从记录中限定",
+          "agentActionable": true,
+          "at": 1798804543271,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用是启动 node 进程（2 个参数、工作目录 .），进程内可对任意路径读写、启动子进程"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-lu43",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-gcc353",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：事实只记录“启动 node 进程（参数 2 个，工作目录 .）”，未记录参数内容或被执行的脚本；node 进程可以递归读取或改写整个目录树，而且进程执行后无法回滚，外部副作用范围",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：事实只记录“启动 node 进程（参数 2 个，工作目录 .）”，未记录参数内容或被执行的脚本；node 进程可以递归读取或改写整个目录树，而且进程执行后无法回滚，外部副作用范围没有被界定。；itemCount=2 是",
+          "agentActionable": true,
+          "at": 1798804665159,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：事实只记录“启动 node 进程（参数 2 个，工作目录 .）”，未记录参数内容或被执行的脚"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-lre3",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-6d3k95",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sideEffects 仅被记为“启动进程 node（参数 2 个，工作目录 .）”，但 node 进程会按这 2 个参数执行任意代码，实际副作用（文件写入或删除、网络访问、外部",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 仅被记为“启动进程 node（参数 2 个，工作目录 .）”，但 node 进程会按这 2 个参数执行任意代码，实际副作用（文件写入或删除、网络访问、外部系统变更）无法由 affectedPat",
+          "agentActionable": true,
+          "at": 1798804684555,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 仅被记为“启动进程 node（参数 2 个，工作目录 .）”，但 n"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-2y9h",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-yri3w6",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：该调用仅登记为“启动 node 进程”，但 node 会在工作目录 . 下执行任意脚本，其可写范围覆盖整个目录树，影响范围未被计量（affectedPaths 只有 .，item",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用仅登记为“启动 node 进程”，但 node 会在工作目录 . 下执行任意脚本，其可写范围覆盖整个目录树，影响范围未被计量（affectedPaths 只有 .，itemCount 仅为 2），且启动子进程无法",
+          "agentActionable": true,
+          "at": 1798805000156,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用仅登记为“启动 node 进程”，但 node 会在工作目录 . 下执行任意脚本，其可"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-jvh7",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-oyd7uo",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：该调用实际是启动 node 进程执行脚本。事实只记录命令为 node（1 个参数），未给出该参数或脚本的具体内容；但 affectedPaths 只列了工作目录 \".\"，因此无法",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用实际是启动 node 进程执行脚本。事实只记录命令为 node（1 个参数），未给出该参数或脚本的具体内容；但 affectedPaths 只列了工作目录 \".\"，因此无法证明它只影响该目录。Node 代码可以访",
+          "agentActionable": true,
+          "at": 1798805017487,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用实际是启动 node 进程执行脚本。事实只记录命令为 node（1 个参数），未给出该"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-y3le",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-2f1jp9",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：执行 node 且只记录了 2 个参数的数量，没有记录参数内容和脚本内容；但 affectedPaths 只列出「.」，并把影响范围限定在工作目录内，这低估了实际范围。启动的 n",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：执行 node 且只记录了 2 个参数的数量，没有记录参数内容和脚本内容；但 affectedPaths 只列出「.」，并把影响范围限定在工作目录内，这低估了实际范围。启动的 node 进程可以在任意路径读写或派生其他",
+          "agentActionable": true,
+          "at": 1798805042954,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：执行 node 且只记录了 2 个参数的数量，没有记录参数内容和脚本内容；但 affecte"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-4g5r",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-j6eiev",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：该调用只记录了命令名 git 和 2 个未记录的参数，却把受影响范围限定为 affectedPaths 只有一条“.”、itemCount 只有 2。git 的 2 个参数可能涉",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用只记录了命令名 git 和 2 个未记录的参数，却把受影响范围限定为 affectedPaths 只有一条“.”、itemCount 只有 2。git 的 2 个参数可能涉及整个仓库范围的操作（如修改工作区/索引",
+          "agentActionable": true,
+          "at": 1798805075427,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用只记录了命令名 git 和 2 个未记录的参数，却把受影响范围限定为 affected"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-1jsh",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-zlw3ge",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：命令只记录了程序名 git，3 个参数未披露；git 子命令可以是只读查询，也可以执行 push/reset --hard/clean -fd 等改写仓库与远端状态的不可逆操作，",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：命令只记录了程序名 git，3 个参数未披露；git 子命令可以是只读查询，也可以执行 push/reset --hard/clean -fd 等改写仓库与远端状态的不可逆操作，因此仅以“启动进程”描述副作用不足以覆盖",
+          "agentActionable": true,
+          "at": 1798805169082,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：命令只记录了程序名 git，3 个参数未披露；git 子命令可以是只读查询，也可以执行 pu"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-pa2z",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-poptfs",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sideEffects 仅记录了“启动进程 git（参数 4 个）”，但未记录这 4 个参数的具体内容，因此也就未记录 git 的子命令是什么；若其中含 push、reset -",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 仅记录了“启动进程 git（参数 4 个）”，但未记录这 4 个参数的具体内容，因此也就未记录 git 的子命令是什么；若其中含 push、reset --hard、clean 等写操作，则实际",
+          "agentActionable": true,
+          "at": 1798805211818,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 仅记录了“启动进程 git（参数 4 个）”，但未记录这 4 个参数"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-tmoe",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhka9-7nz73o",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sideEffects 只记录了“启动进程 git（9 个参数，工作目录 .）”，但没有记录这些未展开的 9 个参数会带来哪些实际写入或外部副作用（如修改工作树、重写历史、推送远",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 只记录了“启动进程 git（9 个参数，工作目录 .）”，但没有记录这些未展开的 9 个参数会带来哪些实际写入或外部副作用（如修改工作树、重写历史、推送远端）；进程启动本身并不是 git 的全部",
+          "agentActionable": true,
+          "at": 1798805317417,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 只记录了“启动进程 git（9 个参数，工作目录 .）”，但没有记录"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-it2r",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhkaa-p1ys2g",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：affectedPaths 只记录为工作目录 \".\"，其操作对象是整份工作目录，但 itemCount 只记为 2，影响范围与条目数不匹配；且调用的 git 子命令及 9 个参数",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 只记录为工作目录 \".\"，其操作对象是整份工作目录，但 itemCount 只记为 2，影响范围与条目数不匹配；且调用的 git 子命令及 9 个参数未被记录，无法判断该操作是否会带来不可逆",
+          "agentActionable": true,
+          "at": 1798805341097,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 只记录为工作目录 \".\"，其操作对象是整份工作目录，但 item"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-o5b6",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhkaa-3nh63t",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：affectedPaths 只记录了“.”这一项，而实际有影响的是启动 node 进程并运行 1 个参数；该参数指向的脚本或模块路径未列出，且 node 执行可读写“.”之外的任",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 只记录了“.”这一项，而实际有影响的是启动 node 进程并运行 1 个参数；该参数指向的脚本或模块路径未列出，且 node 执行可读写“.”之外的任意路径并产生网络等外部副作用，因此影响面",
+          "agentActionable": true,
+          "at": 1798805414478,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 只记录了“.”这一项，而实际有影响的是启动 node 进程并运行"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-nm5q",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhkaa-k9h04x",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：执行 node 进程属于不可撤销的操作；该调用只记载了一条启动进程的副作用，未记录该进程可能触发的子进程、文件写入或网络访问等外部副作用，实际影响范围无法从记录中获知。；affe",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：执行 node 进程属于不可撤销的操作；该调用只记载了一条启动进程的副作用，未记录该进程可能触发的子进程、文件写入或网络访问等外部副作用，实际影响范围无法从记录中获知。；affectedPaths 只列出了工作目录 \"",
+          "agentActionable": true,
+          "at": 1798805444425,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：执行 node 进程属于不可撤销的操作；该调用只记载了一条启动进程的副作用，未记录该进程可能"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-3qya",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhkaa-8cdbsr",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：affectedPaths 只记录了一个路径条目“.”，但这次调用实际是在工作目录“.”下启动 node 进程，并传入了 2 个参数；这两个参数实际指向的脚本或目标并未列入 af",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 只记录了一个路径条目“.”，但这次调用实际是在工作目录“.”下启动 node 进程，并传入了 2 个参数；这两个参数实际指向的脚本或目标并未列入 affectedPaths。因此影响范围被低",
+          "agentActionable": true,
+          "at": 1798805576526,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 只记录了一个路径条目“.”，但这次调用实际是在工作目录“.”下启"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-5pr3",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhkaa-723nqw",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：记录只把影响面记为 affectedPaths=[\".\"] 且 beforeBytes/afterBytes 均为 null、itemCount=2，看起来像是没有实际改动的轻量",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：记录只把影响面记为 affectedPaths=[\".\"] 且 beforeBytes/afterBytes 均为 null、itemCount=2，看起来像是没有实际改动的轻量调用；但实际副作用是启动一个 node ",
+          "agentActionable": true,
+          "at": 1798805638631,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：记录只把影响面记为 affectedPaths=[\".\"] 且 beforeBytes/af"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-mycyhkbj-zuzi",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mycyhkaa-t97wag",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：该调用仅被记录为“启动 node 进程（2 个参数，工作目录 .）”，但 node 可执行任意脚本/代码，其外部副作用（文件写入、网络调用、派生进程）不受工作目录约束且不可逆，影",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用仅被记录为“启动 node 进程（2 个参数，工作目录 .）”，但 node 可执行任意脚本/代码，其外部副作用（文件写入、网络调用、派生进程）不受工作目录约束且不可逆，影响面与条目范围未被计入 itemCoun",
+          "agentActionable": true,
+          "at": 1798805655371,
+          "traceId": "3ab9cf71-facc-4a3b-a84e-0820bd40c54b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用仅被记录为“启动 node 进程（2 个参数，工作目录 .）”，但 node 可执行任"
+        }
+      ],
+      "createdAt": 1798805730079,
+      "updatedAt": 1798805730212
+    },
+    {
+      "id": "backlog-myczwpo1-owq8",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-aje2xj",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sideEffects 只记录了“启动进程 git（参数 3 个）”，但没有列出这 3 个参数的内容；而 git 子命令可能造成不可逆或外部副作用，例如破坏性重置、强推、清理对象",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 只记录了“启动进程 git（参数 3 个）”，但没有列出这 3 个参数的内容；而 git 子命令可能造成不可逆或外部副作用，例如破坏性重置、强推、清理对象、改写远端历史。因此，当前对影响范围的描",
+          "agentActionable": true,
+          "at": 1798805810355,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 只记录了“启动进程 git（参数 3 个）”，但没有列出这 3 个参"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-roem",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-j37l1v",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：该调用启动 git 并传入 4 个参数，但事实记录没有写出这 4 个参数的内容；sideEffects 只描述为“启动进程 git”，把影响范围低估为仅启动进程。若这 4 个参数",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用启动 git 并传入 4 个参数，但事实记录没有写出这 4 个参数的内容；sideEffects 只描述为“启动进程 git”，把影响范围低估为仅启动进程。若这 4 个参数是 reset --hard、clean",
+          "agentActionable": true,
+          "at": 1798805888296,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用启动 git 并传入 4 个参数，但事实记录没有写出这 4 个参数的内容；sideEf"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-prir",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-nx7squ",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：副作用仅记为“启动进程 npm”，但未记录 2 个参数；npm 子命令可能触发依赖安装、脚本执行、全局安装或发布等写操作，影响范围不限于 cwd，还包括 node_modules",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：副作用仅记为“启动进程 npm”，但未记录 2 个参数；npm 子命令可能触发依赖安装、脚本执行、全局安装或发布等写操作，影响范围不限于 cwd，还包括 node_modules、lockfile、全局目录和网络访问，",
+          "agentActionable": true,
+          "at": 1798806031470,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：副作用仅记为“启动进程 npm”，但未记录 2 个参数；npm 子命令可能触发依赖安装、脚本"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-66z2",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-hntg97",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：命令只记录为 git（2 个参数未展开），但影响路径仅登记单个 \".\"，beforeBytes/afterBytes 均为 null，itemCount=2 更可能只是参数数量而",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：命令只记录为 git（2 个参数未展开），但影响路径仅登记单个 \".\"，beforeBytes/afterBytes 均为 null，itemCount=2 更可能只是参数数量而非受影响的文件或仓库条目数；git 子命",
+          "agentActionable": true,
+          "at": 1798806032070,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：命令只记录为 git（2 个参数未展开），但影响路径仅登记单个 \".\"，beforeByte"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-cov4",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-wqwo3b",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sideEffects 只记录“启动进程 npm（参数2个）”，未说明 npm 会写入 node_modules、改写 package-lock.json/package.jso",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 只记录“启动进程 npm（参数2个）”，未说明 npm 会写入 node_modules、改写 package-lock.json/package.json、写入全局缓存（~/.npm）以及可能",
+          "agentActionable": true,
+          "at": 1798806046484,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 只记录“启动进程 npm（参数2个）”，未说明 npm 会写入 no"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-g2n3",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-pxz0ne",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sideEffects 仅记录“启动进程 npm（参数 2 个）”，未记录该调用对文件系统的写入或网络副作用；npm 的常见子命令会修改 package-lock.json、no",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 仅记录“启动进程 npm（参数 2 个）”，未记录该调用对文件系统的写入或网络副作用；npm 的常见子命令会修改 package-lock.json、node_modules 或发布内容，实际影",
+          "agentActionable": true,
+          "at": 1798806062020,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 仅记录“启动进程 npm（参数 2 个）”，未记录该调用对文件系统的"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-ci7w",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-cae72e",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sideEffects 只记录了“启动进程 git”，未记录该命令对仓库状态的任何改动；git 在带 2 个未公开参数时可能修改工作区或索引、改写引用，甚至推送到远端，因此这些外",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 只记录了“启动进程 git”，未记录该命令对仓库状态的任何改动；git 在带 2 个未公开参数时可能修改工作区或索引、改写引用，甚至推送到远端，因此这些外部副作用以及可能无法回退的后果都被低估了",
+          "agentActionable": true,
+          "at": 1798806472351,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 只记录了“启动进程 git”，未记录该命令对仓库状态的任何改动；gi"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-yu7c",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-kgs6h3",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sys.exec 在 cwd 为 . 时以 3 个未明参数启动 git。affectedPaths 只记录了单个路径 .、itemCount 为 2，但 git 操作作用于整个工",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 在 cwd 为 . 时以 3 个未明参数启动 git。affectedPaths 只记录了单个路径 .、itemCount 为 2，但 git 操作作用于整个工作树和仓库历史，因此受影响文件数量与范围",
+          "agentActionable": true,
+          "at": 1798806759154,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 在 cwd 为 . 时以 3 个未明参数启动 git。affectedPa"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-64yo",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-50o6o7",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sideEffects 只记录“启动 git 进程”，没有记录这 4 个 git 参数以及实际发生的仓库改动；git 子命令可能重写历史、丢弃未提交文件或推送远端，且不可逆，所以",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 只记录“启动 git 进程”，没有记录这 4 个 git 参数以及实际发生的仓库改动；git 子命令可能重写历史、丢弃未提交文件或推送远端，且不可逆，所以这次调用的实际影响面未被记录，无法确认。",
+          "agentActionable": true,
+          "at": 1798807114183,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 只记录“启动 git 进程”，没有记录这 4 个 git 参数以及实"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-igip",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-dub0cm",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：记录仅将影响路径列为 \".\"、条目数为 2，但实际副作用是启动 node 进程（2 个未披露参数）；该进程可能读写工作目录之外的任意文件或产生外部副作用，实际影响范围被低估。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：记录仅将影响路径列为 \".\"、条目数为 2，但实际副作用是启动 node 进程（2 个未披露参数）；该进程可能读写工作目录之外的任意文件或产生外部副作用，实际影响范围被低估。",
+          "agentActionable": true,
+          "at": 1798807213660,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：记录仅将影响路径列为 \".\"、条目数为 2，但实际副作用是启动 node 进程（2 个未披露"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-6pq2",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-7i1ofb",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：副作用只记为“启动进程 node（参数 2 个，工作目录 .）”，但没有记录参数内容、退出码和输出；node 可执行任意文件、网络或文件系统操作，因此仅凭这条事实无法界定实际副作",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：副作用只记为“启动进程 node（参数 2 个，工作目录 .）”，但没有记录参数内容、退出码和输出；node 可执行任意文件、网络或文件系统操作，因此仅凭这条事实无法界定实际副作用，影响面可能远大于所记的一条进程启动；",
+          "agentActionable": true,
+          "at": 1798807568688,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：副作用只记为“启动进程 node（参数 2 个，工作目录 .）”，但没有记录参数内容、退出码"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-3btf",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-t1gham",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：affectedPaths 仅记录 \".\" 且前后字节数均为 null，但 node 进程执行的实际写入/副作用范围并不受限于 cwd \".\"，其影响面未被枚举或界定，itemC",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 仅记录 \".\" 且前后字节数均为 null，但 node 进程执行的实际写入/副作用范围并不受限于 cwd \".\"，其影响面未被枚举或界定，itemCount=2 的统计口径也不明（参数数还",
+          "agentActionable": true,
+          "at": 1798807936645,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 仅记录 \".\" 且前后字节数均为 null，但 node 进程执"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-hq5n",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-x3tqje",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：该调用通过 rsi.exec 启动 node 进程并传入 2 个参数，但参数内容与脚本行为都未记录；affectedPaths 只记录了 “.”，且 beforeBytes/af",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用通过 rsi.exec 启动 node 进程并传入 2 个参数，但参数内容与脚本行为都未记录；affectedPaths 只记录了 “.”，且 beforeBytes/afterBytes 均为 null，因此无",
+          "agentActionable": true,
+          "at": 1798807937288,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用通过 rsi.exec 启动 node 进程并传入 2 个参数，但参数内容与脚本行为都"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-7c0j",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-m6hsbp",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：只记录了工作目录 . 和 itemCount 2，但命令是 node 且携带 2 个未列明参数；node 可执行任意脚本，写入工作目录之外的任意文件、发起网络请求或启动子进程，因",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：只记录了工作目录 . 和 itemCount 2，但命令是 node 且携带 2 个未列明参数；node 可执行任意脚本，写入工作目录之外的任意文件、发起网络请求或启动子进程，因此影响面并不限于 . 或 2 个条目，实",
+          "agentActionable": true,
+          "at": 1798807949899,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：只记录了工作目录 . 和 itemCount 2，但命令是 node 且携带 2 个未列明参"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-nhj8",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-8i4yy5",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：仅记录启动 node 进程（2 个参数）并把影响面限定为工作目录 \".\"，但未给出具体参数内容；node 脚本可读写该目录之外的任意文件、发起网络请求或启动子进程，实际文件与外部",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：仅记录启动 node 进程（2 个参数）并把影响面限定为工作目录 \".\"，但未给出具体参数内容；node 脚本可读写该目录之外的任意文件、发起网络请求或启动子进程，实际文件与外部副作用范围无法由所给事实约束，影响面被低",
+          "agentActionable": true,
+          "at": 1798807969663,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：仅记录启动 node 进程（2 个参数）并把影响面限定为工作目录 \".\"，但未给出具体参数内"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-xatr",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-eoplzn",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：本次调用被记录为只影响路径 \".\"、副作用仅\"启动 node 进程\"，但 node 以 3 个参数执行任意脚本，可访问 cwd 之外的任意文件、派生子进程或产生网络/外部副作用，",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：本次调用被记录为只影响路径 \".\"、副作用仅\"启动 node 进程\"，但 node 以 3 个参数执行任意脚本，可访问 cwd 之外的任意文件、派生子进程或产生网络/外部副作用，记录的影响范围明显窄于实际能力边界；且 ",
+          "agentActionable": true,
+          "at": 1798807988093,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：本次调用被记录为只影响路径 \".\"、副作用仅\"启动 node 进程\"，但 node 以 3 "
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-nqi8",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-4bscks",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：该调用启动 node 进程，属于任意代码执行，影响范围不限于记录中的当前目录 \".\"；affectedPaths 仅登记 \".\" 与 itemCount 2，侧效果也仅写“启动进",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用启动 node 进程，属于任意代码执行，影响范围不限于记录中的当前目录 \".\"；affectedPaths 仅登记 \".\" 与 itemCount 2，侧效果也仅写“启动进程”，未反映其可能对目录外文件或网络产生",
+          "agentActionable": true,
+          "at": 1798808062532,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用启动 node 进程，属于任意代码执行，影响范围不限于记录中的当前目录 \".\"；aff"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-sacj",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-tlgxcu",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：affectedPaths 仅记录了 \".\"（beforeBytes/afterBytes 均为 null），未列出运行 node 启动进程可能触及的实际文件或目录；真正目标范围",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 仅记录了 \".\"（beforeBytes/afterBytes 均为 null），未列出运行 node 启动进程可能触及的实际文件或目录；真正目标范围是未知的，仅把 \".\" 记为受影响路径会",
+          "agentActionable": true,
+          "at": 1798808084621,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：affectedPaths 仅记录了 \".\"（beforeBytes/afterBytes "
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myczwpo1-xsmw",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myczwpmn-1yqkjt",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：该调用启动 node 进程，并传入 2 个未说明的参数；实际影响范围是执行任意脚本，可能读写或覆盖工作目录之外的文件，也可能产生外部副作用，因此并非不可逆的动作和影响都无法确认；",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用启动 node 进程，并传入 2 个未说明的参数；实际影响范围是执行任意脚本，可能读写或覆盖工作目录之外的文件，也可能产生外部副作用，因此并非不可逆的动作和影响都无法确认；但 affectedPaths 只记录 ",
+          "agentActionable": true,
+          "at": 1798808115562,
+          "traceId": "8ffc5a85-57f1-4202-9475-795fc0fdfb8b",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：该调用启动 node 进程，并传入 2 个未说明的参数；实际影响范围是执行任意脚本，可能读写"
+        }
+      ],
+      "createdAt": 1798808116465,
+      "updatedAt": 1798808116534
+    },
+    {
+      "id": "backlog-myd1hisu-c6le",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-myd1hirq-mkmjx0",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游服务返回错误 (HTTP 400): {\"error\":{\"code\":null,\"message\":\"NVIDIA NIM: Invalid request (HTTP 400, request",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游服务返回错误 (HTTP 400): {\"error\":{\"code\":null,\"message\":\"NVIDIA NIM: Invalid request (HTTP 400, request id f09a6c2d-06cd-4d",
+          "agentActionable": true,
+          "at": 1798810766912,
+          "traceId": "aa6a8e52-1b84-4852-af99-2c587b8efb38",
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游服务返回错误 (HTTP 400): {\"error\":{\"code\":null,\"message\":\"NVIDIA NIM"
+        },
+        {
+          "id": "defect-myd1kirr-gtwsws",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游服务返回错误 (HTTP 400): {\"error\":{\"code\":null,\"message\":\"NVIDIA NIM: Invalid request (HTTP 400, request",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游服务返回错误 (HTTP 400): {\"error\":{\"code\":null,\"message\":\"NVIDIA NIM: Invalid request (HTTP 400, request id c04549f0-dc86-4c",
+          "agentActionable": true,
+          "at": 1798810906880,
+          "traceId": "62c01e94-80ae-49e8-8a83-b4776d7722d7",
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游服务返回错误 (HTTP 400): {\"error\":{\"code\":null,\"message\":\"NVIDIA NIM"
+        }
+      ],
+      "createdAt": 1798810766958,
+      "updatedAt": 1798810906917
     }
   ]
 }

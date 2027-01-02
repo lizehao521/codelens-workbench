@@ -135,3 +135,25 @@
   - 风险：若成功工具记录省略 `errorCode`（即为 `undefined`），所有工具都会被判为失败 → `allFailed` 恒为 true → `record()` 中 `reset` 每轮为 true、`streakCount` 永远清零（第 108、115 行），收敛检测彻底失效；反之若上游混用 `null`/`undefined`，同一状态的工具 digest 虽一致，失败判定却与直觉不符，属于隐式契约脆弱点。
   - 修复方向：改为 `t.errorCode != null && t.errorCode !== ''`（或显式 `t.errorCode !== null && t.errorCode !== undefined`），与 `?? ''` 的宽松判空口径对齐，并补一条成功记录 `errorCode: undefined` 时不计入 `allFailed` 的单测。
   - 三问：判据有没有——有参数指纹（A-53）、失败轮不累加、无信号轮不累加等判据设计，但缺一条覆盖 `errorCode: undefined` 成功工具记录的判据；闸门有没有——收敛检测本身就是防空转闸，且对 `threshold<=0` 关闭、`threshold=1` 抬到 2 有保护，唯独失败态判定边界漏了 `undefined`；账本记不记——收敛判停结果由外层 RunState 收尾记录，本文件内不落账（纯内存状态机），本次误将正常轮判失败的隐患建议登记入账跟踪。
+
+## 自动审查 2027-01-02 · write-guard.ts
+
+- **发现（server/src/services/agent/write-guard.ts:114,228）**：`gateWriteCall` 对 `fs_write` 的 operation 采用黑名单式判断——只有命中 `FS_WRITE_OPERATIONS`（create/overwrite/append/replace/purge/delete/rename）才进入写闸，其余值（含未知值、拼写错误、未来新增的写操作）在第 228 行直接 `{ allowed: true }` 放行。
+- **现象**：写闸只防「已登记的写操作」；`fs_write` 一旦新增 operation（如 patch/move）或调用方传错 operation，上下文见顶（occupancy ≥ 0.9）或异常收尾（context_full/circuit_open 等）时的写保护会被静默绕过。
+- **风险**：安全闸门 fail-open，异常收尾下仍可能落盘半截内容；且绕过无任何记录，观测面查不到。
+- **修复方向**：把 `fs_write` 的 operation 判定改为读操作白名单（或未知 operation 默认拒绝并返回 NOT_RUN），新增写操作必须显式登记；补「未知 operation 被拒」的判据测试。
+- **三问**：判据——本文件内未见「未知 operation 应被拒」的判据/断言（仅见第 227-228 行默认放行实现）；闸门——有（`gateWriteCall`），但黑名单式默认放行留下缺口；账本——不记，放行路径无落账（本模块仅越界拒绝走 `appendServiceAudit` 记 `write-scope-reject`）。
+## 自动审查 2027-01-02 · loop-budget.ts
+
+- **发现（server/src/services/agent/loop-budget.ts:112,92-101）**：`createBudget` 把 `tokenBudgetMax` 默认初始化为 `UNLIMITED_TOKEN_BUDGET`（即 `Number.MAX_SAFE_INTEGER`，有限数）；而 `extendTokenBudget` 的边界口径写的是「max 缺省/非有限 → 不动并返回 false」（第 88-89 行）。经工厂创建的 state 永远拿不到「缺省」，只要调用方只传 `tokenBudget` / `tokenBudgetStep` 而未传 `tokenBudgetMax`，`usedTokens >= tokenBudget` 时就会一路按步长上调，实际软上限是 9e15 级而非「不扩展」。
+- **现象**：`max === undefined || !Number.isFinite(max)` 的防线被默认值绕过；「未设上限」被实现成「上限近乎无限」。
+- **风险**：自适应软预算 fail-open，`tokenBudget` 作为 meta/done、预算降档比例与 judge `budget.efficiency` 的分母会被反复放大，效率读数失真；注释承诺的「缺省不扩展」与实际行为不一致，调用方容易误判。
+- **修复方向**：`createBudget` 默认 `tokenBudgetMax` 改为 `undefined`（或显式哨兵并在 `extendTokenBudget` 视为缺省），只在调用方显式给出有限上限时允许扩展；补「只传 tokenBudgetStep 不传 max 时 extend 返回 false」的判据测试。
+- **三问**：判据——本文件内未见「max 缺省不扩展」的对应判据/断言（仅第 88-89 行注释口径）；闸门——有（`extendTokenBudget` 第 91-102 行），但被 `createBudget` 的默认值绕过；账本——不记，扩展只原地改内存 state 的 `tokenBudget`，本文件无落账/事件记录。
+## 自动审查 2027-01-02 · convergence-detector.ts
+
+- **发现（server/src/services/agent/convergence-detector.ts:33,51）**：`isFailedTool` 写成 `t.errorCode !== null`。若工具记录的 `errorCode` 为 `undefined`（字段缺省、旧记录或反序列化缺字段；第 49 行自己就用 `t.errorCode ?? ''` 兜了 undefined），`undefined !== null` 为 true，该工具会被判为失败；一轮里所有工具都缺 `errorCode` 时 `allFailed=true`。
+- **现象**：`allFailed` 走 `record` 第 108/115 行的 reset 分支，`streakCount` 清零且置 `lastWasReset=true`，下一轮只重建基线不累加；连续正常轮次被误判为失败轮，收敛计数永远起不来。
+- **风险**：收敛判据（治空转的闸）被静默失效——真正空转时 `converged` 永不触发，run 持续占槽烧 token；且 `errorCode: ''` 也会被 `!== null` 判成失败，口径与「存在 errorCode」不符。
+- **修复方向**：改为 `t.errorCode != null && t.errorCode !== ''`（或 `typeof t.errorCode === 'string' && t.errorCode.length > 0`），补「成功工具缺 errorCode / errorCode 为空串时不判失败」的判据测试。
+- **三问**：判据——本文件内未见对 `errorCode` 缺省为 undefined（或空串）的判据/断言，仅第 31 行注释「存在 errorCode」；闸门——有（`isFailedTool` → `allFailed` → `record` 的 reset），但 `!== null` 对 undefined 误判导致闸门错杀正常轮；账本——不记，`ConvergenceDetector` 只维护内存 `last/streakCount`，重置与收敛均无落账。
