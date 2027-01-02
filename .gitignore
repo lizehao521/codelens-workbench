@@ -192,3 +192,9 @@ junit-report/
 /ppt_decks/
 /shot-*.png
 /pelican_biking_*
+# ── 2027-01-02 RSI 轮次临时落盘（探针服务日志、vitest 缓存、提名草稿）──
+# .tmp-rNNN/ 是每轮自调度起的临时服务与日志目录，跑完即弃；.vitest/ 是测试缓存；
+# candidates/*.draft.ts 是提名草稿，采纳后由正式 .candidate.ts 取代。
+/.tmp-r*/
+/server/.vitest/
+/server/candidates/*.draft.ts

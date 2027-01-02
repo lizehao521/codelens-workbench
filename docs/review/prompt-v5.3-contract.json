@@ -1,0 +1,272 @@
+{
+  "checkedAt": "2027-01-02T09:17:23.434Z",
+  "file": "C:\\Users\\Admin\\Desktop\\codelens-双循环互审提示词-v5.3.md",
+  "sha256_12": "ba5aa8d9ad87",
+  "ok": true,
+  "checks": [
+    {
+      "id": "C01 version-status",
+      "ok": true,
+      "detail": "标题含 v5.3 + 条款可判；状态行含「状态：候选（D0s）」「前版：v5.2」"
+    },
+    {
+      "id": "C02 no-claimed-review",
+      "ok": true,
+      "detail": "「已复核」出现 0 次（须 0）"
+    },
+    {
+      "id": "C03 hard-gates-schema",
+      "ok": true,
+      "detail": "§14.1 5 行；取数命令/产出/复检点非空 5/5"
+    },
+    {
+      "id": "C04 h5-pointer-fixed",
+      "ok": true,
+      "detail": "H5 判据来源 = judge/criteria.ts + phase-criteria.ts（旧 agent/ 判据注册表已移除）"
+    },
+    {
+      "id": "C05 pointers-exist",
+      "ok": true,
+      "detail": "指针 13 条；缺失 0"
+    },
+    {
+      "id": "C06 threshold-unique",
+      "ok": true,
+      "detail": "命中行 1（须 1，且为 §0 口径行）"
+    },
+    {
+      "id": "C07 soft-metrics-fields",
+      "ok": true,
+      "detail": "§14.2 5 行；softConvergence 字段 5 个"
+    },
+    {
+      "id": "C08 soft-counter-json",
+      "ok": true,
+      "detail": "§14.7.2 JSON 解析 OK；字段 8/8"
+    },
+    {
+      "id": "C09 readings-table",
+      "ok": true,
+      "detail": "§16.1 5 行；H5=达标（覆盖率口径）"
+    },
+    {
+      "id": "C10 readings-vs-source",
+      "ok": true,
+      "detail": "manual-todo-review H1–H4 一致；judge-coverage 95.32% 已对上"
+    },
+    {
+      "id": "C11 machine-map",
+      "ok": true,
+      "detail": "§16.2 6 行（须 6）"
+    },
+    {
+      "id": "C12 sections-present",
+      "ok": true,
+      "detail": "缺 0"
+    }
+  ],
+  "contract": {
+    "source": {
+      "title": "# CodeLens 代码演化提示词 v5.3（边生产边验证 · 模型适配版 · 条款可判）",
+      "metaLine": "> 版本：v5.3 · 状态：候选（D0s）· 前版：v5.2 · 本版变更见文末「附：v5.3 变更说明」。",
+      "sha12": "ba5aa8d9ad87",
+      "lines": 653
+    },
+    "hardGates": [
+      {
+        "id": "H1",
+        "name": "Spec §12 端到端验证步骤 1-8 全跑通",
+        "source": "`docs/agent/spec.md §12`",
+        "command": "`bash scripts/e2e.sh` + §12 命令序列",
+        "output": "命令退出码 + `docs/review/manual-todo-review.md` §4.2 H1 行",
+        "recheck": "每轮验收阶段（轮末前）；逾期 = UNEXEC",
+        "standard": "8 步命令全绿、退出码 0、机器可读产出齐全"
+      },
+      {
+        "id": "H2",
+        "name": "能力账本 `verified = 100%`",
+        "source": "`CAPABILITY-LEDGER.md`",
+        "command": "`npm run ledger:scan -- --json`",
+        "output": "`CAPABILITY-LEDGER.md` + `docs/review/h2-capability-refresh.md`",
+        "recheck": "同上",
+        "standard": "所有已建能力状态 = **自用中**（含「自用中（验用）」）；无「已写未接线 / 仅库内 / 废弃」残留"
+      },
+      {
+        "id": "H3",
+        "name": "缺陷池清零",
+        "source": "`docs/evolution/gene-pool.md` 缺陷池（判定另见 `.self-upgrade/gaps.jsonl`）",
+        "command": "`node scripts/check-demand-necessity.mjs` + `node scripts/check-defects.mjs`",
+        "output": "`docs/review/manual-todo-review.md` §4.2 H3 行 + `docs/review/demand-refresh-proposal.md`",
+        "recheck": "同上",
+        "standard": "所有条目状态 = **已闭合**（含已闭合+日期+方式）；无「待处理 / 处理中」"
+      },
+      {
+        "id": "H4",
+        "name": "零红测试（基线豁免外）",
+        "source": "`typecheck + build + test`",
+        "command": "`cd server && npm run typecheck && npm run build && npm run test:ci`；全量 `npm test`",
+        "output": "测试输出（退出码 + 汇总）+ `docs/review/demand-snapshot.md` H4 行",
+        "recheck": "同上",
+        "standard": "全绿；既有红名单已在开工基线登记且不再增加"
+      },
+      {
+        "id": "H5",
+        "name": "判据塔覆盖率 ≥ 95%",
+        "source": "`server/src/services/judge/criteria.ts` + `server/src/services/judge/phase-criteria.ts`（判据集）；口径读 `docs/review/judge-coverage.md`",
+        "command": "`node scripts/judge-coverage.mjs --check`（实跑 `node scripts/judge-coverage.mjs`）",
+        "output": "`docs/review/judge-coverage.md`（`readings.totals.lines.pct`）",
+        "recheck": "同上",
+        "standard": "关键路径（派单 / 判据 / 闸门 / 账本 / 调度 / 工具）每条分支均有对应判据；缺口列入缺陷池"
+      }
+    ],
+    "softMetrics": [
+      {
+        "name": "新增能力数",
+        "formula": "本轮立项的「新功能」类变更单数",
+        "command": "`RSI-REVIEW-LOG-NEW*.md` 本轮变更单表「类型 = 新功能」行数（`rg -c '新功能' RSI-REVIEW-LOG-NEW*.md`）→ `softConvergence.newCapabilities`",
+        "threshold": "连续 3 轮 = 0",
+        "evidence": "`RSI-REVIEW-LOG` 变更单表"
+      },
+      {
+        "name": "判据通过率",
+        "formula": "本轮新增判据 / 本轮总判据（含存量）",
+        "command": "新增：`git diff <轮前sha>..HEAD -- server/tests | rg -c '^\\+\\s*(it|test)\\('`；覆盖率读数：`node scripts/judge-coverage.mjs --check`（`readings.totals.lines.pct`）→ `softConvergence.criteriaPassRate`",
+        "threshold": "≥ 95%",
+        "evidence": "判据集 `server/src/services/judge/` + `docs/review/judge-coverage.md`"
+      },
+      {
+        "name": "缺陷结项率",
+        "formula": "本轮闭合缺陷 / 本轮活跃缺陷",
+        "command": "`node scripts/check-defects.mjs` 输出「状态分布：fixed×N / deferred×M」→ `softConvergence.defectClosureRate`",
+        "threshold": "≥ 90%",
+        "evidence": "`docs/evolution/gene-pool.md` 缺陷池"
+      },
+      {
+        "name": "结构债新增",
+        "formula": "本轮新增「重构」类变更单数",
+        "command": "同 log 中「类型 = 重构」行数 → `softConvergence.structureDebtNew`",
+        "threshold": "连续 3 轮 = 0",
+        "evidence": "`RSI-REVIEW-LOG` 变更单表"
+      },
+      {
+        "name": "账本状态漂移",
+        "formula": "本轮账本状态从「自用中」降级的条目数",
+        "command": "`git diff <轮前sha>..HEAD -- CAPABILITY-LEDGER.md` 中「自用中」→ 其他状态的行数 → `softConvergence.ledgerDrift`",
+        "threshold": "= 0",
+        "evidence": "`CAPABILITY-LEDGER.md` 对比"
+      }
+    ],
+    "readings": [
+      {
+        "gate": "H1",
+        "status": "UNEXEC",
+        "reading": "spec §12 八步未跑（不伪造达标）",
+        "command": "`bash scripts/e2e.sh` + §12 命令序列",
+        "output": "`docs/review/manual-todo-review.md` §4.2"
+      },
+      {
+        "gate": "H2",
+        "status": "未达",
+        "reading": "仅库内 6 / 零引用 0 / 未引用端点 22 / 死导出 3+0",
+        "command": "`npm run ledger:scan -- --json`",
+        "output": "`docs/review/h2-capability-refresh.md`"
+      },
+      {
+        "gate": "H3",
+        "status": "未达",
+        "reading": "gaps open 5 / 停滞 1 天；blocked 6 / deferred 44",
+        "command": "`node scripts/check-demand-necessity.mjs`",
+        "output": "`docs/review/manual-todo-review.md` §4.2"
+      },
+      {
+        "gate": "H4",
+        "status": "达标",
+        "reading": "轮末 12 片全量 0 failed",
+        "command": "`node .tmp-r136/runner.cjs shards <tag> 12 3`",
+        "output": "`docs/review/demand-snapshot.md`"
+      },
+      {
+        "gate": "H5",
+        "status": "达标（覆盖率口径）",
+        "reading": "行覆盖 95.32%（1000/1049）≥ 95%；6 环节静态达标；smoke 未实跑",
+        "command": "`node scripts/judge-coverage.mjs --check`",
+        "output": "`docs/review/judge-coverage.md`"
+      }
+    ],
+    "machineMap": [
+      {
+        "index": "1",
+        "gate": "自用回路写不出 → 不立项",
+        "script": "`check-value.mjs`（V1 / V2：三问齐备）、`check-change-forms.mjs` F1（需求池）",
+        "strength": "半条：只验「填没填」，不验「通不通」"
+      },
+      {
+        "index": "2",
+        "gate": "判据先行（红 → 绿）",
+        "script": "`check-change-forms.mjs` F4（src 改动须同包有测试或豁免）、F7（符号命中，WARN）",
+        "strength": "有"
+      },
+      {
+        "index": "3",
+        "gate": "没有入口 = 没开发；没有自用痕迹 = 没验收",
+        "script": "`npm run ledger:scan -- --json`（仅库内 / 零引用 / 未引用端点 / 死导出）、`check-ledger.mjs`",
+        "strength": "半条：扫得到「有没有入口」，扫不到「有没有用过」"
+      },
+      {
+        "index": "4",
+        "gate": "重构 / 精炼零行为变化（基线对照）",
+        "script": "无",
+        "strength": "无：靠 characterization 测试 + 人审"
+      },
+      {
+        "index": "5",
+        "gate": "缺闸即补闸（判据 / 闸门 / 账本三问）",
+        "script": "`check-change-forms.mjs` F3（三问齐备）",
+        "strength": "有：只验填了，不验真做了"
+      },
+      {
+        "index": "6",
+        "gate": "单不绿不开下一单（串行 WIP=1；并行验证 WIP≤2）",
+        "script": "无",
+        "strength": "无：流程纪律，机上无状态"
+      }
+    ],
+    "softCounter": {
+      "round": 0,
+      "newCapabilities": 0,
+      "criteriaPassRate": 0,
+      "defectClosureRate": 0,
+      "structureDebtNew": 0,
+      "ledgerDrift": 0,
+      "consecutiveRounds": 0,
+      "brokenAt": null
+    },
+    "files": [
+      {
+        "file": "EVOLUTION-BUDGET.md",
+        "pos": "docs/evolution/",
+        "desc": "总预算 / 各阶段预算 / 已用 / 剩余；每轮验收自动更新"
+      },
+      {
+        "file": "EVOLUTION-STATUS.md",
+        "pos": "docs/evolution/",
+        "desc": "`status: RUNNING"
+      },
+      {
+        "file": "CAPABILITY-LEDGER.md",
+        "pos": "仓库根",
+        "desc": "最终版能力账本（全自用中）"
+      },
+      {
+        "file": "gene-pool.md",
+        "pos": "docs/evolution/gene-pool.md",
+        "desc": "最终版基因库（缺陷池全闭合）"
+      },
+      {
+        "file": "RSI-REVIEW-LOG-NEW*.md",
+        "pos": "仓库根",
+        "desc": "全轮次流水 + 最终《进化收敛报告》"
+      }
+    ]
+  }
+}
