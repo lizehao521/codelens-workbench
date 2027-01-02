@@ -35,6 +35,7 @@ import { startLoopService } from './loop-service.js';
 import { bumpVersion } from './version-bump.js';
 import { parseResult, proposeStatusLine } from './lib/propose-result.js';
 import { ensurePrimaryFirst, filterServableRotation, pickProbeModel, readToolCallEvidence } from './lib/dispatch-fidelity.mjs';
+import { closeoutTasksFile } from './lib/precheck-green-closeout.mjs';
 import { DISPATCH_HEADROOM_MS, dispatchTimeoutMs } from './lib/dispatch-timeout.mjs';
 import { readSseDump, waitForSseDump } from './lib/dispatch-evidence.mjs';
 import { loadPriorDiagnosis } from './lib/prior-diagnosis.js'; export { loadPriorDiagnosis }; import { resolveModel } from './lib/resolve-model.js'; import { getNextKey } from './lib/api-key-pool.js';
@@ -490,9 +491,18 @@ async function main(): Promise<void> {
         const judgePkg = spec.package === 'client' ? path.join(ROOT, 'client') : SERVER;
         const pre = run('npx', ['vitest', 'run', spec.judge, '--reporter=dot'], 180_000, undefined, judgePkg);
         if (pre.ok) {
-          console.log(`  ⏭ 判据已绿（${spec.judge}），跳过 agent 派发（precheck-green）`);
-          ledger({ task: spec.id, verdict: 'skipped', attempt: 0, note: 'precheck-green', actor: ACTOR, countsAgainstAgent: false });
-          summary.push({ id: spec.id, verdict: 'skipped', attempts: 0, version: null });
+          // 判据已绿 = 能力已落地：结案为 done（releasedIn 取版本 SSOT）并记 verified，
+          // 否则 tasks.json 永远 pending、每轮 skipped，调度器无法进入提名下一题。
+          const closed = closeoutTasksFile(TASKS_FILE, path.join(ROOT, 'version.json'), spec.id);
+          if (closed.changed) {
+            console.log(`  ✔ 判据已绿且已结案（${spec.id} → done, doneBy=precheck-green）`);
+            ledger({ task: spec.id, verdict: 'verified', note: 'precheck-green-closeout', actor: ACTOR, countsAgainstAgent: false, judge: spec.judge });
+            summary.push({ id: spec.id, verdict: 'upgraded', attempts: 0, version: null });
+          } else {
+            console.log(`  ⏭ 判据已绿但结案未改（${closed.reason}），跳过 agent 派发（precheck-green）`);
+            ledger({ task: spec.id, verdict: 'skipped', attempt: 0, note: `precheck-green:${closed.reason}`, actor: ACTOR, countsAgainstAgent: false });
+            summary.push({ id: spec.id, verdict: 'skipped', attempts: 0, version: null });
+          }
           continue;
         }
       }
