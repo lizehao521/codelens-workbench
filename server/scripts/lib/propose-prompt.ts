@@ -123,7 +123,7 @@ ${s.toolContract}
 
 输出格式：第一行必须是左花括号，只有一个 JSON 对象：
 {
-  "id": "kebab-case-短标识",
+  "id": "kebab-case-短标识（仅小写字母/数字/连字符，长度 3–41 字符，超长会被机械拒收）",
   "title": "一句话说清缺口（≤30 字）",
   "gapType": "defect 或 capability（二选一）",
   "gap": "现在做不到什么/做错什么（≥10 字，≤80 字）",
