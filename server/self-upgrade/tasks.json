@@ -2273,7 +2273,7 @@
       "probe": "regex-alt-bounded-brace-strip.probe.ts",
       "mode": "red-baseline",
       "maxAttempts": 3,
-      "status": "pending",
+      "status": "done",
       "boundary": "只修正有界 {n}/{n,m} 的剥离口径，不动 *、+、? 与无界 {n,} 的既有判定",
       "strengthens": "Act",
       "adoptedAt": "2027-01-02T10:38:44.257Z",
@@ -2283,7 +2283,10 @@
       "evidence": [
         "regex-alternation.ts:113 `alternative.replace(/(?:[*+?]|\\{\\d*,?\\d*\\})$/,'')` 匹配了有界花括号：`a{2}` 被剥成 `a`，而第 110 行注释只声明剥 `a*`/`a+`/`a?`/`a{2,}` 这类无界量词",
         "regex-alternation.ts:128 `left.startsWith(right) || right.startsWith(left)`：`(a{2}|ab)+` 两支经剥离变成 `a` 与 `ab` 命中前缀关系返回 true，但真实分支 `aa` 与 `ab` 在第 2 个字符即分叉，任一步都只有一支可匹配，不存在回溯歧义"
-      ]
+      ],
+      "releasedIn": "2.88.8",
+      "completedAt": "2027-01-02T11:29:11.813Z",
+      "doneBy": "precheck-green"
     },
     {
       "id": "http-mask-auth-key-echo-leak",

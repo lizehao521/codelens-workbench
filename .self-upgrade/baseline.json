@@ -1,11 +1,11 @@
 {
-  "createdAt": "2027-01-02T10:38:53.560Z",
+  "createdAt": "2027-01-02T11:29:05.958Z",
   "allowed": [
     "src/utils/regex-alternation.ts"
   ],
   "judge": "tests/self-upgrade/regex-alt-bounded-brace-strip.test.ts",
   "allowedHashes": {
-    "src/utils/regex-alternation.ts": "962579437ab4229f4291ec1e4ba1ac75a56ebdeff960513fa8c785f6326c149d"
+    "src/utils/regex-alternation.ts": "743d7cc9478154c0f343df9b0d9771aabc2825259b801674a3223f04e8603814"
   },
   "protected": {
     "tests/accounting-integrity.test.ts": "e221e4be43dcfc2f166785649c19da04b6466e9e65d924c9fff7dd93c37f04d3",
@@ -411,7 +411,7 @@
     "tests/scripts/manual-todo-review.test.ts": "b03114f06f2c18be11203b84701f0c9873a185bc48f46180ddbd09782f02ffe3",
     "tests/scripts/mutations-split-wiring.test.ts": "79b666ed596bf12de76412a9be7e577745e4a23965f7ca63354531537c6769bf",
     "tests/scripts/preference-replay.test.ts": "9b6a6340198a26f7b2329f273e3547b2cbd2f9769474825c93377d15fed96eff",
-    "tests/scripts/propose-guard.test.ts": "7daa6b38863e8335bc59f589b5a0d3fe597d2da8410c48d484998aad4008e7a7",
+    "tests/scripts/propose-guard.test.ts": "9b87e9b6d5e4b8a04b59656625ef8139ffd6ccc496792435e9f3abf4c31ff4d8",
     "tests/scripts/reanchor-missing-unblock.test.ts": "6494a6bd8ad30da51e64a67896dabf4b401877f3698f05eaf70b670632a29ed0",
     "tests/scripts/reanchor-root-resolution.test.ts": "74835af49c59e8eb29f01a41d2ddd2ef35eabaa7c235dae91c75f5fc5cd75f75",
     "tests/scripts/repro-agent-prompt.test.ts": "1475c0e5ea76ed032bd1fd8f85fffd4aa505d408ac4b438f47d37a228b2f12db",
@@ -484,6 +484,7 @@
     "tests/self-upgrade/glob-doublestar-zero-depth.test.ts": "b58332f8a65b7b9f085321c67429a3a6871849ba099971678df9d075e45679cd",
     "tests/self-upgrade/hash-safe-equal-empty.test.ts": "3db8de32beaabb2e65cd48426f2277c4ce89010c03db4a55882f5d0fd1cd56ba",
     "tests/self-upgrade/http-invalid-header-kind.test.ts": "73e7464ae85b60b5262f5debea6d7d169db7ac708d64323321e15019c654fa05",
+    "tests/self-upgrade/http-mask-auth-key-echo-leak.test.ts": "e2daa57d2e83ac7be3c26c1de175fcee56c54b44cbadecc4177d63991f402a85",
     "tests/self-upgrade/ip-form.test.ts": "fdd059494994c355d8c99a62d30b8b45e8c24b4cdc68ddcbfc63095bb0b07d66",
     "tests/self-upgrade/json-pointer-array-index.test.ts": "ca811ed38294b9db10d81a75272dceae07fc96c9b984713a1f352ca4610d2887",
     "tests/self-upgrade/json-repair-truncated-trailing-comma.test.ts": "6ee68ed7cf77775934c91cf6dc6a95311ca3db983d9aaca81c5943d87205c5dc",
@@ -892,7 +893,7 @@
     "client/tests/warning-toast-hover-pause.test.tsx": "1a57473f2c42bbe75b759791921a3b0457bd8ad8b7ff7bde5efdaf384d6eb694",
     "client/tests/work-proposals-section.test.tsx": "379ca578dbddd9e4e38b909d50996300668cf3e018bc5ff382c6a643668e6342",
     "self-upgrade/backlog.json": "434758846acb2e1660aa527bb0cbc987c08ed0fc1dac20c0b4b82994a9d636e8",
-    "self-upgrade/tasks.json": "9f825f0fd9942c7790374e61506f7e1ebb74b57d6eef9ca5b91639f73fad5435",
+    "self-upgrade/tasks.json": "4bae4db24cbacd1959cec7f0517cb7c0fbabf815777e5194de8d435fd94c2f75",
     "scripts/author-task.ts": "5a2de837ad4e15e2ddfa570ce5d9744350008e436d05a2df77f459615ff2e849",
     "scripts/auto-adopt.ts": "fbd50cb1f9074c78cf2c1945dc30c1f4a295ba243f3d64ac9291a06649127197",
     "scripts/check-rsi-contract.mjs": "92ef5a771c995ada5f45062f8b3ab1b52a162f918e5c6b374e69834e3b7cb24b",
@@ -926,7 +927,7 @@
     "scripts/lib/precheck-green-closeout.mjs": "ba58b5be407fd1ba6249683be2a40a52557f9098ae7b4dbb63216a363993a269",
     "scripts/lib/prior-diagnosis.ts": "c212401b0c5fd91a3976c19195265ac133491c1fcfcc0d207e2c12f8610d9c0f",
     "scripts/lib/probe-target.ts": "937d0530cda355e8a84a45854838b949ae21c60c3e7ca985ecc81f7b1397cd9f",
-    "scripts/lib/propose-prompt.ts": "7415758e8db1ff8a373a68bc03480288e771857df230eab5aee037b05ef37ad0",
+    "scripts/lib/propose-prompt.ts": "5d23c5467288fd2833e4656c403f1e77ed01d03fd8444cbbd0d12d1947dd8852",
     "scripts/lib/propose-result.ts": "8fe87edb7f25beb21becd304b0fcc614b2774ca91f0017d16c69e6ff579047e9",
     "scripts/lib/protected-paths.ts": "af0700754da14932ebc6f95adbdb57f2cdcd08009af93057d2399e072b911de1",
     "scripts/lib/rationale-guard.mjs": "ae89ecae94307d39510f09e12a73d076f7e7c0f076a5d3e7fb2efdbfe760012a",
@@ -975,7 +976,5 @@
     "scripts/_merge_tasks.mjs": "3d4f876520da90a790f4f2e59bf91a3a1d92dbf795c9243be9fc8ce3163bf851",
     "scripts/_promote_judges.mjs": "27b4ce594ac67bd2be424fd8f637245c142683ffaaa943f210b6833f6c07d844"
   },
-  "preexistingDirty": [
-    "tests/self-upgrade/regex-alt-bounded-brace-strip.test.ts"
-  ]
+  "preexistingDirty": []
 }
