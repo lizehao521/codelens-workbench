@@ -2237,6 +2237,28 @@
       "adoptedBy": "human-frontend-custody-2026-12-04",
       "attribution": "human",
       "completedAt": "2026-12-04"
+    },
+    {
+      "id": "redirect-cross-origin-auth-key-leak",
+      "title": "跨源重定向漏剥 X-Auth-Key 凭据头",
+      "allowed": [
+        "src/utils/redirect-headers.ts"
+      ],
+      "judge": "tests/self-upgrade/redirect-cross-origin-auth-key-leak.test.ts",
+      "probe": "redirect-cross-origin-auth-key-leak.probe.ts",
+      "mode": "red-baseline",
+      "maxAttempts": 3,
+      "status": "pending",
+      "boundary": "不改同源判定与已登记头，不引入裸 *-key 通配以免误伤",
+      "strengthens": "Act",
+      "adoptedAt": "2027-01-02T08:57:31.127Z",
+      "adoptedBy": "auto-adopt",
+      "gap": "跨源重定向时 X-Auth-Key 等含 auth-key 的凭据头未被剥离，会随重定向原样发给新主机，造成凭据外泄",
+      "observable": "stripCrossOriginCredentials 跨源时 X-Auth-Key 必须被剥离，现状保留",
+      "evidence": [
+        "redirect-headers.ts:80 跨源只按枚举表与词根正则剥离：X-Auth-Key 不在第 19-36 行枚举表内，正则词根仅含 api-key/token/secret/password/credential/signature/authorization，且要求左边界为 -/_ 或行首，auth-key 不命中任一 continue，该头被原样写回 out",
+        "redirect-headers.ts:26 已显式登记同族 x-auth-token，第 33-35 行补登 x-subscription-key/x-functions-key 等裸 key 头时却漏了 x-auth-key，同族凭据头处理不一致"
+      ]
     }
   ]
 }

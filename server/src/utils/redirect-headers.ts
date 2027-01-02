@@ -24,6 +24,7 @@ export const CROSS_ORIGIN_CREDENTIAL_HEADERS: readonly string[] = [
   'x-api-key',
   'api-key',
   'x-auth-token',
+  'x-auth-key',
   'x-access-token',
   'x-csrf-token',
   'x-xsrf-token',
