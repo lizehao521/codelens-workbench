@@ -5,12 +5,12 @@
 
 ## ① 全仓代码量对齐（来自 demand-snapshot）
 
-代码文件 2088 / **266505 行**；server/src 86303 行；测试 104897 行；测试/源码行数比 1.22。
+代码文件 2094 / **266799 行**；server/src 86435 行；测试 105059 行；测试/源码行数比 1.22。
 
 | 目录 | 文件 | 行数 | 占比 |
 |---|---:|---:|---:|
-| server/src | 598 | 86303 | 32.4% |
-| server/tests | 625 | 83333 | 31.3% |
+| server/src | 603 | 86435 | 32.4% |
+| server/tests | 626 | 83495 | 31.3% |
 | client/src | 149 | 22830 | 8.6% |
 | server/scripts | 78 | 12593 | 4.7% |
 | server/candidates | 118 | 9722 | 3.6% |
@@ -28,7 +28,6 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **91 个**（存量 baseline 94 条�
 |---|---:|---:|---|
 | server/src/services/agent/agent-loop.service.ts | 1332 | 1543 | 存量封顶 |
 | server/tests/eval-suite.test.ts | 834 | 835 | 存量封顶 |
-| server/src/services/rsi/rsi-bridge.service.ts | 832 | 833 | 存量封顶 |
 | client/src/types/index.ts | 799 | 800 | 存量封顶 |
 | client/src/components/kernel/RsiDashboardModal.tsx | 764 | 765 | 存量封顶 |
 | server/scripts/self-upgrade-loop.ts | 762 | 1011 | 存量封顶 |
@@ -61,6 +60,7 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **91 个**（存量 baseline 94 条�
 | server/tests/agent-loop-e2e.test.ts | 484 | 485 | 存量封顶 |
 | server/scripts/task-self-upgrade.ts | 482 | 937 | 存量封顶 |
 | server/src/services/judge/deep-assessor.ts | 480 | 481 | 存量封顶 |
+| server/src/services/rsi/rsi-bridge.service.ts | 478 | 833 | 存量封顶 |
 | server/src/services/agent/approval.service.ts | 477 | 488 | 存量封顶 |
 | server/tests/mcp-connector.test.ts | 474 | 475 | 存量封顶 |
 | server/src/config/env.ts | 468 | 469 | 存量封顶 |
