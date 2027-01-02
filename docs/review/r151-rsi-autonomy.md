@@ -93,3 +93,27 @@
 - `scheduler_runs` 实测记录：独立 8094 + `.tmp-r151/r151c.db`，id=1 / session_id=`scheduler-manual-1798878630629` / trigger=`manual` / ok=0 / 约 49.5s / output 2055 B；输出终判 `verdict=failed:命中 ⛔ 提议未落盘`，过程走完「预检 → 机械派生 0 条 → 起 8099 → propose-gaps → author-task → auto-adopt ADOPTED=0」。
 - 如实终判：**CodeLens 现在能无人值守把 RSI 调度轮跑起来并留痕，但还到不了「成功采纳」。** 能做到：常驻调度器自起（cron `0 */6 * * *`，DB 持久化 + env kill-switch 口径可见）→ 自己 spawn `self-upgrade-loop` → 上游预检 → 题源为空先跑机械缺口派生（0 条时去重明细完整）→ 起专属 8099 服务 → 提名/出题/自动采纳全链条自动执行 → 落 `scheduler_runs` 与 status 健康读数（连续失败累加为 1，达上限只 `tripped=true` 告警、不自动停 cron）。仍缺：① 调度默认 `modelRotation` 与当前受服务模型不一致（BLK-C1 真因：代码默认模型表盖过 env 的 `RSI_MODEL/TRIAL_MODEL`），需把当前模型并入 rotation 首位或允许空 rotation 跟随 env；② 真实仓库 100 题全 done 且机械派生 0 条，**「产出新题 → 无人值守实现 → 围栏绿 → 采纳」闭环本轮没有真实发生**（只走到提名前一步）；③ cron 到点自触发未等到点实测（UNEXEC-C2）。
 
+
+## M2 补记（2027-01-02 16:45–17:05，守护方直接闭环 BLK-C1 / UNEXEC-C2）
+
+由守护方（M2, attribution=human）完成前节遗留三项，不再派发新会话。
+
+### M2-1 修 BLK-C1：`f3d3dea`
+
+- 真因：调度器 `DEFAULT_CONFIG.modelRotation` 的旧模型表经 `RSI_MODEL_ROTATION` 透传给 `self-upgrade-loop`，盖过 env/.env 解析的主模型；`filterServableRotation` 恒保留 `rotation[0]`，使 `propose-gaps` 的 `RSI_MODEL` 指向上游不服务的旧 ID。
+- 改动：`server/scripts/lib/dispatch-fidelity.mjs` 增纯函数 `ensurePrimaryFirst`（主模型恒置顶 + 去重 + 清洗）；`server/scripts/self-upgrade-loop.ts` 初始化后调用一次（776→778 行，上限 1011；保留既有默认后备字面量以兼容既有判据）。
+- 判据：新增 `server/tests/self-upgrade/rotation-primary-first.test.ts`（5 用例，含 BLK-C1 回归）；与既有 `dispatch-channel-fidelity`(35)、`probe-model-selection`(7)、`scheduler-health`(9) 合跑 **56/56 绿**；typecheck / check-file-size / check-code-shape 全 PASS。
+
+### M2-2 内置调度成功轮与 cron 自触发实测：`7f45a0e`
+
+- 独立实例 8094 + 独立 DB `.tmp-r151/r151c-m2b.db`；cron `* * * * *` 只写 DB、**不设同名 env**（避免透传给 8099 子服务引发层层自启，此坑已在首试中发现并立即停掉全部进程）。
+- `scheduler_runs`：`id=1 / trigger=cron / ok=1 / 08:52:00.013Z 定时触发 / 10 分钟墙钟收尾`——cron 到点自触发（补齐 UNEXEC-C2），且整轮成功（BLK-C1 已消）。
+- 真实闭环（不靠外部 driver）：预检 200 → 机械派生 0 条（去重明细完整）→ `propose-gaps` 用 `group/group`、`PROMPT_LENGTH=8322` 成功提名 `redirect-cross-origin-auth-key-leak` → `author-task` 产 spec/candidate/probe 且基线红成立 → `auto-adopt` 采纳 1 题 D1（`ADOPTED=1`，`adoptedBy=auto-adopt`，判据 5 例）→ 第 2 轮 Actor 落 `server/src/utils/redirect-headers.ts` +1 行 `x-auth-key`。
+- 守护方复核：新判据 `tests/self-upgrade/redirect-cross-origin-auth-key-leak.test.ts` **5/5 绿**；四闸（check-value 6/6、file-size、code-shape 713/0、change-forms --base=36a5377 8/8）、version-ssot 6 项、check-ledger 8/8、check-defects 10/10 全 PASS。
+- 如实留痕：`tasks.json` 该题仍 `status=pending`——之后两次 cron 轮因判据已绿走 `precheck-green` 跳过派发（`scheduler_runs` id=2/3 ok=0、`verdict=failed:命中 skipped`），未自动写 `done`；未手工伪造完成状态。该 precheck-green 与状态结案口径列为后继观察项。
+
+### M2-3 8080 重启与终态
+
+- 重启 8080（新 pid 29392）使 C 的 status 新字段生效；token 无上限配置不变，`RSI_SCHEDULER_ENABLED=false` kill-switch 不变。实测 `/api/v1/rsi/scheduler/status`：`started=false`、`effectiveEnabled=false`、`disabledReason=env-off`、`consecutiveFailures=6`、`tripped=true`、`maxConsecFailures=3`（cron 不自动停，符合 C 约定）。
+- 派生按 M2 落盘结果串行重算并逐本 `--check` PASS：`demand-snapshot` 2127 文件 / 268914 行；`code-debt-snapshot` 89 / 0；`demand-refresh` 0 / 2 / 0；`h2-capability-refresh` 工具 30 / 路由 24/24 / 核销 9；`manual-todo-review` BLK recovered 2/2；`judge-coverage` 24 文件 95.32%（1000/1049）。
+- **终判更新**：BLK-C1 与 UNEXEC-C2 已消除，真实「cron 自触发 → 提名 → 出题 → 自动采纳 → 实现 → 判据绿」闭环已发生一次；剩下的是 `precheck-green` 后 `tasks.json` 未自动写 `done` 的结案口径，以及 8080 的 `RSI_SCHEDULER_ENABLED=false`（需人显式开启常驻）。
