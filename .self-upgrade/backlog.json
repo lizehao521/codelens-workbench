@@ -45348,10 +45348,22 @@
           "at": 1798826709162,
           "traceId": "6dc9fcfb-9d15-4174-8a87-caaf293471b2",
           "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。 可能原因：模型名拼错 / 该 key 无此模型权限 /"
+        },
+        {
+          "id": "defect-mye17n4h-zzzhcz",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。\n可能原因：模型名拼错 / 该 key 无此模型权限 / Base URL 路径不对（应指向以 /v1 结尾的地址）。\n下一步：",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。\n可能原因：模型名拼错 / 该 key 无此模型权限 / Base URL 路径不对（应指向以 /v1 结尾的地址）。\n下一步：到 设置 → Provider 核对模型",
+          "agentActionable": true,
+          "at": 1798870772174,
+          "traceId": "0154a1eb-6aee-43ea-846a-2ae92d9451a1",
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。 可能原因：模型名拼错 / 该 key 无此模型权限 /"
         }
       ],
       "createdAt": 1797859694163,
-      "updatedAt": 1798826709393
+      "updatedAt": 1798870772206
     },
     {
       "id": "backlog-my5ipdwt-j9st",

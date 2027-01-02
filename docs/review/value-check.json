@@ -517,6 +517,19 @@
       "verdict": "私人自用",
       "recheck_date": "2027-02-07",
       "exempt": false
+    },
+    {
+      "id": "R151-A1",
+      "round": 151,
+      "type": "修复",
+      "title": "A 补链：self-upgrade 提名提示词改为确定性 28000 字符预算并保留全部已结题 id，32000 上限仍为硬校验；新增纯函数与100+条单测",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不修则提名请求在 done task 只增不减后必发成 >32000 字符并返回 VALIDATION_ERROR；替代是人工拼短提示或手工维护提名，仍需逐轮重做且易漏去重依据",
+      "verdict": "私人自用",
+      "recheck_date": "2027-02-07",
+      "exempt": false
     }
   ],
   "since": "R10-C1"

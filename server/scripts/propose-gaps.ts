@@ -31,6 +31,8 @@ import { checkDomain } from '../src/services/rsi/change-domain.js';
 import { TOOL_CONTRACT, appendRejection, recentExemplars, recentRejections } from './lib/agent-feedback.js';
 import { PROTECTED_PATHS, isProtected } from './lib/protected-paths.js';
 import { formatResult } from './lib/propose-result.js'; import { resolveModel } from './lib/resolve-model.js'; import { getNextKey } from './lib/api-key-pool.js';
+import { buildProposePrompt } from './lib/propose-prompt.js';
+export { buildProposePrompt } from './lib/propose-prompt.js';
 
 const SERVER = process.cwd();
 const ROOT = path.join(SERVER, '..');
@@ -208,17 +210,12 @@ export function coveringDoneTasks(targetFile: string, file: string = TASKS): Don
   return loadDoneTasks(file).filter((t) => t.allowed.includes(targetFile));
 }
 
-/** 已做过的题 + 它们的靶子与判据断言：避免「已修好的缺陷」再被提名。 */
-function doneTasks(): string {
-  const tasks = loadDoneTasks();
+/** 已结题摘要：保留全部 id、标题与靶子，不膨胀判据路径/断言标题。 */
+export function doneTasks(file: string = TASKS): string {
+  const tasks = loadDoneTasks(file);
   if (tasks.length === 0) return '（无）';
   return tasks
-    .map((t) => {
-      const titles = judgeCaseTitles(t.judge, 3);
-      const judgeNote = t.judge ? `判据 ${t.judge}` : '判据（未登记）';
-      const assertNote = titles.length ? `｜已断言：${titles.join('；')}` : '';
-      return `· ${t.id}｜${t.title}（${t.strengthens}）\n  靶子 ${t.allowed.join('、')}\n  ${judgeNote}${assertNote}`;
-    })
+    .map((t) => `· ${t.id}｜${t.title.slice(0, 80)}（靶子 ${t.allowed.slice(0, 4).join('、')}）`)
     .join('\n');
 }
 
@@ -332,110 +329,14 @@ function propsDigest(): string {
 }
 
 function buildPrompt(tools: string[], digest: string, done: string, files: string[]): string {
-  return `你刚做完一轮「自我升级」，现在轮到你提下一个缺口。
-
-你现在有的工具：
-${tools}
-
-可以改的源码文件（targetFile 必须从这份清单里挑，不要编路径）：
-${files.join('\n')}
-
-⚠ 域约束（决定这条提议能否被自动采纳）：只有 **D1 域**的文件能被自动管线采纳落地——
-即 \`src/tools/\` 与 \`src/utils/\` 下的叶子能力（工具实现、纯函数）。\`src/services/\`、\`src/middlewares/\`、
-\`src/routes/\`、\`src/controllers/\` 等属于 D2/D3，自动采纳每次都要人批，**自动管线采纳不了**。
-所以：优先从 \`src/tools/\` 或 \`src/utils/\` 里挑靶子；除非你确认那是能用现有公开 API
-直接复现/验证的行为缺陷，否则不要选服务层/架构层文件（选了也会被域闸拦下，白跑一轮）。
-
-最近的失败归因（按层聚合）：
-${digest}
-
-已经做过且已结题的题（含它们的可改靶子、判据文件与已有断言——**这些缺陷已经修好，别再提名**）：
-${done}
-
-⚠ 上面的列表是「已覆盖」的硬事实。选靶子前先对照：如果 targetFile 已经在某道 done 题的靶子里，
-你必须写「notCoveredReason」，说清「现有判据的哪条 it 标题没覆盖你发现的这个新输入」。
-写不出来就换一个靶子——重复提名已修好的缺陷会被机械筛直接拒。
-
-──── 已知缺口池（优先从这里挑，也可以提池子之外的）────
-${backlogDigest()}
-
-──── 已经提过的缺口（别再提同一件事）────
-${propsDigest()}
-
-──── 你的历史错题（硬事实，同一错法再犯就是浪费一轮）────
-${recentRejections(5)}
-
-──── 成功样例（这些是真的被采纳过的，照它们的形状找）────
-${recentExemplars(2)}
-
-──── 动手之前：你必须先读源码 ────
-你有 fs.read / grep 这类工具。**不允许**只看文件名就猜缺口——那是臆测，会被机械闸直接拒。
-正确顺序：
-  1) 从上面清单里挑 1 个 D1 文件；
-  2) 用工具把它的**实现完整读一遍**（必要时再读它依赖的类型/工具）；
-  3) 在代码里找「某个输入下行为不对」的那一行，再写提议。
-evidence 里**必须有一条带具体行号**（形如 \`fs-write.tool.ts:118\`），并写清：什么输入、当前给出什么、为什么不对。
-没有行号的 evidence 会被判为「没读过代码」，整条提议作废。
-
-⚠ 预算纪律（实测踩过）：你只有有限的工具调用次数，上一轮就读文件读到超预算，
-  被截断在半句话上，整条提议作废。所以：
-  · 读文件**最多 3 次**（优先读你选中的那一个靶子文件；够用就停）；
-  · 读完后**立刻**输出 JSON，不要复述代码、不要写"让我继续读"这类过程话；
-  · 拿不准的细节就不写，宁可证据少一条，也要把 JSON 完整吐出来。
-
-──── 工具返回值契约（硬事实，不得发明字段）────
-${TOOL_CONTRACT}
-
-──── defect 的原型（照这些形状找，别凭空想功能）────
-  · 错误分型错：该 invalid_args / not_found 的分支给了 unknown，调用方无法据 kind 决定重试；
-  · 边界值错：0 次匹配 / 多次匹配 / 空字符串 / 末尾换行 / CRLF 下行为不一致；
-  · 校验漏分支：相对路径 ../ 逃逸、符号链接、大小写、超长输入未被拦；
-  · 半成品：多步写入中途失败后留下部分修改，且没有回滚或明确报错；
-  · 契约不一致：description / inputSchema 声明支持的参数，handler 实际没实现或实现不符。
-
-──── 你要回答什么 ────
-下一个**能力缺口**：现在这套系统还做不到、但应该做到的一件事。
-分两类，你必须二选一，并在 JSON 里写 \`gapType\`：
-
-  · defect（优先）：系统**已有**这个能力，但在某些输入下行为错误 / 不安全 / 不符合预期，
-    而且能用**现有**公开 API 直接复现、直接验证（不要新增字段、不要新增参数、不要新增导出）。
-    例：「工具执行失败时，错误只报 kind，模型看不到该改什么」「多文件改动中途失败会留半成品」。
-  · capability：现在确实做不到、必须**新增 API / 字段 / 导出**才能满足的功能。
-    例：「给 fs.write 加一个批量原子写入口」。
-
-**优先提 defect**：它能被自动判据直接验证并采纳，是闭环价值最高的一类。
-capability 也接受，但会走「先实现后采纳」管线（见 boundary）。
-
-⚠ 标 defect 之前的自检（必须过，否则一定被拒）：
-  · 你的 observable 里如果出现「返回 / 新增 / 带上 X 字段」→ 你要的是新 API，**必须标 capability**；
-  · 你的 evidence 里如果没有一行现成代码能证明「现在就是错的」→ 这不是 defect，别标它。
-
-判定标准：一个具体场景，现在做不到/做不对，做到了就明显更好。
-反例（不合格）：「提升代码质量」「优化性能」「让模型更聪明」。
-
-──── 输出格式 ────
-**第一行必须是左花括号**。不要前言、不要解释、不要逐个点评工具、不要写推理过程。
-直接输出这一个 JSON 对象，别的什么都没有：
-
-{
-  "id": "kebab-case-短标识",
-  "title": "一句话说清缺口（≤30 字）",
-  "gapType": "defect 或 capability（二选一）",
-  "gap": "现在做不到什么/做错什么、做到了能做什么（≥10 字，≤80 字）",
-  "evidence": ["支撑现象，最多 2 条，每条 ≤60 字；**第 1 条必须带行号**，如 fs-write.tool.ts:118"],
-  "targetFile": "src/ 下真实存在的文件路径",
-  "observable": "怎么看出修好了：哪个输入、期望什么结果（≤60 字）",
-  "boundary": "这条不能碰什么（≤40 字）",
-  "notCoveredReason": "仅当 targetFile 出现在上面 done 题的靶子里时必填：现有判据没覆盖这个新输入的具体理由（≥10 字）"
+  return buildProposePrompt(tools, digest, done, files, {
+    backlog: backlogDigest(),
+    props: propsDigest(),
+    rejections: recentRejections(5),
+    exemplars: recentExemplars(2),
+  });
 }
 
-**篇幅是硬约束**：整个 JSON 必须在一屏内写完。输出上限是 8192 token，
-上一轮你写了很长的 evidence，JSON 在中途被截断，整份提议作废。
-宁可少写一条证据，也不要被截断。
-
-不要写判据、不要写测试代码、不要写实现方案——那些不是你的活。
-只提名。想不出来就输出 {"id":"none"}。`;
-}
 
 /**
  * 从模型输出里抠出那一个 JSON 对象。
@@ -544,6 +445,10 @@ async function main(): Promise<void> {
     doneTasks(),
     sourceFiles().filter(isAdoptableTarget),
   );
+  if (message.length > 32000) {
+    throw new Error(`PROPOSE_PROMPT_TOO_BIG length=${message.length} hard=32000`);
+  }
+  console.log(`PROMPT_LENGTH=${message.length} target=28000 hard=32000`);
   console.log(`▶ 请 Agent 提名缺口（模型 ${MODEL}）…`);
 
   const body = {

@@ -1,13 +1,18 @@
 /**
+ * attribution=human
  * 公共 bug 修复包的机械验收：
  * 1. 保护路径单源：提示词清单与机械闸共用 PROTECTED_PATHS，不再「清单里有、闸却拒」。
  * 2. RESULT 协议：循环只在 accepted 时声称「已记入」；拒绝/旧版输出/失败都诚实汇报。
  */
 import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { PROTECTED_PATHS, isProtected } from '../../scripts/lib/protected-paths.js';
 import { formatResult, parseResult, proposeStatusLine } from '../../scripts/lib/propose-result.js';
-import { screen, sourceFiles } from '../../scripts/propose-gaps.js';
+import { screen, sourceFiles, doneTasks } from '../../scripts/propose-gaps.js';
 import { coveringDoneTasks, judgeCaseTitles, loadDoneTasks } from '../../scripts/propose-gaps.js';
+import { buildProposePrompt } from '../../scripts/lib/propose-prompt.js';
 
 const valid = {
   id: 'test-gap',
@@ -99,6 +104,64 @@ describe('判据感知：不重复提名已结题的缺陷', () => {
   it('未被任何 done 题覆盖的靶子不受影响', () => {
     expect(coveringDoneTasks('src/utils/errors.ts')).toHaveLength(0);
     expect(screen(valid).ok).toBe(true);
+  });
+});
+
+describe('确定性提示词预算', () => {
+  it('100+ 条 done task 组装后仍保留全部 id 且不超过 32000 字符', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'codelens-propose-budget-'));
+    const file = path.join(dir, 'tasks.json');
+    try {
+      const tasks = Array.from({ length: 105 }, (_, i) => ({
+        id: `budget-done-${i + 1}`,
+        title: `已结题题目 ${i + 1} 的较短标题摘要`,
+        strengthens: 'D1',
+        allowed: ['src/utils/errors.ts'],
+        judge: `tests/self-upgrade/budget-done-${i + 1}.test.ts`,
+        status: 'done',
+      }));
+      writeFileSync(file, JSON.stringify({ tasks }), 'utf8');
+
+      const loaded = loadDoneTasks(file);
+      expect(loaded).toHaveLength(105);
+      const done = doneTasks(file);
+      const message = buildProposePrompt(
+        ['fs.read', 'code.search'],
+        '失败归因：implementation/BEHAVIOR_WRONG×3',
+        done,
+        ['src/utils/errors.ts', 'src/tools/builtin/fs-read.tool.ts'],
+        {
+          backlog: '已知缺口池：无',
+          props: '已提议：无',
+          rejections: '最近 1 次被拒：无',
+          exemplars: '成功样例：无',
+        },
+      );
+
+      expect(message.length).toBeLessThanOrEqual(32000);
+      expect(message.length).toBeLessThanOrEqual(28000);
+      expect(message).toContain('工具调用的返回值是 ToolOutcome');
+      expect(message).toContain('D1 域');
+      expect(message).toContain('"targetFile"');
+      expect(message).toContain('"gapType"');
+      for (const t of tasks) {
+        expect(message).toContain(t.id);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('组装入口提供硬预算诊断，不允许静默超出上限', () => {
+    const done = Array.from({ length: 500 }, (_, i) => `· budget-x-${i}｜预算压测`).join('\n');
+    const message = buildProposePrompt(
+      ['tool'.repeat(100)],
+      'x'.repeat(20000),
+      done,
+      Array.from({ length: 120 }, (_, i) => `src/utils/budget-${i}.ts`),
+      { budgetLimit: 28000 },
+    );
+    expect(message.length).toBeLessThanOrEqual(32000);
   });
 });
 

@@ -5,14 +5,14 @@
 
 ## ① 全仓代码量对齐（来自 demand-snapshot）
 
-代码文件 2117 / **267892 行**；server/src 86435 行；测试 105583 行；测试/源码行数比 1.22。
+代码文件 2117 / **267858 行**；server/src 86436 行；测试 105644 行；测试/源码行数比 1.22。
 
 | 目录 | 文件 | 行数 | 占比 |
 |---|---:|---:|---:|
-| server/src | 603 | 86435 | 32.3% |
-| server/tests | 628 | 83905 | 31.3% |
+| server/src | 603 | 86436 | 32.3% |
+| server/tests | 628 | 83965 | 31.3% |
 | client/src | 166 | 22972 | 8.6% |
-| server/scripts | 78 | 12593 | 4.7% |
+| server/scripts | 78 | 12498 | 4.7% |
 | client/tests | 89 | 9737 | 3.6% |
 | server/candidates | 118 | 9722 | 3.6% |
 | scripts/lib | 31 | 4559 | 1.7% |
@@ -33,7 +33,6 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **89 个**（存量 baseline 90 条�
 | server/src/services/tools/executor.service.ts | 753 | 754 | 存量封顶 |
 | server/tests/sys-exec.test.ts | 723 | 724 | 存量封顶 |
 | server/src/services/tx/checkpoint.service.ts | 703 | 915 | 存量封顶 |
-| server/scripts/propose-gaps.ts | 661 | 662 | 存量封顶 |
 | client/src/components/kernel/JudgePanelModal.tsx | 646 | 648 | 存量封顶 |
 | server/src/providers/openai-compatible.adapter.ts | 634 | 710 | 存量封顶 |
 | server/scripts/auto-adopt.ts | 628 | 629 | 存量封顶 |
@@ -45,6 +44,7 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **89 个**（存量 baseline 90 条�
 | server/scripts/failure-attribution.ts | 585 | 586 | 存量封顶 |
 | server/src/services/judge/judge.service.ts | 581 | 1149 | 存量封顶 |
 | server/tests/checkpoint.service.test.ts | 572 | 573 | 存量封顶 |
+| server/scripts/propose-gaps.ts | 566 | 662 | 存量封顶 |
 | server/tests/post-sync-verify.unit.test.ts | 566 | 574 | 存量封顶 |
 | scripts/review/cross-review.mjs | 560 | 562 | 存量封顶 |
 | client/tests/rsi-dashboard.test.ts | 537 | 539 | 存量封顶 |
