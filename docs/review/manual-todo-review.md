@@ -8,10 +8,10 @@
 
 | 来源 | 真实读数 |
 |---|---|
-| `docs/review/demand-snapshot.md` | 代码文件 2078 / 266262 行；gaps 18（open 5 / 停滞 1 天）；blocked 6 / deferred 44 |
+| `docs/review/demand-snapshot.md` | 代码文件 2082 / 266340 行；gaps 18（open 5 / 停滞 1 天）；blocked 6 / deferred 44 |
 | `docs/review/demand-refresh-proposal.md` | 核销候选 0 条 / 新增草案 2 条 / 账本漂移 0 天 |
 | `docs/review/h2-capability-refresh.md` | 工具 30 注册 / 路由 24/24 / 端点 94（未引用 20）/ 死导出 3+8；定向 vitest 27/27 |
-| `docs/review/code-debt-snapshot.md` | 超 300 行 93 个（baseline 94 条）/ 新增越线 0 / 最大 1332 行 |
+| `docs/review/code-debt-snapshot.md` | 超 300 行 92 个（baseline 94 条）/ 新增越线 0 / 最大 1332 行 |
 | `docs/review/blocked-register.md` | 8 条（blocked 6 / recovered 2）；`check-blocked-register --check` PASS |
 
 ## ② R144 九条核销候选 + 三条新增草案逐条复核
@@ -34,18 +34,18 @@
 
 ## ③ 超 300 行存量 top 5 拆分建议（只出建议，不实际重构）
 
-来源：`docs/review/code-debt-snapshot.md`（超 300 行 93 个 / 新增越线 0）；按行数降序取 top 5。
+来源：`docs/review/code-debt-snapshot.md`（超 300 行 92 个 / 新增越线 0）；按行数降序取 top 5。
 **本报告不修改任何源码、不抬 ceiling、不重构存量**；是否立项拆分须人工确认，并按重构单纪律另立 characterization 基线。
 
 | 路径 | 行数 / ceiling | 拟拆分边界（行号区间 → 新文件） | 依赖/导入影响 | check:file-size 风险 | 净增估算 |
 |---|---:|---|---|---|---|
 | server/src/services/agent/agent-loop.service.ts | 1332 / 1543 | L823–L1043（executeToolRound（私有方法），221 行）→ `server/src/services/agent/agent-loop-tool-round.ts` | 主文件 import 1 个新 helper；新模块只 import 类型/工具函数，以显式 context 传入 this.deps/LoopState（禁止反向 import 主文件成环）；约 35 处引用（含 agent-loop-e2e 测试）需回归。 | 中：新模块 221 行正文（含模块头约 235 行 ≤300）；主文件 1542→1322 行 ≤1543 ceiling；check:file-size 低风险，私态抽取需 characterization 基线。 | 约 +15～+25 行（模块头/import/export；主文件净减约 220 行） |
-| scripts/lib/mutations.mjs | 869 / 870 | 未登记拆分边界（需人工评估） | UNEXEC | UNEXEC | UNEXEC |
 | server/scripts/author-task.ts | 852 / 853 | 未登记拆分边界（需人工评估） | UNEXEC | UNEXEC | UNEXEC |
 | server/tests/eval-suite.test.ts | 834 / 835 | 未登记拆分边界（需人工评估） | UNEXEC | UNEXEC | UNEXEC |
 | server/src/services/rsi/rsi-bridge.service.ts | 832 / 833 | 未登记拆分边界（需人工评估） | UNEXEC | UNEXEC | UNEXEC |
+| client/src/types/index.ts | 799 / 800 | 未登记拆分边界（需人工评估） | UNEXEC | UNEXEC | UNEXEC |
 
-复核：top 5 原文行数 1332 / 869 / 852 / 834 / 832；拟拆新模块正文均 ≤300 行 = 否（含模块头/import 后仍需重跑 `node scripts/check-file-size.mjs`）；`refactorApplied=false`。
+复核：top 5 原文行数 1332 / 852 / 834 / 832 / 799；拟拆新模块正文均 ≤300 行 = 否（含模块头/import 后仍需重跑 `node scripts/check-file-size.mjs`）；`refactorApplied=false`。
 
 ## ④ H1–H5 收敛门槛与能力账本刷新复核
 
@@ -59,7 +59,7 @@ CAPABILITY-LEDGER 最近扫描 2027-01-02，距 2027-01-02 漂移 **0 天**；�
 | 工具 | 注册 30 / 文件 29 / 未注册 0 | 注册 30 / 文件 29 / 未注册 0 | 一致 |
 | 路由 | 挂载 24/24 | 挂载 24/24 | 一致 |
 | 调度器 | timer 文件 8 | timer 文件 8 | 一致 |
-| CLI | 122 个 / 引用 46 | 122 个 / 引用 46 | 一致 |
+| CLI | 122 个 / 引用 46 | 125 个 / 引用 46 | CLI 数 122 → 125 (+3) |
 | 接线巡检 | 目标 534 / 仅测试 5 / 零引用 1 | 目标 538 / 仅测试 5 / 零引用 1 | 目标 534 → 538 (+4) |
 | HTTP 端点 | 引用 74/94 / 未引用 20 | 引用 74/94 / 未引用 20 | 一致 |
 | 死导出 | 扫描 1364 / 死导出 3 | 扫描 1368 / 死导出 3 | 扫描 1364 → 1368 (+4) |
