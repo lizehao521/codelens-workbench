@@ -98,3 +98,10 @@
 - **无 SKIP 单**：B1–B5 / C1–C2 / A1–A4 全部执行并落提交。
 
 R149 落地汇总（已完成 / UNEXEC 清单）：B1–B5、C1–C2、A1–A4 全部落地并提交（18 笔 + 本收口提交）；H1 未达标（第 7 步 UNEXEC + Playwright 环境红）、H2 未达（3 protected 死导出 + 测试基础设施 6 + 后端外部面 22 保留）、H3 未达（沿用既有读数）、H4 达标（既有读数 + 本轮定向全绿，全量 server acceptance UNEXEC）、H5 未达标（86.55% < 95%，smoke 实跑 UNEXEC）；BLK-01～06 保持 blocked 未预填、BLK-07/08 既有 recovered。
+
+## 7. M2 独立复核补记（2027-01-02 12:10，守护方）
+
+- 独立复跑：四闸 `value 6/6` / `size 无越线` / `shape 0 违规` / `forms 8/8`；`check-version-ssot 6/6`；五本派生 + `judge-coverage --check` + `check-ledger 8/8` + `blocked-register` + `manual-drift` + `defects 10/10` + `deferred-queue` 全 PASS。
+- M2 修复两笔：`ed815ad`（C1 报告 `r149-h1-e2e.md` 第 111 行引 health JSON 含 `"version":"2.88.8"` 字面量触发 `check-version-ssot` V1 手写定义点漂移 → 引文脱敏，不改版本号）；`113e6e4`（全量 server 验收暴露的两处 R149 回归：B4 拆 `types/index.ts` 后 `check-api-contract` 找不到 `AgentSSEEventType` → `api-contract-syntax.mjs::readSseClientType` 按 `index.ts`→`types/*.ts` 解析；A1 清零客户端死导出后 `scan-capabilities-client-exports` 判据② `dead>0` 断言失效 → 改断言目标状态 `dead=[]`，`attribution=human`；附派生重算）。
+- 全量 `cd server && npm run test:acceptance`（M2 实跑）：测试 **570/572 文件通过，4040 passed / 3 failed / 2 skipped**；3 条失败全部是 **BASE `7bcffce` 即已存在的既有红**（`check-review-independence*.test.ts`：v2.88.8 CHANGELOG 独立性声明不合规 + 测试写死 30 轮/4 权限面；`git worktree` @BASE 复现同样 R3/R4 FAIL，R149 未改 `CHANGELOG.md` 与 `docs/review/d2`）。`check:suite-floor` 在本机环境 UNEXEC（`krsi.exe` 未构建，`KRSI_BIN_PATH` 未设）；`check:task-metadata` / `check:tool-contract` / `check:runtime-view` / `check:terminal-returns` / `check:self-upgrade-staged` 均 OK。
+- 收口后读取：2116 文件 / **267606 行**；超 300 行 **89 个 / 0 新增越线**；本地 `main` 领先 `origin/main` 61 笔（未 push）。
