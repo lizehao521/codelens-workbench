@@ -144,6 +144,11 @@ describe('确定性提示词预算', () => {
       expect(message).toContain('D1 域');
       expect(message).toContain('"targetFile"');
       expect(message).toContain('"gapType"');
+      // R151-M2：已结题靶子重复提名的 notCoveredReason 强引导（防模型漏填被机械拒收）
+      expect(message).toContain('已结题靶子规则');
+      expect(message).toContain('notCoveredReason');
+      expect(message).toContain('it 标题');
+      expect(message).toContain('DONE_TASK_COVERED');
       for (const t of tasks) {
         expect(message).toContain(t.id);
       }
