@@ -18,6 +18,26 @@ export function readToolCallEvidence(output) {
   return { known: true, count: Number(hits[hits.length - 1][1]) };
 }
 
+/**
+ * 规格化 MODEL_ROTATION：主模型（resolveModel 的结果）恒为首位。
+ * 调度器 DEFAULT_CONFIG.modelRotation 的旧模型表经 RSI_MODEL_ROTATION 透传后会盖过
+ * env 选出的主模型，使 propose-gaps 的 RSI_MODEL=MODEL_ROTATION[0] 指向上游不服务的
+ * ID（R151 BLK-C1）。这里只置顶与去重，保留其余候选顺序。
+ */
+export function ensurePrimaryFirst(primary, rotation) {
+  const main = typeof primary === 'string' ? primary.trim() : '';
+  const candidates = (Array.isArray(rotation) ? rotation : [])
+    .filter((m) => typeof m === 'string' && m.trim() !== '')
+    .map((m) => m.trim());
+  const seen = new Set(main ? [main] : []);
+  const rest = candidates.filter((m) => {
+    if (seen.has(m)) return false;
+    seen.add(m);
+    return true;
+  });
+  return main ? [main, ...rest] : rest;
+}
+
 /** 按上游实际服务的模型列表过滤换模型候选。 */
 export function filterServableRotation(rotation, served) {
   const [primary, ...rest] = rotation ?? [];

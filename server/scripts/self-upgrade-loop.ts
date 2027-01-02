@@ -34,7 +34,7 @@ import { attributeFailure, toLedgerFields, LAYER_META } from './failure-attribut
 import { startLoopService } from './loop-service.js';
 import { bumpVersion } from './version-bump.js';
 import { parseResult, proposeStatusLine } from './lib/propose-result.js';
-import { filterServableRotation, pickProbeModel, readToolCallEvidence } from './lib/dispatch-fidelity.mjs';
+import { ensurePrimaryFirst, filterServableRotation, pickProbeModel, readToolCallEvidence } from './lib/dispatch-fidelity.mjs';
 import { DISPATCH_HEADROOM_MS, dispatchTimeoutMs } from './lib/dispatch-timeout.mjs';
 import { readSseDump, waitForSseDump } from './lib/dispatch-evidence.mjs';
 import { loadPriorDiagnosis } from './lib/prior-diagnosis.js'; export { loadPriorDiagnosis }; import { resolveModel } from './lib/resolve-model.js'; import { getNextKey } from './lib/api-key-pool.js';
@@ -87,6 +87,8 @@ let MODEL_ROTATION = (process.env.RSI_MODEL_ROTATION ?? `${MODEL},deepseek-ai/de
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
+// 调度器旧 DEFAULT_CONFIG.modelRotation 经 env 透传时会盖过 env 选出的主模型；主模型恒置顶（R151 BLK-C1）。
+MODEL_ROTATION = ensurePrimaryFirst(MODEL, MODEL_ROTATION);
 
 interface TaskSpec {
   id: string;
