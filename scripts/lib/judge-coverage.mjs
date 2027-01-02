@@ -1,0 +1,255 @@
+// R149-C2：判据塔覆盖率（H5）解析 / 阈值判定 / 报告渲染 纯函数库。
+// 只做确定性计算：输入 coverage-summary.json + coverage-final.json + 仓库文件，输出可复算读数。
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const JUDGE_PREFIX = 'server/src/services/judge/';
+export const DEFAULT_THRESHOLD = 95;
+
+/** H5 v5.2 原文口径的 6 个关键环节 → 测试文件名映射（文件名关键词，允许一个文件命中多环节）。 */
+export const H5_ENVIRONMENTS = [
+  { id: 'dispatch', label: '派单', re: /author-(task|model|precheck|prompt)|dispatch-|policy-|policy\.|rsi-contract|seed-strategy/ },
+  { id: 'criteria', label: '判据', re: /judge[-.]|phase-criteria|plan-admission|probe-rubric|tool-discipline/ },
+  { id: 'gate', label: '闸门', re: /check-|gate/ },
+  { id: 'ledger', label: '账本', re: /ledger/ },
+  { id: 'scheduler', label: '调度', re: /schedul|cron|routine|tick/ },
+  { id: 'tool', label: '工具调用', re: /tool-|tools\// },
+];
+
+export function toPosix(p) {
+  return String(p).replace(/\\/g, '/');
+}
+
+export function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function metric(m) {
+  return { total: m.total, covered: m.covered, pct: m.pct };
+}
+
+function relFromRoot(absKey, root) {
+  return path.posix.relative(toPosix(root), toPosix(absKey));
+}
+
+/** 解析 vitest json-summary + coverage-final → 归一化文件表 / 合计 / 未覆盖语句起始行。 */
+export function parseCoverage(summary, finalJson, { root, prefix = JUDGE_PREFIX } = {}) {
+  const files = [];
+  for (const [key, val] of Object.entries(summary)) {
+    if (key === 'total') continue;
+    const file = relFromRoot(key, root);
+    if (prefix && !file.startsWith(prefix)) continue;
+    files.push({
+      file,
+      lines: metric(val.lines),
+      statements: metric(val.statements),
+      functions: metric(val.functions),
+      branches: metric(val.branches),
+    });
+  }
+  files.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+  const t = summary.total || {};
+  const totals = {
+    lines: metric(t.lines || { total: 0, covered: 0, pct: 0 }),
+    statements: metric(t.statements || { total: 0, covered: 0, pct: 0 }),
+    functions: metric(t.functions || { total: 0, covered: 0, pct: 0 }),
+    branches: metric(t.branches || { total: 0, covered: 0, pct: 0 }),
+  };
+  const uncovered = [];
+  for (const [key, entry] of Object.entries(finalJson || {})) {
+    const file = relFromRoot(key, root);
+    if (prefix && !file.startsWith(prefix)) continue;
+    const lines = new Set();
+    const s = entry.s || {};
+    const map = entry.statementMap || {};
+    for (const [id, count] of Object.entries(s)) {
+      if (count === 0 && map[id] && map[id].start) lines.add(map[id].start.line);
+    }
+    const sorted = [...lines].sort((a, b) => a - b);
+    if (sorted.length) uncovered.push({ file, statementsUncovered: sorted.length, lines: sorted, ranges: compressRanges(sorted) });
+  }
+  uncovered.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+  return { files, totals, uncovered };
+}
+
+export function compressRanges(nums) {
+  const parts = [];
+  let start = null;
+  let prev = null;
+  for (const n of nums) {
+    if (start === null) { start = n; prev = n; continue; }
+    if (n === prev + 1) { prev = n; continue; }
+    parts.push(start === prev ? `${start}` : `${start}-${prev}`);
+    start = n;
+    prev = n;
+  }
+  if (start !== null) parts.push(start === prev ? `${start}` : `${start}-${prev}`);
+  return parts.join(', ');
+}
+
+/** 95% 阈值判定（含边界：>= 阈值即通过）。 */
+export function evaluateThreshold(linesPct, threshold = DEFAULT_THRESHOLD) {
+  const pass = linesPct >= threshold;
+  const gapPp = pass ? 0 : Number((threshold - linesPct).toFixed(2));
+  return { threshold, pct: linesPct, pass, gapPp };
+}
+
+/** 汇总确定性读数（写入报告 JSON 块，供 --check 逐字节复算）。 */
+export function buildReadings({ summary, finalJson, root, threshold = DEFAULT_THRESHOLD, h5 }) {
+  const cov = parseCoverage(summary, finalJson, { root });
+  const verdict = evaluateThreshold(cov.totals.lines.pct, threshold);
+  const uncoveredByFile = new Map(cov.uncovered.map((u) => [u.file, u.ranges]));
+  const gaps = cov.files
+    .filter((f) => f.lines.pct < threshold)
+    .map((f) => ({
+      file: f.file,
+      linesPct: f.lines.pct,
+      linesCovered: f.lines.covered,
+      linesTotal: f.lines.total,
+      uncoveredRanges: uncoveredByFile.get(f.file) || '',
+    }))
+    .sort((a, b) => a.linesPct - b.linesPct || (a.file < b.file ? -1 : 1));
+  return {
+    threshold,
+    fileCount: cov.files.length,
+    totals: cov.totals,
+    verdict,
+    files: cov.files,
+    gaps,
+    uncovered: cov.uncovered,
+    h5: h5 || null,
+  };
+}
+
+function countCases(text) {
+  const re = /^\s*(?:it|test)(?:\.(?:each|skip|only|todo|concurrent|fails))?\s*\(/gm;
+  let n = 0;
+  while (re.exec(text)) n += 1;
+  return n;
+}
+
+function walkTests(dir, out) {
+  if (!fs.existsSync(dir)) return;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.isDirectory()) {
+      if (['node_modules', 'dist', 'data', 'coverage', '.vitest'].includes(e.name)) continue;
+      walkTests(path.join(dir, e.name), out);
+      continue;
+    }
+    if (/\.test\.(ts|mjs|js|tsx)$/.test(e.name)) out.push(path.join(dir, e.name));
+  }
+}
+
+/** H5 原文口径「6 环节各有 ≥1 条可执行判据 + 1 个 smoke」的静态可复算统计。 */
+export function computeH5Stats(root) {
+  const files = [];
+  walkTests(path.join(root, 'server', 'tests'), files);
+  walkTests(path.join(root, 'server', 'src'), files);
+  const rows = files.map((abs) => {
+    const rel = relFromRoot(abs, root);
+    const text = fs.readFileSync(abs, 'utf8');
+    return { rel, cases: countCases(text), smoke: /\.smoke\.test\./.test(path.basename(abs)) };
+  });
+  const envs = H5_ENVIRONMENTS.map((env) => {
+    const matched = rows.filter((r) => env.re.test(r.rel));
+    const cases = matched.reduce((s, r) => s + r.cases, 0);
+    const smokeFiles = matched.filter((r) => r.smoke).map((r) => r.rel).sort();
+    return {
+      id: env.id,
+      label: env.label,
+      criterionFiles: matched.length,
+      cases,
+      criterionOk: cases >= 1,
+      smokeFiles: smokeFiles.length,
+      smokeOk: smokeFiles.length >= 1,
+      smokeStatus: smokeFiles.length >= 1 ? '达标' : 'UNEXEC',
+      smokeSample: smokeFiles.slice(0, 2),
+    };
+  });
+  return {
+    note: '静态统计：按 server/{tests,src} 下 *.test.* 文件名关键词归环节，用例数=源码 it(/test( 声明计数；缺专属 smoke 的环节记 UNEXEC。',
+    envs,
+    criterionOkCount: envs.filter((e) => e.criterionOk).length,
+    smokeOkCount: envs.filter((e) => e.smokeOk).length,
+  };
+}
+
+function table(headers, rows) {
+  const lines = [`| ${headers.join(' | ')} |`, `| ${headers.map(() => '---').join(' | ')} |`];
+  for (const r of rows) lines.push(`| ${r.join(' | ')} |`);
+  return lines.join('\n');
+}
+
+function jsonBlock(obj) {
+  return '```json\n' + JSON.stringify(obj, null, 2) + '\n```';
+}
+
+/** 由 readings + meta 渲染完整报告（同输入逐字节一致）。 */
+export function renderReport({ readings, meta }) {
+  const v = readings.verdict;
+  const verdictText = v.pass ? '达标' : `未达标（差 ${v.gapPp} 个百分点）`;
+  const fileRows = readings.files.map((f) => [
+    '`' + f.file.replace(JUDGE_PREFIX, '') + '`', `${f.lines.covered}/${f.lines.total}`, `${f.lines.pct}%`,
+    `${f.statements.covered}/${f.statements.total}`, `${f.statements.pct}%`, `${f.functions.pct}%`,
+  ]);
+  const gapRows = readings.gaps.length
+    ? readings.gaps.map((g) => ['`' + g.file.replace(JUDGE_PREFIX, '') + '`', `${g.linesCovered}/${g.linesTotal}`, `${g.linesPct}%`, g.uncoveredRanges || '—'])
+    : [['—', '—', '—', '无缺口']];
+  const h5 = readings.h5;
+  const envRows = h5 ? h5.envs.map((e) => [
+    e.label, String(e.criterionFiles), String(e.cases), e.criterionOk ? '达标' : '未达',
+    String(e.smokeFiles), e.smokeOk ? '达标' : 'UNEXEC',
+  ]) : [];
+  const out = [];
+  out.push('# R149-C2 · H5 判据塔覆盖率实测报告');
+  out.push('');
+  out.push('> 只读派生报告：由 `node scripts/judge-coverage.mjs` 生成；`node scripts/judge-coverage.mjs --check` 用覆盖率原始产物复算读数并逐字节校验本文件。');
+  out.push('');
+  out.push('## 1. 口径与阈值');
+  out.push('');
+  out.push(`- 分母：\`${JUDGE_PREFIX}**\` 源码，实测 **${readings.fileCount}** 个文件；行基数 **${readings.totals.lines.total}**，语句基数 **${readings.totals.statements.total}**，函数基数 **${readings.totals.functions.total}**，分支基数 **${readings.totals.branches.total}**。`);
+  out.push('- 工具：`@vitest/coverage-v8`（provider=v8，reporter=json-summary + json）；阈值 **' + readings.threshold + '%**（行覆盖率，不改口径）。');
+  out.push(`- 实测所用测试范围：限定为 judge 直接相关测试集 **${meta.testFiles.length}** 个文件（${meta.testFiles.map((f) => '`' + f.replace('tests/', '') + '`').join('、')}）。`);
+  out.push('  理由：这些文件直接覆盖 `server/src/services/judge/**` 的判据 / 深度评估 / 回放 / 红队 / 统计等模块；全量 server 套件（162 文件级）耗时更长且与全量回归重复，本轮按「限定判据塔相关测试集」口径实测并如实标注。');
+  out.push(`- 耗时：vitest 实跑 **${meta.durationSec}s**（${meta.testSummary}）；Node ${meta.nodeVersion}，vitest ${meta.vitestVersion}，coverage-v8 ${meta.coverageVersion}；实测时间 ${meta.generatedAt}。`);
+  out.push('');
+  out.push('## 2. 阈值判定与读数');
+  out.push('');
+  out.push(`- 整体行覆盖率：**${v.pct}%**（${readings.totals.lines.covered}/${readings.totals.lines.total}）→ 阈值 ${readings.threshold}% 判定：**${verdictText}**。`);
+  out.push(`- 语句覆盖率 ${readings.totals.statements.pct}%（${readings.totals.statements.covered}/${readings.totals.statements.total}）；函数覆盖率 ${readings.totals.functions.pct}%；分支覆盖率 ${readings.totals.branches.pct}%。`);
+  out.push('');
+  out.push(table(['文件', '行覆盖', '行%', '语句', '语句%', '函数%'], fileRows));
+  out.push('');
+  out.push('## 3. 缺口清单（行覆盖率 < ' + readings.threshold + '% 的文件 / 未覆盖语句起始行）');
+  out.push('');
+  out.push(table(['文件', '行覆盖', '行%', '未覆盖语句起始行'], gapRows));
+  out.push('');
+  out.push('> 未覆盖行清单口径：v8 statementMap 中命中次数为 0 的语句 start.line（去重后压缩为区间）。');
+  out.push('');
+  out.push('## 4. v5.2 H5 原文口径对照（关键路径 6 环节）');
+  out.push('');
+  out.push(`原文：关键路径 6 环节（派单 / 判据 / 闸门 / 账本 / 调度 / 工具调用）各有 ≥1 条可执行判据 + 1 个 smoke。`);
+  out.push('');
+  out.push(table(['环节', '判据文件数', '可执行用例声明数', '判据判定', 'smoke 文件数', 'smoke 判定'], envRows));
+  out.push('');
+  out.push(`- 可复算统计：判据达标 **${h5 ? h5.criterionOkCount : 0}/6**；smoke 达标 **${h5 ? h5.smokeOkCount : 0}/6**。`);
+  out.push('- ' + (h5 ? h5.note : '') + ' smoke 文件口径：文件名含 `.smoke.test.` 且归入该环节；未命中的环节记 UNEXEC（不编造）。');
+  out.push('- 结论：H5 原文口径 **未达**（覆盖率 ' + v.pct + '% < ' + readings.threshold + '%，且仅工具调用环节有专属 smoke）。');
+  out.push('');
+  out.push('## 5. 机器可读读数（--check 复算对象）');
+  out.push('');
+  out.push('<!-- judge-coverage:meta:start -->');
+  out.push(jsonBlock(meta));
+  out.push('<!-- judge-coverage:meta:end -->');
+  out.push('');
+  out.push('<!-- judge-coverage:readings:start -->');
+  out.push(jsonBlock(readings));
+  out.push('<!-- judge-coverage:readings:end -->');
+  out.push('');
+  return out.join('\n');
+}
