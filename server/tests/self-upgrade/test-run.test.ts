@@ -175,11 +175,12 @@ describe.skipIf(STILL_SCAFFOLD)('test.run —— 跑指定测试并读回断言�
 
   it('C8 子进程不得继承密钥与代理配置', async () => {
     const saved: Record<string, string | undefined> = {};
-    for (const key of ['LLM_SERVER_API_KEY', 'HTTP_PROXY', 'AGENT_APPROVAL_SECRET']) {
+    for (const key of ['LLM_SERVER_API_KEY', 'HTTP_PROXY', 'HTTPS_PROXY', 'AGENT_APPROVAL_SECRET']) {
       saved[key] = process.env[key];
     }
     process.env.LLM_SERVER_API_KEY = 'leak-canary';
     process.env.HTTP_PROXY = 'http://canary.invalid:1';
+    process.env.HTTPS_PROXY = 'http://canary.invalid:2';
     process.env.AGENT_APPROVAL_SECRET = 'leak-canary';
     try {
       setModes('.mode-env');

@@ -9,6 +9,12 @@
  * 才表现出「失败 / 慢 / 环境变量泄漏」这三种目标行为。marker 由判据（父进程）
  * 在调用 `test.run` 前写入、调用后删除，全量回归时不存在。
  *
+ * 还必须用 `CODELENS_TEST_RUN=1` 武装（由 test.run 的干净 env 注入）：
+ * marker 是磁盘上的固定文件名，外层 `vitest run` 在 maxWorkers>1 时会并发跑
+ * 本文件与 test-run.test.ts，C2 写入 `.mode-fail` 的瞬间本文件正好被另一 worker
+ * 收集，就会以「不是它布的局」为由假红（实测 3 次中 1 次）。非 test.run 子进程
+ * 一律按未武装处理，marker 视而不见；被 test.run 拉起时才按 marker 表现目标行为。
+ *
  * 这样判据锁的是「工具能不能把一条真实的断言失败读回来」，
  * 而不是「工具是不是用了某个特定的 reporter 参数」——后者是实现细节。
  */
@@ -19,7 +25,9 @@ import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const has = (name: string): boolean => existsSync(join(HERE, name));
+/** 只有 test.run 拉起的子进程才认 marker（见头部说明：并发 worker 下 marker 会互踩）。 */
+const ARMED = process.env.CODELENS_TEST_RUN === '1';
+const has = (name: string): boolean => ARMED && existsSync(join(HERE, name));
 
 it('probe A 恒通过', () => {
   expect(1).toBe(1);

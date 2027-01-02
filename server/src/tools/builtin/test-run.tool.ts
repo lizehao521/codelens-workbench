@@ -173,7 +173,8 @@ export const testRunTool: ToolDefinition = {
       `--outputFile=${outputFile}`,
     ], {
       cwd: projectRoot,
-      env: buildCleanEnv(),
+      // CODELENS_TEST_RUN 是夹具武装标记：只让 test.run 拉起的 vitest 认 .mode-* marker，防并发 worker 互踩。
+      env: { ...buildCleanEnv(), CODELENS_TEST_RUN: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
       // 独立进程组：超时回收走 killProcessTree → `kill(-pid)`。没有 detached 时
