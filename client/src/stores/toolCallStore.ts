@@ -11,7 +11,6 @@ import type {
   AgentToolProgressPayload,
   AgentToolResultPayload,
   SessionToolCallRow,
-  ToolCallStatus,
   ToolCallVM,
 } from '../types';
 import { detectResultKind } from '../lib/tool-preview';
@@ -303,19 +302,7 @@ export function useToolCall(callId: string): ToolCallVM | undefined {
   return useToolCallStore((s) => s.byId[callId]);
 }
 
-/** 该消息内全部调用（按 callId 顺序解析） */
-export function selectMessageCalls(messageId: string): ToolCallVM[] {
-  const state = useToolCallStore.getState();
-  const ids = state.byMessage[messageId] ?? [];
-  return ids.map((id) => state.byId[id]).filter((c): c is ToolCallVM => !!c);
-}
-
 /** 未成功数（唯一口径，与 lib/tool-grouping 保持一致） */
 export function countUnsuccessful(calls: ToolCallVM[]): number {
   return calls.filter((c) => c.status === 'failed' || c.status === 'timeout').length;
-}
-
-/** 状态是否终态 */
-export function isTerminal(status: ToolCallStatus): boolean {
-  return status === 'success' || status === 'failed' || status === 'timeout' || status === 'rejected' || status === 'skipped';
 }

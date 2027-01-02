@@ -7,9 +7,6 @@ export const LINE_BOUNDARY_FLOOR = 0.6;
 /** 内联预览字符上限 */
 export const INLINE_PREVIEW_LIMIT = 500;
 
-/** 落盘阈值：超过 2KB 服务端写 artifact_path，前端不内联完整内容 */
-export const ARTIFACT_BYTE_THRESHOLD = 2048;
-
 /**
  * 按行边界回退的截断：先切到 limit，再回退到最后一个换行。
  * 回退下限 60% —— 单行 3000 字符的 minified JSON 的 lastIndexOf('\n') 为 -1，

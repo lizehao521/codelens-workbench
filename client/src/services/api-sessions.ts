@@ -35,11 +35,6 @@ export async function searchSessions(query: string, deviceToken?: string | null)
   return get(`/sessions/search?q=${encodeURIComponent(query)}`, { deviceToken });
 }
 
-/** 片4 手动摘要刷新（规则式重生成，覆盖旧摘要）。 */
-export async function refreshSessionSummary(sessionId: string, deviceToken?: string | null): Promise<{ summary: unknown }> {
-  return send(`/sessions/${encodeURIComponent(sessionId)}/summary`, {}, 'POST', deviceToken);
-}
-
 /** POST /api/v1/sessions —— 创建；recoveryCode 只此一次明文。
  * deviceToken：携带现有设备令牌时服务端复用同一令牌（BUG-8 方案 B），
  * 新会话与既有会话共享令牌，列表聚合可见；缺省时服务端新签发。 */

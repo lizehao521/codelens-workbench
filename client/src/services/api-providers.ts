@@ -24,22 +24,6 @@ export async function getProviders(): Promise<Provider[]> {
   return data.providers ?? [];
 }
 
-/** GET /api/v1/providers/capabilities —— 能力探测合并视图（AC-01） */
-export async function getProviderCapabilities(): Promise<{
-  capabilities: Array<{
-    provider: string;
-    model: string;
-    supportsFunctionCalling: boolean | null;
-    probeStatus: string;
-    contextWindow: number | null;
-    lightweightModel: string | null;
-    probedAt: number | null;
-    notes: string | null;
-  }>;
-}> {
-  return get('/providers/capabilities');
-}
-
 /** GET /api/v1/providers/sync-status —— 最近一次上游模型同步状态与最近日志 */
 export async function getProviderSyncStatus(): Promise<{
   sync: {

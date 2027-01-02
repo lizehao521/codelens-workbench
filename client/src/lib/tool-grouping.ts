@@ -38,14 +38,3 @@ export function buildToolBlocks(calls: ToolCallVM[]): ToolBlock[] {
 export function countFailures(calls: ToolCallVM[]): number {
   return calls.filter((c) => c.status === 'failed' || c.status === 'timeout').length;
 }
-
-/** 组内总耗时（最早开始 → 最晚结束），无时间戳时回落各卡 durationMs 之和 */
-export function groupDurationMs(calls: ToolCallVM[]): number | undefined {
-  const starts = calls.map((c) => c.startedAt).filter((n): n is number => typeof n === 'number');
-  const ends = calls.map((c) => c.endedAt).filter((n): n is number => typeof n === 'number');
-  if (starts.length > 0 && ends.length > 0) {
-    return Math.max(...ends) - Math.min(...starts);
-  }
-  const sum = calls.reduce((acc, c) => acc + (c.durationMs ?? 0), 0);
-  return sum > 0 ? sum : undefined;
-}

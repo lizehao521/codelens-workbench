@@ -450,26 +450,6 @@ export async function getRsiIterations(limit = 50): Promise<RsiIterationList> {
   return normalizeRsiIterationList(raw as Record<string, unknown>);
 }
 
-/** 域申请：给定拟改文件与触发方式，问「能不能改、要谁批」。纯计算，无副作用。 */
-export async function planRsiDomain(input: { files: string[]; trigger?: string; humanApproved?: boolean }): Promise<RsiDomainPlan> {
-  let raw: unknown;
-  try {
-    raw = await request<unknown>('/rsi/iterations/plan', {
-      method: 'POST',
-      body: { trigger: 'manual', humanApproved: false, ...input },
-      cache: 'no-store',
-    });
-  } catch (err) {
-    if (err instanceof NetworkError) throw new ApiError('BACKEND_UNREACHABLE', '无法连接后端服务（可能未启动或端口不通）。', 0);
-    if (err instanceof ApiError) throw new ApiError('RSI_PLAN_FAILED', `域申请失败（HTTP ${err.status}）`, err.status);
-    raw = null; // 非 JSON 成功响应：与原实现一致按空响应拒绝
-  }
-  // FIX(M-19): 运行时形状校验（同 getRsiIterations 口径），半截下发/非 JSON 均按 BAD_RESPONSE 拒绝。
-  const plan = raw as Partial<RsiDomainPlan> | null;
-  if (!plan?.ok || typeof plan.domain !== 'string' || !Array.isArray(plan.reasons) || !plan.limits || typeof plan.limits.maxFiles !== 'number' || typeof plan.limits.fileCount !== 'number') throw new ApiError('BAD_RESPONSE', '域申请接口返回格式异常：缺少必要字段。', 200);
-  return plan as RsiDomainPlan;
-}
-
 /** 记录人对某条迭代的决定。后端只追加一行决策日志，不改动任何代码。 */
 export async function decideRsiIteration(
   id: string,

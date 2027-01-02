@@ -16,13 +16,6 @@ export async function createMcpServer(input: {
   return send('/mcp/servers', input);
 }
 
-export async function patchMcpServer(
-  id: string,
-  patch: { name?: string; command?: string; args?: string[]; env?: Record<string, string>; enabled?: boolean },
-): Promise<{ server: McpServer }> {
-  return send(`/mcp/servers/${encodeURIComponent(id)}`, patch, 'PATCH');
-}
-
 export async function deleteMcpServer(id: string): Promise<void> {
   await send(`/mcp/servers/${encodeURIComponent(id)}`, undefined, 'DELETE');
 }
