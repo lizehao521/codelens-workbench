@@ -29,6 +29,7 @@ export const TEST_FILES = [
   'tests/judge-canary.test.ts',
   'tests/judge-criteria.test.ts',
   'tests/judge-deep-api.test.ts',
+  'tests/judge-deep-target.test.ts',
   'tests/judge-deep.test.ts',
   'tests/judge-evidence-run-scope.test.ts',
   'tests/judge-insight.test.ts',
@@ -42,9 +43,12 @@ export const TEST_FILES = [
   'tests/judge-stats.test.ts',
   'tests/phase-criteria-h5.test.ts',
   'tests/plan-admission-criterion.test.ts',
+  'tests/plan-admission-evidence.test.ts',
   'tests/probe-rubric.test.ts',
   'tests/red-team.test.ts',
   'tests/rsi-suite-floor.test.ts',
+  'tests/tool-discipline-mutation.test.ts',
+  'tests/tool-discipline.test.ts',
 ];
 
 function pkgVersion(p) {

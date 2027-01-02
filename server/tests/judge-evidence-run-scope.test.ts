@@ -210,6 +210,51 @@ describe('B-1 · approvals 证据必须与 toolCalls 同一时间窗', () => {
   });
 });
 
+// ── 退出码 join：sys.exec 的 inline_preview → exit_code ─────────────────────
+
+describe('evidenceToolCalls · sys.exec 退出码 join（R150 补覆盖）', () => {
+  function addExecCall(sid: string, preview: string | null): string {
+    const id = addToolCall(sid, 'sys.exec');
+    seq += 1;
+    db.run(
+      `INSERT INTO tool_results (id, tool_call_id, inline_preview, bytes, truncated, created_at)
+       VALUES (?, ?, ?, ?, 0, ?)`,
+      [`tr-${seq}`, id, preview, preview ? preview.length : 0, 1_700_000_000_000 + seq],
+    );
+    return id;
+  }
+
+  it('数字 exitCode 透传（含 0）；非数字 / 坏 JSON / 空 preview 回落 undefined，不冒充 0', () => {
+    const ok = newSession();
+    addExecCall(ok, '{"exitCode":3}');
+    expect(evidenceToolCalls(deps, ok)[0].exit_code).toBe(3);
+
+    const zero = newSession();
+    addExecCall(zero, '{"exitCode":0}');
+    expect(evidenceToolCalls(deps, zero)[0].exit_code).toBe(0);
+
+    const str = newSession();
+    addExecCall(str, '{"exitCode":"3"}');
+    expect(evidenceToolCalls(deps, str)[0].exit_code).toBeUndefined();
+
+    const bad = newSession();
+    addExecCall(bad, 'not-json');
+    expect(evidenceToolCalls(deps, bad)[0].exit_code).toBeUndefined();
+
+    const empty = newSession();
+    addExecCall(empty, null);
+    expect(evidenceToolCalls(deps, empty)[0].exit_code).toBeUndefined();
+  });
+
+  it('非 sys.exec 调用不参与 join（无 exit_code 字段）', () => {
+    const sid = newSession();
+    addToolCall(sid, 'fs.write');
+    const calls = evidenceToolCalls(deps, sid);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].exit_code).toBeUndefined();
+  });
+});
+
 // ── A-2：两个调用点同口径 ──────────────────────────────────────────────────
 
 describe('A-2 · collectEvidence 与 currentEvidenceDigest 必须同口径', () => {

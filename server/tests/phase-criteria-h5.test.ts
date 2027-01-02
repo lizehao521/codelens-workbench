@@ -89,4 +89,9 @@ describe('H5 · 关键路径六环节判据清单', () => {
     }
     expect(gaps.length).toBeGreaterThan(0);
   });
+
+  it('phase-criteria.ts 是纯数据载体：运行时零导出符号（R150 补覆盖）', async () => {
+    const mod = await import('../src/services/judge/phase-criteria.js');
+    expect(Object.keys(mod)).toEqual([]);
+  });
 });

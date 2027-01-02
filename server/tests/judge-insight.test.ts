@@ -244,3 +244,49 @@ describe('GET /judge/insight', () => {
     expect(result.errors).toEqual([]);
   });
 });
+
+describe('aggregateInsight · deepUsage 边界（R150 补覆盖）', () => {
+  const baseInput = {
+    canary: { status: 'pass', goodScore: 1, badScore: 0, detail: '' },
+    coverageThreshold: 1,
+    profiles: [],
+    latestRulesSnapshot: null,
+    distribution: {
+      rules: { runs: 0, pass: 0, fail: 0, inconclusive: 0, lastRunId: null, lastCreatedAt: null },
+      deep: { runs: 0, pass: 0, fail: 0, inconclusive: 0, lastRunId: null, lastCreatedAt: null, coveredOriginals: 0, repeatParents: 0 },
+    },
+    limit: 50,
+    runsScanned: 0,
+    totalRuns: 0,
+    injection: null,
+    errors: [],
+  };
+
+  it('无 deep 块的行与零 token 的深判都记 rowsWithoutUsage，不拉低已测均值', async () => {
+    const { aggregateInsight } = await import('../src/services/judge/insight.js');
+    const out = aggregateInsight({
+      ...baseInput,
+      deepRows: [
+        { id: 1, snapshot: null },
+        { id: 2, snapshot: { deep: { usage: { promptTokens: 0, completionTokens: 0 }, latencyMs: 5 } } as never },
+        { id: 3, snapshot: { deep: { usage: { promptTokens: 10, completionTokens: 5 }, latencyMs: 15, failure: null } } as never },
+      ],
+    });
+    expect(out.deepUsage.rowsWithUsage).toBe(1);
+    expect(out.deepUsage.rowsWithoutUsage).toBe(2);
+    expect(out.deepUsage.totalTokens).toBe(15);
+    expect(out.deepUsage.avgLatencyMs).toBe(10);
+    expect(out.deepUsage.failures).toEqual({ none: 2 });
+  });
+
+  it('byModel 按 token 总量降序（多的在前）', async () => {
+    const { aggregateInsight } = await import('../src/services/judge/insight.js');
+    const mk = (model: string, p: number) =>
+      ({ id: 1, snapshot: { deep: { provider: { model }, usage: { promptTokens: p, completionTokens: 0 } } } as never });
+    const out = aggregateInsight({
+      ...baseInput,
+      deepRows: [mk('small-model', 1), mk('big-model', 100), mk('mid-model', 50)],
+    });
+    expect(out.deepUsage.byModel.map((m) => m.model)).toEqual(['big-model', 'mid-model', 'small-model']);
+  });
+});

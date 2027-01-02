@@ -163,7 +163,7 @@ export function computeH5Stats(root) {
     };
   });
   return {
-    note: `口径：解析官方载体 ${PHASE_CRITERIA_PATH}（不导出符号，由 tests/phase-criteria-h5.test.ts 读文本核验）；用例声明数=源码 it(/test( 计数。smoke 本轮未实跑（scope 仅 judge 相关 21 文件），只验声明与文件存在性。`,
+    note: `口径：解析官方载体 ${PHASE_CRITERIA_PATH}（不导出符号，由 tests/phase-criteria-h5.test.ts 读文本核验）；用例声明数=源码 it(/test( 计数。smoke 本轮未实跑（scope 为限定 judge 相关测试集，见 §1），只验声明与文件存在性。`,
     envs,
     phaseCount: envs.length,
     criterionOkCount: envs.filter((e) => e.criterionOk).length,
@@ -212,6 +212,7 @@ export function renderReport({ readings, meta }) {
   out.push('- 工具：`@vitest/coverage-v8`（provider=v8，reporter=json-summary + json）；阈值 **' + readings.threshold + '%**（行覆盖率，不改口径）。');
   out.push(`- 实测所用测试范围：限定为 judge 直接相关测试集 **${meta.testFiles.length}** 个文件（${meta.testFiles.map((f) => '`' + f.replace('tests/', '') + '`').join('、')}）。`);
   out.push('  理由：这些文件直接覆盖 `server/src/services/judge/**` 的判据 / 深度评估 / 回放 / 红队 / 统计等模块；全量 server 套件（162 文件级）耗时更长且与全量回归重复，本轮按「限定判据塔相关测试集」口径实测并如实标注。');
+  out.push('  R150 补入模块直属判据（原 scope 漏列，非新造凑数）：`tool-discipline.test.ts` / `tool-discipline-mutation.test.ts` 直接覆盖 `src/services/judge/tool-discipline.ts` 的运行时闸与变异红路径；`plan-admission-evidence.test.ts` 直接覆盖 `src/services/judge/plan-admission-evidence.ts`；新增 `judge-deep-target.test.ts`（`judge-deep.test.ts` 已近 300 行棘轮，新文件独立覆盖 `src/services/judge/judge.deep-target.ts` 的解析早退分支与 `judge.contract.ts` 纯函数边界）；分母与阈值口径不变。');
   out.push(`- 耗时：vitest 实跑 **${meta.durationSec}s**（${meta.testSummary}）；Node ${meta.nodeVersion}，vitest ${meta.vitestVersion}，coverage-v8 ${meta.coverageVersion}；实测时间 ${meta.generatedAt}。`);
   out.push('');
   out.push('## 2. 阈值判定与读数');
@@ -235,7 +236,7 @@ export function renderReport({ readings, meta }) {
   out.push('');
   out.push(`- 可复算统计：环节齐全 **${h5 ? h5.phaseCount : 0}/6**；判据达标 **${h5 ? h5.criterionOkCount : 0}/6**；smoke 声明与文件存在达标 **${h5 ? h5.smokeOkCount : 0}/6**。`);
   out.push('- ' + (h5 ? h5.note : ''));
-  out.push('- 结论：六环节形态门槛（各有 ≥1 条可执行判据 + 1 个 smoke 且文件存在）**静态达标**（官方载体核验判据 `phase-criteria-h5.test.ts` 本轮在 scope 内实跑绿）；smoke 用例执行 **UNEXEC**（未跑）；**H5 终判未达标**：判据塔行覆盖率 ' + v.pct + '% < ' + readings.threshold + '%（差 ' + v.gapPp + 'pp）。');
+  out.push('- 结论：六环节形态门槛（各有 ≥1 条可执行判据 + 1 个 smoke 且文件存在）**静态达标**（官方载体核验判据 `phase-criteria-h5.test.ts` 本轮在 scope 内实跑绿）；smoke 用例执行 **UNEXEC**（未跑）；' + (v.pass ? `**H5 终判达标**：判据塔行覆盖率 ${v.pct}% ≥ 阈值 ${readings.threshold}%。` : `**H5 终判未达标**：判据塔行覆盖率 ${v.pct}% < ${readings.threshold}%（差 ${v.gapPp}pp）。`));
   out.push('');
   out.push('## 5. 机器可读读数（--check 复算对象）');
   out.push('');

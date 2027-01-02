@@ -10,8 +10,9 @@
  * 每个用例都是「注入坏值 → 必红 → 还原 → 必绿」的一半：
  * 不注入就断言绿，等于没测判别力（M6 永真断言）。
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  evalPassRateGate,
   readSuiteScores,
   suiteFloor,
   suiteFloorVerdict,
@@ -19,8 +20,12 @@ import {
   TEST_PASS_RATE_CRITERION,
   type SuiteScore,
 } from '../src/services/judge/eval-rate.js';
+import { EVAL_RUN_DISPLAY_NAME } from '../src/services/eval/suites.js';
 import type { CriterionVerdict } from '../src/services/judge/types.js';
 import { KNOWN_CRITERIA, verdictsToReadings } from '../src/services/rsi/manifest-builder.js';
+
+// R150：evalPassRateGate 的电池执行用桩替换（真实电池依赖沙箱评测套件，非本文件口径）。
+vi.mock('../src/services/eval/runner.js', () => ({ runEvalBattery: vi.fn() }));
 
 const S = (id: string, passed: number, total: number): SuiteScore => ({ id, passed, total });
 
@@ -176,7 +181,14 @@ describe('readSuiteScores：从 test_pass_rate 的 data 里取套件明细', () 
 
   it('字段缺失/类型不对时跳过该行，而不是当成 0 分', () => {
     const got = readSuiteScores(
-      mk({ suites: [{ id: 'a', passed: '1', total: 2 }, { id: 'b', passed: 3, total: 4 }] }),
+      mk({
+        suites: [
+          { id: 'a', passed: '1', total: 2 },
+          { passed: 1, total: 2 },
+          null,
+          { id: 'b', passed: 3, total: 4 },
+        ],
+      }),
     );
     expect(got).toEqual([{ id: 'b', passed: 3, total: 4 }]);
   });
@@ -185,5 +197,55 @@ describe('readSuiteScores：从 test_pass_rate 的 data 里取套件明细', () 
     expect(readSuiteScores(mk(undefined))).toBeNull();
     expect(readSuiteScores(mk({ suites: [] }))).toBeNull();
     expect(readSuiteScores([])).toBeNull();
+  });
+});
+
+describe('evalPassRateGate：跑过 eval.run 才产出判据（R150 补覆盖）', () => {
+  const evidenceWith = (toolCalls: Array<{ display_name: string; status: string }>) =>
+    ({ toolCalls }) as never;
+  const ranEval = evidenceWith([{ display_name: EVAL_RUN_DISPLAY_NAME, status: 'success' }]);
+
+  it('未成功调用 eval.run → null（不产出，不把无关会话拖进分母）', async () => {
+    const { evalPassRateGate } = await import('../src/services/judge/eval-rate.js');
+    expect(evalPassRateGate(evidenceWith([]))).toBeNull();
+    expect(evalPassRateGate(evidenceWith([{ display_name: EVAL_RUN_DISPLAY_NAME, status: 'error' }]))).toBeNull();
+  });
+
+  it('套件总用例为 0 → unexec（C4 没测到不是通过），元数据契约齐全', async () => {
+    const { runEvalBattery } = await import('../src/services/eval/runner.js');
+    (runEvalBattery as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      passed: 0, total: 0, unexec: 0, score: 0, suites: [], evalSetFingerprint: 'fp', failureKinds: {},
+    });
+    const { evalPassRateGate } = await import('../src/services/judge/eval-rate.js');
+    const v = evalPassRateGate(ranEval)!;
+    expect(v.status).toBe('unexec');
+    expect(v.data).toMatchObject({ denominator: 0, samples: 1, reliability: 'unmeasured', evalSetFingerprint: 'fp' });
+  });
+
+  it('有失败套件 → fail 并点名（含 error 文案）；全过 → pass', async () => {
+    const { runEvalBattery } = await import('../src/services/eval/runner.js');
+    const mock = runEvalBattery as unknown as ReturnType<typeof vi.fn>;
+    const suite = (id: string, ok: boolean, extra: Record<string, unknown> = {}) => ({
+      id, title: id, ok, passed: ok ? 2 : 1, total: 2, publicPassed: 1, publicTotal: 1, ...extra,
+    });
+    mock.mockReturnValue({
+      passed: 3, total: 4, unexec: 0, score: 0.75,
+      suites: [suite('alpha', true), suite('beta', false, { error: 'boom' })],
+      evalSetFingerprint: 'fp2', failureKinds: { public_fail: 1, passed: 1 },
+    });
+    const { evalPassRateGate } = await import('../src/services/judge/eval-rate.js');
+    const fail = evalPassRateGate(ranEval)!;
+    expect(fail.status).toBe('fail');
+    expect(String(fail.detail)).toContain('beta 1/2（boom）');
+    expect((fail.data as { suites: Array<{ id: string; error?: string }> }).suites[1]).toMatchObject({ id: 'beta', error: 'boom' });
+
+    mock.mockReturnValue({
+      passed: 4, total: 4, unexec: 0, score: 1,
+      suites: [suite('alpha', true), suite('beta', true)],
+      evalSetFingerprint: 'fp3', failureKinds: { passed: 2 },
+    });
+    const pass = evalPassRateGate(ranEval)!;
+    expect(pass.status).toBe('pass');
+    expect(pass.score).toBe(1);
   });
 });
