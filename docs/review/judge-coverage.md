@@ -8,7 +8,7 @@
 - 工具：`@vitest/coverage-v8`（provider=v8，reporter=json-summary + json）；阈值 **95%**（行覆盖率，不改口径）。
 - 实测所用测试范围：限定为 judge 直接相关测试集 **21** 个文件（`judge-api.test.ts`、`judge-baseline-verdict.test.ts`、`judge-canary.test.ts`、`judge-criteria.test.ts`、`judge-deep-api.test.ts`、`judge-deep.test.ts`、`judge-evidence-run-scope.test.ts`、`judge-insight.test.ts`、`judge-layer-coverage.test.ts`、`judge-lint.test.ts`、`judge-policy-loop.test.ts`、`judge-red-team.test.ts`、`judge-replay.test.ts`、`judge-semantic.test.ts`、`judge-service.test.ts`、`judge-stats.test.ts`、`phase-criteria-h5.test.ts`、`plan-admission-criterion.test.ts`、`probe-rubric.test.ts`、`red-team.test.ts`、`rsi-suite-floor.test.ts`）。
   理由：这些文件直接覆盖 `server/src/services/judge/**` 的判据 / 深度评估 / 回放 / 红队 / 统计等模块；全量 server 套件（162 文件级）耗时更长且与全量回归重复，本轮按「限定判据塔相关测试集」口径实测并如实标注。
-- 耗时：vitest 实跑 **30.5s**（Test Files 21 passed (21) · Tests 247 passed (247)）；Node v24.13.0，vitest 5.1.2，coverage-v8 5.1.2；实测时间 2027-01-02T03:21:15.979Z。
+- 耗时：vitest 实跑 **31.2s**（Test Files 21 passed (21) · Tests 247 passed (247)）；Node v24.13.0，vitest 5.1.2，coverage-v8 5.1.2；实测时间 2027-01-02T03:46:13.040Z。
 
 ## 2. 阈值判定与读数
 
@@ -64,26 +64,26 @@
 
 原文：关键路径 6 环节（派单 / 判据 / 闸门 / 账本 / 调度 / 工具调用）各有 ≥1 条可执行判据 + 1 个 smoke。
 
-| 环节 | 判据文件数 | 可执行用例声明数 | 判据判定 | smoke 文件数 | smoke 判定 |
-| --- | --- | --- | --- | --- | --- |
-| 派单 | 17 | 170 | 达标 | 0 | UNEXEC |
-| 判据 | 31 | 335 | 达标 | 0 | UNEXEC |
-| 闸门 | 48 | 339 | 达标 | 0 | UNEXEC |
-| 账本 | 5 | 45 | 达标 | 0 | UNEXEC |
-| 调度 | 8 | 87 | 达标 | 0 | UNEXEC |
-| 工具调用 | 58 | 226 | 达标 | 28 | 达标 |
+| 环节 | 判据文件（用例声明数） | smoke 文件 | 判据判定 | smoke 判定 |
+| --- | --- | --- | --- | --- |
+| 派单 | `author-precheck.test.ts` (7 例) | `tools/rsi-exec.smoke.test.ts` | 达标 | 达标（静态） |
+| 判据 | `judge-criteria.test.ts` (23 例) | `tools/eval-run.smoke.test.ts` | 达标 | 达标（静态） |
+| 闸门 | `executor-scope-kind.test.ts` (7 例) | `tools/fs-write.smoke.test.ts` | 达标 | 达标（静态） |
+| 账本 | `rsi-ledger-verify.test.ts` (16 例) | `tools/agent-verify.smoke.test.ts` | 达标 | 达标（静态） |
+| 调度 | `self-upgrade/rsi-scheduler-async-trigger.test.ts` (3 例) | `tools/eval-propose.smoke.test.ts` | 达标 | 达标（静态） |
+| 工具调用 | `tools/sys-exec.smoke.test.ts` (1 例) | `tools/code-review.smoke.test.ts` | 达标 | 达标（静态） |
 
-- 可复算统计：判据达标 **6/6**；smoke 达标 **1/6**。
-- 静态统计：按 server/{tests,src} 下 *.test.* 文件名关键词归环节，用例数=源码 it(/test( 声明计数；缺专属 smoke 的环节记 UNEXEC。 smoke 文件口径：文件名含 `.smoke.test.` 且归入该环节；未命中的环节记 UNEXEC（不编造）。
-- 结论：H5 原文口径 **未达**（覆盖率 86.55% < 95%，且仅工具调用环节有专属 smoke）。
+- 可复算统计：环节齐全 **6/6**；判据达标 **6/6**；smoke 声明与文件存在达标 **6/6**。
+- 口径：解析官方载体 server/src/services/judge/phase-criteria.ts（不导出符号，由 tests/phase-criteria-h5.test.ts 读文本核验）；用例声明数=源码 it(/test( 计数。smoke 本轮未实跑（scope 仅 judge 相关 21 文件），只验声明与文件存在性。
+- 结论：六环节形态门槛（各有 ≥1 条可执行判据 + 1 个 smoke 且文件存在）**静态达标**（官方载体核验判据 `phase-criteria-h5.test.ts` 本轮在 scope 内实跑绿）；smoke 用例执行 **UNEXEC**（未跑）；**H5 终判未达标**：判据塔行覆盖率 86.55% < 95%（差 8.45pp）。
 
 ## 5. 机器可读读数（--check 复算对象）
 
 <!-- judge-coverage:meta:start -->
 ```json
 {
-  "generatedAt": "2027-01-02T03:21:15.979Z",
-  "durationSec": 30.5,
+  "generatedAt": "2027-01-02T03:46:13.040Z",
+  "durationSec": 31.2,
   "nodeVersion": "v24.13.0",
   "vitestVersion": "5.1.2",
   "coverageVersion": "5.1.2",
@@ -1055,80 +1055,133 @@
     }
   ],
   "h5": {
-    "note": "静态统计：按 server/{tests,src} 下 *.test.* 文件名关键词归环节，用例数=源码 it(/test( 声明计数；缺专属 smoke 的环节记 UNEXEC。",
+    "note": "口径：解析官方载体 server/src/services/judge/phase-criteria.ts（不导出符号，由 tests/phase-criteria-h5.test.ts 读文本核验）；用例声明数=源码 it(/test( 计数。smoke 本轮未实跑（scope 仅 judge 相关 21 文件），只验声明与文件存在性。",
     "envs": [
       {
-        "id": "dispatch",
-        "label": "派单",
-        "criterionFiles": 17,
-        "cases": 170,
+        "phase": "派单",
+        "criteria": [
+          {
+            "path": "server/tests/author-precheck.test.ts",
+            "exists": true,
+            "cases": 7
+          }
+        ],
+        "smoke": [
+          {
+            "path": "server/tests/tools/rsi-exec.smoke.test.ts",
+            "exists": true,
+            "cases": 1
+          }
+        ],
         "criterionOk": true,
-        "smokeFiles": 0,
-        "smokeOk": false,
-        "smokeStatus": "UNEXEC",
-        "smokeSample": []
+        "smokeExists": true,
+        "smokeStatus": "达标（静态存在性；本轮未实跑）"
       },
       {
-        "id": "criteria",
-        "label": "判据",
-        "criterionFiles": 31,
-        "cases": 335,
+        "phase": "判据",
+        "criteria": [
+          {
+            "path": "server/tests/judge-criteria.test.ts",
+            "exists": true,
+            "cases": 23
+          }
+        ],
+        "smoke": [
+          {
+            "path": "server/tests/tools/eval-run.smoke.test.ts",
+            "exists": true,
+            "cases": 1
+          }
+        ],
         "criterionOk": true,
-        "smokeFiles": 0,
-        "smokeOk": false,
-        "smokeStatus": "UNEXEC",
-        "smokeSample": []
+        "smokeExists": true,
+        "smokeStatus": "达标（静态存在性；本轮未实跑）"
       },
       {
-        "id": "gate",
-        "label": "闸门",
-        "criterionFiles": 48,
-        "cases": 339,
+        "phase": "闸门",
+        "criteria": [
+          {
+            "path": "server/tests/executor-scope-kind.test.ts",
+            "exists": true,
+            "cases": 7
+          }
+        ],
+        "smoke": [
+          {
+            "path": "server/tests/tools/fs-write.smoke.test.ts",
+            "exists": true,
+            "cases": 1
+          }
+        ],
         "criterionOk": true,
-        "smokeFiles": 0,
-        "smokeOk": false,
-        "smokeStatus": "UNEXEC",
-        "smokeSample": []
+        "smokeExists": true,
+        "smokeStatus": "达标（静态存在性；本轮未实跑）"
       },
       {
-        "id": "ledger",
-        "label": "账本",
-        "criterionFiles": 5,
-        "cases": 45,
+        "phase": "账本",
+        "criteria": [
+          {
+            "path": "server/tests/rsi-ledger-verify.test.ts",
+            "exists": true,
+            "cases": 16
+          }
+        ],
+        "smoke": [
+          {
+            "path": "server/tests/tools/agent-verify.smoke.test.ts",
+            "exists": true,
+            "cases": 1
+          }
+        ],
         "criterionOk": true,
-        "smokeFiles": 0,
-        "smokeOk": false,
-        "smokeStatus": "UNEXEC",
-        "smokeSample": []
+        "smokeExists": true,
+        "smokeStatus": "达标（静态存在性；本轮未实跑）"
       },
       {
-        "id": "scheduler",
-        "label": "调度",
-        "criterionFiles": 8,
-        "cases": 87,
+        "phase": "调度",
+        "criteria": [
+          {
+            "path": "server/tests/self-upgrade/rsi-scheduler-async-trigger.test.ts",
+            "exists": true,
+            "cases": 3
+          }
+        ],
+        "smoke": [
+          {
+            "path": "server/tests/tools/eval-propose.smoke.test.ts",
+            "exists": true,
+            "cases": 1
+          }
+        ],
         "criterionOk": true,
-        "smokeFiles": 0,
-        "smokeOk": false,
-        "smokeStatus": "UNEXEC",
-        "smokeSample": []
+        "smokeExists": true,
+        "smokeStatus": "达标（静态存在性；本轮未实跑）"
       },
       {
-        "id": "tool",
-        "label": "工具调用",
-        "criterionFiles": 58,
-        "cases": 226,
+        "phase": "工具调用",
+        "criteria": [
+          {
+            "path": "server/tests/tools/sys-exec.smoke.test.ts",
+            "exists": true,
+            "cases": 1
+          }
+        ],
+        "smoke": [
+          {
+            "path": "server/tests/tools/code-review.smoke.test.ts",
+            "exists": true,
+            "cases": 1
+          }
+        ],
         "criterionOk": true,
-        "smokeFiles": 28,
-        "smokeOk": true,
-        "smokeStatus": "达标",
-        "smokeSample": [
-          "server/tests/tools/agent-verify.smoke.test.ts",
-          "server/tests/tools/calc-evaluate.smoke.test.ts"
-        ]
+        "smokeExists": true,
+        "smokeStatus": "达标（静态存在性；本轮未实跑）"
       }
     ],
+    "phaseCount": 6,
     "criterionOkCount": 6,
-    "smokeOkCount": 1
+    "smokeOkCount": 6,
+    "allFilesExist": true
   }
 }
 ```

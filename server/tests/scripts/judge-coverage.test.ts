@@ -110,15 +110,19 @@ describe('R149-C2 judge-coverage 库', () => {
     expect(t1).toContain('<!-- judge-coverage:readings:end -->');
   });
 
-  it('H5 环节统计可复算：6 环节齐全，工具调用有 smoke，判据环节有可执行用例', () => {
+  it('H5 环节统计可复算：按官方载体 phase-criteria.ts 解析，6 环节均有判据+smoke 且文件存在', () => {
     const h5 = computeH5Stats(ROOT);
-    expect(h5.envs).toHaveLength(6);
-    expect(h5.envs.map((e: { label: string }) => e.label)).toEqual(['派单', '判据', '闸门', '账本', '调度', '工具调用']);
-    const byId = Object.fromEntries(h5.envs.map((e: { id: string }) => [e.id, e]));
-    expect(byId.criteria.criterionOk).toBe(true);
-    expect(byId.criteria.cases).toBeGreaterThan(0);
-    expect(byId.tool.smokeOk).toBe(true);
-    expect(byId.tool.smokeFiles).toBeGreaterThan(0);
+    expect(h5.phaseCount).toBe(6);
+    expect(h5.envs.map((e: { phase: string }) => e.phase)).toEqual(['派单', '判据', '闸门', '账本', '调度', '工具调用']);
+    expect(h5.criterionOkCount).toBe(6);
+    expect(h5.smokeOkCount).toBe(6);
+    expect(h5.allFilesExist).toBe(true);
+    for (const e of h5.envs) {
+      expect(e.criteria.length).toBeGreaterThanOrEqual(1);
+      expect(e.smoke.length).toBeGreaterThanOrEqual(1);
+      expect(e.criterionOk).toBe(true);
+    }
+    expect(h5.envs[0].smoke[0]).toMatchObject({ path: 'server/tests/tools/rsi-exec.smoke.test.ts', exists: true });
     expect(h5).toEqual(computeH5Stats(ROOT));
   });
 });

@@ -6,15 +6,8 @@ import path from 'node:path';
 export const JUDGE_PREFIX = 'server/src/services/judge/';
 export const DEFAULT_THRESHOLD = 95;
 
-/** H5 v5.2 原文口径的 6 个关键环节 → 测试文件名映射（文件名关键词，允许一个文件命中多环节）。 */
-export const H5_ENVIRONMENTS = [
-  { id: 'dispatch', label: '派单', re: /author-(task|model|precheck|prompt)|dispatch-|policy-|policy\.|rsi-contract|seed-strategy/ },
-  { id: 'criteria', label: '判据', re: /judge[-.]|phase-criteria|plan-admission|probe-rubric|tool-discipline/ },
-  { id: 'gate', label: '闸门', re: /check-|gate/ },
-  { id: 'ledger', label: '账本', re: /ledger/ },
-  { id: 'scheduler', label: '调度', re: /schedul|cron|routine|tick/ },
-  { id: 'tool', label: '工具调用', re: /tool-|tools\// },
-];
+/** H5 原文口径的官方载体（数据文件，不导出符号，由 tests/phase-criteria-h5.test.ts 读文本核验）。 */
+export const PHASE_CRITERIA_PATH = 'server/src/services/judge/phase-criteria.ts';
 
 export function toPosix(p) {
   return String(p).replace(/\\/g, '/');
@@ -133,49 +126,49 @@ function countCases(text) {
   return n;
 }
 
-function walkTests(dir, out) {
-  if (!fs.existsSync(dir)) return;
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (e.isDirectory()) {
-      if (['node_modules', 'dist', 'data', 'coverage', '.vitest'].includes(e.name)) continue;
-      walkTests(path.join(dir, e.name), out);
-      continue;
-    }
-    if (/\.test\.(ts|mjs|js|tsx)$/.test(e.name)) out.push(path.join(dir, e.name));
+/** 解析官方载体 phase-criteria.ts 的六环节声明（纯文本解析，与 phase-criteria-h5.test.ts 同口径）。 */
+export function readPhaseCriteria(root) {
+  const abs = path.join(root, PHASE_CRITERIA_PATH);
+  if (!fs.existsSync(abs)) return null;
+  const src = fs.readFileSync(abs, 'utf8');
+  const entries = [];
+  const block = /phase:\s*'([^']+)'[\s\S]*?criteria:\s*\[([\s\S]*?)\][\s\S]*?smoke:\s*\[([\s\S]*?)\]/g;
+  for (const m of src.matchAll(block)) {
+    const pick = (body) => [...body.matchAll(/'([^']+)'/g)].map((x) => x[1]);
+    entries.push({ phase: m[1], criteria: pick(m[2]), smoke: pick(m[3]) });
   }
+  return entries;
 }
 
-/** H5 原文口径「6 环节各有 ≥1 条可执行判据 + 1 个 smoke」的静态可复算统计。 */
+function fileStat(root, rel) {
+  const abs = path.join(root, rel);
+  if (!fs.existsSync(abs)) return { path: rel, exists: false, cases: 0 };
+  return { path: rel, exists: true, cases: countCases(fs.readFileSync(abs, 'utf8')) };
+}
+
+/** H5 原文口径「6 环节各有 ≥1 条可执行判据 + 1 个 smoke」：按官方载体逐环节复算文件存在性与用例声明数。 */
 export function computeH5Stats(root) {
-  const files = [];
-  walkTests(path.join(root, 'server', 'tests'), files);
-  walkTests(path.join(root, 'server', 'src'), files);
-  const rows = files.map((abs) => {
-    const rel = relFromRoot(abs, root);
-    const text = fs.readFileSync(abs, 'utf8');
-    return { rel, cases: countCases(text), smoke: /\.smoke\.test\./.test(path.basename(abs)) };
-  });
-  const envs = H5_ENVIRONMENTS.map((env) => {
-    const matched = rows.filter((r) => env.re.test(r.rel));
-    const cases = matched.reduce((s, r) => s + r.cases, 0);
-    const smokeFiles = matched.filter((r) => r.smoke).map((r) => r.rel).sort();
+  const entries = readPhaseCriteria(root);
+  if (!entries) {
+    return { note: `官方载体 ${PHASE_CRITERIA_PATH} 不存在 → UNEXEC`, envs: [], phaseCount: 0, criterionOkCount: 0, smokeOkCount: 0, allFilesExist: false };
+  }
+  const envs = entries.map((e) => {
+    const criteria = e.criteria.map((p) => fileStat(root, p));
+    const smoke = e.smoke.map((p) => fileStat(root, p));
+    const criterionOk = criteria.length >= 1 && criteria.every((f) => f.exists && f.cases >= 1);
+    const smokeExists = smoke.length >= 1 && smoke.every((f) => f.exists);
     return {
-      id: env.id,
-      label: env.label,
-      criterionFiles: matched.length,
-      cases,
-      criterionOk: cases >= 1,
-      smokeFiles: smokeFiles.length,
-      smokeOk: smokeFiles.length >= 1,
-      smokeStatus: smokeFiles.length >= 1 ? '达标' : 'UNEXEC',
-      smokeSample: smokeFiles.slice(0, 2),
+      phase: e.phase, criteria, smoke, criterionOk, smokeExists,
+      smokeStatus: smokeExists ? '达标（静态存在性；本轮未实跑）' : '未达',
     };
   });
   return {
-    note: '静态统计：按 server/{tests,src} 下 *.test.* 文件名关键词归环节，用例数=源码 it(/test( 声明计数；缺专属 smoke 的环节记 UNEXEC。',
+    note: `口径：解析官方载体 ${PHASE_CRITERIA_PATH}（不导出符号，由 tests/phase-criteria-h5.test.ts 读文本核验）；用例声明数=源码 it(/test( 计数。smoke 本轮未实跑（scope 仅 judge 相关 21 文件），只验声明与文件存在性。`,
     envs,
+    phaseCount: envs.length,
     criterionOkCount: envs.filter((e) => e.criterionOk).length,
-    smokeOkCount: envs.filter((e) => e.smokeOk).length,
+    smokeOkCount: envs.filter((e) => e.smokeExists).length,
+    allFilesExist: envs.every((e) => [...e.criteria, ...e.smoke].every((f) => f.exists)),
   };
 }
 
@@ -202,8 +195,11 @@ export function renderReport({ readings, meta }) {
     : [['—', '—', '—', '无缺口']];
   const h5 = readings.h5;
   const envRows = h5 ? h5.envs.map((e) => [
-    e.label, String(e.criterionFiles), String(e.cases), e.criterionOk ? '达标' : '未达',
-    String(e.smokeFiles), e.smokeOk ? '达标' : 'UNEXEC',
+    e.phase,
+    e.criteria.map((f) => `\`${f.path.replace('server/tests/', '')}\` (${f.cases} 例)`).join('<br>'),
+    e.smoke.map((f) => `\`${f.path.replace('server/tests/', '')}\`` + (f.exists ? '' : '（缺失）')).join('<br>'),
+    e.criterionOk ? '达标' : '未达',
+    e.smokeExists ? '达标（静态）' : '未达',
   ]) : [];
   const out = [];
   out.push('# R149-C2 · H5 判据塔覆盖率实测报告');
@@ -235,11 +231,11 @@ export function renderReport({ readings, meta }) {
   out.push('');
   out.push(`原文：关键路径 6 环节（派单 / 判据 / 闸门 / 账本 / 调度 / 工具调用）各有 ≥1 条可执行判据 + 1 个 smoke。`);
   out.push('');
-  out.push(table(['环节', '判据文件数', '可执行用例声明数', '判据判定', 'smoke 文件数', 'smoke 判定'], envRows));
+  out.push(table(['环节', '判据文件（用例声明数）', 'smoke 文件', '判据判定', 'smoke 判定'], envRows));
   out.push('');
-  out.push(`- 可复算统计：判据达标 **${h5 ? h5.criterionOkCount : 0}/6**；smoke 达标 **${h5 ? h5.smokeOkCount : 0}/6**。`);
-  out.push('- ' + (h5 ? h5.note : '') + ' smoke 文件口径：文件名含 `.smoke.test.` 且归入该环节；未命中的环节记 UNEXEC（不编造）。');
-  out.push('- 结论：H5 原文口径 **未达**（覆盖率 ' + v.pct + '% < ' + readings.threshold + '%，且仅工具调用环节有专属 smoke）。');
+  out.push(`- 可复算统计：环节齐全 **${h5 ? h5.phaseCount : 0}/6**；判据达标 **${h5 ? h5.criterionOkCount : 0}/6**；smoke 声明与文件存在达标 **${h5 ? h5.smokeOkCount : 0}/6**。`);
+  out.push('- ' + (h5 ? h5.note : ''));
+  out.push('- 结论：六环节形态门槛（各有 ≥1 条可执行判据 + 1 个 smoke 且文件存在）**静态达标**（官方载体核验判据 `phase-criteria-h5.test.ts` 本轮在 scope 内实跑绿）；smoke 用例执行 **UNEXEC**（未跑）；**H5 终判未达标**：判据塔行覆盖率 ' + v.pct + '% < ' + readings.threshold + '%（差 ' + v.gapPp + 'pp）。');
   out.push('');
   out.push('## 5. 机器可读读数（--check 复算对象）');
   out.push('');
