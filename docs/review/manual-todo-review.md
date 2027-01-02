@@ -8,7 +8,7 @@
 
 | 来源 | 真实读数 |
 |---|---|
-| `docs/review/demand-snapshot.md` | 代码文件 2113 / 267130 行；gaps 18（open 5 / 停滞 1 天）；blocked 6 / deferred 44 |
+| `docs/review/demand-snapshot.md` | 代码文件 2116 / 267670 行；gaps 18（open 5 / 停滞 1 天）；blocked 6 / deferred 44 |
 | `docs/review/demand-refresh-proposal.md` | 核销候选 0 条 / 新增草案 2 条 / 账本漂移 0 天 |
 | `docs/review/h2-capability-refresh.md` | 工具 30 注册 / 路由 24/24 / 端点 94（未引用 20）/ 死导出 3+8；定向 vitest 27/27 |
 | `docs/review/code-debt-snapshot.md` | 超 300 行 89 个（baseline 94 条）/ 新增越线 0 / 最大 1332 行 |
@@ -59,7 +59,7 @@ CAPABILITY-LEDGER 最近扫描 2027-01-02，距 2027-01-02 漂移 **0 天**；�
 | 工具 | 注册 30 / 文件 29 / 未注册 0 | 注册 30 / 文件 29 / 未注册 0 | 一致 |
 | 路由 | 挂载 24/24 | 挂载 24/24 | 一致 |
 | 调度器 | timer 文件 8 | timer 文件 8 | 一致 |
-| CLI | 122 个 / 引用 46 | 125 个 / 引用 46 | CLI 数 122 → 125 (+3) |
+| CLI | 122 个 / 引用 46 | 127 个 / 引用 46 | CLI 数 122 → 127 (+5) |
 | 接线巡检 | 目标 534 / 仅测试 5 / 零引用 1 | 目标 543 / 仅测试 5 / 零引用 1 | 目标 534 → 543 (+9) |
 | HTTP 端点 | 引用 74/94 / 未引用 20 | 引用 74/94 / 未引用 20 | 一致 |
 | 死导出 | 扫描 1364 / 死导出 3 | 扫描 1386 / 死导出 3 | 扫描 1364 → 1386 (+22) |
