@@ -13,7 +13,7 @@
 - 提名最多调用上限：本阶段实际外部提名调用两次（8099 404、8080 60 秒超时）；以当前证据停止，不继续密集重试。
 - 定向判据：`tests/scripts/propose-guard.test.ts + tests/propose-d1-target.test.ts`，修复后 `29/29`。
 - 源码：`server/scripts/lib/propose-prompt.ts` 新增预算纯函数；`server/scripts/propose-gaps.ts` 改为复用预算入口并保留导出兼容；主文件最终行数 563（净减少，不新增行数棘轮）。
-- 提交哈希：待 A 提交后补。
+- 提交哈希：`53f0399`。
 - §0.5 外部价值三问：仅本人；30 天调用次数无观测；替代成本低（不修会持续撞 32000 参数校验，替代需人工拼短提示或维护提名）。
 
 ## 阶段 B · 造血
@@ -32,9 +32,32 @@
 
 ## 阶段 C · 常开
 
-状态：UNEXEC（待做）。
+状态：代码落地；独立 8094/独立 DB 真跑一轮内置调度（非外部 driver）：调度器自己 spawn self-upgrade-loop，整轮约 49.5s 落 `scheduler_runs` 1 条记录，ok=0（BLK-C1：调度默认 modelRotation 把提名模型换成上游不服务的 ID → no-proposal；不是调度器没跑）。健康读数在该真实失败上读到 `consecutiveFailures=1`、`tripped=false`。
 
-提交哈希：UNEXEC。
+- 改动文件与行数：
+  - `server/src/services/rsi/scheduler-health.ts`（新，46 行）：`countConsecutiveFailures` / `evaluateHealth` / `readSchedulerHealth` —— 按 `scheduler_runs ORDER BY id DESC LIMIT 50` 数尾部连续 ok=0；达 `maxConsecFailures` 只 `tripped=true` + console.warn，**不自动停 cron**；读 DB 失败按 0 处理，不影响 status 可用。
+  - `server/src/config/scheduler-config.ts`（+33 行）：`SchedulerDisabledReason` / `SchedulerGate` / `resolveSchedulerGate({dbEnabled, envEnabled, started})`：env 显式 `'false'` → `env-off`；DB enabled=false → `db-disabled`；否则 null。
+  - `server/src/services/rsi/scheduler.service.ts`（334→329 行）：`getStatus` / `getStatusAsync` 改为展开 `statusBase()` + `healthAndGate()`，透出 `started / effectiveEnabled / disabledReason / consecutiveFailures / tripped / maxConsecFailures`；`nextInterval` 语义不变。
+  - `server/tests/scheduler-health.test.ts`（新，58 行，9 用例）：空表 / 连败 2 / 连败 3 / 成功清零 / 非法上限回落 3 + env kill-switch / db-disabled / 都开 / 无 DB 行默认开。
+  - `server/src/routes/rsi-scheduler.routes.ts`（71 行）已原样 `res.json(await scheduler.getStatusAsync())`，无需改动。
+- 开关口径（env vs DB）：**DB 是真相源**（`scheduler_config` 行持久化 enabled 等，首次启动由 env 种子写入）；**env 显式 `RSI_SCHEDULER_ENABLED=false` 为本次强制关（kill-switch，优先级最高）**；status 的 `disabledReason` 说明是谁关的（`env-off` / `db-disabled` / null）；`started` = 定时器是否真挂上，`effectiveEnabled` = 合成值。`server/src/app.ts` 启动判定保持 `process.env.RSI_SCHEDULER_ENABLED !== 'false'`，与 `resolveSchedulerGate` 语义一致（本轮未改 app.ts）。
+- 独立实例实测（不碰 8080 pid 18628 与主库）：
+  - 实例：`PORT=8094` / `HOST=127.0.0.1` / 独立 DB `.tmp-r151/r151c.db` / 日志 `.tmp-r151/8094.out.log`、`8094.err.log` / pid 34004；`RSI_MAX_AUTO_WALL_MS=600000`、`RSI_SCHEDULER_ENABLED=true`、`TRIAL_BASE_URL=http://127.0.0.1:3425/v1`、`TRIAL_MODEL=group/group`、`RSI_MODEL=group/group`（中继键不写字面量）。
+  - 启动读数：health `status=ok`；DB 迁移 22 版 / 37 表；调度器日志 `[RSI] Scheduler started { cron: '0 */6 * * *', nextRunAt: ... }`。
+  - 触发：`POST /api/v1/rsi/scheduler/trigger-async`，body `{"reason":"r151-c-builtin-round"}` → HTTP 202 `{"ok":true,"accepted":true,"runId":"async-1798878581133-i5cq3u","reason":"r151-c-builtin-round","statusUrl":"/api/v1/rsi/scheduler/status"}`。
+  - `scheduler_runs` 实测（独立 DB 查询）：id=1 / session_id=`scheduler-manual-1798878630629` / trigger=`manual` / ok=`0` / duration_ms=`NULL`（logRun 现写 NULL，耗时按 created_at − 受理时间戳 = 49496ms ≈ 49.5s）/ created_at=1798878630629 / output 长度 2055 字节。
+  - 输出摘要：预检通过（`/models HTTP 200 / chat 200`）→ 换模型候选剔除 3 个上游不服务 ID → 待办 0 题 → 机械缺口派生 0 条（无新缺口，均已去重）→ 起 loop 服务 8099 → 提名 `PROMPT_LENGTH=8322 target=28000 hard=32000`，但 propose-gaps 实际模型是 `nvidia/nemotron-3-ultra-550b-a55b`（来自调度默认 modelRotation[0]，盖过 `RSI_MODEL=group/group`）→ 上游回 `knows no model` → `RESULT:{"status":"no-proposal"}` → 自动出题全跳过（已完成）→ 自动采纳 `ADOPTED=0` → 终判 `verdict=failed:命中 ⛔ 提议未落盘` → ok=0。
+  - `GET /api/v1/rsi/scheduler/status` 实调返回（脱敏，lastRun.output 略去；完整原件在 `.tmp-r151/status-after-trigger.json`，不入库）：
+
+```json
+{"running":false,"config":{"cron":"0 */6 * * *","enabled":true,"maxWallMs":5400000,"maxAutoRounds":3,"maxAutoWallMs":600000,"maxConsecFailures":3,"dispatch":"sse","modelRotation":"nvidia/nemotron-3-ultra-550b-a55b,deepseek-ai/deepseek-v4.1-flash,moonshotai/kimi-k2.6,nvidia/nemotron-3-super-120b-a12b","baseUrl":""},"lastRun":{"ok":false,"at":"2027-01-02T08:30:30.629Z","output":"…（2055 字节，略）"},"nextInterval":"2027-01-02T10:01:14.491Z","started":true,"effectiveEnabled":true,"disabledReason":null,"consecutiveFailures":1,"tripped":false,"maxConsecFailures":3}
+```
+
+- 收尾：只停了自己的 8094 pid 34004（停后 8094 无 LISTENING），8080 pid 18628 仍在；未写主库 `server/data/codelens.db`。
+- BLK-C1 根因与后继：调度器 `DEFAULT_CONFIG.modelRotation` 默认表不含当前受服务的 `group/group`，而 `self-upgrade-loop` 在题源为空路径给 propose-gaps 的 `RSI_MODEL` 取 `MODEL_ROTATION[0]`；于是即使 env 指定 `TRIAL_MODEL/RSI_MODEL=group/group`，提名仍打到上游不服务的 ID。故本轮「内置循环真跑起来了，但本轮未完成成功采纳」；下一轮建议：把当前模型并入 rotation 首位（或允许 modelRotation 为空跟随 RSI_MODEL）。本轮按单不顺手改。
+- 定向判据：`npm run typecheck` 0 error；`vitest run tests/scheduler-health.test.ts tests/scheduler-config-migration.test.ts tests/scripts/gap-seed.test.ts` = **21/21**（9 + 7 + 5）；`check-file-size` PASS（1671 文件、0 越线）；`check-code-shape` PASS（713 文件、0 违规）；`check-change-forms --base=36a5377` PASS（8/8）。注：vitest 须用仓库同款 Node 22 运行（PATH 默认 Node 20 无 `node:sqlite`，会报 `No such built-in module: node:sqlite`）。
+- 提交哈希：待 C 提交后补。
+- §0.5 外部价值三问：仅本人；30 天调用次数无观测（本轮 8094 实跑 1 次触发 + 实调 status 观测）；替代成本低——不修则 status 只有 running/lastRun，看不见被谁关（env kill-switch vs DB 关闭）与连续失败几轮，连败只能人工翻 `scheduler_runs` 数 ok=0；替代是每次人工查表/翻日志。
 
 ## 四闸（当前阶段逐阶段追加）
 

@@ -22,6 +22,8 @@ import { fileURLToPath } from 'node:url';
 import type { Db } from '../../repositories/db.js';
 import { judgeLoopOutput } from './scheduler-verdict.js';
 import { parseCron, nextCronTime, type CronSchedule } from './cron.js';
+import { resolveSchedulerGate } from '../../config/scheduler-config.js';
+import { readSchedulerHealth } from './scheduler-health.js';
 
 export interface SchedulerConfig {
   /** cron 表达式（可选）：配了且 parseCron 成功按 cron 调度；为空/解析失败回退固定 intervalMs（默认 6h）。 */
@@ -262,35 +264,29 @@ export class RsiSchedulerService {
     return { accepted: true, runId, reason, statusUrl };
   }
 
-  /** 获取当前状态（同步版本，nextInterval 可能为 null）。 */
-  getStatus(): {
-    running: boolean;
-    config: Required<SchedulerConfig>;
-    nextInterval: Date | null;
-    lastRun: typeof lastRunResult;
-  } {
-    // 同步版本不等待定时器启动，返回 null 由调用方自行异步获取
-    return {
-      running: isRunning,
-      config: currentConfig,
-      nextInterval: null,
-      lastRun: lastRunResult,
-    };
+  /** 状态公共段：运行态 + 配置 + 上次结果（既有字段语义不变）。 */
+  private statusBase() {
+    return { running: isRunning, config: currentConfig, lastRun: lastRunResult };
+  }
+
+  /** 开关口径 + 连续失败健康度：谁关的 / 定时器挂没挂上 / 连败几轮。 */
+  private healthAndGate() {
+    const gate = resolveSchedulerGate({
+      dbEnabled: currentConfig.enabled,
+      envEnabled: process.env.RSI_SCHEDULER_ENABLED,
+      started: this.intervalId !== null,
+    });
+    return { ...gate, ...readSchedulerHealth(this.db, currentConfig.maxConsecFailures) };
+  }
+
+  /** 获取当前状态（同步版本，nextInterval 恒为 null）。 */
+  getStatus() {
+    return { ...this.statusBase(), nextInterval: null as Date | null, ...this.healthAndGate() };
   }
 
   /** 获取当前状态（异步版本，包含下次固定间隔触发的时间）。 */
-  async getStatusAsync(): Promise<{
-    running: boolean;
-    config: Required<SchedulerConfig>;
-    nextInterval: Date | null;
-    lastRun: typeof lastRunResult;
-  }> {
-    return {
-      running: isRunning,
-      config: currentConfig,
-      nextInterval: new Date(Date.now() + currentIntervalMs),
-      lastRun: lastRunResult,
-    };
+  async getStatusAsync(): Promise<ReturnType<RsiSchedulerService['getStatus']>> {
+    return { ...this.statusBase(), nextInterval: new Date(Date.now() + currentIntervalMs), ...this.healthAndGate() };
   }
 
   /** 更新配置（热更改，定时任务会重启）。 */

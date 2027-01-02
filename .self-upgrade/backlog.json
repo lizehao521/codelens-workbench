@@ -45372,10 +45372,22 @@
           "at": 1798877584719,
           "traceId": "64931ecc-6dd1-4fe8-9aef-e1175096f06b",
           "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。 可能原因：模型名拼错 / 该 key 无此模型权限 /"
+        },
+        {
+          "id": "defect-mye5vdrr-wr9gxq",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。\n可能原因：模型名拼错 / 该 key 无此模型权限 / Base URL 路径不对（应指向以 /v1 结尾的地址）。\n下一步：",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。\n可能原因：模型名拼错 / 该 key 无此模型权限 / Base URL 路径不对（应指向以 /v1 结尾的地址）。\n下一步：到 设置 → Provider 核对模型",
+          "agentActionable": true,
+          "at": 1798878598259,
+          "traceId": "45f4b0f3-7420-4dbf-8da2-4d8b64d5341d",
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。 可能原因：模型名拼错 / 该 key 无此模型权限 /"
         }
       ],
       "createdAt": 1797859694163,
-      "updatedAt": 1798877584754
+      "updatedAt": 1798878598288
     },
     {
       "id": "backlog-my5ipdwt-j9st",
@@ -45628,10 +45640,22 @@
           "at": 1798808387625,
           "traceId": "1e1da502-0bfa-4deb-9ede-d3d7d318faad",
           "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。 下一步：稍后重试，或到 设"
+        },
+        {
+          "id": "defect-mye5e8i7-rahjij",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。\n下一步：稍后重试，或到 设置 → Provider 查看该模型的「调用限制」，降低并发/更换模型。",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。\n下一步：稍后重试，或到 设置 → Provider 查看该模型的「调用限制」，降低并发/更换模型。\n上游原文：ModelScope: in",
+          "agentActionable": true,
+          "at": 1798877798276,
+          "traceId": "06e8943c-60b6-40e4-ad54-c4e700aa465f",
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）限速（HTTP 429）：请求超过该 key 的速率/并发上限。 下一步：稍后重试，或到 设"
         }
       ],
       "createdAt": 1798464806625,
-      "updatedAt": 1798808387667
+      "updatedAt": 1798877798314
     },
     {
       "id": "backlog-my820507-lalq",
@@ -54324,6 +54348,86 @@
       ],
       "createdAt": 1798874719168,
       "updatedAt": 1798874719229
+    },
+    {
+      "id": "backlog-mye5e8iy-i4kx",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mye5e8i7-66onso",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：影响路径仅记录为 \".\"，其范围覆盖整个工作目录/仓库树，而 itemCount 为 2，无法反映该目录下实际可能受影响的条目数量，影响面存在被低估。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：影响路径仅记录为 \".\"，其范围覆盖整个工作目录/仓库树，而 itemCount 为 2，无法反映该目录下实际可能受影响的条目数量，影响面存在被低估。",
+          "agentActionable": true,
+          "at": 1798877653784,
+          "traceId": "06e8943c-60b6-40e4-ad54-c4e700aa465f",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：影响路径仅记录为 \".\"，其范围覆盖整个工作目录/仓库树，而 itemCount 为 2，无"
+        }
+      ],
+      "createdAt": 1798877798314,
+      "updatedAt": 1798877798366
+    },
+    {
+      "id": "backlog-mye5e8iy-yfq1",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mye5e8i7-9spqfz",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sideEffects 仅记录“将启动进程 node（参数 4 个，工作目录 server）”，未记录 4 个参数的具体内容及该进程产生的子进程、文件或网络副作用；affecte",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 仅记录“将启动进程 node（参数 4 个，工作目录 server）”，未记录 4 个参数的具体内容及该进程产生的子进程、文件或网络副作用；affectedPaths 仅列 server，ite",
+          "agentActionable": true,
+          "at": 1798877690607,
+          "traceId": "06e8943c-60b6-40e4-ad54-c4e700aa465f",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 仅记录“将启动进程 node（参数 4 个，工作目录 server）"
+        }
+      ],
+      "createdAt": 1798877798314,
+      "updatedAt": 1798877798366
+    },
+    {
+      "id": "backlog-mye5e8iy-09uf",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mye5e8i7-xqtynm",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sys.exec 启动 node 进程并传入 2 个参数，外部副作用范围未由 affectedPaths 的单个路径 \".\" 限定，进程执行可能产生不可逆或超出记录范围的文件/外",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 启动 node 进程并传入 2 个参数，外部副作用范围未由 affectedPaths 的单个路径 \".\" 限定，进程执行可能产生不可逆或超出记录范围的文件/外部状态变更。",
+          "agentActionable": true,
+          "at": 1798877790600,
+          "traceId": "06e8943c-60b6-40e4-ad54-c4e700aa465f",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sys.exec 启动 node 进程并传入 2 个参数，外部副作用范围未由 affecte"
+        }
+      ],
+      "createdAt": 1798877798314,
+      "updatedAt": 1798877798366
+    },
+    {
+      "id": "backlog-mye5e8iy-gz62",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mye5e8i7-r4wwnz",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：启动 node 进程仅记录工作目录 .，但未限定参数所执行的代码可能影响的文件、网络或其他外部副作用，影响面被低估",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 node 进程仅记录工作目录 .，但未限定参数所执行的代码可能影响的文件、网络或其他外部副作用，影响面被低估",
+          "agentActionable": true,
+          "at": 1798877792405,
+          "traceId": "06e8943c-60b6-40e4-ad54-c4e700aa465f",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：启动 node 进程仅记录工作目录 .，但未限定参数所执行的代码可能影响的文件、网络或其他外"
+        }
+      ],
+      "createdAt": 1798877798314,
+      "updatedAt": 1798877798366
     }
   ]
 }

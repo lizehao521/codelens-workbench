@@ -530,6 +530,19 @@
       "verdict": "私人自用",
       "recheck_date": "2027-02-07",
       "exempt": false
+    },
+    {
+      "id": "R151-C1",
+      "round": 151,
+      "type": "增强",
+      "title": "C 常开：调度器 status 透出开关口径（started/effectiveEnabled/disabledReason）与尾部连续失败健康度（consecutiveFailures/tripped/maxConsecFailures）；独立 8094/独立 DB 真跑一轮内置调度（scheduler_runs 1 条 ok=0，BLK-C1 默认 modelRotation 不含受服务模型）",
+      "who_uses": "本人",
+      "calls_30d": "无观测",
+      "alt_cost": "低",
+      "alt_cost_reason": "不做则 status 只有 running/lastRun：看不出被谁关（env kill-switch 还是 DB enabled=false），也看不到连续失败几轮（只能人工翻 scheduler_runs 数尾部 ok=0）；替代是每次人工查库/翻日志",
+      "verdict": "私人自用",
+      "recheck_date": "2027-02-07",
+      "exempt": false
     }
   ],
   "since": "R10-C1"

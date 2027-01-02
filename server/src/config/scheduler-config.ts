@@ -110,3 +110,34 @@ export function migrateSchedulerConfig(db: Db): SchedulerConfig {
 
   return toSchedulerConfig(config);
 }
+/**
+ * 开关口径（env vs DB）——纯函数，供 app.ts 启动判定与 status 端点共用。
+ *
+ * 语义（二选一，选定后写进报告与注释，不再含糊）：
+ *   - **DB 是真相源**：有 scheduler_config 行时以 DB 的 enabled 为准；env 只做首次种子。
+ *   - **env 显式 `RSI_SCHEDULER_ENABLED=false` = 本次强制关（kill-switch）**，优先级最高；
+ *     但它不再静默：status 会报 disabledReason='env-off'，说明是谁关的。
+ *   - DB 行 enabled=false → disabledReason='db-disabled'；都开 → null。
+ */
+export type SchedulerDisabledReason = 'env-off' | 'db-disabled' | null;
+
+export interface SchedulerGate {
+  /** 定时器是否真的挂上（start() 走到 setTimeout/setInterval 并成功）。 */
+  started: boolean;
+  /** 最终生效值：started 与「没被关」是两件事，这里给调用方一个可判断的合成值。 */
+  effectiveEnabled: boolean;
+  /** 被谁关掉：'env-off' | 'db-disabled' | null（没被关）。 */
+  disabledReason: SchedulerDisabledReason;
+}
+
+export function resolveSchedulerGate(input: {
+  dbEnabled?: boolean;
+  envEnabled?: string;
+  started: boolean;
+}): SchedulerGate {
+  if (input.envEnabled === 'false') {
+    return { started: input.started, effectiveEnabled: false, disabledReason: 'env-off' };
+  }
+  const enabled = input.dbEnabled !== false;
+  return { started: input.started, effectiveEnabled: enabled, disabledReason: enabled ? null : 'db-disabled' };
+}
