@@ -1,5 +1,5 @@
 {
-  "createdAt": "2027-01-02T09:04:14.240Z",
+  "createdAt": "2027-01-02T10:14:31.071Z",
   "allowed": [
     "src/utils/redirect-headers.ts"
   ],
@@ -502,6 +502,7 @@
     "tests/self-upgrade/orphan-tool-gate.test.ts": "94e273e66a291f7954ab1c3a5cc22a8e95c6c3491a7a903b496ba4f354dc50a1",
     "tests/self-upgrade/path-jail-dotdot-prefix-false-reject.test.ts": "1d97dd6a11c51168d8aa570817a46187f84673959f13851724434d41be396a92",
     "tests/self-upgrade/policy-version-monotonic.test.ts": "0a21f8822ebb3b75b7a5d26c069b40704a376ed13d286676c82136c19a584c54",
+    "tests/self-upgrade/precheck-green-closeout.test.ts": "2637b3e081c2e94f6ffee2edb9ab771aaf7d182b12204713db20b4a597bd3911",
     "tests/self-upgrade/probe-model-selection.test.ts": "a6aabe0456bbde1c234b134749022ecef7e131f45cd069d81cc5e57f04e8cb0f",
     "tests/self-upgrade/process-death-verdict.test.ts": "e91916200c13007c187427a8a32cad019be35601bdc2bd35cf159a12c8d09537",
     "tests/self-upgrade/project-instructions.test.ts": "9ea23cbeace5d895945b42a13e250793a3585d8ed11dd17eedd827fcdb2e60a3",
@@ -921,6 +922,7 @@
     "scripts/lib/fence-diag.mjs": "47d168e6fa2a405a33424dc70ec4bdde58fc5267d835425fd66ac752b531a847",
     "scripts/lib/fence-verdict.mjs": "571d9622b6d92ef12f5314e9db64e5ba54ffbea6abea681fe8a8b0aa1e1612c9",
     "scripts/lib/judge-run-classify.mjs": "1c0b7212587d6eaae996630d2dbab2a0de29eed4ed2b15c2e2f5e5912a8d21e2",
+    "scripts/lib/precheck-green-closeout.mjs": "ba58b5be407fd1ba6249683be2a40a52557f9098ae7b4dbb63216a363993a269",
     "scripts/lib/prior-diagnosis.ts": "c212401b0c5fd91a3976c19195265ac133491c1fcfcc0d207e2c12f8610d9c0f",
     "scripts/lib/probe-target.ts": "937d0530cda355e8a84a45854838b949ae21c60c3e7ca985ecc81f7b1397cd9f",
     "scripts/lib/propose-prompt.ts": "17fb70ce642cd68b1e00f87b6f7a9e686d058103dc4869d0a7e036d3f809bd0e",
@@ -960,7 +962,7 @@
     "scripts/seed-agent-loop.ts": "61fffd54b80855981e727c85a328387b74519c9d0cda05dcb861e65bd9439d7a",
     "scripts/seed-agent-run.ts": "14178e01b07d0134b1ce819ea3426fdc8440cdd157927ea970d2726ce813ee6b",
     "scripts/seed-rsi-demo.ts": "f1baabca06501fcf499c22777f62a4605bd303fac5f7653398450d44407d02c9",
-    "scripts/self-upgrade-loop.ts": "9e3ffe1418d6164175ce6972bf055a727d0f93466fd18ed99d61ce9c4d50674b",
+    "scripts/self-upgrade-loop.ts": "c2fe1d57a7ca7625839c4c17c4c2c2442151af76b1821c933ed9ea2982b90dd6",
     "scripts/smoke-harness-input.ts": "c6bbc286921170fff1c859525ddbb332f92f35d1e1ab81e63efa906075056278",
     "scripts/smoke-harness.ts": "810fb1747d1a7be0b0e9333d32b93a4edf890d50feb9285819e286c91af1e9a1",
     "scripts/smoke-real.mjs": "70951b0d9e5d141441d4c629e41a13ded70ef23e1d99e6466ddb25fec1ae5eea",
@@ -972,7 +974,5 @@
     "scripts/_merge_tasks.mjs": "3d4f876520da90a790f4f2e59bf91a3a1d92dbf795c9243be9fc8ce3163bf851",
     "scripts/_promote_judges.mjs": "27b4ce594ac67bd2be424fd8f637245c142683ffaaa943f210b6833f6c07d844"
   },
-  "preexistingDirty": [
-    "tests/self-upgrade/redirect-cross-origin-auth-key-leak.test.ts"
-  ]
+  "preexistingDirty": []
 }

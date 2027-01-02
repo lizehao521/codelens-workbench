@@ -2248,7 +2248,7 @@
       "probe": "redirect-cross-origin-auth-key-leak.probe.ts",
       "mode": "red-baseline",
       "maxAttempts": 3,
-      "status": "pending",
+      "status": "done",
       "boundary": "不改同源判定与已登记头，不引入裸 *-key 通配以免误伤",
       "strengthens": "Act",
       "adoptedAt": "2027-01-02T08:57:31.127Z",
@@ -2258,7 +2258,10 @@
       "evidence": [
         "redirect-headers.ts:80 跨源只按枚举表与词根正则剥离：X-Auth-Key 不在第 19-36 行枚举表内，正则词根仅含 api-key/token/secret/password/credential/signature/authorization，且要求左边界为 -/_ 或行首，auth-key 不命中任一 continue，该头被原样写回 out",
         "redirect-headers.ts:26 已显式登记同族 x-auth-token，第 33-35 行补登 x-subscription-key/x-functions-key 等裸 key 头时却漏了 x-auth-key，同族凭据头处理不一致"
-      ]
+      ],
+      "releasedIn": "2.88.8",
+      "completedAt": "2027-01-02T10:14:34.369Z",
+      "doneBy": "precheck-green"
     }
   ]
 }

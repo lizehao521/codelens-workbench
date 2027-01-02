@@ -620,3 +620,5 @@
 {"at":"2027-01-02T08:57:31.133Z","task":"redirect-cross-origin-auth-key-leak","verdict":"adopted","domain":"D1","judge":"tests/self-upgrade/redirect-cross-origin-auth-key-leak.test.ts"}
 {"at":"2027-01-02T09:03:15.116Z","task":"redirect-cross-origin-auth-key-leak","verdict":"skipped","attempt":0,"note":"precheck-green","actor":"rsi-model","countsAgainstAgent":false}
 {"at":"2027-01-02T09:04:17.219Z","task":"redirect-cross-origin-auth-key-leak","verdict":"skipped","attempt":0,"note":"precheck-green","actor":"rsi-model","countsAgainstAgent":false}
+{"at":"2027-01-02T10:08:49.004Z","task":"redirect-cross-origin-auth-key-leak","verdict":"skipped","attempt":0,"note":"precheck-green","actor":"rsi-model","countsAgainstAgent":false}
+{"at":"2027-01-02T10:14:34.377Z","task":"redirect-cross-origin-auth-key-leak","verdict":"verified","note":"precheck-green-closeout","actor":"rsi-model","countsAgainstAgent":false,"judge":"tests/self-upgrade/redirect-cross-origin-auth-key-leak.test.ts"}

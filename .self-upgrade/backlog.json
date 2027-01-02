@@ -41571,10 +41571,22 @@
           "at": 1798830295841,
           "traceId": "d9687b0c-b6f5-49d8-9122-a2dfc5f6d9fc",
           "dedupKey": "error:run:UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，0 token）"
+        },
+        {
+          "id": "defect-mye9oswx-ri961q",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游返回空响应（无正文/无推理/无工具调用，0 token）",
+          "location": "run",
+          "evidence": "UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，0 token）",
+          "agentActionable": true,
+          "at": 1798885009757,
+          "traceId": "5b94df61-5e5a-45ac-8970-e253413ed8fe",
+          "dedupKey": "error:run:UPSTREAM_EMPTY: 上游返回空响应（无正文/无推理/无工具调用，0 token）"
         }
       ],
       "createdAt": 1797428904291,
-      "updatedAt": 1798830295950
+      "updatedAt": 1798885009965
     },
     {
       "id": "backlog-mxq89ibg-qa7r",
