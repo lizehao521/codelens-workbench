@@ -71,7 +71,7 @@ export function assembleProposePromptSegments(s: ProposePromptSegments): string 
 你现在有的工具（最多只读 3 次）：
 ${s.tools}
 
-可以改的源码文件（targetFile 必须从清单里挑，不要编路径）：
+可以改的源码文件（targetFile 必须从清单里挑，不要编路径，也不要加 server/ 前缀）：
 ${s.files}
 
 ⚠ 域约束（D1）：只有 **D1 域**的文件能被自动管线采纳——仅 src/tools/ 与 src/utils/ 下的叶子能力。
@@ -128,7 +128,7 @@ ${s.toolContract}
   "gapType": "defect 或 capability（二选一）",
   "gap": "现在做不到什么/做错什么（≥10 字，≤80 字）",
   "evidence": ["支撑现象，最多 2 条，第 1 条带行号"],
-  "targetFile": "src/ 下真实存在的文件路径",
+  "targetFile": "清单里原样的 src/... 路径（必须以 src/ 开头，不要写 server/src/...）",
   "observable": "哪个输入、期望什么结果（≤60 字）",
   "boundary": "这条不能碰什么（≤40 字）",
   "notCoveredReason": "当 targetFile 在已结题靶子里时必填且 ≥10 字：写清现有 it 标题覆盖了什么、为什么漏掉这个新输入；否则省略"

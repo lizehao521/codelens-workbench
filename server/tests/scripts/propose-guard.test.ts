@@ -150,6 +150,7 @@ describe('确定性提示词预算', () => {
       expect(message).toContain('it 标题');
       expect(message).toContain('DONE_TASK_COVERED');
       expect(message).toContain('长度 3–41 字符');
+      expect(message).toContain('不要写 server/src/...');
       for (const t of tasks) {
         expect(message).toContain(t.id);
       }
