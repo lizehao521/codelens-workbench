@@ -9,7 +9,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import {
-  extractArgs, inRanges, joinPath, lineAt, normalizePath, readText, relPosix, skipBalanced, skipString, stringRanges, stripComments, unquote,
+  extractArgs, inRanges, joinPath, lineAt, normalizePath, readSseClientType, readText, relPosix, skipBalanced, skipString, stringRanges, stripComments, unquote,
 } from './api-contract-syntax.mjs';
 // ── 服务端路由 ────────────────────────────────────────────────────────
 function resolveRouteModule(fromFile, spec, routesDir) {
@@ -237,16 +237,7 @@ export function parseSseLists(root) {
 
   let clientType = [];
   if (!existsSync(clientTypeFile)) errors.push('缺少 client/src/types/index.ts');
-  else {
-    const src = stripComments(readText(clientTypeFile));
-    const at = /\bexport\s+type\s+AgentSSEEventType\s*=/.exec(src);
-    if (!at) errors.push('client/src/types/index.ts 未找到 export type AgentSSEEventType');
-    else {
-      const rest = src.slice(at.index + at[0].length);
-      const semi = rest.indexOf(';');
-      clientType = pickLiterals(semi >= 0 ? rest.slice(0, semi) : rest);
-    }
-  }
+  else if (!(clientType = readSseClientType(root)).length) errors.push('client/src/types/index.ts 未找到 export type AgentSSEEventType');
 
   let eventNames = [];
   if (!existsSync(clientFramesFile)) errors.push('缺少 client/src/services/sse-frames.ts');

@@ -3,7 +3,7 @@
  * 不引第三方依赖：手写跳过字符串/模板/注释即可满足「找 router.xxx() 与 helper() 调用」的精度。
  * 已知边界：正则字面量里的引号/`//` 不识别（当前相关源码不含此类写法）。
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 export const readText = (p) => readFileSync(p, 'utf8');
@@ -165,4 +165,23 @@ export function lineAt(src, idx) {
   let line = 1;
   for (let i = 0; i < idx && i < src.length; i += 1) if (src[i] === '\n') line += 1;
   return line;
+}
+
+/**
+ * R149-B4：client/src/types/index.ts 已改为纯聚合入口（export * 重导出），AgentSSEEventType 声明落在同目录切片
+ * （client/src/types/sse.ts 等）。先查 index.ts，再按文件名序扫同目录 *.ts；返回字面量事件名数组，找不到返回 []。
+ */
+export function readSseClientType(root) {
+  const dir = path.join(root, 'client', 'src', 'types');
+  const files = [path.join(dir, 'index.ts'), ...(existsSync(dir) ? readdirSync(dir).sort().map((n) => path.join(dir, n)) : [])];
+  for (const f of files) {
+    if (!f.endsWith('.ts') || !existsSync(f)) continue;
+    const src = stripComments(readFileSync(f, 'utf8'));
+    const at = /\bexport\s+type\s+AgentSSEEventType\s*=/.exec(src);
+    if (!at) continue;
+    const rest = src.slice(at.index + at[0].length), semi = rest.indexOf(';');
+    const body = semi >= 0 ? rest.slice(0, semi) : rest;
+    return (body.match(/['"][^'"]+['"]/g) ?? []).map((s) => s.slice(1, -1));
+  }
+  return [];
 }

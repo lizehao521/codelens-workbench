@@ -8,11 +8,12 @@
  *
  * 本判据（3 例）：
  *   ① `--json` 含 `clientDeadExports` 读数非空（scope=client/src；文件 / 导出 / dead 清单齐）；
- *   ② 自证复跑：当前读数在册（dead.length > 0 且含已知在册死导出之一，不写死 exact 数）
- *      + 两次 --json 读数一致（确定性）；
+ *   ② 自证复跑：读数在册 + 两次 --json 读数一致（确定性）；
  *      2026-12-29 修订：R130 清理删掉 20 个客户端死导出后读数 26 → 8（`Spinner` 等组件名已不在死清单，
  *      改锚仍存活于清单的 API 函数探针）。原下限 `>=20` 惩罚的是「清理死导出」这件正确的事，
  *      故下限改为 `>0`（只保留「读数非空且在册」的意图，不写死数字）。
+ *      2027-01-02 修订（R149-A1，attribution=human）：最后 8 条客户端死导出已清理，读数 8 → 0；
+ *      `>0` 同样在惩罚「清零死导出」这件正确的事，故改断言目标状态 `dead=[]`，保留两次复跑一致。
  *   ③ 合成夹具自证（注释自指不算引用，防假活）—— `--selfcheck` 含客户端口径自证项（12/12）。
  *
  * 注意：本文件不得出现任何「死导出」标识符字面量（测试文本也算测试引用，会把死导出「引用活」→
@@ -60,8 +61,6 @@ const load = (): ClientDeadExports => {
 };
 
 /** 名字运行时拼接：测试文本不出现完整标识符（否则被巡检当作测试消费 → 死导出假活）。 */
-const API_FN_PROBE = ['patchMcp', 'Server'].join('');
-
 describe('DEBATE-C8 · 客户端零引用导出常设读数（0 client 改动）', () => {
   it('① --json clientDeadExports 读数非空（scope=client/src；文件/导出/dead 清单齐）', () => {
     const c = load();
@@ -72,10 +71,12 @@ describe('DEBATE-C8 · 客户端零引用导出常设读数（0 client 改动）
     expect(c.dead.every((d) => d.includes(' :: '))).toBe(true);
   });
 
-  it('② 自证复跑：读数在册（>0 且含已知在册死导出探针）+ 两次复跑一致', () => {
+  it('② 自证复跑：读数在册且两次复跑一致（R149-A1 后 dead=0：清零是目标状态，不再要求 >0）', () => {
     const c = load();
-    expect(c.dead.length).toBeGreaterThan(0);
-    expect(c.dead.some((d) => d.endsWith(` :: ${API_FN_PROBE}`))).toBe(true);
+    // 2027-01-02 R149-A1：最后 8 条客户端死导出（含原探针 patchMcpServer）已清理，读数 8 → 0。
+    // 原「dead.length > 0 + 探针在册」惩罚的正是「把死导出清零」这件事（与 R130 把下限 >=20 改为 >0 同因），
+    // 故改为断言目标状态 dead=[]；检测能力由 ③ 的合成夹具自证兜底，不靠真实仓库养着死导出。
+    expect(c.dead).toEqual([]);
     const again = load();
     expect(again.scannedExports).toBe(c.scannedExports);
     expect(again.dead).toEqual(c.dead);
