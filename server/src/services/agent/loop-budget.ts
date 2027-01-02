@@ -73,8 +73,13 @@ export const UNLIMITED_TOKEN_BUDGET = Number.MAX_SAFE_INTEGER;
  * 显式配置（默认 0 = 关闭，不改变「默认只认 abort」的历史语义）；推荐 200 轮 / 30min
  * 作为失控 run 的绝对兜底，按产品策略取用，本模块不自动启用。
  */
+/**
+ * 系数 <= 0 或非有限 = 显式无上限（返回 UNLIMITED_TOKEN_BUDGET）：
+ * AGENT_TOKEN_BUDGET_FACTOR=0 时首档与封顶同为 UNLIMITED，extendTokenBudget 恒不触发。
+ */
 export function deriveTokenBudget(contextWindow: number, factor = TOKEN_BUDGET_CONTEXT_FACTOR): number {
   if (!Number.isFinite(contextWindow) || contextWindow <= 0) return UNLIMITED_TOKEN_BUDGET;
+  if (!Number.isFinite(factor) || factor <= 0) return UNLIMITED_TOKEN_BUDGET;
   return Math.max(1, Math.floor(contextWindow * factor));
 }
 

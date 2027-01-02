@@ -81,9 +81,9 @@ const BASE_ENV_SCHEMA = {
     * 实测多在 60–150s；180s 是「明显异常」而非「正常偏慢」的分界。
     */
   AGENT_TASK_BUDGET_MS: z.coerce.number().int().min(1000).max(86_400_000).default(180_000),
-  /** token 硬顶 = 上下文窗口 × 系数（默认 2）；自适应硬顶默认 ×4。 */
-  AGENT_TOKEN_BUDGET_FACTOR: z.coerce.number().min(1).max(1000).default(2),
-  AGENT_TOKEN_BUDGET_MAX_FACTOR: z.coerce.number().min(1).max(1000).default(4),
+  /** token 软顶 = 上下文窗口 × 系数（默认 2；0 = 无上限）；自适应软顶默认 ×4（0 = 无上限）。 */
+  AGENT_TOKEN_BUDGET_FACTOR: z.coerce.number().min(0).max(1000).default(2),
+  AGENT_TOKEN_BUDGET_MAX_FACTOR: z.coerce.number().min(0).max(1000).default(4),
   /**
     * 收敛判定：连续 N 轮无新增文件改动 / 证据 / 工具结果变化即停（默认 3）。
     * 依据：1 轮可能是模型在确认，2 轮仍可能重试；3 轮同签名基本可判空转。0 = 关闭。

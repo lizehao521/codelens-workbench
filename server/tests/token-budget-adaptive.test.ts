@@ -23,7 +23,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createRuntime, type Runtime } from '../src/runtime.js';
 import { config } from '../src/config/env.js';
-import { checkTermination, createBudget, extendTokenBudget } from '../src/services/agent/loop-budget.js';
+import { checkTermination, createBudget, deriveTokenBudget, extendTokenBudget } from '../src/services/agent/loop-budget.js';
 import { FakeLlm, type SseEvent } from './fixtures/fake-llm.js';
 import { runAgentStream } from './fixtures/agent-http.js';
 
@@ -73,6 +73,24 @@ describe('extendTokenBudget · 纯函数语义', () => {
     expect(extendTokenBudget(b, 1000)).toBe(true);
     expect(b.tokenBudget).toBe(2000);
     expect(checkTermination(b, 2000).kind).toBe('continue');
+  });
+
+  it('系数 0 = 显式无上限：deriveTokenBudget 返回 UNLIMITED，首档/封顶同值、扩展恒不触发', () => {
+    // 2027-01-02：用户要求 token 无上限（AGENT_TOKEN_BUDGET_FACTOR=0 / MAX_FACTOR=0）。
+    const unlimited = Number.MAX_SAFE_INTEGER;
+    expect(deriveTokenBudget(500_000, 0)).toBe(unlimited);
+    expect(deriveTokenBudget(500_000, 2)).toBe(1_000_000);
+    expect(deriveTokenBudget(500_000, 4)).toBe(2_000_000);
+    expect(deriveTokenBudget(0, 2)).toBe(unlimited); // 上下文未知仍无上限（既有语义）
+    const b = createBudget({
+      tokenBudget: deriveTokenBudget(500_000, 0),
+      tokenBudgetMax: deriveTokenBudget(500_000, 0),
+      tokenBudgetStep: 500_000,
+    });
+    expect(b.tokenBudget).toBe(unlimited);
+    expect(b.tokenBudgetMax).toBe(unlimited);
+    expect(extendTokenBudget(b, 1e15)).toBe(false); // 到顶（同为 UNLIMITED）→ 不再上调
+    expect(b.tokenBudget).toBe(unlimited);
   });
 });
 
