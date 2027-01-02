@@ -9,7 +9,7 @@
 - 实测所用测试范围：限定为 judge 直接相关测试集 **25** 个文件（`judge-api.test.ts`、`judge-baseline-verdict.test.ts`、`judge-canary.test.ts`、`judge-criteria.test.ts`、`judge-deep-api.test.ts`、`judge-deep-target.test.ts`、`judge-deep.test.ts`、`judge-evidence-run-scope.test.ts`、`judge-insight.test.ts`、`judge-layer-coverage.test.ts`、`judge-lint.test.ts`、`judge-policy-loop.test.ts`、`judge-red-team.test.ts`、`judge-replay.test.ts`、`judge-semantic.test.ts`、`judge-service.test.ts`、`judge-stats.test.ts`、`phase-criteria-h5.test.ts`、`plan-admission-criterion.test.ts`、`plan-admission-evidence.test.ts`、`probe-rubric.test.ts`、`red-team.test.ts`、`rsi-suite-floor.test.ts`、`tool-discipline-mutation.test.ts`、`tool-discipline.test.ts`）。
   理由：这些文件直接覆盖 `server/src/services/judge/**` 的判据 / 深度评估 / 回放 / 红队 / 统计等模块；全量 server 套件（162 文件级）耗时更长且与全量回归重复，本轮按「限定判据塔相关测试集」口径实测并如实标注。
   R150 补入模块直属判据（原 scope 漏列，非新造凑数）：`tool-discipline.test.ts` / `tool-discipline-mutation.test.ts` 直接覆盖 `src/services/judge/tool-discipline.ts` 的运行时闸与变异红路径；`plan-admission-evidence.test.ts` 直接覆盖 `src/services/judge/plan-admission-evidence.ts`；新增 `judge-deep-target.test.ts`（`judge-deep.test.ts` 已近 300 行棘轮，新文件独立覆盖 `src/services/judge/judge.deep-target.ts` 的解析早退分支与 `judge.contract.ts` 纯函数边界）；分母与阈值口径不变。
-- 耗时：vitest 实跑 **27.9s**（Test Files 25 passed (25) · Tests 297 passed (297)）；Node v22.23.4，vitest 5.1.2，coverage-v8 5.1.2；实测时间 2027-01-02T09:06:21.698Z。
+- 耗时：vitest 实跑 **30.9s**（Test Files 25 passed (25) · Tests 297 passed (297)）；Node v22.23.4，vitest 5.1.2，coverage-v8 5.1.2；实测时间 2027-01-02T11:18:49.036Z。
 
 ## 2. 阈值判定与读数
 
@@ -75,8 +75,8 @@
 <!-- judge-coverage:meta:start -->
 ```json
 {
-  "generatedAt": "2027-01-02T09:06:21.698Z",
-  "durationSec": 27.9,
+  "generatedAt": "2027-01-02T11:18:49.036Z",
+  "durationSec": 30.9,
   "nodeVersion": "v22.23.4",
   "vitestVersion": "5.1.2",
   "coverageVersion": "5.1.2",

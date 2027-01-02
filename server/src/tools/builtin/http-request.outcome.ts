@@ -21,7 +21,7 @@ import { stripCrossOriginCredentials } from '../../utils/redirect-headers.js';
 export const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 // 掩码口径统一为「敏感词 + 分隔符前后缀」：x-api-key / x-auth-token / set-cookie /
 // x-goog-api-key 都要挡。旧实现只匹配整串，与 redirect-headers 的出站剥离表不同源。
-export const SENSITIVE_HEADER_RE = /^(?:.*[-_])?(?:api[-_]?key|token|secret|password|passwd|authorization|cookie|credential)(?:[-_].*)?$/i;
+export const SENSITIVE_HEADER_RE = /^(?:.*[-_])?(?:api[-_]?key|auth[-_]?key|token|secret|password|passwd|authorization|cookie|credential)(?:[-_].*)?$/i;
 
 export function maskHeaders(headers: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {};

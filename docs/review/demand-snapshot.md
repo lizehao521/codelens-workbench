@@ -5,15 +5,15 @@
 
 ## ① 全仓代码量基线
 
-代码文件 2127；**总行数 268914**；server/src 86521 行；测试 106056 行；**测试/源码行数比 1.23**。（只统计代码文件，不统计非代码文件总数，避免文档提交造成派生漂移）
+代码文件 2134；**总行数 269195**；server/src 86522 行；测试 106150 行；**测试/源码行数比 1.23**。（只统计代码文件，不统计非代码文件总数，避免文档提交造成派生漂移）
 
 | 目录 | 文件 | 行数 |
 |---|---:|---:|
-| server/src | 604 | 86521 |
-| server/tests | 633 | 84377 |
+| server/src | 604 | 86522 |
+| server/tests | 635 | 84471 |
 | client/src | 166 | 22972 |
-| server/scripts | 80 | 12967 |
-| server/candidates | 120 | 9812 |
+| server/scripts | 81 | 13023 |
+| server/candidates | 124 | 9942 |
 | client/tests | 89 | 9737 |
 | scripts/lib | 31 | 4559 |
 | scripts/review | 16 | 4067 |
@@ -29,7 +29,7 @@ open gap 分布：blocked 2 / baseline 1 / rsi-live 1 / infra 1。
 ## ③ 哪里需要 / 哪里不需要（机械读数）
 
 - **需要**：open gap 集中的 area（blocked / baseline / rsi-live）且未被 blocked/deferred 拦住的候选，先过 `node scripts/check-demand-necessity.mjs --candidate=<json>`，再过 R141-C1 `check-target-preflight`。
-- **暂不需要**：已有判据覆盖（测试/源码行数比 1.23，2127 个代码文件）、或已入 `blocked-register` 未到恢复条件、或已入 `deferred-queue` 未到期的候选一律 `NO_NEED`，不得重复立项。
+- **暂不需要**：已有判据覆盖（测试/源码行数比 1.23，2134 个代码文件）、或已入 `blocked-register` 未到恢复条件、或已入 `deferred-queue` 未到期的候选一律 `NO_NEED`，不得重复立项。
 - **需刷新而非立新单**：gaps 停滞与能力账本停更本身是需求侧信号断流，应先按第三刀刷新账本读数，再决定是否立项。
 
 ## ④ H1–H5 门态与收敛触发条件

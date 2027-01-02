@@ -2284,6 +2284,32 @@
         "regex-alternation.ts:113 `alternative.replace(/(?:[*+?]|\\{\\d*,?\\d*\\})$/,'')` 匹配了有界花括号：`a{2}` 被剥成 `a`，而第 110 行注释只声明剥 `a*`/`a+`/`a?`/`a{2,}` 这类无界量词",
         "regex-alternation.ts:128 `left.startsWith(right) || right.startsWith(left)`：`(a{2}|ab)+` 两支经剥离变成 `a` 与 `ab` 命中前缀关系返回 true，但真实分支 `aa` 与 `ab` 在第 2 个字符即分叉，任一步都只有一支可匹配，不存在回溯歧义"
       ]
+    },
+    {
+      "id": "http-mask-auth-key-echo-leak",
+      "title": "http 回声面漏掩 x-auth-key 凭据头",
+      "allowed": [
+        "src/tools/builtin/http-request.outcome.ts"
+      ],
+      "judge": "tests/self-upgrade/http-mask-auth-key-echo-leak.test.ts",
+      "probe": "http-mask-auth-key-echo-leak.probe.ts",
+      "mode": "red-baseline",
+      "maxAttempts": 3,
+      "status": "done",
+      "boundary": "只补词表词根，不得改动出站头直传与跨源剥离逻辑",
+      "strengthens": "Act",
+      "adoptedAt": "2027-01-02T11:17:07.227Z",
+      "adoptedBy": "human-m2",
+      "attribution": "human",
+      "gap": "SENSITIVE_HEADER_RE 词表无裸 key 词根，x-auth-key 响应头在回声面未脱敏，值被原样透传",
+      "observable": "maskHeaders({'x-auth-key':'k'}) 须返回 *** 掩码，现状原样返回明文",
+      "evidence": [
+        "http-request.outcome.ts:24 SENSITIVE_HEADER_RE 词根仅含 api-key/token/secret/password/passwd/authorization/cookie/credential：键 x-auth-key 前缀 x-auth- 之后是裸 key，无词根可命中，正则判否，maskHeaders 原样透传明文",
+        "http-request.outcome.ts:24 同族 x-auth-token 靠词根 token 命中被掩码，唯独 auth-key 漏掩，与第 23 行自称的统一掩码口径相悖"
+      ],
+      "releasedIn": "2.88.8",
+      "completedAt": "2027-01-02T11:17:52.615Z",
+      "doneBy": "human-m2"
     }
   ]
 }

@@ -16,6 +16,20 @@ describe('http 回声面 x-auth-key 凭据头脱敏', () => {
     expect(masked['x-auth-key']).not.toBe('supersecret-credential');
     expect(masked['x-auth-key']).toBe('***');
   });
+
+  it('反例：无关头与同前缀非凭据头不被误掩码', () => {
+    const masked = maskHeaders({
+      'x-accept': 'application/json',
+      'x-request-id': 'r1',
+      'x-auth-keychain-id': 'v1',
+    });
+    expect(masked).toEqual({
+      'x-accept': 'application/json',
+      'x-request-id': 'r1',
+      'x-auth-keychain-id': 'v1',
+    });
+    expect(SENSITIVE_HEADER_RE.test('x-accept')).toBe(false);
+  });
 });
 
 describe('通用安全断言（函数模块模板，不经模型）', () => {

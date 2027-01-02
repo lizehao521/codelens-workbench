@@ -5,15 +5,15 @@
 
 ## ① 全仓代码量对齐（来自 demand-snapshot）
 
-代码文件 2127 / **268914 行**；server/src 86521 行；测试 106056 行；测试/源码行数比 1.23。
+代码文件 2134 / **269195 行**；server/src 86522 行；测试 106150 行；测试/源码行数比 1.23。
 
 | 目录 | 文件 | 行数 | 占比 |
 |---|---:|---:|---:|
-| server/src | 604 | 86521 | 32.2% |
-| server/tests | 633 | 84377 | 31.4% |
+| server/src | 604 | 86522 | 32.1% |
+| server/tests | 635 | 84471 | 31.4% |
 | client/src | 166 | 22972 | 8.5% |
-| server/scripts | 80 | 12967 | 4.8% |
-| server/candidates | 120 | 9812 | 3.6% |
+| server/scripts | 81 | 13023 | 4.8% |
+| server/candidates | 124 | 9942 | 3.7% |
 | client/tests | 89 | 9737 | 3.6% |
 | scripts/lib | 31 | 4559 | 1.7% |
 | scripts/review | 16 | 4067 | 1.5% |
@@ -28,7 +28,7 @@ limit=300；SCAN_ROOTS 内超 300 行文件 **89 个**（存量 baseline 90 条�
 |---|---:|---:|---|
 | server/src/services/agent/agent-loop.service.ts | 1332 | 1543 | 存量封顶 |
 | server/tests/eval-suite.test.ts | 834 | 835 | 存量封顶 |
-| server/scripts/self-upgrade-loop.ts | 778 | 1011 | 存量封顶 |
+| server/scripts/self-upgrade-loop.ts | 788 | 1011 | 存量封顶 |
 | scripts/review/scan-capabilities.mjs | 753 | 754 | 存量封顶 |
 | server/src/services/tools/executor.service.ts | 753 | 754 | 存量封顶 |
 | server/tests/sys-exec.test.ts | 723 | 724 | 存量封顶 |
