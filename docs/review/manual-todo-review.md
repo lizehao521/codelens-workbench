@@ -8,10 +8,10 @@
 
 | 来源 | 真实读数 |
 |---|---|
-| `docs/review/demand-snapshot.md` | 代码文件 2094 / 266799 行；gaps 18（open 5 / 停滞 1 天）；blocked 6 / deferred 44 |
+| `docs/review/demand-snapshot.md` | 代码文件 2105 / 266903 行；gaps 18（open 5 / 停滞 1 天）；blocked 6 / deferred 44 |
 | `docs/review/demand-refresh-proposal.md` | 核销候选 0 条 / 新增草案 2 条 / 账本漂移 0 天 |
 | `docs/review/h2-capability-refresh.md` | 工具 30 注册 / 路由 24/24 / 端点 94（未引用 20）/ 死导出 3+8；定向 vitest 27/27 |
-| `docs/review/code-debt-snapshot.md` | 超 300 行 91 个（baseline 94 条）/ 新增越线 0 / 最大 1332 行 |
+| `docs/review/code-debt-snapshot.md` | 超 300 行 90 个（baseline 94 条）/ 新增越线 0 / 最大 1332 行 |
 | `docs/review/blocked-register.md` | 8 条（blocked 6 / recovered 2）；`check-blocked-register --check` PASS |
 
 ## ② R144 九条核销候选 + 三条新增草案逐条复核
@@ -34,18 +34,18 @@
 
 ## ③ 超 300 行存量 top 5 拆分建议（只出建议，不实际重构）
 
-来源：`docs/review/code-debt-snapshot.md`（超 300 行 91 个 / 新增越线 0）；按行数降序取 top 5。
+来源：`docs/review/code-debt-snapshot.md`（超 300 行 90 个 / 新增越线 0）；按行数降序取 top 5。
 **本报告不修改任何源码、不抬 ceiling、不重构存量**；是否立项拆分须人工确认，并按重构单纪律另立 characterization 基线。
 
 | 路径 | 行数 / ceiling | 拟拆分边界（行号区间 → 新文件） | 依赖/导入影响 | check:file-size 风险 | 净增估算 |
 |---|---:|---|---|---|---|
 | server/src/services/agent/agent-loop.service.ts | 1332 / 1543 | L823–L1043（executeToolRound（私有方法），221 行）→ `server/src/services/agent/agent-loop-tool-round.ts` | 主文件 import 1 个新 helper；新模块只 import 类型/工具函数，以显式 context 传入 this.deps/LoopState（禁止反向 import 主文件成环）；约 35 处引用（含 agent-loop-e2e 测试）需回归。 | 中：新模块 221 行正文（含模块头约 235 行 ≤300）；主文件 1542→1322 行 ≤1543 ceiling；check:file-size 低风险，私态抽取需 characterization 基线。 | 约 +15～+25 行（模块头/import/export；主文件净减约 220 行） |
 | server/tests/eval-suite.test.ts | 834 / 835 | 未登记拆分边界（需人工评估） | UNEXEC | UNEXEC | UNEXEC |
-| client/src/types/index.ts | 799 / 800 | 未登记拆分边界（需人工评估） | UNEXEC | UNEXEC | UNEXEC |
 | client/src/components/kernel/RsiDashboardModal.tsx | 764 / 765 | 未登记拆分边界（需人工评估） | UNEXEC | UNEXEC | UNEXEC |
 | server/scripts/self-upgrade-loop.ts | 762 / 1011 | L144–L397（quoteArg / run / fenceArgs / diagnose / ledger / parseFence / readLedger / upgradedSet，254 行）→ `server/scripts/lib/self-upgrade-loop.helpers.ts` | helper 移入新模块：child_process/fs 及 lib/* 依赖随迁；ROOT/LEDGER/TASKS_FILE 等顶层常量改参数传入或抽 config 模块（主脚本顶层有 main() 副作用，禁止反向 import）；保留 loadPriorDiagnosis re-export。 | 中：新模块 254 行正文（含头约 265 行 ≤300）；主文件 1010→756 行 ≤1011 ceiling；需回归 self-upgrade 相关测试与 CLI 启动。 | 约 +15～+25 行（import/export 拆分） |
+| scripts/review/scan-capabilities.mjs | 753 / 754 | 未登记拆分边界（需人工评估） | UNEXEC | UNEXEC | UNEXEC |
 
-复核：top 5 原文行数 1332 / 834 / 799 / 764 / 762；拟拆新模块正文均 ≤300 行 = 否（含模块头/import 后仍需重跑 `node scripts/check-file-size.mjs`）；`refactorApplied=false`。
+复核：top 5 原文行数 1332 / 834 / 764 / 762 / 753；拟拆新模块正文均 ≤300 行 = 否（含模块头/import 后仍需重跑 `node scripts/check-file-size.mjs`）；`refactorApplied=false`。
 
 ## ④ H1–H5 收敛门槛与能力账本刷新复核
 
