@@ -66,3 +66,13 @@
 - H5：**95.32%（1000/1049）达标**；H1：**八步 8/8 通过（第 7 步带循环中止注记；e2e 22 PASS / 1 FAIL = win32 像素基线环境红）**，H1 机械全绿仍未达（如实）；H2/H3 未达（沿用）。
 - 全程未 push、未 amend、未改版本号、未抬 file-size ceiling、未重建 `.self-upgrade/baseline.json`、未改松断言；`attribution=human` 已写进每单提交说明。
 - **R150 落地汇总：T1 补 D2 7/7 PASS（11 passed）· T2 H5 86.55%→95.32% 达标（297 passed）· T3 krsi 10/10 + suite-floor 3/3 exit 0 · T4 第 7 步 calc 闭环通过（带注记）+ e2e 22 PASS/1 FAIL（环境红）· T5 收口报告已落盘，派生与四闸全 PASS。**
+
+## 8. M2 独立复核补记（2027-01-02 13:26，守护方）
+
+- 独立复跑（HEAD `5d629fd` + 本节工作树改动）：四闸 `change-forms 8/8` / `value 6/6` / `file-size PASS` / `code-shape PASS`；`version-ssot 6/6`、`manual-drift PASS`、`defects 10/10`、`ledger 8/8`、`review-independence 7/7`（R3/R4 已闭）、`deferred-queue PASS`、`blocked-register PASS`；六本派生 `--check` 全 PASS。
+- 全量 `cd server && npm run test:acceptance`（M2 实跑）：`typecheck` 通过；`test:unit` **573/573 文件全绿**（R149 遗留的 3 条 review-independence 红已闭）；`test:integration` 11 文件 / 22 测试红，逐条归因后**全部为环境红或陈旧尺子，非 R150 引入**：
+  - ① 本机沙箱 safe-delete 批量确认守卫（`rm`/`rmSync` 清理临时目录被 shim 拦：`count 50/52 > threshold 50`，涉及 fs-write/fs-list/fs-read/probe-selftest 等）——宿主机 shim 行为，非代码红。
+  - ② 宿主环境 `HTTPS_PROXY=127.0.0.1:56298` 泄漏进 `test.run` 环境隔离夹具（C8/probe D），并因失败残留 `.mode-env/.mode-fail/.mode-slow` marker 级联到 probe 夹具；`env -u HTTPS_PROXY -u HTTP_PROXY` 后 `file-size-ratchet / test-run / test-run-scaffold / probe` 四文件 **56/56 通过**；残留 marker 已清。
+  - ③ `scripts/file-size-baseline.json` 留 4 条 R149 拆分后的陈旧豁免（`RsiDashboardModal.tsx` 81 行 ceiling 765、`client/src/types/index.ts` 20/800、`scripts/lib/mutations.mjs` 35/870、`server/scripts/author-task.ts` 261/853）→ 棘轮对账测试红。**M2 已删除这 4 条（收紧，非放宽；entries 94→90，attribution=human）**，`file-size-ratchet.test.ts` 33/33 转绿，`check-file-size` 仍 PASS。
+- M2 派生校准：`manual-todo-review.md` 按依赖顺序（先 `h2-capability-refresh` 再 `manual-todo-review`）重生成——T5 在 h2 重算前生成导致 `仅测试 5 / 零引用 1` 落后于真扫 `仅测试 6 / 零引用 0`；`code-debt-snapshot.md` 同步 baseline 条数 94→90。
+- 遗留观察（不属 R150 引入，未改）：`test.run` 的子进程环境清洗未覆盖 `HTTPS_PROXY`（C8 用例建议把 HTTPS_PROXY 纳入剥离名单）；`tests/self-upgrade/file-size-ratchet.test.ts` 内留有 `[TEST DEBUG]` 调试输出；integration 阶段的 safe-delete shim 拦截在宿主关闭守卫后可复跑。

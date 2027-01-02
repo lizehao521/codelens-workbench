@@ -9,10 +9,6 @@
       "ceiling": 648
     },
     {
-      "file": "client/src/components/kernel/RsiDashboardModal.tsx",
-      "ceiling": 765
-    },
-    {
       "file": "client/src/components/layout/SessionSidebar.tsx",
       "ceiling": 384
     },
@@ -69,10 +65,6 @@
       "ceiling": 326
     },
     {
-      "file": "client/src/types/index.ts",
-      "ceiling": 800
-    },
-    {
       "file": "client/tests/layout-states.test.ts",
       "ceiling": 327
     },
@@ -83,10 +75,6 @@
     {
       "file": "scripts/assert-tool-registry-contract.mjs",
       "ceiling": 405
-    },
-    {
-      "file": "scripts/lib/mutations.mjs",
-      "ceiling": 870
     },
     {
       "file": "scripts/reanchor-baseline.mjs",
@@ -107,10 +95,6 @@
     {
       "file": "scripts/review/scan-capabilities.mjs",
       "ceiling": 754
-    },
-    {
-      "file": "server/scripts/author-task.ts",
-      "ceiling": 853
     },
     {
       "file": "server/scripts/auto-adopt.ts",
@@ -391,7 +375,7 @@
       "ceiling": 369
     }
   ],
-  "_tightenedAt": "2026-12-12T13:07:08.987Z",
+  "_tightenedAt": "2027-01-02T05:25:30.032Z",
   "_raisedAt": "2026-12-25 @ 2.86.1（W1）",
   "_raisedReason": "R9-RA-C8 扩围首次入册 8 件（scripts/ 与 server/scripts 的 .mjs/.cjs）：ceiling = 当前物理行数，只缩不涨；每件都是「闸/评审自身的实现」，此前不在任何计数对象里。8 件分别为：scripts/lib/mutations.mjs 870（判据突变探针库）、scripts/review/scan-capabilities.mjs 754、server/scripts/check-self-upgrade.mjs 626、scripts/review/cross-review.mjs 562、scripts/review/rules/logic-to-quality.mjs 490、scripts/assert-tool-registry-contract.mjs 405、scripts/review/rules/quality-to-logic.mjs 364、scripts/reanchor-baseline.mjs 327。"
 }
