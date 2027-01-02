@@ -5,17 +5,17 @@
 
 ## ① 全仓代码量对齐（来自 demand-snapshot）
 
-代码文件 2116 / **267606 行**；server/src 86435 行；测试 105302 行；测试/源码行数比 1.22。
+代码文件 2117 / **267892 行**；server/src 86435 行；测试 105583 行；测试/源码行数比 1.22。
 
 | 目录 | 文件 | 行数 | 占比 |
 |---|---:|---:|---:|
 | server/src | 603 | 86435 | 32.3% |
-| server/tests | 627 | 83624 | 31.2% |
+| server/tests | 628 | 83905 | 31.3% |
 | client/src | 166 | 22972 | 8.6% |
 | server/scripts | 78 | 12593 | 4.7% |
 | client/tests | 89 | 9737 | 3.6% |
 | server/candidates | 118 | 9722 | 3.6% |
-| scripts/lib | 31 | 4558 | 1.7% |
+| scripts/lib | 31 | 4559 | 1.7% |
 | scripts/review | 16 | 4067 | 1.5% |
 | docs/review | 77 | 3855 | 1.4% |
 | server/eval-state | 23 | 1357 | 0.5% |
