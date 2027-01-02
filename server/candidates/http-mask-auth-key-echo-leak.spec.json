@@ -1,0 +1,13 @@
+{
+  "id": "http-mask-auth-key-echo-leak",
+  "title": "http 回声面漏掩 x-auth-key 凭据头",
+  "allowed": [
+    "src/tools/builtin/http-request.outcome.ts"
+  ],
+  "judge": "tests/self-upgrade/http-mask-auth-key-echo-leak.test.ts",
+  "probe": "http-mask-auth-key-echo-leak.probe.ts",
+  "mode": "red-baseline",
+  "maxAttempts": 3,
+  "status": "candidate",
+  "boundary": "只补词表词根，不得改动出站头直传与跨源剥离逻辑"
+}
