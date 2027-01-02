@@ -27,13 +27,18 @@ export class LoopDetector {
     if (this.streak >= 3) {
       return {
         kind: 'abort',
-        message: `检测到同一调用连续重复 ${this.streak} 次，任务中止。可尝试「从该步重跑」或更换参数/工具。`,
+        message:
+          `检测到同一调用连续重复 ${this.streak} 次（${toolName}），任务中止。` +
+          '可尝试「从该步重跑」或更换参数/工具；若上次结果被截断，' +
+          '请改用更小的范围参数（如 fs.read 的 lineStart/keyword）而不是重跑同一调用。',
       };
     }
     if (this.streak === 2) {
       return {
         kind: 'warn',
-        message: '你正在重复同一个调用，请换参数或换工具。',
+        message:
+          `你正在重复同一个调用（${toolName} 第 ${this.streak} 次），请换参数或换工具；` +
+          '若上次结果被截断，重跑同一调用只会得到相同的截断结果。',
       };
     }
     return { kind: 'ok' };

@@ -97,15 +97,20 @@ describe('circuit-breaker', () => {
 });
 
 describe('loop-detector', () => {
-  it('第 1 次 ok，第 2 次 warn，第 3 次 abort', () => {
+  it('第 1 次 ok，第 2 次 warn，第 3 次 abort；警告与中止文案都点名工具', () => {
     const detector = new LoopDetector();
     const args = { expression: '1+1' };
     expect(detector.record('calc_evaluate', args).kind).toBe('ok');
-    expect(detector.record('calc_evaluate', args).kind).toBe('warn');
+    const second = detector.record('calc_evaluate', args);
+    expect(second.kind).toBe('warn');
+    if (second.kind !== 'warn') return;
+    expect(second.message).toContain('calc_evaluate');
+    expect(second.message).toContain('第 2 次');
     const third = detector.record('calc_evaluate', args);
     expect(third.kind).toBe('abort');
     if (third.kind !== 'abort') return;
     expect(third.message).toContain('3');
+    expect(third.message).toContain('calc_evaluate');
     expect(detector.consecutive).toBe(3);
   });
 
