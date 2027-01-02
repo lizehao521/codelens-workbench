@@ -18,9 +18,17 @@
 
 ## 阶段 B · 造血
 
-状态：UNEXEC（待做）。
+状态：代码落地、单测与 typecheck 绿；真实仓库 `--dry` 派生 0 条（唯一残留缺口的靶子已被结题任务覆盖，按规则滤掉），不伪造「派生 ≥1 条」。
 
-提交哈希：UNEXEC。
+- 新增 `server/scripts/rsi/gap-seed.ts`（257 行，≤300，attribution=human）：只读 `.self-upgrade/ledger.jsonl` 失败归因、`.self-upgrade/rejections.jsonl`、`server/self-upgrade/tasks.json`（done id + done 靶子）、`server/candidates/` 既有 id，产出 ≤3 条 D1 域（`server/src/tools/`、`server/src/utils/`）候选草案三件套（`.spec.json` / `.candidate.ts` / `.probe.ts`）；不写 `tests/`、不改 `tasks.json`、不写判据。
+- 新增 `server/tests/scripts/gap-seed.test.ts`（115 行，5 用例）：D1 靶过滤、done/proposal/rejected/候选池四类去重、上限 3 + 结构完整（真实断言恰好 3 条，不再是 0 条空转）、靶子被结题任务覆盖不重产、落盘幂等。
+- 接线 `server/scripts/self-upgrade-loop.ts`（763 → 776 行，净增 13，上限 1011）：`pending.length === 0` 分支先跑机械派生；`--dry` 只打印计划、零写盘、不调模型；派生 >0 时跳过模型提名直接出题/采纳，派生 0 才走原 propose 路径。
+- 去重规则（真实仓库实跑可见）：`done` / `proposal` / `rejected` / `candidate` / `no-d1-target` / `target-covered-by-done`。
+- 实跑：`cd server && node --no-warnings node_modules/tsx/dist/cli.mjs scripts/rsi/gap-seed.ts --dry`，退出码 0、833ms、1165 B 输出，`SEEDED=0 DRY_PLAN=0` + 23 条过滤明细：19 条 `done`、2 条 `proposal`（`glob-depth-silent-truncate`、`code-search-pattern-trim`）、1 条 `no-d1-target`（`criterion-isolation-selfcheck-rsi54`）、1 条 `target-covered-by-done`（`code-search-glob`：靶子 `src/tools/builtin/code-search.tool.ts` 已被 `fs-glob` 题（`status=done`）覆盖，且该候选此前已被人工删净，不复活）。
+- 演练：`node --no-warnings node_modules/tsx/dist/cli.mjs scripts/self-upgrade-loop.ts --dry` 输出 `题源为空 → 机械缺口派生 0 条草案（无新缺口，均已去重）` 后 return；随后 `git status --short` 无新增候选文件＝`--dry` 零副作用实测。
+- 定向判据：`tests/scripts/gap-seed.test.ts` 5/5、`tests/scripts/propose-guard.test.ts` 22/22；`cd server && npm run typecheck` 干净（0 error）。
+- §0.5 外部价值三问：仅本人；30 天调用次数无观测（本轮 1 次演练调用）；替代成本低——不修则题源枯竭后只能人工翻账本找缺口，机械派生把这一步变成一次命令。
+- UNEXEC-B2：真实仓库未派生 ≥1 条新候选（唯一残留缺口被上面的去重规则滤除），因此「产出真实候选 + 幂等复跑」只在单测 fixture 上验证，不对真实仓库记成功。
 
 ## 阶段 C · 常开
 

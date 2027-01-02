@@ -45360,10 +45360,22 @@
           "at": 1798870772174,
           "traceId": "0154a1eb-6aee-43ea-846a-2ae92d9451a1",
           "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。 可能原因：模型名拼错 / 该 key 无此模型权限 /"
+        },
+        {
+          "id": "defect-mye59npy-w6g08o",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。\n可能原因：模型名拼错 / 该 key 无此模型权限 / Base URL 路径不对（应指向以 /v1 结尾的地址）。\n下一步：",
+          "location": "run",
+          "evidence": "UPSTREAM_ERROR: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。\n可能原因：模型名拼错 / 该 key 无此模型权限 / Base URL 路径不对（应指向以 /v1 结尾的地址）。\n下一步：到 设置 → Provider 核对模型",
+          "agentActionable": true,
+          "at": 1798877584719,
+          "traceId": "64931ecc-6dd1-4fe8-9aef-e1175096f06b",
+          "dedupKey": "error:run:UPSTREAM_ERROR: 上游（127.0.0.1:3425）不认识这个模型（HTTP 404）。 可能原因：模型名拼错 / 该 key 无此模型权限 /"
         }
       ],
       "createdAt": 1797859694163,
-      "updatedAt": 1798870772206
+      "updatedAt": 1798877584754
     },
     {
       "id": "backlog-my5ipdwt-j9st",
@@ -54232,6 +54244,86 @@
       ],
       "createdAt": 1798810766958,
       "updatedAt": 1798810906917
+    },
+    {
+      "id": "backlog-mye3k8n4-yj8v",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mye3k8mc-9anssv",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：sideEffects 仅记录启动 node 进程；两个参数的具体内容及其可能造成的文件或外部副作用未列明，因此影响范围无法确认。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 仅记录启动 node 进程；两个参数的具体内容及其可能造成的文件或外部副作用未列明，因此影响范围无法确认。",
+          "agentActionable": true,
+          "at": 1798872566082,
+          "traceId": "38dd5245-1e5c-4fc4-8c90-17427bda042e",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：sideEffects 仅记录启动 node 进程；两个参数的具体内容及其可能造成的文件或外"
+        }
+      ],
+      "createdAt": 1798874719168,
+      "updatedAt": 1798874719229
+    },
+    {
+      "id": "backlog-mye3k8n4-s3c7",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mye3k8mc-m86wpz",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：仅记录启动 node 进程，未说明两个参数的内容；实际影响范围和外部副作用无法从这些事实确定，不能将影响仅视为启动进程本身。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：仅记录启动 node 进程，未说明两个参数的内容；实际影响范围和外部副作用无法从这些事实确定，不能将影响仅视为启动进程本身。",
+          "agentActionable": true,
+          "at": 1798873695958,
+          "traceId": "38dd5245-1e5c-4fc4-8c90-17427bda042e",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：仅记录启动 node 进程，未说明两个参数的内容；实际影响范围和外部副作用无法从这些事实确定"
+        }
+      ],
+      "createdAt": 1798874719168,
+      "updatedAt": 1798874719229
+    },
+    {
+      "id": "backlog-mye3k8n4-35ws",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mye3k8mc-404509",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：删除已存在的文件会移除其 2084 字节内容；事实未说明可恢复性，因此该删除的可逆性未得到确认。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：删除已存在的文件会移除其 2084 字节内容；事实未说明可恢复性，因此该删除的可逆性未得到确认。",
+          "agentActionable": true,
+          "at": 1798873961869,
+          "traceId": "38dd5245-1e5c-4fc4-8c90-17427bda042e",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：删除已存在的文件会移除其 2084 字节内容；事实未说明可恢复性，因此该删除的可逆性未得到确"
+        }
+      ],
+      "createdAt": 1798874719168,
+      "updatedAt": 1798874719229
+    },
+    {
+      "id": "backlog-mye3k8n4-82ng",
+      "status": "agent_actionable",
+      "defects": [
+        {
+          "id": "defect-mye3k8mc-kl1k0i",
+          "source": "error",
+          "severity": "high",
+          "symptom": "Run 错误: 复核认为影响面被低估：删除现存文件可能不可逆；事实只说明文件将被删除，未体现其不可恢复性。",
+          "location": "run",
+          "evidence": "REVIEW_UNDERESTIMATED: 复核认为影响面被低估：删除现存文件可能不可逆；事实只说明文件将被删除，未体现其不可恢复性。",
+          "agentActionable": true,
+          "at": 1798873964129,
+          "traceId": "38dd5245-1e5c-4fc4-8c90-17427bda042e",
+          "dedupKey": "error:run:REVIEW_UNDERESTIMATED: 复核认为影响面被低估：删除现存文件可能不可逆；事实只说明文件将被删除，未体现其不可恢复性。"
+        }
+      ],
+      "createdAt": 1798874719168,
+      "updatedAt": 1798874719229
     }
   ]
 }

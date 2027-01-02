@@ -38,6 +38,7 @@ import { filterServableRotation, pickProbeModel, readToolCallEvidence } from './
 import { DISPATCH_HEADROOM_MS, dispatchTimeoutMs } from './lib/dispatch-timeout.mjs';
 import { readSseDump, waitForSseDump } from './lib/dispatch-evidence.mjs';
 import { loadPriorDiagnosis } from './lib/prior-diagnosis.js'; export { loadPriorDiagnosis }; import { resolveModel } from './lib/resolve-model.js'; import { getNextKey } from './lib/api-key-pool.js';
+import { diagnoseGapSeeds, seedGapCandidates } from './rsi/gap-seed.js';
 import { initLoopHelperPaths, run, fenceArgs, diagnose, ledger, parseFence, readLedger, upgradedSet } from './lib/self-upgrade-loop.helpers.js';
 
 const SERVER = process.cwd();
@@ -325,8 +326,17 @@ async function main(): Promise<void> {
     // 提议要用到运行中的服务，所以这里自己起一个（用完即停）。
     // `--dry` 必须挡住它：dry 的语义是「只打印计划、不做任何副作用」，
     // 而提议会真的起服务、真的调模型（一轮几十秒 + 真金白银）。
+    // 机械缺口派生（不调模型）：ledger 失败归因 / rejections / tasks.json / 候选池的可复算读数
+    // → 候选草案。题源枯竭时先走这条（便宜、可复算），派生为 0 才继续走原来的模型提名。
+    const seedOptions = { root: path.resolve(SERVER, '..'), server: SERVER };
+    const { seeds: gapSeeds } = diagnoseGapSeeds(seedOptions);
+    const seededGaps = flag('dry') ? 0 : seedGapCandidates(gapSeeds, seedOptions);
+    console.log(
+      `\n题源为空 → 机械缺口派生 ${gapSeeds.length} 条草案${seededGaps ? `（落盘 ${seededGaps} 条）` : ''}` +
+        `${gapSeeds.length ? `：${gapSeeds.map((s) => s.id).join(' / ')}` : '（无新缺口，均已去重）'}`,
+    );
     if (flag('dry')) {
-      console.log('\n没有待办题目。（--dry：不发起提议。去掉 --dry 才会让它自己提名缺口。）');
+      console.log('（--dry：只派生不落盘、不发起提议、不调模型。）');
       return;
     }
     if (DISPATCH === 'bridge') {
@@ -335,25 +345,29 @@ async function main(): Promise<void> {
       return;
     }
     if (!flag('no-propose')) {
-      console.log('\n没有待办题目 → 让 Agent 自己提名下一个缺口。');
-      const svc = await startLoopService();
       let proposeAccepted = false;
-      try {
-        const r = run('npx', ['tsx', 'scripts/propose-gaps.ts'], 600_000, {
-          UPGRADE_BASE: svc.base,
-          RSI_MODEL: MODEL_ROTATION[0] ?? MODEL,
-        });
-        const result = parseResult(r.out);
-        console.log(proposeStatusLine(result, r.ok));
-        proposeAccepted = r.ok && result?.status === 'accepted';
-        for (const l of r.out.split('\n').filter((x) => x.trim()).slice(-10)) {
-          console.log(`  ${l.trim().slice(0, 200)}`);
+      if (seededGaps === 0) {
+        console.log('\n没有待办题目 → 让 Agent 自己提名下一个缺口。');
+        const svc = await startLoopService();
+        try {
+          const r = run('npx', ['tsx', 'scripts/propose-gaps.ts'], 600_000, {
+            UPGRADE_BASE: svc.base,
+            RSI_MODEL: MODEL_ROTATION[0] ?? MODEL,
+          });
+          const result = parseResult(r.out);
+          console.log(proposeStatusLine(result, r.ok));
+          proposeAccepted = r.ok && result?.status === 'accepted';
+          for (const l of r.out.split('\n').filter((x) => x.trim()).slice(-10)) {
+            console.log(`  ${l.trim().slice(0, 200)}`);
+          }
+        } finally {
+          svc.stop();
         }
-      } finally {
-        svc.stop();
-      }
-      if (proposeAccepted) {
-        console.log('  提议记在 .self-upgrade/proposals.jsonl（沙箱外，它自己写不到）。');
+        if (proposeAccepted) {
+          console.log('  提议记在 .self-upgrade/proposals.jsonl（沙箱外，它自己写不到）。');
+        }
+      } else {
+        console.log(`  已有机械候选 ${seededGaps} 条，跳过模型提名（省一次上游调用），直接出题/采纳。`);
       }
       // 有新提议就顺手出题：这一步把「提议 → 判据草案」接上，让它在无人值守时也能推进到
       // 「只等人点采纳」。产物落在 server/candidates/，不进仓库——判据仍由出题人写、
