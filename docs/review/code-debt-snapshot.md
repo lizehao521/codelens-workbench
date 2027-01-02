@@ -5,15 +5,15 @@
 
 ## ① 全仓代码量对齐（来自 demand-snapshot）
 
-代码文件 2082 / **266340 行**；server/src 86303 行；测试 104603 行；测试/源码行数比 1.21。
+代码文件 2088 / **266505 行**；server/src 86303 行；测试 104897 行；测试/源码行数比 1.22。
 
 | 目录 | 文件 | 行数 | 占比 |
 |---|---:|---:|---:|
 | server/src | 598 | 86303 | 32.4% |
-| server/tests | 624 | 83222 | 31.2% |
+| server/tests | 625 | 83333 | 31.3% |
 | client/src | 149 | 22830 | 8.6% |
-| server/scripts | 73 | 12539 | 4.7% |
-| server/candidates | 118 | 9722 | 3.7% |
+| server/scripts | 78 | 12593 | 4.7% |
+| server/candidates | 118 | 9722 | 3.6% |
 | client/tests | 87 | 9623 | 3.6% |
 | scripts/lib | 30 | 4297 | 1.6% |
 | scripts/review | 16 | 4067 | 1.5% |
@@ -22,12 +22,11 @@
 
 ## ② 超 300 行存量清单与棘轮对照
 
-limit=300；SCAN_ROOTS 内超 300 行文件 **92 个**（存量 baseline 94 条）；**0 个新增越线**；最大单文件 1332 行。
+limit=300；SCAN_ROOTS 内超 300 行文件 **91 个**（存量 baseline 94 条）；**0 个新增越线**；最大单文件 1332 行。
 
 | 路径 | 行数 | baseline ceiling | 状态 |
 |---|---:|---:|---|
 | server/src/services/agent/agent-loop.service.ts | 1332 | 1543 | 存量封顶 |
-| server/scripts/author-task.ts | 852 | 853 | 存量封顶 |
 | server/tests/eval-suite.test.ts | 834 | 835 | 存量封顶 |
 | server/src/services/rsi/rsi-bridge.service.ts | 832 | 833 | 存量封顶 |
 | client/src/types/index.ts | 799 | 800 | 存量封顶 |
