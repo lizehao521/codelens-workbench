@@ -315,3 +315,34 @@
 > 客户端零引用导出：`clientDeadExports` = `client/src` 149 文件 / 339 导出 → 零引用 **8**（静态文本近似）。
 > 对照 2026-12-24 历史读数（文首段）：工具 30 注册 / 29 文件（未注册 0）、路由 24/24、调度器 8 文件、HTTP 端点 74/94（未引用 20）、类方法级 129 方法/零引用 0 均一致；CLI 74 → 122（+48；引用 27 → 46，+19）；接线巡检目标 467 → 534（+67；仅库内 5 不变；零引用 0 → 1，+1）；死导出扫描 1173 → 1364（+191；死导出 3 不变）；客户端死导出 320 → 339 导出（+19）→ 零引用 25 → 8（−17）。
 > H2 判定（按真扫读数，不伪造达标）：**未达** —— 仅库内 5 / 零引用 1 / 未引用端点 20 / 死导出 3 + 客户端死导出 8 未清零；账本漂移 9 天 → **0 天**（读数已与 2027-01-02 真扫对齐，不等于仅库内/未引用清零）。复检命令 `npm run ledger:scan -- --json`。
+
+## R149-A3 · 未引用端点 20 处置复核（2027-01-02 · 人工复核追加）
+
+> 口径：沿用 §7 批次 2.3 / 2.6 的「未引用 = client/src 无静态字面量消费方」；本轮逐条复核后端/运维消费方与理由，**不为消零给 client 硬塞调用**，**不删任何仍有运维/外部系统价值的端点**。处置结论：20/20 全部为「后端外部面（无前端消费方）」保留，无裁撤。
+> 机器读数（2027-01-02 真扫，A4 同源）：HTTP 端点 74/94 有 client 引用，未引用 20（静态字面量近似）。
+
+| # | 端点 | 处置 | 依据 / 消费方 |
+|---|---|---|---|
+| 1 | `POST /api/v1/checkpoints/:id/rollback` | 后端外部面（无前端消费方） | `routes/checkpoints.routes.ts` 挂 `managementGuard` + 能力闸门 + 回滚确认头（`checkpoint-gates.test.ts` / `management-guard.test.ts` / `management-surface-wiring.test.ts` 钉住）；UI 回滚主路径走 `POST /api/v1/checkpoints/runs/:runId/rollback`（`client/src/services/api-observability.ts:108`），本端点为 API/运维回滚面 |
+| 2 | `GET /api/v1/checkpoints/runs/:runId` | 后端外部面（无前端消费方） | 同上管理面（`managementGuard` + 能力闸门），供运维查询某 run 的快照清单；UI 只读 `GET /checkpoints`（`api-observability.ts:63`） |
+| 3 | `POST /api/v1/rsi/apply-patch` | 后端外部面（无前端消费方） | RSI 自升级写入面：`rsi-apply.routes.ts` 挂 `pushGuard = managementGuard({ channelTokens: rsiPushChannelTokens() })`（`management-surface-wiring.test.ts` 静态钉死），由 RSI 后台循环/运维脚本调用；client 无写源码入口属设计 |
+| 4 | `POST /api/v1/rsi/verify` | 后端外部面（无前端消费方） | 同 `rsi-apply.routes.ts` 的 `pushGuard` 保护；`git apply` 后校验面（spawn 校验进程），RSI 自升级/运维消费 |
+| 5 | `GET /api/v1/rsi/product/generation-diff` | 后端外部面（无前端消费方） | `rsi-product.routes.ts:42-44` 明确为 R22-C2 接线：逐代 diff 持久化统计只读回读入口（`generation-diff-readback`）；消费方为 RSI 自升级/看板脚本（`rsi-product-generation-diff.test.ts`） |
+| 6 | `POST /api/v1/rsi/proposals` | 后端外部面（无前端消费方） | `rsi-proposals.controller.ts` 注释：存储提案制品（**Minis 推送**）；消费方为外部 Minis 系统（`rsi-reflection-controller.test.ts` / `rsi-route-merge.test.ts`） |
+| 7 | `GET /api/v1/rsi/proposals/:id` | 后端外部面（无前端消费方） | 同上：读取提案制品（**前端/Minis 查询**）；唯一路由归属 `rsi-proposals.routes.ts`（批次 2.6 去重后 `rsi-route-merge.test.ts` 钉住） |
+| 8 | `GET /api/v1/rsi/reflection` | 后端外部面（无前端消费方） | `rsi-reflection.controller.ts:78`：最近 N 条 RSI 反思报告（含 gaps[]），RSI 运维/反思观测面（`rsi-reflection-controller.test.ts`） |
+| 9 | `GET /api/v1/rsi/failed-runs` | 后端外部面（无前端消费方） | `rsi-reflection.controller.ts:127`：最近 N 条失败 run 摘要（`judge_runs` 表），同属 RSI 运维观测面 |
+| 10 | `POST /api/v1/rsi/scheduler/trigger` | 后端外部面（无前端消费方） | `rsi-scheduler.routes.ts:17-20` 手工触发一次 self-upgrade-loop；调度运维面（`rsi-scheduler-async-trigger.test.ts`） |
+| 11 | `POST /api/v1/rsi/scheduler/trigger-async` | 后端外部面（无前端消费方）**·有运维脚本消费方** | 异步触发调度：`server/scripts/rsi-async-trigger.ts` 实打实 POST `/api/v1/rsi/scheduler/trigger-async`（脚本只做这一件事）；消费方 = 运维/外部定时脚本（`rsi-scheduler-async-trigger.test.ts`） |
+| 12 | `GET /api/v1/rsi/scheduler/status` | 后端外部面（无前端消费方） | `rsi-scheduler.routes.ts:52-54` 观测面；供运维/脚本查询调度器状态（`scheduler.service.ts:249` 状态 URL 同源） |
+| 13 | `GET /api/v1/rsi/contract` | 后端外部面（无前端消费方） | `rsi.routes.ts:17` 契约出口（与 `/rsi/contract/stream` 同源），供看板/一致性脚本消费（`tests/contract/rsi-exit-consistency.test.ts`） |
+| 14 | `GET /api/v1/rsi/decisions` | 后端外部面（无前端消费方） | `rsi.routes.ts:25` 决策日志查询面，RSI 运维/一致性脚本消费 |
+| 15 | `GET /api/v1/runs` | 后端外部面（无前端消费方） | RunState 查询列表面（自我状态感知/运维自检）；UI 实时面走 SSE `run_report`；limit 边界由 `runs-list-limit-boundary.test.ts` 钉住 |
+| 16 | `GET /api/v1/runs/:runId` | 后端外部面（无前端消费方） | RunState 单跑查询面（运维/自检）；UI 走 SSE `run_report` 与 `/runs/:id/audit`；`run-resume-http.test.ts` / `observability-endpoints.test.ts` 覆盖 |
+| 17 | `GET /api/v1/sandbox-grants` | 后端外部面（无前端消费方） | 管理面 API（`managementGuard`）：长期授权列表；UI 只用 decision 结算（`client/src/components/product/SandboxGrantBar.tsx:27`） |
+| 18 | `POST /api/v1/sandbox-grants/:id/decision` | 后端外部面（无前端消费方，**但实际 UI 有等价字面量路径**） | 管理面 API：允许/拒绝待决授权（`sandbox-grants.routes.ts:20`）；client 经 `SandboxGrantBar.tsx:27` 直接 `send('/sandbox-grants/:id/decision')` 调用（字面量带模板变量，静态扫描未归入 client 引用——按实测如实登记，不伪造「前端无消费」） |
+| 19 | `DELETE /api/v1/sandbox-grants/:id` | 后端外部面（无前端消费方） | 管理面 API：撤销长期授权（软删除保留审计行，`sandbox-grants.routes.ts:21`）；UI 无撤销入口 |
+| 20 | `DELETE /api/v1/skills/:name` | 后端外部面（无前端消费方） | 技能库管理 API（`skills.routes.ts:25`）；UI `ToolSkillModal` 只读列表 `GET /skills`，无删除按钮 |
+
+> A3 复核结论：未引用 20 条中 19 条为纯后端外部面（运维/RSI 后台/外部 Minis/管理面），1 条（#18 sandbox-grants decision）实为静态扫描近似的漏计、UI 经 `SandboxGrantBar.tsx` 真实调用。按 A1 同口径不以测试 import 或空壳调用凑引用；不删端点、不改 client。机器读数未引用数保持 20（静态口径不变）。
+
