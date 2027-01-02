@@ -1,6 +1,6 @@
 # R151 · CodeLens主动自动RSI自治闭环实测
 
-> 工作基线：`36a5377`（本地 `main` 领先 `origin/main` 1 笔，本轮串行 WIP=1，不 push、不改版本号）。运行时 8080 未重启/未杀；C 阶段另起独立 8094/独立 DB。
+> 工作基线：`36a5377`（本地 `main` 领先 `origin/main` 1 笔起步；本轮 A/M2/B/C 落盘后领先 6 笔，收口提交后 7 笔；本轮串行 WIP=1，不 push、不改版本号）。运行时 8080 未重启/未杀；C 阶段另起独立 8094/独立 DB。
 
 ## 阶段 A · 补链
 
@@ -27,6 +27,7 @@
 - 实跑：`cd server && node --no-warnings node_modules/tsx/dist/cli.mjs scripts/rsi/gap-seed.ts --dry`，退出码 0、833ms、1165 B 输出，`SEEDED=0 DRY_PLAN=0` + 23 条过滤明细：19 条 `done`、2 条 `proposal`（`glob-depth-silent-truncate`、`code-search-pattern-trim`）、1 条 `no-d1-target`（`criterion-isolation-selfcheck-rsi54`）、1 条 `target-covered-by-done`（`code-search-glob`：靶子 `src/tools/builtin/code-search.tool.ts` 已被 `fs-glob` 题（`status=done`）覆盖，且该候选此前已被人工删净，不复活）。
 - 演练：`node --no-warnings node_modules/tsx/dist/cli.mjs scripts/self-upgrade-loop.ts --dry` 输出 `题源为空 → 机械缺口派生 0 条草案（无新缺口，均已去重）` 后 return；随后 `git status --short` 无新增候选文件＝`--dry` 零副作用实测。
 - 定向判据：`tests/scripts/gap-seed.test.ts` 5/5、`tests/scripts/propose-guard.test.ts` 22/22；`cd server && npm run typecheck` 干净（0 error）。
+- 提交哈希：`72034ab`。
 - §0.5 外部价值三问：仅本人；30 天调用次数无观测（本轮 1 次演练调用）；替代成本低——不修则题源枯竭后只能人工翻账本找缺口，机械派生把这一步变成一次命令。
 - UNEXEC-B2：真实仓库未派生 ≥1 条新候选（唯一残留缺口被上面的去重规则滤除），因此「产出真实候选 + 幂等复跑」只在单测 fixture 上验证，不对真实仓库记成功。
 
@@ -56,29 +57,39 @@
 - 收尾：只停了自己的 8094 pid 34004（停后 8094 无 LISTENING），8080 pid 18628 仍在；未写主库 `server/data/codelens.db`。
 - BLK-C1 根因与后继：调度器 `DEFAULT_CONFIG.modelRotation` 默认表不含当前受服务的 `group/group`，而 `self-upgrade-loop` 在题源为空路径给 propose-gaps 的 `RSI_MODEL` 取 `MODEL_ROTATION[0]`；于是即使 env 指定 `TRIAL_MODEL/RSI_MODEL=group/group`，提名仍打到上游不服务的 ID。故本轮「内置循环真跑起来了，但本轮未完成成功采纳」；下一轮建议：把当前模型并入 rotation 首位（或允许 modelRotation 为空跟随 RSI_MODEL）。本轮按单不顺手改。
 - 定向判据：`npm run typecheck` 0 error；`vitest run tests/scheduler-health.test.ts tests/scheduler-config-migration.test.ts tests/scripts/gap-seed.test.ts` = **21/21**（9 + 7 + 5）；`check-file-size` PASS（1671 文件、0 越线）；`check-code-shape` PASS（713 文件、0 违规）；`check-change-forms --base=36a5377` PASS（8/8）。注：vitest 须用仓库同款 Node 22 运行（PATH 默认 Node 20 无 `node:sqlite`，会报 `No such built-in module: node:sqlite`）。
-- 提交哈希：待 C 提交后补。
+- 提交哈希：`8cfc836`。
 - §0.5 外部价值三问：仅本人；30 天调用次数无观测（本轮 8094 实跑 1 次触发 + 实调 status 观测）；替代成本低——不修则 status 只有 running/lastRun，看不见被谁关（env kill-switch vs DB 关闭）与连续失败几轮，连败只能人工翻 `scheduler_runs` 数 ok=0；替代是每次人工查表/翻日志。
 
-## 四闸（当前阶段逐阶段追加）
+## 四闸（最终态，`--base=36a5377` 覆盖本轮 A/M2/B/C 全部提交）
 
-- `node scripts/check-value.mjs`：PASS（A 阶段当前 38 条数据面、V2 15 张变更单三问齐备）。
-- `node scripts/check-file-size.mjs`：PASS（A 阶段实跑：1666 个文件、0 越线）。
-- `node scripts/check-code-shape.mjs`：PASS（0 违规）。
-- `node scripts/check-change-forms.mjs --base=36a5377`：PASS（A 阶段代码脚本/测试归类为无 src 改动，判据先行不适用但已记录）。
+- `node scripts/check-value.mjs`：PASS（6/6；数据面 39 条、since=R10-C1 起 15 张变更单两套三问齐备，含本轮新增 R151-C1；V5 §13.1 三指标 INFO 不阻塞）。
+- `node scripts/check-file-size.mjs`：PASS（1671 文件、0 越线；增量上限 300 行，存量豁免 90 件未抬 ceiling）。
+- `node scripts/check-code-shape.mjs`：PASS（713 文件、0 违规）。
+- `node scripts/check-change-forms.mjs --base=36a5377`：PASS（8/8；F3/F6 按闸条件 SKIP：新增行尚无变更单表行、无重构单；F4 判据先行 6 src 改动 ↔ 6 测试改动 同包覆盖或豁免 6/6；F7 符号命中 4/6）。
 
-## 派生校准（A 阶段受源码/测试量影响）
+## 派生校准（最终态；受 C 改动源码/测试体量影响，按依赖串行重算）
 
-- `demand-snapshot --today=2027-01-02` + `--check`：PASS，2117 文件 / 267858 行。
-- `code-debt-snapshot --today=2027-01-02` + `--check`：PASS，89 个超 300 行 / 0 个新增越线。
-- `demand-refresh --today=2027-01-02`：初次并行生成后复核红；串行重生成后 `--check` PASS。
-- `h2-capability-refresh --today=2027-01-02` + `--check`：PASS。
-- `manual-todo-review --today=2027-01-02` + `--check`：PASS。
+- `demand-snapshot --today=2027-01-02` + `--check`：PASS，2123 文件 / 268704 行 · open 5 · 停滞 1 天（A 阶段原读数 2117 / 267858）。
+- `code-debt-snapshot --today=2027-01-02` + `--check`：PASS，89 个超 300 行 / 0 个新增越线 / 2123 文件 268704 行。
+- `demand-refresh --today=2027-01-02` + `--check`：PASS，核销候选 0 / 新增草案 2 / 账本漂移 0 天。
+- `h2-capability-refresh --today=2027-01-02` + `--check`：PASS，工具 30 / 路由 24/24 / 核销成立 9 条（定向 27/27）。
+- `manual-todo-review --today=2027-01-02` + `--check`：PASS，核销候选确认 0/0 · 草案 2 · top 5 拆分 · H1–H5 不伪造（H4 达标 / H1、H5 UNEXEC / H2、H3 未达）。
+- `judge-coverage --check`：PASS，24 文件 · 行覆盖 95.32%（1000/1049）· 阈值 95% 达标，报告逐字节一致（C 未改 `server/src/services/judge/**` 与 judge 测试集，复用既有覆盖率原始产物复算，未重跑 33.9s 实跑）。
 
 ## UNEXEC / SKIP / BLK 清单
 
 - BLK-A1：8080 上游在本轮 60 秒窗口未正常返回提名，未做第二次模型重试。
 - BLK-A2：8099/8099-loop 实跑使用的模型名未被上游接受，HTTP 404，属于上游模型名不认识，不是提示词大小校验。
-- UNEXEC-C1：C 独立实例尚未启动、触发、轮询或杀进程（待 C 代码提交后执行）。
-- UNEXEC-B1：B 机械缺口派生尚未实现。
+- UNEXEC-B2：真实仓库未派生 ≥1 条新候选（唯一残留缺口被去重规则滤除），「产出真实候选 + 幂等复跑」只在单测 fixture 上验证，不对真实仓库记成功。
+- BLK-C1：8094 内置调度轮真跑（`scheduler_runs` id=1、ok=0、约 49.5s），但本轮未完成成功采纳：调度默认 `modelRotation[0]` 盖过 `RSI_MODEL`，propose-gaps 打到上游不服务的 `nvidia/nemotron-3-ultra-550b-a55b` → `no-proposal`（上游预检本身 `/models` 200、`chat` 200）。不伪造 ok=1。
+- UNEXEC-C2：cron 到点自触发未等到点（调度器已挂定时器，下一次触发 2027-01-02T10:00Z，超出本轮窗口）；本次用 `trigger-async` 触发，走的是同一个 `runOnce` 路径（tick 与 trigger 仅 logRun 的 trigger 标签不同）。
+- SKIP：`check-change-forms` 的 F3（新增行尚无变更单，三问闸未生效）与 F6（无重构单）按闸逻辑 SKIP，不影响 PASS。
 
-R151 落地汇总
+## R151 落地汇总
+
+- 提交：A = `53f0399`；M2 前置 = `c944008`（判据）+ `62b9814`（token 预算 0=无上限）；B = `72034ab`；C = `8cfc836`；收口 = 本提交（`docs/review/r151-rsi-autonomy.md` + 派生校准 5 本）。
+- 32000 报错对照：修复前提示词拼装随 done task 只增不减会撞破 20000/32000 硬校验（原文记 VALIDATION_ERROR，精确长度未落日志记 UNEXEC）；修复后两次实测 `PROMPT_LENGTH=8322 target=28000 hard=32000`（A 阶段 8080/8099 与 C 阶段内置调度轮同读数），未再出现尺寸类 VALIDATION_ERROR；A 阶段 8080 60s 超时、8099 模型不认识的 404 记 BLK-A1/A2。
+- status 字段样例（脱敏，C 段 JSON）：`started=true`、`effectiveEnabled=true`、`disabledReason=null`、`consecutiveFailures=1`、`tripped=false`、`maxConsecFailures=3`，`running=false`、`lastRun.ok=false`、`nextInterval` 语义不变。
+- `scheduler_runs` 实测记录：独立 8094 + `.tmp-r151/r151c.db`，id=1 / session_id=`scheduler-manual-1798878630629` / trigger=`manual` / ok=0 / 约 49.5s / output 2055 B；输出终判 `verdict=failed:命中 ⛔ 提议未落盘`，过程走完「预检 → 机械派生 0 条 → 起 8099 → propose-gaps → author-task → auto-adopt ADOPTED=0」。
+- 如实终判：**CodeLens 现在能无人值守把 RSI 调度轮跑起来并留痕，但还到不了「成功采纳」。** 能做到：常驻调度器自起（cron `0 */6 * * *`，DB 持久化 + env kill-switch 口径可见）→ 自己 spawn `self-upgrade-loop` → 上游预检 → 题源为空先跑机械缺口派生（0 条时去重明细完整）→ 起专属 8099 服务 → 提名/出题/自动采纳全链条自动执行 → 落 `scheduler_runs` 与 status 健康读数（连续失败累加为 1，达上限只 `tripped=true` 告警、不自动停 cron）。仍缺：① 调度默认 `modelRotation` 与当前受服务模型不一致（BLK-C1 真因：代码默认模型表盖过 env 的 `RSI_MODEL/TRIAL_MODEL`），需把当前模型并入 rotation 首位或允许空 rotation 跟随 env；② 真实仓库 100 题全 done 且机械派生 0 条，**「产出新题 → 无人值守实现 → 围栏绿 → 采纳」闭环本轮没有真实发生**（只走到提名前一步）；③ cron 到点自触发未等到点实测（UNEXEC-C2）。
+
