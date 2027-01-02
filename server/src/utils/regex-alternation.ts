@@ -107,10 +107,11 @@ function splitTopLevelAlternatives(body: string): string[] {
   return parts;
 }
 
-/** 去掉分支尾部的量词：`a*` / `a+` / `a?` / `a{2,}` → `a`（重叠关系与量词无关）。 */
+/** 去掉分支尾部的**无界**量词：`a*` / `a+` / `a?` / `a{2,}` / `a{,3}` → `a`（重叠关系与无界量词无关）。
+ *  有界 `{n}` / `{n,m}` 不剥——它们是分支的确定长度部分，剥掉会凭空造出前缀关系而误拒。 */
 function stripTrailingQuantifier(alternative: string): string {
   if (alternative.endsWith(']')) return alternative; // 结尾是字符类，最后一个字符不是量词
-  return alternative.replace(/(?:[*+?]|\{\d*,?\d*\})$/, '');
+  return alternative.replace(/(?:[*+?]|\{\d*,\}|\{,\d*\})$/, '');
 }
 
 /** 组内是否出现「互为前缀」的两个分支（`(a|aa)`、`(foo|foobar)`、`(a*|a)`）。 */

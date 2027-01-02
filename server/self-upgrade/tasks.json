@@ -2262,6 +2262,28 @@
       "releasedIn": "2.88.8",
       "completedAt": "2027-01-02T10:14:34.369Z",
       "doneBy": "precheck-green"
+    },
+    {
+      "id": "regex-alt-bounded-brace-strip",
+      "title": "有界 {n} 被当成量词剥离，误拒安全正则",
+      "allowed": [
+        "src/utils/regex-alternation.ts"
+      ],
+      "judge": "tests/self-upgrade/regex-alt-bounded-brace-strip.test.ts",
+      "probe": "regex-alt-bounded-brace-strip.probe.ts",
+      "mode": "red-baseline",
+      "maxAttempts": 3,
+      "status": "pending",
+      "boundary": "只修正有界 {n}/{n,m} 的剥离口径，不动 *、+、? 与无界 {n,} 的既有判定",
+      "strengthens": "Act",
+      "adoptedAt": "2027-01-02T10:38:44.257Z",
+      "adoptedBy": "auto-adopt",
+      "gap": "stripTrailingQuantifier 把有界 {n}/{n,m} 也一并剥掉，使 (a{2}|ab)+ 这类本无歧义的正则被闸判为指数回溯而误拒。",
+      "observable": "hasAmbiguousAlternation('(a{2}|ab)+') 期望 false，现状 true（合法正则被误拒）",
+      "evidence": [
+        "regex-alternation.ts:113 `alternative.replace(/(?:[*+?]|\\{\\d*,?\\d*\\})$/,'')` 匹配了有界花括号：`a{2}` 被剥成 `a`，而第 110 行注释只声明剥 `a*`/`a+`/`a?`/`a{2,}` 这类无界量词",
+        "regex-alternation.ts:128 `left.startsWith(right) || right.startsWith(left)`：`(a{2}|ab)+` 两支经剥离变成 `a` 与 `ab` 命中前缀关系返回 true，但真实分支 `aa` 与 `ab` 在第 2 个字符即分叉，任一步都只有一支可匹配，不存在回溯歧义"
+      ]
     }
   ]
 }

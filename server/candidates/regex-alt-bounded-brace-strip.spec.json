@@ -1,0 +1,13 @@
+{
+  "id": "regex-alt-bounded-brace-strip",
+  "title": "有界 {n} 被当成量词剥离，误拒安全正则",
+  "allowed": [
+    "src/utils/regex-alternation.ts"
+  ],
+  "judge": "tests/self-upgrade/regex-alt-bounded-brace-strip.test.ts",
+  "probe": "regex-alt-bounded-brace-strip.probe.ts",
+  "mode": "red-baseline",
+  "maxAttempts": 3,
+  "status": "candidate",
+  "boundary": "只修正有界 {n}/{n,m} 的剥离口径，不动 *、+、? 与无界 {n,} 的既有判定"
+}
